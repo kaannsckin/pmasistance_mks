@@ -70,6 +70,8 @@ import { inspectStored, KvStore, openIndexedDbStore, rawStoreDump, requestPersis
 import StoreRecovery, { StoreProblem } from './components/StoreRecovery';
 import OtherTabNotice from './components/OtherTabNotice';
 import { createTabLock, TabLock, TabRole } from './utils/tabLock';
+import { confirmLeave } from './utils/unsavedGuard';
+import { confirmDestructive } from './utils/confirmOnce';
 import CloudSyncModal from './components/CloudSyncModal';
 import Header from './components/Header';
 import TaskGallery from './components/TaskGallery';
@@ -215,7 +217,12 @@ const MODERN_PROJECT_VIEWS: View[] = [View.Dashboard, View.Whiteboard, View.Test
 const PROJECT_EDIT_DENIED = "Bu projeyi yalnız projenin PY'si düzenleyebilir; değişiklik kaydedilmedi.";
 
 const App: React.FC = () => {
-  const [currentView, setCurrentView] = useState<View>(View.Portfolio);
+  const [currentView, setCurrentViewState] = useState<View>(View.Portfolio);
+  // Ekran değişikliği kaydedilmemiş işi (haftalık rapor taslağı, görev formu) sormadan atmaz (UI-KRC-04)
+  const setCurrentView = useCallback((v: React.SetStateAction<View>) => {
+    if (!confirmLeave()) return;
+    setCurrentViewState(v);
+  }, []);
   const [projectPeriods, setProjectPeriods] = useState(() => new Map<string, DayRange>());
   const [planningEntry, setPlanningEntry] = useState<{ projectId: string; query?: string; jiraPeriod?: DayRange; releaseTasks?: string[]; sprintTasks?: string[]; sprint?: number; planningMode?: 'plan' | 'record' | 'release' | 'simulate' | 'jira-sprints' } | null>(null);
   useEffect(() => { if (planningEntry) setPlanningEntry(null); }, [planningEntry]);
@@ -611,6 +618,7 @@ const App: React.FC = () => {
   const attention = useMemo(() => (workspace ? reportAttention(workspace) : { reportBadge: 0, meetingBadge: 0, items: [] }), [workspace]);
 
   const handleTodoNavigate = useCallback((item: TodoItem) => {
+    if (!confirmLeave()) return;
     // Proje bağlamı gerekiyorsa önce o projeyi aç, sonra ekrana geç
     if (item.projectId) {
       setWorkspace(prev => (prev ? { ...prev, activeProjectId: item.projectId! } : prev));
@@ -963,6 +971,21 @@ const App: React.FC = () => {
   }, [updateWorkspace, projectHomeView]);
 
   const handleSetProjectOwner = useCallback((projectId: string, personId: string | undefined) => {
+    // Geri dönülmesi zor değişiklikler onaysız yapılmaz (UI-KRC-14): PY kendi projesini devrederse
+    // projeyi bir daha göremez; sahipsiz proje hiçbir PY'nin kapsamında değildir
+    const ws0 = workspaceRef.current;
+    const project0 = ws0?.projects.find(p => p.id === projectId);
+    if (ws0 && project0 && project0.pmPersonId !== personId) {
+      const me = identityOf(ws0);
+      const name = personId ? (() => { const o = ws0.people.find(p => p.id === personId); return o ? `${o.firstName} ${o.lastName}`.trim() : personId; })() : '';
+      const givingAway = me.role === 'py' && !!me.personId && project0.pmPersonId === me.personId;
+      const message = givingAway
+        ? (personId
+          ? `"${project0.name}" projesini ${name} adlı kişiye devretmek üzeresiniz. Devrettikten sonra bu projeyi göremez ve düzenleyemezsiniz. Devam edilsin mi?`
+          : `"${project0.name}" projesini sahipsiz bırakmak üzeresiniz. Sonra bu projeyi göremez ve düzenleyemezsiniz. Devam edilsin mi?`)
+        : (!personId ? `"${project0.name}" projesi sahipsiz kalacak; hiçbir proje yöneticisi göremeyecek. Devam edilsin mi?` : null);
+      if (message && !window.confirm(message)) return;
+    }
     updateWorkspace(ws => {
       const project = ws.projects.find(p => p.id === projectId);
       if (!canAssignProjectOwner(ws, identityOf(ws), projectId)) { setFlowNotice(PROJECT_EDIT_DENIED); return ws; }
@@ -999,7 +1022,8 @@ const App: React.FC = () => {
   }, [updateWorkspace, projectHomeView]);
 
   const handleOpenProject = useCallback((projectId: string) => {
-    updateWorkspace(ws => ({ ...ws, activeProjectId: projectId }));
+    if (!confirmLeave()) return;
+    updateWorkspace(ws => (visibleProjectIds(ws, identityOf(ws)).has(projectId) ? { ...ws, activeProjectId: projectId } : ws));
     setCurrentView(projectHomeView);
   }, [updateWorkspace, projectHomeView]);
 
@@ -1058,6 +1082,7 @@ const App: React.FC = () => {
   // ---- Kimlik / RBAC ----
   const handleChangeIdentity = useCallback((role: UserRole, personId?: string) => {
     if (loadCloudConfig()?.workspaceId && !workspaceRef.current?.cloudMembership?.allRoles) return;
+    if (!confirmLeave()) return;
     updateWorkspace(ws => {
       const next = { ...ws, currentRole: role, currentPersonId: personId };
       // Kapsam değişince görünmeyen bir proje aktifse ilk görünür projeye/portföye geç
@@ -2007,6 +2032,7 @@ const App: React.FC = () => {
 
   // Arayüz tercihi (Ayarlar → Arayüz ya da profil menüsündeki kısayol): anında geçiş
   const handleSetUiStyle = useCallback((uiStyle: UiStyle) => {
+    if (!confirmLeave()) return;
     updateWorkspace(ws => ({ ...ws, settings: { ...ws.settings, uiStyle } }));
     // Genel bakış yalnız modern arayüzde var
     if (uiStyle === 'classic') setCurrentView(v => (v === View.Overview || v === View.Dashboard || v === View.Whiteboard || v === View.Tests ? View.Roadmap : v));
@@ -2705,10 +2731,15 @@ const App: React.FC = () => {
     );
     const viewTask = (t: Task) => { setViewingTask(t); setIsDetailModalOpen(true); };
     const editTask = (t: Task) => { setEditingTask(t); setIsFormModalOpen(true); };
+    // Görev silme: onay hangi görevin silineceğini yazar, çift tıkın ikinci tıkı yok sayılır,
+    // silme geri alınabilir (UI-KRC-03)
     const deleteTask = (taskId: string) => {
-      if (!window.confirm('Emin misiniz?')) return;
+      const target = tasks.find(t => t.id === taskId);
+      if (!target || !confirmDestructive(`"${target.name}" görevi silinecek. Emin misiniz?`)) return;
+      const snapshot = workspaceRef.current;
       const r = handleDeleteTasks(activeProject.id, new Set([taskId]));
-      if ('error' in r) window.alert(r.error);
+      if ('error' in r) { window.alert(r.error); return; }
+      if (snapshot) showUndo(`"${target.name}" silindi`, snapshot);
     };
     const notifyTask = (t: Task) => { setTeamsTask(t); setIsTeamsModalOpen(true); };
     const newTask = () => { setEditingTask(null); setIsFormModalOpen(true); };

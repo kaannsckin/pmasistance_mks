@@ -11,6 +11,7 @@ import { calculatePertFuzzyPert } from '../../utils/timeline';
 import { useAiRun } from '../assistant/AiButton';
 import { activeVersion } from '../../utils/projectOverview';
 import DecimalInput from '../DecimalInput';
+import { useUnsavedGuard } from '../useUnsavedGuard';
 import { Icon } from './icons';
 import { PRIORITY_META, sprintLabel, TASK_STATUS_LABELS, uniq } from './taskMeta';
 import { Field, Sheet } from './ui';
@@ -85,6 +86,15 @@ const TaskFormSheet: React.FC<TaskFormSheetProps> = ({ task, tasks, resources, p
     const [missing, setMissing] = useState<string[]>([]);
     const [objectiveId, setObjectiveId] = useState(() => (task?.keyResultId ? objectives.find(o => o.keyResults.some(kr => kr.id === task.keyResultId))?.id || '' : ''));
     const [labelText, setLabelText] = useState(() => (task?.labels || []).join(', '));
+    // Yazılanlar Esc, arka plana tıklama ya da Vazgeç ile sessizce kaybolmasın (UI-KRC-09);
+    // hedef ve etiket alanları taslağın dışında tutulduğu için karşılaştırmaya katılır
+    const [initialDraft] = useState(() => JSON.stringify([d, objectiveId, labelText]));
+    const dirty = JSON.stringify([d, objectiveId, labelText]) !== initialDraft;
+    useUnsavedGuard('gorev-formu', dirty, 'Görev kaydedilmedi. Yazdıklarınız silinsin mi?');
+    const requestClose = () => {
+        if (dirty && !window.confirm('Görev kaydedilmedi. Yazdıklarınız silinsin mi?')) return;
+        onClose();
+    };
     const [touched, setTouched] = useState(false);
     const ai = useAiRun();
     const [aiNote, setAiNote] = useState<string | null>(null);
@@ -165,11 +175,11 @@ const TaskFormSheet: React.FC<TaskFormSheetProps> = ({ task, tasks, resources, p
         <Sheet
             title={isNew ? 'Yeni görev' : 'Görevi düzenle'}
             subtitle={scheme && (scheme.requiredFields?.length || scheme.id !== 'default') ? `Proje yapılandırması: ${scheme.name}${scheme.requiredFields?.length ? ` · zorunlu: ${scheme.requiredFields.map(f => REQUIRED_FIELD_LABELS[f].toLocaleLowerCase('tr-TR')).join(', ')}` : ''}` : undefined}
-            onClose={onClose}
+            onClose={requestClose}
             wide
             footer={<>
                 {missing.length > 0 ? <span role="alert" className="flex-1 text-[13.5px] m-ink-bad">Zorunlu alan eksik: {missing.join(', ')}</span> : <span className="flex-1"></span>}
-                <button type="button" className="m-btn m-btn-plain" onClick={onClose}>Vazgeç</button>
+                <button type="button" className="m-btn m-btn-plain" onClick={requestClose}>Vazgeç</button>
                 <button type="button" className="m-btn m-btn-primary" onClick={save}>{isNew ? 'Görevi ekle' : 'Kaydet'}</button>
             </>}
         >
