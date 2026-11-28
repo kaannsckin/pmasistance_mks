@@ -3,6 +3,27 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## v3.11.0
+
+**Proje takvimi (Takvime aktar)**
+- Planlama ve Zaman çizelgesinde **Takvime aktar**: sprint planı haftalık proje takviminde. Satırlar iş paketi (etiket), epic, milestone ya da kişi; çubuk işin başladığı ve bittiği sprint, içindeki açık renk bugünkü ilerleme. Hedefe yetişmeyen çubuk kesik çerçeveli; geçmiş sprintte kalan işler ayrıca sayılır.
+- Her cuma sürümü ve o sürümde biten paketler ayrı satırda; hedef haftası test ve bulgu haftası, hedef tarih çizgiyle işaretli.
+- **Ekip yoğunluğu**: kişi × hafta yükü; geliştirme, test ekibinin sürümden sonraki haftadaki test yükü ve bulgu sorumlusunun yükü birlikte. %100 üstü fazla mesai, en yüksek yükün üstü ayrı renkte; hücreye dokununca o haftanın görevleri.
+- Özet kutuları (hedefe yetişen paket ve iş, kalan iş / kapasite, ek kapasite ihtiyacı, takvim dışı işler), hafta özeti, sprint planına göre plan eğrisi, ekip süzgeci (ör. EMS).
+- **İş paketleri**: paket sayılan etiketler ve paket indirimi (ör. %20: aynı paketteki işler birlikte yapıldığı için kalan efor azalır) proje plan kurallarında. Panodan aktarılan yeni etiketler pakete eklenir; MCP plan kuralları aracı da bu iki ayarı yazar.
+- Dışa aktarım: **Excel** (takvim, haftalık plan, ekip yoğunluğu, sürümler), **PDF** (A3 yatay yazdır) ve **Takvim (.ics)** (Outlook / Google Takvim: sürüm günleri, test haftası, paketler, hedef).
+
+**Planı düzenle**
+- Proje takvimi ve Zaman çizelgesi varsayılan olarak yalnız görüntülenir. **Planı düzenle** ile takvimde çubuklar sürüklenir, görevin sprinti ve sorumlusu değiştirilir; Kaydet plana yazar, Vazgeç bırakır.
+- Zaman çizelgesinde sürükle-bırak, otomatik planla, sprint ekle / sil, toplu sprint, panodan aktarım ve takvim ayarı yalnız düzenleme kipinde. Vazgeç düzenleme başındaki plana döner.
+
+**Pano: plan / gerçekleşen**
+- Görevin termini yoksa planlanan tarih artık sprint planından (son sprintinin sürüm günü) okunur; önceden hedef sürümün bitişine yığılıyor, eğri son haftada dikleşiyordu.
+
+**Düzeltmeler**
+- Darboğaz planı küçük işi bölmüyor; bölünen işin her parçası en az 1 gün.
+- MCP: görev planı (sprint, sprint sayısı, ilerleme, ekip tahmini) ve plan kuralları araçları.
+
 ## v3.10.0
 
 **Sprint planı: darboğaz ısı haritası ve dengeleme**
