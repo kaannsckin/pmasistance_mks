@@ -47,6 +47,19 @@
 
 **Örnek karar.** NEHİR projesinde test görevi geliştirme tamamlanmadan başlayamıyorsa geliştirmeyi öncül olarak işaretleyin. P80 tarihi hedefi geçiyorsa, önce öncülün efor aralığını ve test kapasitesini doğrulayın. Ardından zorunlu olmayan bir işi sonraki sürüme kaydırıp simülasyonu yeniden çalıştırın.
 
+### Proje takvimi
+
+**Planlama** ya da **Zaman çizelgesi** başlığındaki **Takvime aktar**, sprint planını haftalık proje takvimine döker.
+
+- Satırlar iş paketi (etiket), epic, milestone ya da kişidir. Çubuk işin başladığı ve bittiği sprinti, içindeki açık renk bugünkü ilerlemeyi gösterir. Kesik çerçeveli çubuk hedef tarihe yetişmez.
+- Her cuma sürümü ve o sürümde biten paketler ayrı satırdadır. Hedef haftası test ve bulgu haftasıdır, bu hafta sürüm çıkmaz.
+- **Ekip yoğunluğu** kişi × hafta yükünü gösterir. Geliştirme, test ekibinin sürümden sonraki haftadaki test yükü ve bulgu sorumlusunun yükü birlikte sayılır. %100 üstü fazla mesaidir, en yüksek yükün üstü koyu kırmızıdır.
+- **İş paketleri** düğmesiyle paket sayılan etiketleri ve paket indirimini (ör. %20) kaydedin.
+- Takvim varsayılan olarak yalnız görüntülenir. **Planı düzenle** ile çubukları sürükleyin, görevin sprintini ve sorumlusunu değiştirin. **Kaydet** değişiklikleri plana yazar, **Vazgeç** geri alır.
+- **Excel**, **PDF** (A3 yatay) ve **Takvim (.ics)** ile dışa aktarın. Takvim dosyası Outlook ya da Google Takvim'e sürüm günlerini, test haftasını, paketleri ve hedef tarihi ekler.
+
+Zaman çizelgesi de varsayılan olarak yalnız görüntülenir. Sürükle-bırak, otomatik planla, sprint ekleme ve silme, toplu sprint ve panodan aktarım **Planı düzenle** dendikten sonra açılır.
+
 ## Diğer proje araçları
 
 - **Hedefler** ile hedef ve ölçülebilir anahtar sonuçları (OKR) tanımlayın. İlgili görevleri anahtar sonuca bağlayın.

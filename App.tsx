@@ -2643,6 +2643,7 @@ const App: React.FC = () => {
           onApplyJiraSync={(issues, opts, addNew, label, pushed, settings) => handleApplyJiraSync(activeProject.id, issues, opts, addNew, label, pushed, settings)}
           onSetSprints={(changes: SprintChange[], label: string) => handleSetTaskSprints(activeProject.id, changes, label)}
           onUpdateCalendar={(c: CalendarSettings) => updateActiveProject(p => ({ ...p, settings: { ...p.settings, ...c } }))}
+          onUpdatePlanRules={(planRules: PlanRules) => updateActiveProject(p => ({ ...p, settings: { ...p.settings, planRules } }))}
           initialMode={entry?.planningMode}
         />
       );

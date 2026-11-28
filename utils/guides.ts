@@ -32,7 +32,7 @@ export interface Guide {
 
 const PLANNING: Guide = {
     id: 'planning',
-    version: 4,
+    version: 5,
     title: 'Planlama asistanı rehberi',
     steps: [
         {
@@ -72,6 +72,19 @@ const PLANNING: Guide = {
             ],
             scenario: { title: 'Örnek senaryo', text: 'Haftalık sprintle çalışan ekip: MS1 Demo 11 Aralık, MS2 Pilot 31 Aralık. Otomatik dağıtım MS1 işlerini Sprint 2-3\'e koyar, MS2\'yi "hedeften 4 gün geç" gösterir. Bir işi MS2\'den çıkarıp hedefi tutturursunuz; pazartesi biten sprintte kalan 2 işi tek tıkla yeni sprinte devredersiniz.' },
             tip: 'Jira eşitlemesi açıksa sprint ve durumlar Jira\'dan güncellenir; Plan ekranı her açılışta güncel veriyle hesaplanır.',
+        },
+        {
+            id: 'calendar', icon: 'calendar', title: 'Takvime aktar: proje takvimi',
+            summary: 'Sprint planını haftalık proje takvimine döker: iş paketleri, epic, milestone ya da kişi satırları, cuma sürümleri, test haftası, ekip yoğunluğu (geliştirme + test + bulgu, fazla mesai) ve plan eğrisi.',
+            how: [
+                'Planlama başlığındaki "Takvime aktar" düğmesine basın; ekip (ör. EMS) ve gruplamayı seçin.',
+                'Çubuğa dokunun: paketin işleri, kişileri ve sprint sonu planlanan ilerlemesi. Kesik çerçeveli çubuk hedefe yetişmiyor.',
+                '"İş paketleri" ile paket sayılacak etiketleri ve paket indirimini (ör. %20) kaydedin.',
+                'Takvim görüntülemedir; "Planı düzenle" ile çubukları sürükleyin, görevin sprintini ve sorumlusunu değiştirin, Kaydet ile plana yazın.',
+                'Excel, PDF (A3 yatay) ve Outlook / Google takvimi (.ics) olarak dışa aktarın.',
+            ],
+            scenario: { title: 'Örnek senaryo', text: 'EMS ekibi aralık sonuna yetişmeli. Takvimde "spam" paketinin kesik çerçeveli olduğunu, Arda\'nın 2. hafta %130 dolu olduğunu görürsünüz. Planı düzenle ile paketi bir hafta öne çekip iki işini boştaki kişiye verirsiniz; ekip yoğunluğu ve sürümler anında yenilenir.' },
+            tip: 'Zaman çizelgesinde de "Takvime aktar" vardır; zaman çizelgesi de "Planı düzenle" denmeden yalnız görüntülenir.',
         },
         {
             id: 'record', icon: 'plus', title: 'Tahminli yeni kayıt (Görevler ekranında)', mode: 'record',

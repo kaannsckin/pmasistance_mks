@@ -125,4 +125,16 @@ describe('MCP: oner_gorev_plani ve oner_plan_kurallari', () => {
         // Yalnız projenin PY'si
         expect(validateAction(buildWs('mudur'), { type: 'plan_kurallari', projectId: 'atlas', rules: { targetDate: '2026-12-31' } })).toMatch(/yetkiniz yok/);
     });
+
+    it('plan kuralları: iş paketi etiketleri projedeki yazımla, paket indirimi oran olarak', async () => {
+        const ws = buildWs();
+        ws.projects[0].tasks[0].labels = ['SMTP', 'Öncelik: 9'];
+        const ctx = mcpCtx(ws);
+        await executeTool({ name: 'oner_plan_kurallari', arguments: { proje: 'ATLAS', paket_etiketleri: ['smtp'], paket_indirimi: 20 } }, ctx);
+        const p = ctx.proposals[0];
+        expect(p.details.map(d => `${d.label}: ${d.value}`)).toEqual(['İş paketi etiketleri: SMTP', 'Paket indirimi: %20']);
+        expect(applyAction(ws, p.action).ws.projects[0].settings.planRules).toEqual({ packageLabels: ['SMTP'], packageDiscount: 0.2 });
+        expect(validateAction(ws, { type: 'plan_kurallari', projectId: 'atlas', rules: { packageLabels: ['yok-boyle'] } })).toMatch(/bu etiketle görev yok/);
+        expect(validateAction(ws, { type: 'plan_kurallari', projectId: 'atlas', rules: { packageDiscount: 0.8 } })).toMatch(/%0-50/);
+    });
 });

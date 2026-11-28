@@ -851,6 +851,10 @@ export interface PlanRules {
   maxLoad?: number;
   /** Kişiye özel en yüksek yük (%) */
   personMaxLoad?: Record<string, number>;
+  /** İş paketi sayılan etiketler (aynı etiketli işler birlikte biter); Proje takviminde gruplama */
+  packageLabels?: string[];
+  /** Paket indirimi (0–0,5): aynı paketteki işler birlikte yapıldığından kalan efor bu oranda azalır */
+  packageDiscount?: number;
 }
 
 /** Proje risk kaydı — olasılık × etki (1-5), skor 1-25 */

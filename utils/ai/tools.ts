@@ -1085,7 +1085,7 @@ const PROPOSAL_TOOLS: ToolDef[] = [
         requires: 'mcp',
         spec: {
             name: 'oner_plan_kurallari',
-            description: 'Projenin plan kurallarını (Darboğaz ve Otomatik planla: hedef tarih, test ekibi, test/bulgu oranı, odak, kişi başı en yüksek yük, birim bulgu sorumlusu) güncellemeyi ÖNERİR (onaysız uygulanmaz). Yalnız verilen alanlar değişir. Odak %100 üstü istenirse odak 100 ve en_yuksek_yuk o değer verilir (ör. odak %120 → en_yuksek_yuk 120).',
+            description: 'Projenin plan kurallarını (Darboğaz, Otomatik planla ve Proje takvimi: hedef tarih, test ekibi, test/bulgu oranı, odak, kişi başı en yüksek yük, birim bulgu sorumlusu, iş paketi etiketleri ve paket indirimi) güncellemeyi ÖNERİR (onaysız uygulanmaz). Yalnız verilen alanlar değişir. Odak %100 üstü istenirse odak 100 ve en_yuksek_yuk o değer verilir (ör. odak %120 → en_yuksek_yuk 120).',
             parameters: S.obj({
                 proje: P.project,
                 hedef_tarih: S.str('YYYY-AA-GG'),
@@ -1095,6 +1095,8 @@ const PROPOSAL_TOOLS: ToolDef[] = [
                 en_yuksek_yuk: S.num('Kişi başı en yüksek yük yüzdesi 50-200 (100 üstü fazla mesai)'),
                 bulgu_sorumlulari: { type: 'array', items: S.obj({ birim: S.str('Birim (ör. EMS)'), kisi: S.str('Ad soyad; boş = otomatik') }, ['birim']) },
                 kisi_en_yuksek_yuk: { type: 'array', items: S.obj({ kisi: S.str('Ad soyad'), yuzde: S.num('50-200') }, ['kisi', 'yuzde']) },
+                paket_etiketleri: { type: 'array', items: S.str('İş paketi sayılan etiket (ör. smtp); listenin tamamı') },
+                paket_indirimi: S.num('Paket indirimi yüzdesi 0-50: aynı paketteki işler birlikte yapıldığından kalan efor azalır (ör. 20)'),
             }, []),
         },
         run: (a, ctx) => {
@@ -1111,6 +1113,12 @@ const PROPOSAL_TOOLS: ToolDef[] = [
             if (fx.length) rules.fixers = Object.fromEntries(fx.map(f => [str(f.birim), str(f.kisi) ? nameOf(str(f.kisi)) : '']));
             const pl = Array.isArray(a.kisi_en_yuksek_yuk) ? a.kisi_en_yuksek_yuk as Record<string, unknown>[] : [];
             if (pl.length) rules.personMaxLoad = Object.fromEntries(pl.map(x => [nameOf(str(x.kisi)), Number(x.yuzde)]));
+            if (Array.isArray(a.paket_etiketleri)) {
+                // Etiket projedeki yazımıyla saklanır (büyük/küçük harf)
+                const labels = new Map(project.tasks.flatMap(t => t.labels || []).map(l => [l.toLocaleLowerCase('tr-TR'), l]));
+                rules.packageLabels = [...new Set((a.paket_etiketleri as unknown[]).map(x => str(x)).filter(Boolean).map(l => labels.get(l.toLocaleLowerCase('tr-TR')) || l))];
+            }
+            if (num(a.paket_indirimi) !== undefined) rules.packageDiscount = num(a.paket_indirimi)! / 100;
             if (!Object.keys(rules).length) throw new ToolError('Değişecek kural verilmedi.');
             return propose(ctx, { type: 'plan_kurallari', projectId: project.id, rules });
         },

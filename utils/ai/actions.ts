@@ -305,6 +305,12 @@ export const validateAction = (ws: WorkspaceData, action: AiAction): string | nu
                 if (!project.resources.some(x => sameName(x.name, name))) return `"${name}" proje ekibinde yok.`;
                 if (!(v >= 50 && v <= 200)) return `${name}: en yüksek yük %50-200 olmalı.`;
             }
+            if (r.packageDiscount !== undefined && !(r.packageDiscount >= 0 && r.packageDiscount <= 0.5)) return 'Paket indirimi %0-50 olmalı.';
+            if (r.packageLabels) {
+                const known = new Set(project.tasks.flatMap(t => t.labels || []).map(l => l.toLocaleLowerCase('tr-TR')));
+                const missing = r.packageLabels.filter(l => !known.has(l.toLocaleLowerCase('tr-TR')));
+                if (missing.length) return `Projede bu etiketle görev yok: ${missing.slice(0, 5).join(', ')}.`;
+            }
             return null;
         }
         case 'plan_uygula': {
@@ -457,6 +463,8 @@ export const describeAction = (ws: WorkspaceData, action: AiAction): { title: st
                     ...Object.entries(r.fixers || {}).map(([u, n]) => ({ label: `${u} bulgu sorumlusu`, value: n || 'otomatik' })),
                     ...Object.entries(r.personMaxLoad || {}).map(([n, v]) => ({ label: `${n} en yüksek yük`, value: `%${v}` })),
                     ...(r.scopeMilestone !== undefined ? [{ label: 'Kapsam', value: `Milestone ${r.scopeMilestone} ve öncesi` }] : []),
+                    ...(r.packageLabels ? [{ label: 'İş paketi etiketleri', value: r.packageLabels.length ? r.packageLabels.join(', ') : 'tahmin edilir' }] : []),
+                    ...(r.packageDiscount !== undefined ? [{ label: 'Paket indirimi', value: pct(r.packageDiscount) }] : []),
                 ],
             };
         }

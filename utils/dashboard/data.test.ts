@@ -81,12 +81,22 @@ describe('dashboard verisi', () => {
     it('termin yoksa etiketle eşleşen sürümün (MS) tarihi plan olur; taş tarihleri sürümden', () => {
         const p = project();
         p.versions = [{ id: 'm1', name: 'MS1', status: 'unreleased', startDate: '2026-12-01', releaseDate: '2026-12-31' }];
-        const noDue = { ...p.tasks[2], dueDate: undefined };
+        const noDue = { ...p.tasks[2], dueDate: undefined, version: 0 };
         expect(plannedDue(noDue, p)).toBe('2026-12-31');
         expect(plannedDue(p.tasks[0], p)).toBe('2026-11-10');
         const ms = milestonePlan(p.tasks, { kind: 'labels', prefix: 'MS' }, ctx(p), 'count', NOW);
         expect(ms.find(r => r.key === 'MS1')).toMatchObject({ start: '2026-12-01', end: '2026-12-31' });
         expect(breakdown(p.tasks, { kind: 'labels', prefix: 'PoC:' }, ctx(p)).map(r => r.key)).toEqual(['Karşılanmadı', 'Kısmen karşılandı', 'PoC yok']);
+    });
+
+    it('termin yoksa sprint planındaki bitiş, sürüm tarihinden önce gelir', () => {
+        const p = { ...project(), settings: { projectStartDate: '2026-11-23', sprintDuration: 1, globalTestDays: 5, parallelTest: true } as Project['settings'] };
+        p.versions = [{ id: 'a', name: 'Aralık', status: 'unreleased', startDate: '2026-11-23', releaseDate: '2026-12-31' }];
+        const base = { ...p.tasks[2], dueDate: undefined, labels: [], fixVersion: 'Aralık' };
+        expect(plannedDue({ ...base, version: 2 }, p)).toBe('2026-12-04');
+        expect(plannedDue({ ...base, version: 2, sprintSpan: 2 }, p)).toBe('2026-12-11');
+        expect(plannedDue({ ...base, version: 0 }, p)).toBe('2026-12-31');
+        expect(plannedDue({ ...base, version: 2, dueDate: '2026-12-01' }, p)).toBe('2026-12-01');
     });
 
     it('plan / gerçekleşen eğrisi haftalık ve kümülatif', () => {
