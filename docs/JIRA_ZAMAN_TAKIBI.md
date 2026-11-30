@@ -4,7 +4,7 @@
 
 Sunucuda `JIRA_BASE_URL` ve Jira Cloud için `JIRA_EMAIL` ile `JIRA_API_TOKEN`, Data Center için `JIRA_TOKEN` tanımlayın. Jira hesabına hedef projelerde kayıt, değişiklik geçmişi ve çalışma kaydı okuma yetkisi verin. `JIRA_ALLOWED_PROJECTS` ile erişilecek proje anahtarlarını virgülle sınırlayın. Vercel, geliştirme sunucusu ve yerel uygulama aynı entegrasyon rotalarını kullanır.
 
-Kalan süre Jira’ya gönderilecekse Jira zaman takibini etkinleştirin, Jira hesabına ilgili kayıtları düzenleme yetkisi verin ve `JIRA_ALLOW_UPDATE=1` ayarlayın. **Planlama → Jira eşitleme → Alanlar** altında **Kalan süre** için yönü seçin. İlk çift yönlü eşitlemede Jira değeri alınır. Daha sonra iki taraf aynı anda değişirse Jira değeri kullanılır ve çakışma bildirilir. Boş Jira süre alanları çizgi, sıfır değerler `0 sa` olarak görünür. İş gücü kaydı oluşturma, düzenleme ve silme işlemleri Jira üzerinden yapılır.
+Kalan süre Jira’ya gönderilecekse Jira zaman takibini etkinleştirin, Jira hesabına ilgili kayıtları düzenleme yetkisi verin ve `JIRA_ALLOW_UPDATE=1` ayarlayın. **Proje ayarları → Jira → Alanlar ve yön** altında **Kalan süre** için yönü seçin. İlk çift yönlü eşitlemede Jira değeri alınır. Daha sonra iki taraf aynı anda değişirse Jira değeri kullanılır ve çakışma bildirilir. Boş Jira süre alanları çizgi, sıfır değerler `0 sa` olarak görünür. İş gücü kaydı oluşturma, düzenleme ve silme işlemleri Jira üzerinden yapılır.
 
 ## Çalışma kayıtlarına erişim
 

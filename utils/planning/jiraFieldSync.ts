@@ -14,8 +14,8 @@ import { mapJiraIssueType, mapJiraPriority } from './jiraFields';
  *           taraf da değiştiyse Jira esas alınır ve çakışma olarak bildirilir.
  *           İlk eşitlemede (taban yok) Jira esas alınır.
  *
- * Jira'ya yazılabilen alanlar: durum, öncelik, başlık, termin ve kalan süre. Diğerleri
- * (atanan, açıklama, etiket, süre, bileşen, sürüm, tür) yalnız Jira'dan alınır.
+ * Jira'ya yazılabilen alanlar: durum, öncelik, başlık, termin, kalan süre, etiketler,
+ * bileşenler ve düzeltme sürümü. Diğerleri (atanan, açıklama, süre, tür) yalnız Jira'dan alınır.
  *
  * Proje ayarında `fields` yoksa eski davranış sürer (tüm alanlar Jira'dan).
  */
@@ -35,11 +35,11 @@ export const JIRA_SYNC_FIELDS: JiraSyncFieldSpec[] = [
     { id: 'priority', label: 'Öncelik', hint: 'Engelleyici / Yüksek / Orta / Düşük', pushable: true },
     { id: 'summary', label: 'Başlık', hint: 'Jira "Summary" ↔ görev adı', pushable: true },
     { id: 'description', label: 'Açıklama → not', hint: 'Jira açıklaması görev notunun yerine geçer', pushable: false },
-    { id: 'labels', label: 'Etiketler', hint: 'Jira etiketleri görev etiketlerinin yerine geçer', pushable: false },
+    { id: 'labels', label: 'Etiketler', hint: 'Jira etiketleri ↔ görev etiketleri (liste bütün olarak eşitlenir; Jira etiketinde boşluk olamaz)', pushable: true },
     { id: 'estimate', label: 'Tahmin ve harcanan süre', hint: 'Original estimate, time spent, story point', pushable: false },
     { id: 'remaining', label: 'Kalan süre', hint: 'Jira “Remaining estimate” (saat)', pushable: true },
-    { id: 'components', label: 'Bileşen → birim', hint: 'Jira\'daki ilk bileşen görevin birimi olur', pushable: false },
-    { id: 'fixVersion', label: 'Düzeltme sürümü', hint: 'Jira "Fix version"', pushable: false },
+    { id: 'components', label: 'Bileşenler', hint: 'Jira "Component/s" ↔ görev bileşenleri; Jira\'dan alınırken ilk bileşen görevin birimi olur. Jira\'ya yazılan bileşen Jira projesinde tanımlı olmalı', pushable: true },
+    { id: 'fixVersion', label: 'Düzeltme sürümü', hint: 'Jira "Fix version" ↔ hedef sürüm; Jira\'ya yazılan sürüm Jira projesinde tanımlı olmalı', pushable: true },
     { id: 'issueType', label: 'Kayıt türü', hint: 'Bug / Story / Task …', pushable: false },
 ];
 
@@ -102,6 +102,9 @@ const CATEGORY_OF: Record<TaskStatus, 'new' | 'indeterminate' | 'done'> = {
     [TaskStatus.Done]: 'done',
 };
 const day = (v: string | null | undefined) => (v || '').slice(0, 10);
+/** Liste alanlarının karşılaştırma biçimi: sırasız, tekrarsız */
+const listValue = (xs: string[] | undefined) => [...new Set((xs || []).map(x => x.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en')).join('|');
+const listOf = (xs: string[] | undefined) => [...new Set((xs || []).map(x => x.trim()).filter(Boolean))];
 
 /** Uygulamadaki değer (karşılaştırma biçimi) */
 export const localValue = (t: Task, f: JiraSyncFieldId): string => {
@@ -112,6 +115,9 @@ export const localValue = (t: Task, f: JiraSyncFieldId): string => {
         case 'dueDate': return day(t.dueDate);
         case 'remaining': return t.remainingEstimateHours !== undefined ? String(Math.round(t.remainingEstimateHours * 3600)) : '';
         case 'assignee': return /^atanmam/i.test(t.resourceName || '') ? '' : (t.resourceName || '').trim();
+        case 'labels': return listValue(t.labels);
+        case 'components': return listValue(t.components);
+        case 'fixVersion': return (t.fixVersion || '').trim();
         default: return '';
     }
 };
@@ -125,12 +131,17 @@ export const remoteValue = (i: JiraIssueRecord, f: JiraSyncFieldId): string => {
         case 'dueDate': return day(i.due);
         case 'remaining': return i.remainingEstimateSeconds == null ? '' : String(i.remainingEstimateSeconds);
         case 'assignee': return (i.assignee || '').trim();
+        case 'labels': return listValue(i.labels);
+        case 'components': return listValue(i.components);
+        case 'fixVersion': return (i.fixVersions?.[0] || '').trim();
         default: return '';
     }
 };
 
 /** Değerleri karşılaştırılabilen (taban tutulan) alanlar */
-const COMPARABLE = new Set<JiraSyncFieldId>(['status', 'priority', 'summary', 'dueDate', 'assignee', 'remaining']);
+const COMPARABLE = new Set<JiraSyncFieldId>(['status', 'priority', 'summary', 'dueDate', 'assignee', 'remaining', 'labels', 'components', 'fixVersion']);
+/** Jira'da boşsa uygulamadakini silmeyen alanlar */
+const KEEP_WHEN_REMOTE_EMPTY = new Set<JiraSyncFieldId>(['dueDate', 'assignee', 'status', 'priority', 'labels', 'components', 'fixVersion']);
 
 export type FieldDecision = 'skip' | 'same' | 'pull' | 'push' | 'conflict';
 
@@ -144,7 +155,7 @@ export const decideField = (t: Task, issue: JiraIssueRecord, f: JiraSyncFieldId,
     if (remote === local) return 'same';
     const pushable = SPEC.get(f)?.pushable;
     // Jira'da boş olan termin / atanan / durum uygulamadakini silmez
-    const remoteEmpty = !remote && (f === 'dueDate' || f === 'assignee' || f === 'status' || f === 'priority');
+    const remoteEmpty = !remote && KEEP_WHEN_REMOTE_EMPTY.has(f);
     if (dir === 'pull') return remoteEmpty ? 'skip' : 'pull';
     if (dir === 'push') return pushable && (local || f === 'dueDate') ? 'push' : 'skip';
     // çift yönlü
@@ -167,7 +178,7 @@ const FIELD_PROPS: Record<JiraSyncFieldId, (keyof Task)[]> = {
     labels: ['labels'],
     estimate: ['originalEstimateHours', 'actualHours', 'aggregateOriginalEstimateHours', 'aggregateSpentHours', 'storyPoints', 'time', 'availability', 'estimateSource', 'jiraParentKey', 'jiraSubtaskKeys'],
     remaining: ['remainingEstimateHours', 'aggregateRemainingHours'],
-    components: ['unit'],
+    components: ['unit', 'components'],
     fixVersion: ['fixVersion'],
     issueType: ['issueType'],
 };
@@ -263,13 +274,16 @@ export const planPushes = (tasks: Task[], issues: JiraIssueRecord[], settings: J
             else if (f === 'status') changes.status = CATEGORY_OF[t.status];
             else if (f === 'dueDate') changes.dueDate = day(t.dueDate) || null;
             else if (f === 'remaining') changes.remainingEstimateHours = t.remainingEstimateHours;
+            else if (f === 'labels') changes.labels = listOf(t.labels);
+            else if (f === 'components') changes.components = listOf(t.components);
+            else if (f === 'fixVersion') changes.fixVersions = t.fixVersion?.trim() ? [t.fixVersion.trim()] : [];
         });
         out.push({ taskId: t.id, key: issue.key, fields, changes });
     });
     return out;
 };
 
-const APPLIED_FIELD: Record<string, JiraSyncFieldId> = { summary: 'summary', priority: 'priority', status: 'status', dueDate: 'dueDate', remainingEstimateHours: 'remaining' };
+const APPLIED_FIELD: Record<string, JiraSyncFieldId> = { summary: 'summary', priority: 'priority', status: 'status', dueDate: 'dueDate', remainingEstimateHours: 'remaining', labels: 'labels', components: 'components', fixVersions: 'fixVersion' };
 
 /** Jira'ya yazılan alanların tabanı uygulamadaki değer olur (sonraki eşitlemede "değişmedi" sayılır) */
 export const markPushed = (tasks: Task[], done: { taskId: string; applied: string[] }[]): Task[] => {

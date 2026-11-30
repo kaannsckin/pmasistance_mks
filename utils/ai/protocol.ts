@@ -120,7 +120,8 @@ export const AI_LIMITS = {
     maxSystemChars: 40_000,
     maxTotalChars: 150_000,
     // Jira, gezinme, dosya ve hafıza araçları aynı tarayıcı isteğinde bulunabilir.
-    maxTools: 48,
+    // 48 → 50: PY / Bölüm Sorumlusu'na sprint ekle / sil önerisi (oner_sprint); Jira bağlı PY tam sınırdaydı.
+    maxTools: 50,
     maxToolCallsPerMessage: 16,
     /** Araç tanımı / argüman / meta JSON'u için üst sınır (karakter) */
     maxToolJsonChars: 20_000,

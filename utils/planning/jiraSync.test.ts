@@ -104,6 +104,11 @@ describe('Jira canlı eşitleme', () => {
         expect(diffToChanges(t, ['summary', 'status', 'dueDate'])).toEqual({ summary: 'Uygulamadaki ad', status: 'done', dueDate: '2026-12-01' });
         expect(diffToChanges({ ...t, dueDate: undefined }, ['dueDate'])).toEqual({ dueDate: null });
         expect(jiraDiff(task('a', 'MKS-1', TaskStatus.InProgress, { name: 'Jira MKS-1' }), issue('MKS-1'))).toEqual([]);
+        // Etiket, bileşen ve sürüm de Jira'ya yazılabilen farklardır (liste sırası önemsiz)
+        const tl = task('a', 'MKS-1', TaskStatus.InProgress, { name: 'Jira MKS-1', labels: ['b', 'a'], components: ['Sunucu'], fixVersion: '8.2' });
+        const il = issue('MKS-1', 'indeterminate', { labels: ['a', 'b'], components: [], fixVersions: ['8.1'] });
+        expect(jiraDiff(tl, il).map(d => d.field)).toEqual(['components', 'fixVersion']);
+        expect(diffToChanges(tl, ['labels', 'components', 'fixVersion'])).toEqual({ labels: ['b', 'a'], components: ['Sunucu'], fixVersions: ['8.2'] });
 
         const pulled = pullIssueIntoTasks([t, task('z', 'MKS-5')], i, OPTS);
         expect(pulled[0]).toMatchObject({ name: 'Jira adı', priority: 'Low', status: TaskStatus.InProgress, dueDate: '2026-11-20' });

@@ -96,7 +96,10 @@ const TestSettingsSheet: React.FC<Props> = ({ project, items, ctx, roleDefs, ini
                     </button>
                 </>
             )}>
-            <Field label="Kayıtlı Jira filtresi" htmlFor="tb-filter" hint={metaError || 'Filtredeki açık ve kapalı tüm kayıtlar okunur (en çok 2.000). Listede yalnız Jira\'da favorilerinize eklediğiniz filtreler görünür; yoksa filtre numarasını girin.'}>
+            {initial ? (
+                <p className="m-0 text-[14px] m-text-2">Kayıtlı Jira filtresi: <b className="m-text">{initial.filterName || `#${initial.filterId}`}</b> <span className="m-text-3">· Filtre Proje ayarları › Jira'dan değiştirilir; burada kolonlar ve kurallar ayarlanır.</span></p>
+            ) : (
+            <Field label="Kayıtlı Jira filtresi" htmlFor="tb-filter" hint={metaError || 'Filtredeki açık ve kapalı tüm kayıtlar okunur (en çok 2.000). Sonra Proje ayarları › Jira\'dan değiştirilebilir. Listede yalnız Jira\'da favorilerinize eklediğiniz filtreler görünür; yoksa filtre numarasını girin.'}>
                 <div className="flex flex-wrap gap-2">
                     <select id="tb-filter" className="m-input !w-auto min-w-[240px]" value={meta?.filters.some(f => f.id === s.filterId) ? s.filterId : ''} onChange={e => { const f = meta?.filters.find(x => x.id === e.target.value); if (f) setS(x => ({ ...x, filterId: f.id, filterName: f.name })); }}>
                         <option value="">{meta ? (meta.filters.length ? 'Favori filtre seçin…' : 'Favori filtre yok') : 'Filtreler yükleniyor…'}</option>
@@ -105,6 +108,7 @@ const TestSettingsSheet: React.FC<Props> = ({ project, items, ctx, roleDefs, ini
                     <input aria-label="Filtre numarası" className="m-input !w-[160px]" inputMode="numeric" placeholder="Filtre no (ör. 12345)" value={s.filterId} onChange={e => setS(x => ({ ...x, filterId: e.target.value.replace(/\D/g, '').slice(0, 12), filterName: undefined }))} />
                 </div>
             </Field>
+            )}
 
             <div className="flex flex-col gap-3">
                 {s.columns.map((c, idx) => (

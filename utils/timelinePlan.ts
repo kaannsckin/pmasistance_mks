@@ -43,12 +43,15 @@ export const lastPlannedSprint = (project: Project): number => Math.max(0,
     ...Object.keys(project.settings.sprintNames || {}).map(Number).filter(Number.isSafeInteger),
     ...Object.values(project.settings.jiraSprintImports || {}).map(sprint => sprint.localSprint).filter(Number.isSafeInteger));
 
-/** Sprint numaralarının yer değiştirmesi, adları ve Jira kaynak bağlantılarını da taşır. */
+/**
+ * Sprint numaralarının yer değiştirmesi, adları ve Jira kaynak bağlantılarını da taşır.
+ * Varsayılan biçimdeki ad ("Sprint 5") yeni numarayla yazılır; özel ad aynen taşınır.
+ */
 export const shiftSprintSettings = (settings: ProjectSettings, at: number, direction: 1 | -1): ProjectSettings => {
     const move = (sprint: number) => sprint < at ? sprint : sprint === at && direction === -1 ? undefined : sprint + direction;
     const sprintNames = Object.fromEntries(Object.entries(settings.sprintNames || {}).flatMap(([key, name]) => {
         const target = move(Number(key));
-        return target === undefined ? [] : [[target, name]];
+        return target === undefined ? [] : [[target, name.trim() === `Sprint ${key}` ? `Sprint ${target}` : name]];
     }));
     const jiraSprintImports = Object.fromEntries(Object.entries(settings.jiraSprintImports || {}).flatMap(([key, source]) => {
         const target = move(source.localSprint);
@@ -56,6 +59,31 @@ export const shiftSprintSettings = (settings: ProjectSettings, at: number, direc
     }));
     return { ...settings, sprintNames, ...(settings.jiraSprintImports ? { jiraSprintImports } : {}) };
 };
+
+/**
+ * `at` numaralı sprintin önüne boş sprint ekler (o ve sonraki sprintler bir
+ * kayar). `at` son sprintten büyükse sona eklenir; görevi olmayan sprint
+ * adıyla kalıcıdır (ad verilmezse "Sprint N").
+ */
+export const insertSprint = (project: Project, at: number, name?: string): Project => {
+    const last = lastPlannedSprint(project);
+    const n = Math.max(1, Math.min(at, last + 1));
+    const settings = shiftSprintSettings(project.settings, n, 1);
+    const label = name?.trim();
+    const atEnd = n > last;
+    return {
+        ...project,
+        settings: label || atEnd ? { ...settings, sprintNames: { ...(settings.sprintNames || {}), [n]: label || `Sprint ${n}` } } : settings,
+        tasks: project.tasks.map(t => (t.version >= n ? { ...t, version: t.version + 1 } : t)),
+    };
+};
+
+/** `n` numaralı sprinti siler: içindeki görevler Havuz'a (Bekleyen) döner, sonraki sprintler bir öne kayar. */
+export const deleteSprint = (project: Project, n: number): Project => ({
+    ...project,
+    settings: shiftSprintSettings(project.settings, n, -1),
+    tasks: project.tasks.map(t => (t.version === n ? { ...t, version: 0, status: TaskStatus.Backlog } : t.version > n ? { ...t, version: t.version - 1 } : t)),
+});
 
 /** Bir sprintte birim başına kapasite (gün): (hafta×5 − test günü) × katılım */
 export const unitCapacities = (project: Project): Map<string, number> => {

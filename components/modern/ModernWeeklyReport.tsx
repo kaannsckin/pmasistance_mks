@@ -39,7 +39,7 @@ export interface ModernWeeklyReportProps {
     onUnpublishWeek: (year: number, week: number) => boolean;
     onMarkEmailed: (year: number, week: number) => void;
     onUpdateSettings: (s: ReportSettings) => void;
-    onSetJiraKey: (projectId: string, key: string) => void;
+    onOpenJiraSettings: (projectId: string) => void;
     onOpenMeetings: () => void;
     /** PMO puanı (PYB sorumlusu / PYB destek): proje × hafta, 1–10 ya da null = kaldır */
     onRatePmo: (projectId: string, year: number, week: number, score: number | null, note?: string) => boolean;
@@ -105,7 +105,7 @@ const ReportRows: React.FC<{ rows: Row[]; dictionary: ReturnType<typeof reportDi
 );
 
 const ModernWeeklyReport: React.FC<ModernWeeklyReportProps> = ({
-    workspace, identity, onSaveReport, onAdvanceReport, onReturnReport, onPublishWeek, onUnpublishWeek, onMarkEmailed, onUpdateSettings, onSetJiraKey, onOpenMeetings, onRatePmo, onSetAiAssessment, onLogReportAi,
+    workspace, identity, onSaveReport, onAdvanceReport, onReturnReport, onPublishWeek, onUnpublishWeek, onMarkEmailed, onUpdateSettings, onOpenJiraSettings, onOpenMeetings, onRatePmo, onSetAiAssessment, onLogReportAi,
     onAddReportGolden, onRemoveReportGolden, onAddReportEvalRun, onUpdateReportGate, onSaveProjectProfile,
     onSaveReportGuide, onResetReportGuide, onSaveDepartmentGuide, onSetReportExemplar, onReportRuleAction,
 }) => {
@@ -236,7 +236,7 @@ const ModernWeeklyReport: React.FC<ModernWeeklyReportProps> = ({
                     if (ok) { setOpen(null); setNotice({ kind: 'info', text: 'Rapor iade edildi.' }); }
                     return ok;
                 }}
-                onSetJiraKey={onSetJiraKey}
+                onOpenJiraSettings={onOpenJiraSettings}
                 onOpenMeetings={onOpenMeetings}
                 onLogAi={onLogReportAi}
                 onSaveProjectProfile={onSaveProjectProfile}

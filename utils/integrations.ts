@@ -134,7 +134,7 @@ const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, 
 
 /** Jira kayıt geçmişinden bir sayfa; hız sınırına takılırsa bekleyip yeniden dener */
 export const fetchJiraIssuesPage = async (
-    o: { projectKey: string; scope: 'done' | 'all'; since?: string; cursor?: string | null },
+    o: { projectKey: string; scope: 'done' | 'all'; since?: string; cursor?: string | null; filterId?: string },
     authMode: AiAuthMode,
     signal?: AbortSignal,
 ): Promise<JiraIssuePage> => {
@@ -144,7 +144,7 @@ export const fetchJiraIssuesPage = async (
             res = await fetch(`${BASE}/jira-issues`, {
                 method: 'POST',
                 headers: { 'content-type': 'application/json', ...(await authHeaders(authMode)) },
-                body: JSON.stringify({ projectKey: o.projectKey, scope: o.scope, since: o.since, cursor: o.cursor ?? undefined }),
+                body: JSON.stringify({ projectKey: o.projectKey, scope: o.scope, since: o.since, cursor: o.cursor ?? undefined, ...(o.filterId ? { filterId: o.filterId } : {}) }),
                 signal,
             });
         } catch (e) {
@@ -243,6 +243,12 @@ export interface JiraUpdateChanges {
     statusName?: string;
     /** Geçişte yazılacak çözüm */
     resolution?: string;
+    /** Etiketlerin tamamı (Jira'daki liste bununla değiştirilir) */
+    labels?: string[];
+    /** Bileşen adları (Jira projesinde tanımlı olmalı) */
+    components?: string[];
+    /** Düzeltme sürümü adları (Jira projesinde tanımlı olmalı) */
+    fixVersions?: string[];
 }
 export interface JiraUpdateResult {
     applied: string[];

@@ -18,7 +18,7 @@ interface Props {
     onPull: (issue: JiraIssueRecord) => void;
 }
 
-const FIELD_LABEL: Record<string, string> = { summary: 'başlık', priority: 'öncelik', dueDate: 'termin', estimateHours: 'tahmin', remainingEstimateHours: 'kalan süre', status: 'durum', comment: 'yorum' };
+const FIELD_LABEL: Record<string, string> = { summary: 'başlık', priority: 'öncelik', dueDate: 'termin', estimateHours: 'tahmin', remainingEstimateHours: 'kalan süre', status: 'durum', comment: 'yorum', labels: 'etiketler', components: 'bileşenler', fixVersions: 'düzeltme sürümü' };
 
 const JiraIssuePanel: React.FC<Props> = ({ task, onPull }) => {
     const key = (task.jiraId || '').trim().toUpperCase();

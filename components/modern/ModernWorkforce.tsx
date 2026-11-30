@@ -5,6 +5,7 @@ import { fullName } from '../../utils/dataPool';
 import { effectiveWorkdays } from '../../utils/planning/workdays';
 import { buildWorkforce, hoursByMonth, PersonRow, RecordRow, WorkforceEntry } from '../../utils/workforce';
 import { Icon } from './icons';
+import { JiraOpenLink } from './JiraKeyLink';
 import { fmtCost, fmtDays, fmtHours, PersonBadge } from './WorkforceParts';
 
 /**
@@ -257,7 +258,7 @@ const ModernWorkforce: React.FC<Props> = ({ people, titles, projects, onRefresh,
                     <p className="m-0 text-[17px] font-semibold m-text">{noData ? 'Henüz Jira worklog verisi yok' : query ? 'Aramaya uyan kayıt yok' : 'Bu dönemde harcanan süre yok'}</p>
                     <p className="m-0 text-[14px] m-text-3 max-w-[56ch]">
                         {noData
-                            ? 'Görevler Jira kayıtlarıyla eşitlenince (Planlama › Jira eşitleme) kim, hangi kayıtta ne kadar zaman harcamış buraya gelir.'
+                            ? 'Görevler Jira kayıtlarıyla eşitlenince (Jira\'dan güncelle; ayar: Proje ayarları › Jira) kim, hangi kayıtta ne kadar zaman harcamış buraya gelir.'
                             : 'Dönemi ya da projeyi değiştirmeyi deneyin.'}
                     </p>
                 </div>
@@ -292,7 +293,8 @@ const ModernWorkforce: React.FC<Props> = ({ people, titles, projects, onRefresh,
                         const isOpen = open === r.taskId;
                         return (
                             <li key={r.taskId} className={i ? 'border-t m-sep' : ''} style={i ? { borderTopStyle: 'solid', borderTopWidth: 1 } : undefined}>
-                                <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : r.taskId)} className="m-row-link w-full flex items-center gap-3 px-4 py-3 text-left">
+                                <div className="flex items-stretch">
+                                <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : r.taskId)} className="m-row-link flex-1 min-w-0 flex items-center gap-3 px-4 py-3 text-left">
                                     <span className="flex-1 min-w-0 flex flex-col">
                                         <span className="text-[15px] m-text truncate"><span className="m-text-3 m-tabular mr-2">{r.issueKey}</span>{r.summary}</span>
                                         <span className="text-[13px] m-text-3 truncate">{r.projectName} · {r.people.length} kişi</span>
@@ -306,6 +308,8 @@ const ModernWorkforce: React.FC<Props> = ({ people, titles, projects, onRefresh,
                                     </span>
                                     <Icon name={isOpen ? 'chevronDown' : 'chevronRight'} size={16} />
                                 </button>
+                                <JiraOpenLink issueKey={r.issueKey} className="px-3" />
+                                </div>
                                 {isOpen && (
                                     <ul className="m-0 px-4 pb-3 list-none flex flex-col">
                                         {r.people.map(x => (

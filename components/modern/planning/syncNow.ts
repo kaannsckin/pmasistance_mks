@@ -7,11 +7,11 @@ export type ApplyJiraSync = (projectId: string, issues: JiraIssueRecord[], opts:
 
 /**
  * Projeyi şimdi Jira ile eşitler (projenin kayıtlı eşitleme ayarıyla: kaynak,
- * alan yönleri, Jira'ya yazma). Pano ve diğer ekranlardaki "Jira ile eşitle"
- * düğmesi kullanır; sonuç özeti döner ve son eşitleme damgası yazılır.
+ * alan yönleri, Jira'ya yazma; Proje ayarları › Jira). Pano, planlama ve diğer
+ * ekranlardaki "Jira'dan güncelle" düğmesi kullanır; sonuç özeti döner ve son eşitleme damgası yazılır.
  */
 export const syncProjectNow = async (project: Project, apply: ApplyJiraSync, label = 'elle', signal?: AbortSignal): Promise<string> => {
-    if (!hasSyncWork(project)) throw new Error('Bu projede eşitlenecek Jira kaydı ya da eşitleme kaynağı yok (Planlama › Jira eşitleme).');
+    if (!hasSyncWork(project)) throw new Error('Bu projede eşitlenecek Jira kaydı ya da eşitleme kaynağı yok (Proje ayarları › Jira).');
     const health = await fetchIntegrationHealth(signal);
     if (!health.jira) throw new Error('Jira bağlantısı bu sunucuda yapılandırılmamış.');
     try {

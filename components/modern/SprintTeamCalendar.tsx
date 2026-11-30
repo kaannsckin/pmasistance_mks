@@ -9,6 +9,7 @@ import { SprintLane } from '../../utils/timelinePlan';
 import { fmtHours } from './WorkforceParts';
 import { COLUMN_META, columnOf, sprintLabel } from './taskMeta';
 import TaskKeyButton from './TaskKeyButton';
+import JiraKeyLink from './JiraKeyLink';
 import SprintSpanBadge from './SprintSpanBadge';
 import { Field, SelectionStrip, Sheet } from './ui';
 import { useJiraTimesheet } from './useJiraTimesheet';
@@ -308,7 +309,7 @@ const SprintTeamCalendar = ({ project, lane, people, leaves, identity, selection
                                                         return (
                                                             <li key={entry.id || `${entry.issueKey}-${i}`} className="rounded-lg m-fill-2 px-3 py-2 flex items-start gap-2">
                                                                 {task ? <TaskKeyButton task={task} onOpen={() => openTask(task)} />
-                                                                    : <span className="inline-flex items-center min-h-[32px] px-2.5 rounded-lg m-fill text-[13px] font-semibold m-tabular whitespace-nowrap" title="Bu kayıt projede yok">{entry.issueKey}</span>}
+                                                                    : <JiraKeyLink issueKey={entry.issueKey} className="inline-flex items-center min-h-[32px] px-2.5 rounded-lg m-fill text-[13px] font-semibold m-tabular whitespace-nowrap" title="Bu kayıt projede yok" />}
                                                                 <span className="min-w-0 flex-1 flex flex-col gap-0.5 pt-1">
                                                                     <span className="break-words">{task?.name || entry.summary || ''}</span>
                                                                     {entry.comment && <span className="text-[13px] m-text-3 whitespace-pre-line break-words">{entry.comment}</span>}

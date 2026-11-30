@@ -191,7 +191,7 @@ export const syncDue = (settings: JiraSyncSettings | undefined, lastAt: string |
 
 // ---------------------------------------------------------------- uygulama ↔ Jira farkı (Jira'ya yazma)
 
-export type JiraDiffField = 'summary' | 'priority' | 'status' | 'dueDate' | 'remaining';
+export type JiraDiffField = 'summary' | 'priority' | 'status' | 'dueDate' | 'remaining' | 'labels' | 'components' | 'fixVersion';
 export interface JiraDiffRow {
     field: JiraDiffField;
     label: string;
@@ -208,6 +208,9 @@ const CATEGORY_OF: Record<TaskStatus, NonNullable<JiraIssueRecord['statusCategor
 const CATEGORY_LABEL = { new: 'Yapılacak', indeterminate: 'Sürüyor', done: 'Kapandı' } as const;
 const PRIORITY_LABEL: Record<Task['priority'], string> = { Blocker: 'Engelleyici', High: 'Yüksek', Medium: 'Orta', Low: 'Düşük' };
 const day = (v: string | null | undefined) => (v || '').slice(0, 10);
+const uniqList = (xs: string[] | undefined) => [...new Set((xs || []).map(x => x.trim()).filter(Boolean))];
+const sameList = (a: string[] | undefined, b: string[] | undefined) => uniqList(a).sort().join('|') === uniqList(b).sort().join('|');
+const showList = (xs: string[] | undefined) => uniqList(xs).join(', ') || '—';
 
 /** Uygulamadaki görev ile Jira'daki güncel kayıt arasındaki, Jira'ya yazılabilen farklar */
 export const jiraDiff = (task: Task, issue: JiraIssueRecord): JiraDiffRow[] => {
@@ -221,6 +224,9 @@ export const jiraDiff = (task: Task, issue: JiraIssueRecord): JiraDiffRow[] => {
         const format = (hours?: number) => hours === undefined ? '—' : `${hours.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} sa`;
         rows.push({ field: 'remaining', label: 'Kalan süre', local: format(task.remainingEstimateHours), remote: format(remaining) });
     }
+    if (!sameList(task.labels, issue.labels)) rows.push({ field: 'labels', label: 'Etiketler', local: showList(task.labels), remote: showList(issue.labels) });
+    if (!sameList(task.components, issue.components)) rows.push({ field: 'components', label: 'Bileşenler', local: showList(task.components), remote: showList(issue.components) });
+    if ((task.fixVersion || '').trim() !== (issue.fixVersions?.[0] || '').trim()) rows.push({ field: 'fixVersion', label: 'Düzeltme sürümü', local: task.fixVersion?.trim() || '—', remote: showList(issue.fixVersions) });
     return rows;
 };
 
@@ -233,6 +239,9 @@ export const diffToChanges = (task: Task, fields: Iterable<JiraDiffField>): Jira
         else if (f === 'status') c.status = CATEGORY_OF[task.status];
         else if (f === 'dueDate') c.dueDate = day(task.dueDate) || null;
         else if (f === 'remaining' && task.remainingEstimateHours !== undefined) c.remainingEstimateHours = task.remainingEstimateHours;
+        else if (f === 'labels') c.labels = uniqList(task.labels);
+        else if (f === 'components') c.components = uniqList(task.components);
+        else if (f === 'fixVersion') c.fixVersions = task.fixVersion?.trim() ? [task.fixVersion.trim()] : [];
     }
     return c;
 };

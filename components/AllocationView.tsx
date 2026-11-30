@@ -140,7 +140,7 @@ const AllocationView: React.FC<AllocationViewProps> = ({ allocations, people, de
     if (!project) return;
     const result = suggestAllocationsFromJira(project, people, year);
     if (!result.suggestions.length) {
-      setJiraMsg({ ok: false, text: `Jira'dan plan çıkmadı: ${result.taskCount ? 'bu yıla düşen kalan efor yok' : 'birine atanmış, eforu olan açık Jira kaydı yok'}${result.skipped ? ` (${result.skipped} kayıt atanmamış ya da eforsuz)` : ''}. Önce Planlama › Jira eşitleme ile atananları çekin.` });
+      setJiraMsg({ ok: false, text: `Jira'dan plan çıkmadı: ${result.taskCount ? 'bu yıla düşen kalan efor yok' : 'birine atanmış, eforu olan açık Jira kaydı yok'}${result.skipped ? ` (${result.skipped} kayıt atanmamış ya da eforsuz)` : ''}. Önce Jira'dan güncelle ile atananları çekin (ayar: Proje ayarları › Jira).` });
       return;
     }
     setJiraMsg(null);

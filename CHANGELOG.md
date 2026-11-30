@@ -3,6 +3,22 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## v3.12.0
+
+**Jira kayıtlarına bağlantı**
+- Jira anahtarları Jira'daki kayıt sayfasını yeni sekmede açar (ör. MPS-6567). Görev kodu düğmesinin yanında Jira ikonu; görev listesi, pano kartı, görev ayrıntısı, çalışma gücü, sürüm planı, haftalık rapor ve test panosunda da bağlantı var. Projede karşılığı olmayan anahtarlar (başka projenin worklog'u gibi) bağlantılı etiket olarak görünür.
+
+**Jira ayarları tek yerde: Proje › Diğer › Ayarlar › Jira**
+- Jira projesi, alanlara göre kaynak ve kayıtlı filtre (planlama ve eşitleme, testler, kayıt geçmişi), yeni kayıt ekleme, otomatik eşitleme, kişi ekleme ve alan yönleri bu sekmede.
+- Test panosu ve "Jira'dan geçmiş" aktarımı planlamadan farklı bir filtre kullanabilir.
+- Planlama, pano ve testlerde ayar paneli yerine **Jira'dan güncelle** düğmesi ve ayarlara kısayol var.
+
+**Uygulamadan Jira'ya etiket, bileşen ve sürüm**
+- Etiketler, bileşenler ve düzeltme sürümü için "Uygulama → Jira" ya da "Çift yönlü" seçilebilir; görev ayrıntısındaki Jira panelinden tek tek de yazılabilir. Bileşen ve sürüm Jira projesinde tanımlı olmalı.
+
+**Asistan sprint ekler ve siler**
+- Asistan sona ya da bir sprintin önüne sprint eklemeyi, sprint silmeyi önerir (`oner_sprint`). Öneri onaylanmadan uygulanmaz ve geri alınabilir; silinen sprintin görevleri Havuz'a döner, sonraki sprintler kayar.
+
 ## v3.11.0
 
 **Proje takvimi (Takvime aktar)**

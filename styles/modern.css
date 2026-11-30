@@ -311,6 +311,11 @@
 .ui-modern .m-text-2 { color: var(--m-label-2); }
 .ui-modern .m-text-3 { color: var(--m-label-3); }
 .ui-modern .m-accent { color: var(--m-accent); }
+/* Jira kaydı bağlantısı (görev kodu yanındaki ikon, projede olmayan anahtar) */
+.ui-modern .m-jira-link { color: var(--m-label-3); text-decoration: none; }
+.ui-modern .m-jira-link:hover, .ui-modern .m-jira-link:focus-visible { color: var(--m-accent); }
+.ui-modern a.m-jira-text { color: var(--m-accent); text-decoration: none; }
+.ui-modern a.m-jira-text:hover { text-decoration: underline; }
 .ui-modern .m-accent-bg { background: var(--m-accent-fill); color: var(--m-on-accent); }
 .ui-modern .m-accent-tint { background-color: var(--m-accent-tint); color: var(--m-accent-ink); }
 .ui-modern .m-sep { border-color: var(--m-sep); }

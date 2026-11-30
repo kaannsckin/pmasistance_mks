@@ -14,6 +14,7 @@ import BulkTaskEditSheet from './BulkTaskEditSheet';
 import BulkTaskDeleteSheet from './BulkTaskDeleteSheet';
 import { taskStatusLabel } from '../../utils/workflow';
 import { MIN_PRIORITY_OPTIONS, taskComparator, TaskPriority, taskPassesView } from '../../utils/viewConfig';
+import { JiraOpenLink } from './JiraKeyLink';
 import { BoardColumn, celebrationFor, COLUMN_META, columnOf, daysLate, initialsOf, missingEstimate, PRIORITY_META, shortDate, sprintLabel, uniq } from './taskMeta';
 
 interface ModernTaskListProps {
@@ -379,7 +380,8 @@ const ModernTaskList: React.FC<ModernTaskListProps> = ({ projectId, initialQuery
                                                     {isDone && <Icon name="check" size={12} strokeWidth={3} />}
                                                 </span>
                                             </button>
-                                            <button type="button" onClick={() => onViewTask(t)} className="min-w-0 flex flex-col gap-0.5 text-left bg-transparent border-0 p-0 cursor-pointer" style={{ font: 'inherit' }}>
+                                            <span className="min-w-0 flex items-center gap-1">
+                                            <button type="button" onClick={() => onViewTask(t)} className="min-w-0 flex-1 flex flex-col gap-0.5 text-left bg-transparent border-0 p-0 cursor-pointer" style={{ font: 'inherit' }}>
                                                 <span className={`text-[15px] font-semibold truncate ${isDone ? 'm-text-2' : 'm-text'}`}>{t.name}</span>
                                                 <span className="text-[13px] m-text-3 truncate flex items-center gap-1.5">
                                                     {t.jiraStatus && <span title={t.jiraStatus} className="inline-flex items-center h-5 px-1.5 rounded text-[11.5px] font-semibold m-fill-2 m-text-2 flex-none">{taskStatusLabel(t, workflow)}</span>}
@@ -387,6 +389,8 @@ const ModernTaskList: React.FC<ModernTaskListProps> = ({ projectId, initialQuery
                                                     {t.fixVersion && <span title={`Hedef sürüm · ${t.fixVersion}`} className="truncate m-accent">{t.fixVersion}</span>}
                                                 </span>
                                             </button>
+                                            <JiraOpenLink issueKey={t.jiraId} className="self-stretch" />
+                                            </span>
                                             <span className="flex items-center gap-2 text-[15px] min-w-0">
                                                 {t.resourceName ? (
                                                     <>

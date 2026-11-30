@@ -455,8 +455,9 @@ const DESCRIPTION_MAX = 4000;
 const CHANGELOG_REFETCH_MAX = 25; // sayfa başına eksik değişiklik geçmişi tamamlanan kayıt
 
 /** Kapanmış kayıtlar (yalnız kapanış tarihi `since` sonrası) ya da açıklar dahil */
-export const buildIssueJql = (projectKey: string, scope: JiraIssueScope, since?: string): string => {
-    const p = `project = "${projectKey.toUpperCase()}"`;
+export const buildIssueJql = (projectKey: string, scope: JiraIssueScope, since?: string, filterId?: string): string => {
+    // Kayıtlı filtre (proje ayarında alan bazında seçilir) proje koşuluyla birlikte daraltır; proje izin listesi korunur
+    const p = `project = "${projectKey.toUpperCase()}"${filterId ? ` AND filter = ${filterId}` : ''}`;
     const after = since ? ` AND resolved >= "${since}"` : '';
     return scope === 'done'
         ? `${p} AND statusCategory = Done${after} ORDER BY key ASC`
@@ -655,10 +656,10 @@ const ISSUE_FIELDS = 'summary,description,issuetype,status,priority,created,upda
  */
 export const fetchJiraIssuesPage = (
     env: Env,
-    q: { projectKey: string; scope: JiraIssueScope; since?: string; cursor?: string; pageSize?: number },
+    q: { projectKey: string; scope: JiraIssueScope; since?: string; cursor?: string; pageSize?: number; filterId?: string },
     fetchImpl?: typeof fetch,
 ): Promise<{ issues: JiraIssueRecord[]; total: number | null; next: string | null }> =>
-    fetchIssuesByJql(env, buildIssueJql(q.projectKey, q.scope, q.since), { cursor: q.cursor, pageSize: q.pageSize }, fetchImpl);
+    fetchIssuesByJql(env, buildIssueJql(q.projectKey, q.scope, q.since, q.filterId), { cursor: q.cursor, pageSize: q.pageSize }, fetchImpl);
 
 /** Verilen JQL'in bir sayfası: alanlar ve durum geçmişi; 400 yanıtının iletileri hataya eklenir (`jiraMessages`) */
 export const fetchIssuesByJql = async (
@@ -727,6 +728,14 @@ const ISSUE_KEY_RE = /^[A-Za-z][A-Za-z0-9_]{1,19}-\d{1,9}$/;
 const LABEL_RE = /^[^\s"\\,()]{1,100}$/;
 const FILTER_RE = /^\d{1,12}$/;
 const TEXT_RE = /^[\p{L}\p{N}][\p{L}\p{N} ._]{1,99}$/u;
+/** Bileşen / sürüm adı (Jira'da tanımlı ad; tırnak ve denetim karakteri yok) */
+const NAME_RE = /^[^"\\\u0000-\u001f]{1,100}$/;
+/** Ad listesi: dizi değilse undefined; geçersiz ad varsa da undefined (kısmi yazım yapılmaz); en çok 50 ad */
+const nameList = (v: unknown, re: RegExp): string[] | undefined => {
+    if (!Array.isArray(v) || v.length > 50) return undefined;
+    const list = [...new Set(v.map(x => String(x).trim()).filter(Boolean))];
+    return list.every(x => re.test(x)) ? list : undefined;
+};
 
 const allowedProjects = (env: Env): string[] => (clean(env.JIRA_ALLOWED_PROJECTS) || '').split(',').map(k => k.trim().toUpperCase()).filter(k => KEY_RE.test(k));
 const quoted = (list: string[]) => list.map(v => `"${v}"`).join(', ');
@@ -899,6 +908,12 @@ export interface JiraUpdateChanges {
     statusName?: string;
     /** Geçişte yazılacak çözüm (Türkçe ad ya da Jira adı; ekranda yoksa geçiş çözümsüz yeniden denenir) */
     resolution?: string;
+    /** Etiketlerin tamamı (Jira'daki liste bununla değiştirilir; boş liste etiketleri siler) */
+    labels?: string[];
+    /** Bileşen adları (Jira projesinde tanımlı olmalı) */
+    components?: string[];
+    /** Düzeltme sürümü adları (Jira projesinde tanımlı olmalı); boş liste sürümü kaldırır */
+    fixVersions?: string[];
 }
 export interface JiraUpdateResult {
     applied: string[];
@@ -953,6 +968,9 @@ export const updateJiraIssue = async (env: Env, key: string, changes: JiraUpdate
         else errors.push({ field: 'priority', message: "Jira'da karşılığı olan öncelik bulunamadı." });
     }
     if (changes.dueDate !== undefined) { fields.duedate = changes.dueDate; fieldOf.duedate = 'dueDate'; }
+    if (changes.labels) { fields.labels = changes.labels; fieldOf.labels = 'labels'; }
+    if (changes.components) { fields.components = changes.components.map(name => ({ name })); fieldOf.components = 'components'; }
+    if (changes.fixVersions) { fields.fixVersions = changes.fixVersions.map(name => ({ name })); fieldOf.fixVersions = 'fixVersions'; }
     const timeTracking = {
         ...(changes.estimateHours ? { originalEstimate: `${Math.max(1, Math.round(changes.estimateHours * 60))}m` } : {}),
         ...(changes.remainingEstimateHours !== undefined ? { remainingEstimate: `${Math.round(changes.remainingEstimateHours * 60)}m` } : {}),
@@ -1364,12 +1382,13 @@ export const handleIntegrationRequest = async (request: Request, rawEnv: Env, op
         const scope: JiraIssueScope = body.scope === 'all' ? 'all' : 'done';
         const since = body.since ? String(body.since) : undefined;
         const cursor = body.cursor === undefined || body.cursor === null ? undefined : String(body.cursor);
-        if (!KEY_RE.test(key) || (since !== undefined && (!DATE_RE.test(since) || since < '2000-01-01')) || (cursor !== undefined && (cursor.length > 2000 || /\s/.test(cursor)))) {
-            return json(400, { error: 'Geçersiz proje anahtarı, tarih ya da sayfa imleci.', code: 'bad_request' });
+        const filterId = body.filterId === undefined || body.filterId === null || body.filterId === '' ? undefined : String(body.filterId).trim();
+        if (!KEY_RE.test(key) || (since !== undefined && (!DATE_RE.test(since) || since < '2000-01-01')) || (cursor !== undefined && (cursor.length > 2000 || /\s/.test(cursor))) || (filterId !== undefined && !FILTER_RE.test(filterId))) {
+            return json(400, { error: 'Geçersiz proje anahtarı, filtre, tarih ya da sayfa imleci.', code: 'bad_request' });
         }
         if (!jiraProjectAllowed(env, key)) return json(403, { error: `${key.toUpperCase()} projesi bu sunucuda Jira erişimine açık değil.`, code: 'forbidden' });
         try {
-            return json(200, await fetchJiraIssuesPage(env, { projectKey: key, scope, since, cursor, pageSize: Number(body.pageSize) || undefined }, opts.fetchImpl));
+            return json(200, await fetchJiraIssuesPage(env, { projectKey: key, scope, since, cursor, filterId, pageSize: Number(body.pageSize) || undefined }, opts.fetchImpl));
         } catch (e) {
             const err = e as Error & { status?: number };
             return json(err.status || 502, { error: err.status ? err.message : `Jira'ya ulaşılamadı: ${describeNetworkError(e)}`, code: 'upstream' });
@@ -1445,6 +1464,9 @@ export const handleIntegrationRequest = async (request: Request, rawEnv: Env, op
                     comment: typeof c.comment === 'string' ? c.comment.trim().slice(0, 30000) || undefined : undefined,
                     statusName: typeof c.statusName === 'string' && /^[\p{L}\p{N} ._'()&/-]{1,60}$/u.test(c.statusName.trim()) ? c.statusName.trim() : undefined,
                     resolution: typeof c.resolution === 'string' && /^[\p{L}\p{N} ._'()-]{1,60}$/u.test(c.resolution.trim()) ? c.resolution.trim() : undefined,
+                    labels: nameList(c.labels, LABEL_RE),
+                    components: nameList(c.components, NAME_RE),
+                    fixVersions: nameList(c.fixVersions, NAME_RE),
                 };
                 if (!Object.values(changes).some(v => v !== undefined)) return json(400, { error: 'Güncellenecek geçerli alan yok.', code: 'bad_request' });
                 return json(200, await updateJiraIssue(env, key, changes, opts.fetchImpl));
