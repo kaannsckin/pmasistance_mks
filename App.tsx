@@ -55,7 +55,7 @@ import { applyPlanChanges } from './utils/planning/planOptimizer';
 import type { DayRange } from './utils/calendarRange';
 import { moveSprintTasks } from './utils/planning/period';
 import { applyJiraSprintTransfer, JiraSprintTransfer } from './utils/planning/jiraSprintImport';
-import { shiftSprintSettings } from './utils/timelinePlan';
+import { deleteSprint as deleteSprintInProject, insertSprint as insertSprintInProject } from './utils/timelinePlan';
 import { buildDeliveries, detectTaskEvents, NotificationDelivery } from './utils/notifications';
 import { AllocationSuggestion, ApplyMode, applyAllocationSuggestions } from './utils/taskToAllocation';
 import { applyBilledHoursActuals, planBilledHoursPoolAdditions, suggestBilledHoursActuals, BilledApplyMode, BilledHoursOptions, BilledHoursRecord } from './utils/billedHours';
@@ -2545,10 +2545,8 @@ const App: React.FC = () => {
     };
 
     // Sprint ekleme/silme (klasik pano ve modern zaman çizelgesi ortak)
-    const insertSprint = (n: number) => updateActiveProject(p => ({ ...p, settings: shiftSprintSettings(p.settings, n, 1),
-      tasks: p.tasks.map(t => t.version >= n ? { ...t, version: t.version + 1 } : t) }));
-    const deleteSprint = (n: number) => updateActiveProject(p => ({ ...p, settings: shiftSprintSettings(p.settings, n, -1),
-      tasks: p.tasks.map(t => t.version === n ? { ...t, version: 0, status: TaskStatus.Backlog } : t.version > n ? { ...t, version: t.version - 1 } : t) }));
+    const insertSprint = (n: number) => updateActiveProject(p => insertSprintInProject(p, n));
+    const deleteSprint = (n: number) => updateActiveProject(p => deleteSprintInProject(p, n));
     const period = projectPeriods.get(activeProject.id) || null;
     const entry = planningEntry?.projectId === activeProject.id ? planningEntry : undefined;
     const canPlan = canEditProjectContent(workspace, identity, activeProject.id);

@@ -15,6 +15,7 @@ import { applyTransition, conditionProblem, inputProblems, ruleFor, TransitionAc
 import { MAX_BULK_DELETE, removeTasks } from '../taskDelete';
 import { applyPlanChanges, PlanChange, withoutFromMilestone } from '../planning/planOptimizer';
 import { MAX_SPRINT_SPAN } from '../sprintSpan';
+import { deleteSprint, insertSprint, lastPlannedSprint } from '../timelinePlan';
 import { applyPoolAction, describePoolAction, isPoolAction, PoolAction, validatePoolAction } from './poolActions';
 
 /** Sprint adı (arayüzdeki taskMeta.sprintLabel ile aynı kural; iş mantığı arayüze bağımlı olmasın) */
@@ -59,7 +60,11 @@ export type AiAction =
     // kapsam daraltma (görevler taştan çıkar) ya da taş hedef tarihi. Değişiklikleri motor hesaplar, model yazmaz.
     | { type: 'plan_uygula'; projectId: string; planId: string; label: string; changes: PlanChange[]; descope?: { milestoneId: string; taskIds: string[] }; retarget?: { milestoneId: string; date: string } }
     // Darboğaz planı ve otomatik planın proje kuralları (hedef tarih, test ekibi, bulgu sorumlusu, odak, mesai); verilen alanlar değişir
-    | { type: 'plan_kurallari'; projectId: string; rules: PlanRules };
+    | { type: 'plan_kurallari'; projectId: string; rules: PlanRules }
+    // Sprint ekle: `before` numaralı sprintin önüne (o ve sonrakiler bir kayar); verilmezse sona. Ad isteğe bağlı.
+    | { type: 'sprint_ekle'; projectId: string; before?: number; name?: string; reason?: string }
+    // Sprint sil: içindeki görevler Havuz'a döner, sonraki sprintler bir öne kayar. `label` öneri anındaki ad (değiştiyse uygulanmaz).
+    | { type: 'sprint_sil'; projectId: string; sprint: number; label: string; reason?: string };
 
 /** Görev alanı değişikliği; verilmeyen alan değişmez. resourceName '' → atama kaldırılır, dueDate '' → termin silinir */
 export interface TaskFieldChange {
@@ -337,6 +342,19 @@ export const validateAction = (ws: WorkspaceData, action: AiAction): string | nu
             if (action.taskIds.some(id => !ids.has(id))) return 'Görevlerden biri bulunamadı (silinmiş olabilir).';
             return null;
         }
+        case 'sprint_ekle': {
+            const last = lastPlannedSprint(project);
+            if (action.before !== undefined && !(Number.isSafeInteger(action.before) && action.before >= 1 && action.before <= last)) return `Sprint 1-${last} arasında olmalı (sona eklemek için sprint vermeyin).`;
+            if (action.name !== undefined && (!action.name.trim() || action.name.trim().length > 40)) return 'Sprint adı 1-40 karakter olmalı.';
+            if (last >= 200) return 'Projede en çok 200 sprint olabilir.';
+            return null;
+        }
+        case 'sprint_sil': {
+            const last = lastPlannedSprint(project);
+            if (!(Number.isSafeInteger(action.sprint) && action.sprint >= 1 && action.sprint <= last)) return `Projede ${action.sprint}. sprint yok (son sprint ${last}).`;
+            if (sprintLabel(action.sprint, project.settings.sprintNames) !== action.label) return `Sprint öneriden sonra değişmiş (şimdi "${sprintLabel(action.sprint, project.settings.sprintNames)}"); yeniden isteyin.`;
+            return null;
+        }
         case 'not_ekle':
             if (!action.content.trim()) return 'Not boş olamaz.';
             if (action.day && !/^\d{4}-\d{2}-\d{2}$/.test(action.day)) return 'Tarih YYYY-AA-GG biçiminde olmalı.';
@@ -498,6 +516,35 @@ export const describeAction = (ws: WorkspaceData, action: AiAction): { title: st
                     ...(unlinked ? [{ label: 'Öncül bağı', value: `${unlinked} görevin öncül bağı kaldırılacak` }] : []),
                     ...(action.reason ? [{ label: 'Gerekçe', value: action.reason }] : []),
                     { label: 'Not', value: 'Jira kayıtları silinmez; yalnız uygulamadaki kopya kaldırılır. Uygulandıktan sonra geri alınabilir.' },
+                ],
+            };
+        }
+        case 'sprint_ekle': {
+            const last = project ? lastPlannedSprint(project) : 0;
+            const n = action.before ?? last + 1;
+            const names = project?.settings.sprintNames;
+            const moved = action.before !== undefined ? (project?.tasks || []).filter(t => (t.version || 0) >= action.before!).length : 0;
+            return {
+                title: `Sprint ekle: ${action.name?.trim() || `Sprint ${n}`} · ${pName}`,
+                details: [
+                    { label: 'Yer', value: action.before !== undefined ? `${sprintLabel(action.before, names)} sprintinin önüne (${n}. sprint olur)` : `Sona (${n}. sprint)` },
+                    ...(action.before !== undefined ? [{ label: 'Kayan', value: `${sprintLabel(action.before, names)} ve sonraki sprintler bir ileri kayar${moved ? ` (${moved} görev)` : ''}` }] : []),
+                    ...(action.reason ? [{ label: 'Gerekçe', value: action.reason }] : []),
+                ],
+            };
+        }
+        case 'sprint_sil': {
+            const tasks = (project?.tasks || []).filter(t => (t.version || 0) === action.sprint);
+            const last = project ? lastPlannedSprint(project) : 0;
+            return {
+                title: `Sprint sil: ${action.label} · ${pName}`,
+                details: [
+                    { label: 'Görevler', value: tasks.length ? `${tasks.length} görev Havuz'a döner (durum: Bekleyen)` : 'Sprintte görev yok' },
+                    ...tasks.slice(0, 15).map(t => ({ label: t.jiraId || 'Görev', value: t.name })),
+                    ...(tasks.length > 15 ? [{ label: '…', value: `ve ${tasks.length - 15} görev daha` }] : []),
+                    ...(action.sprint < last ? [{ label: 'Kayan', value: `Sonraki ${last - action.sprint} sprint bir öne kayar` }] : []),
+                    ...(action.reason ? [{ label: 'Gerekçe', value: action.reason }] : []),
+                    { label: 'Not', value: 'Jira sprintleri değişmez; uygulandıktan sonra geri alınabilir.' },
                 ],
             };
         }
@@ -803,6 +850,20 @@ export const applyAction = (ws: WorkspaceData, action: AiAction): { ws: Workspac
             next = touch(ws, project.id, p => ({ ...p, tasks: removeTasks(p.tasks, ids) }));
             next = appendAudit(next, 'task.delete', `${project.name} · ${names.length} görev: ${names.slice(0, 5).join(', ')}${names.length > 5 ? ' …' : ''}`, project.id);
             summary = `"${project.name}" · ${names.length} görev silindi`;
+            break;
+        }
+        case 'sprint_ekle': {
+            const last = lastPlannedSprint(project);
+            const n = action.before ?? last + 1;
+            next = touch(ws, project.id, p => insertSprint(p, n, action.name));
+            const label = action.name?.trim() || `Sprint ${n}`;
+            summary = `"${project.name}" · ${label} eklendi${action.before !== undefined ? ` (${sprintLabel(action.before, project.settings.sprintNames)} önüne)` : ''}`;
+            break;
+        }
+        case 'sprint_sil': {
+            const moved = project.tasks.filter(t => (t.version || 0) === action.sprint).length;
+            next = touch(ws, project.id, p => deleteSprint(p, action.sprint));
+            summary = `"${project.name}" · ${action.label} silindi${moved ? ` (${moved} görev Havuz'a döndü)` : ''}`;
             break;
         }
         case 'not_ekle': {

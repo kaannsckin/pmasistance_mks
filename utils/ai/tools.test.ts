@@ -107,7 +107,8 @@ describe('araç kataloğu', () => {
         console.log(`çalışma zamanısız en büyük istek: ${base}, çalışma zamanlı: ${runtime}`);
         // 18 000 → 18 500: PY / Bölüm Sorumlusu'na görev silme önerisi (oner_gorev_sil, ~600 karakter).
         // Yazma aracı almayan yönetici rollerinin istek boyutu değişmedi.
-        expect(base).toBeLessThan(18_500);
+        // 18 500 → 19 200: PY / Bölüm Sorumlusu'na sprint ekle / sil önerisi (oner_sprint, ~600 karakter).
+        expect(base).toBeLessThan(19_200);
         // 5 000 → 7 000: ajan + Jira okuma araçlarına Jira worklog raporu, eşitleme önerisi, iş gücü
         // raporu ve kayıt worklog'u eklendi. Yalnız Jira bağlıyken gönderilir; temel istek BL-15'te kalır.
         expect(runtime).toBeLessThan(7_000);

@@ -39,6 +39,7 @@ import { ALL_GROUPS, groupCatalog, groupsOfTool, ToolGroup } from './toolRouting
 import { DEFAULT_OPTIONS, describeMetrics, optimizePlan, rescueScenarios } from '../planning/planOptimizer';
 import { buildHistory, calibrator } from '../planning/history';
 import { calendarLabel, sprintCalendar } from '../sprintCalendar';
+import { lastPlannedSprint } from '../timelinePlan';
 import { JsonSchema, ToolCall, ToolSpec } from './protocol';
 import { knownWorkflow, taskStatusLabel } from '../workflow';
 import { effectiveScheme } from '../projectScheme';
@@ -1248,6 +1249,33 @@ const PROPOSAL_TOOLS: ToolDef[] = [
         },
     },
     {
+        label: 'Sprint önerisi',
+        writeOnly: true,
+        spec: {
+            name: 'oner_sprint',
+            description: 'Sprint eklemeyi ya da silmeyi ÖNERİR (onaysız uygulanmaz). ekle: sprint verilirse önüne eklenir, o ve sonrakiler görevleriyle bir ileri kayar; yoksa sona. sil: görevleri Havuz\'a döner, sonrakiler bir öne kayar.',
+            parameters: S.obj({
+                proje: P.project,
+                islem: { type: 'string', enum: ['ekle', 'sil'] },
+                sprint: S.str('Numara, "Sprint 3" ya da ad'),
+                ad: S.str('Yeni sprint adı'),
+                gerekce: S.str(''),
+            }, ['islem']),
+        },
+        run: (a, ctx) => {
+            const project = resolveProject(ctx, a.proje);
+            const reason = str(a.gerekce) || undefined;
+            const given = a.sprint !== undefined && a.sprint !== null && a.sprint !== '';
+            if (str(a.islem) === 'sil') {
+                if (!given) throw new ToolError('Silinecek sprint belirtilmedi.');
+                const n = resolveSprint(project, a.sprint);
+                return propose(ctx, { type: 'sprint_sil', projectId: project.id, sprint: n, label: project.settings.sprintNames?.[n]?.trim() || `Sprint ${n}`, reason });
+            }
+            if (str(a.islem) !== 'ekle') throw new ToolError('islem "ekle" ya da "sil" olmalı.');
+            return propose(ctx, { type: 'sprint_ekle', projectId: project.id, ...(given ? { before: resolveSprint(project, a.sprint) } : {}), ...(str(a.ad) ? { name: str(a.ad) } : {}), reason });
+        },
+    },
+    {
         label: 'Not önerisi',
         writeOnly: true,
         privateOnly: true,
@@ -1799,6 +1827,23 @@ const eachRow = <T,>(rows: Args[], fn: (r: Args, i: number) => T): { ok: T[]; sk
     });
     if (!ok.length) throw new ToolError(`Hiçbir satır önerilemedi. ${skipped.slice(0, 10).join(' ')}`);
     return { ok, skipped };
+};
+
+/** Sprint başvurusu: numara (3), "Sprint 3" ya da projedeki sprint adı */
+const resolveSprint = (project: Project, v: unknown): number => {
+    const last = lastPlannedSprint(project);
+    const names = project.settings.sprintNames || {};
+    const raw = typeof v === 'number' ? String(v) : str(v);
+    if (!raw) throw new ToolError('Sprint belirtilmedi.');
+    const m = raw.match(/^(?:sprint\s*)?(\d{1,3})$/i);
+    const fold = (x: string) => x.trim().toLocaleLowerCase('tr-TR');
+    const byName = Object.entries(names).filter(([, n]) => fold(n) === fold(raw)).map(([k]) => Number(k));
+    const n = byName.length === 1 ? byName[0] : m ? Number(m[1]) : NaN;
+    if (!Number.isSafeInteger(n) || n < 1 || n > last) {
+        const list = Array.from({ length: Math.min(last, 12) }, (_, i) => names[i + 1] || `Sprint ${i + 1}`).join(', ');
+        throw new ToolError(`"${raw}" ${project.name} projesinde bir sprintle eşleşmedi${last ? ` (sprintler: ${list}${last > 12 ? ' …' : ''})` : '; projede sprint yok'}.`);
+    }
+    return n;
 };
 
 const withSkipped = (out: ReturnType<typeof propose>, skipped: string[]) => (skipped.length ? { ...out, atlanan: skipped } : out);
