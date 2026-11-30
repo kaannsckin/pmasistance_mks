@@ -156,7 +156,7 @@ const ModernTeam: React.FC<ModernTeamProps> = ({ resources, tasks, people, canEd
         <div className="flex flex-col gap-5">
             <div className="flex flex-wrap items-center gap-2.5">
                 <div className="m-segmented" role="group" aria-label="Ekip görünümü">
-                    {([['team', 'Ekip'], ...(project ? [['teams', 'Takımlar'], ['components', 'Bileşenler']] : []), ['plan', 'Adam/ay planı'], ['cost', 'Maliyet']] as [Tab, string][]).map(([k, l]) => (
+                    {([['team', 'Ekip'], ...(project ? [['teams', 'Takımlar'], ['components', 'İş paketleri (bileşen)']] : []), ['plan', 'Adam/ay planı'], ['cost', 'Maliyet']] as [Tab, string][]).map(([k, l]) => (
                         <button key={k} type="button" className="m-segment" aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>
                     ))}
                 </div>

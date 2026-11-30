@@ -4,7 +4,7 @@ import { summarizeWorkPackages } from '../../../utils/workPackages';
 import { Icon } from '../icons';
 import { Field, rowSep, Sheet } from '../ui';
 
-/** İş paketleri: görev sayısı, tamamlanma ve atananlarla; ekle / düzenle / sil */
+/** Epic'ler (Jira epic; eski adı iş paketi): görev sayısı, tamamlanma ve atananlarla; ekle / düzenle / sil */
 const WorkPackagesSheet: React.FC<{
     workPackages: WorkPackage[];
     tasks: Task[];
@@ -33,7 +33,7 @@ const WorkPackagesSheet: React.FC<{
     };
     const remove = (wp: WorkPackage) => {
         const n = byId.get(wp.id)?.taskCount || 0;
-        if (!window.confirm(`"${wp.name}" iş paketi silinsin mi?${n ? ` ${n} görev iş paketi atanmamış olarak kalır.` : ''}`)) return;
+        if (!window.confirm(`"${wp.name}" epic\'i silinsin mi?${n ? ` ${n} görev epic\'siz kalır.` : ''}`)) return;
         onChange(workPackages.filter(w => w.id !== wp.id));
         if (editing === wp.id) setEditing(null);
     };
@@ -44,7 +44,7 @@ const WorkPackagesSheet: React.FC<{
                 <Field label="Paket adı" htmlFor="wp-name"><input id="wp-name" className="m-input" autoFocus value={name} placeholder="Ör. Raporlama modülü" onChange={e => setName(e.target.value)} /></Field>
                 <Field label="Açıklama" htmlFor="wp-desc"><input id="wp-desc" className="m-input" value={desc} placeholder="Paketin amacı ve kapsamı" onChange={e => setDesc(e.target.value)} /></Field>
             </div>
-            {dup && <p className="m-0 text-[14px] m-ink-bad">Bu adla bir iş paketi zaten var.</p>}
+            {dup && <p className="m-0 text-[14px] m-ink-bad">Bu adla bir epic zaten var.</p>}
             <div className="flex justify-end gap-2">
                 <button type="button" className="m-btn m-btn-plain" onClick={() => setEditing(null)}>Vazgeç</button>
                 <button type="submit" className="m-btn m-btn-primary" disabled={!name.trim() || dup}>{editing === 'new' ? 'Ekle' : 'Kaydet'}</button>
@@ -77,14 +77,14 @@ const WorkPackagesSheet: React.FC<{
     return (
         <Sheet
             xl
-            title="İş paketleri"
+            title="Epic'ler"
             subtitle={`${workPackages.length} paket · ${tasks.length} görev`}
             onClose={onClose}
             headerAction={canEdit && editing === null ? <button type="button" className="m-btn m-btn-primary !min-h-[40px]" onClick={() => start()}><Icon name="plus" size={17} strokeWidth={2.2} />Yeni paket</button> : undefined}
         >
             {editing === 'new' && form}
             {workPackages.length === 0 && editing !== 'new' ? (
-                <p className="m-0 py-8 text-center text-[15px] m-text-3">Henüz iş paketi yok.</p>
+                <p className="m-0 py-8 text-center text-[15px] m-text-3">Henüz epic yok.</p>
             ) : (
                 <div className="m-surface rounded-2xl p-1.5">
                     {workPackages.map((wp, i) => {
@@ -104,7 +104,7 @@ const WorkPackagesSheet: React.FC<{
                     })}
                     {unassigned && (
                         <div {...(workPackages.length ? rowSep(1) : { className: '' })}>
-                            <Row id="" title="İş paketi atanmamış" sub="Bir iş paketine bağlanmamış görevler" muted />
+                            <Row id="" title="Epic atanmamış" sub="Bir epic'e bağlanmamış görevler" muted />
                         </div>
                     )}
                 </div>

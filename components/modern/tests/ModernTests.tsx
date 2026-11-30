@@ -15,6 +15,7 @@ import { initialsOf, PRIORITY_META } from '../taskMeta';
 import TaskKeyButton from '../TaskKeyButton';
 import JiraKeyLink from '../JiraKeyLink';
 import TestSettingsSheet from './TestSettingsSheet';
+import { rcOfLabels, RcWeek, rcWeeksOf } from '../../../utils/planning/rcWeeks';
 
 /**
  * Testler: kayıtlı Jira filtresindeki (ör. gib_testset) kayıtlar kural
@@ -37,7 +38,11 @@ interface Props {
 }
 
 type Tab = 'board' | 'report' | 'snapshots';
-type Lane = 'none' | 'type';
+type Lane = 'none' | 'type' | 'rc';
+const AY = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+const dm = (d: Date) => `${d.getDate()} ${AY[d.getMonth()]}`;
+/** RC kulvarı başlığı: takvimle aynı haftalar */
+const rcTitle = (w: RcWeek, testUnit?: string) => `${w.name} · geliştirme ${dm(w.start)}–${dm(w.end)} · yayın ${dm(w.releaseFrom)}–${dm(w.releaseTo)} · test ${dm(w.testStart)}–${dm(w.testEnd)}${testUnit ? ` (${testUnit})` : ''}`;
 
 const num = (v: number) => v.toLocaleString('tr-TR');
 const dateTime = (iso: string) => new Date(iso).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
@@ -57,7 +62,7 @@ const KeyRef: React.FC<{ k: string; tasks: Map<string, Task>; onViewTask: (t: Ta
         : <JiraKeyLink issueKey={k} className={`m-tabular font-semibold m-text-3 text-[12.5px] flex-none ${strike ? 'line-through' : ''}`} title="Bu kayıt projede yok" />;
 };
 
-const TestCard: React.FC<{ i: TestBoardItem; done: boolean; tasks: Map<string, Task>; onViewTask: (t: Task) => void }> = ({ i, done, tasks, onViewTask }) => {
+const TestCard: React.FC<{ i: TestBoardItem; done: boolean; tasks: Map<string, Task>; onViewTask: (t: Task) => void; rc?: RcWeek }> = ({ i, done, tasks, onViewTask, rc }) => {
     const prio = mapJiraPriority(i.priority);
     const pm = PRIORITY_META[prio];
     const bar = prio === 'Blocker' ? 'var(--m-bad)' : prio === 'High' ? 'var(--m-warn)' : 'transparent';
@@ -68,6 +73,7 @@ const TestCard: React.FC<{ i: TestBoardItem; done: boolean; tasks: Map<string, T
                 <IssueTypeChip t={typeView(i.type)} />
                 <KeyRef k={i.key} tasks={tasks} onViewTask={onViewTask} strike={done} />
                 <span title="Jira durumu" className="inline-flex items-center h-5 px-1.5 rounded text-[11px] font-bold m-fill-2 m-text-2" style={UPPER}>{i.status || '—'}</span>
+                {rc && <span title={rcTitle(rc)} className="inline-flex items-center h-5 px-1.5 rounded text-[11px] font-bold m-tone-accent">{rc.name} · test {dm(rc.testStart)}</span>}
             </span>
             <span className={`text-[14px] leading-snug ${done ? 'm-text-2' : 'm-text font-medium'}`}>{i.summary}</span>
             {i.parentKey && <span className="flex items-center gap-1.5 text-[12px] m-text-3"><Icon name="subtask" size={12} />Üst görev <KeyRef k={i.parentKey} tasks={tasks} onViewTask={onViewTask} /></span>}
@@ -94,6 +100,7 @@ const ModernTests: React.FC<Props> = ({ project, people, roleDefs, canEdit, acto
 
     const ctx = useMemo(() => ruleContext(project, people), [project, people]);
     const tasksByKey = useMemo(() => new Map(project.tasks.filter(t => t.jiraId?.trim()).map(t => [t.jiraId!.trim().toUpperCase(), t])), [project.tasks]);
+    const rcWeeks = useMemo(() => rcWeeksOf(project), [project]);
     const roleName = (id: string) => roleDefs.find(r => r.id === id)?.name || id;
 
     /** Filtreyi okur; istenirse aynı anda elle anlık görüntü alır */
@@ -161,7 +168,7 @@ const ModernTests: React.FC<Props> = ({ project, people, roleDefs, canEdit, acto
             </div>
 
             {tab === 'board' && (items.length
-                ? <TestBoardView columns={tb.settings.columns} items={items} ctx={ctx} tasks={tasksByKey} onViewTask={onViewTask} roleName={roleName} />
+                ? <TestBoardView columns={tb.settings.columns} items={items} ctx={ctx} tasks={tasksByKey} onViewTask={onViewTask} roleName={roleName} rcWeeks={rcWeeks} testUnit={project.settings.planRules?.testUnit ?? 'Destek'} />
                 : <p className="m-0 py-6 text-center text-[15px] m-text-3">{canEdit ? '"Jira\'dan güncelle" ile filtredeki kayıtları okuyun.' : 'Kayıtlar henüz okunmadı.'}</p>)}
             {tab === 'report' && <TestReportView project={project} items={items} weekly={weekly} ctx={ctx} tasks={tasksByKey} onViewTask={onViewTask} />}
             {tab === 'snapshots' && <TestSnapshotsView snapshots={tb.snapshots || []} canEdit={canEdit} tasks={tasksByKey} onViewTask={onViewTask}
@@ -188,9 +195,13 @@ const Header: React.FC<{ sub?: React.ReactNode; actions?: React.ReactNode }> = (
 const TestBoardView: React.FC<{
     columns: TestBoardColumn[];
     items: TestBoardItem[]; ctx: TestRuleContext; tasks: Map<string, Task>; onViewTask: (t: Task) => void; roleName: (id: string) => string;
-}> = ({ columns, items, ctx, tasks, onViewTask, roleName }) => {
+    /** Adlı sprintler (RC) ve haftaları: Proje takvimiyle aynı */
+    rcWeeks: Map<string, RcWeek>;
+    testUnit?: string;
+}> = ({ columns, items, ctx, tasks, onViewTask, roleName, rcWeeks, testUnit }) => {
     const [query, setQuery] = useState('');
-    const [lane, setLane] = useState<Lane>('none');
+    const rcOf = (i: TestBoardItem) => rcOfLabels(i.labels, rcWeeks);
+    const [lane, setLane] = useState<Lane>(() => (items.some(i => rcOfLabels(i.labels, rcWeeks)) ? 'rc' : 'none'));
     const q = query.trim().toLocaleLowerCase('tr-TR');
     const shown = useMemo(() => (q ? items.filter(i => `${i.key} ${i.summary} ${i.assignee} ${i.reporter}`.toLocaleLowerCase('tr-TR').includes(q)) : items), [items, q]);
     const dist = useMemo(() => distributeItems(columns, shown, ctx), [columns, shown, ctx]);
@@ -199,10 +210,16 @@ const TestBoardView: React.FC<{
         ...(unmatched.length ? [{ id: '', name: 'Eşleşmeyen', hint: 'Hiçbir kolonun kuralına uymayan kayıtlar: kuralları gözden geçirin', done: false }] : [])];
     const lanes = useMemo(() => {
         if (lane === 'none') return [{ id: 'all', title: '', keys: null as Set<string> | null }];
+        if (lane === 'rc') {
+            const byRc = new Map<string, { w?: RcWeek; keys: Set<string> }>();
+            shown.forEach(i => { const w = rcOf(i); const k = w?.name || ''; if (!byRc.has(k)) byRc.set(k, { w, keys: new Set() }); byRc.get(k)!.keys.add(i.key); });
+            return [...byRc.values()].sort((a, b) => (a.w?.version ?? 999) - (b.w?.version ?? 999))
+                .map(x => ({ id: x.w?.name || 'yok', title: x.w ? rcTitle(x.w, testUnit) : 'RC etiketi yok', keys: x.keys, rc: true }));
+        }
         const byType = new Map<string, Set<string>>();
         shown.forEach(i => { const t = i.type || 'Türsüz'; if (!byType.has(t)) byType.set(t, new Set()); byType.get(t)!.add(i.key); });
         return [...byType].sort((a, b) => b[1].size - a[1].size).map(([t, keys]) => ({ id: t, title: t, keys }));
-    }, [lane, shown]);
+    }, [lane, shown, rcWeeks, testUnit]);
     const grid = `repeat(${cols.length}, minmax(240px, 1fr))`;
 
     return (
@@ -216,6 +233,7 @@ const TestBoardView: React.FC<{
                 <select aria-label="Kulvar" className={`m-pill ${lane !== 'none' ? 'is-active' : ''}`} value={lane} onChange={e => setLane(e.target.value as Lane)}>
                     <option value="none">Kulvar yok</option>
                     <option value="type">Türe göre</option>
+                    <option value="rc">RC'ye göre (takvim haftaları)</option>
                 </select>
                 {unmatched.length > 0 && <span className="text-[13.5px] m-ink-warn flex items-center gap-1.5"><Icon name="alert" size={14} />{unmatched.length} kayıt hiçbir kolona uymuyor</span>}
             </div>
@@ -232,11 +250,11 @@ const TestBoardView: React.FC<{
                     </div>
                     {lanes.map(l => (
                         <section key={l.id} aria-label={l.title || 'Kayıtlar'} className="mb-3">
-                            {l.title && <h4 className="m-0 flex items-center gap-2 h-9 px-1 mb-1 text-[15px] font-semibold m-text"><IssueTypeChip t={typeView(l.title)} /><span className="font-normal m-text-3 text-[14px]">{l.keys!.size} kayıt</span></h4>}
+                            {l.title && <h4 className="m-0 flex items-center gap-2 min-h-9 px-1 mb-1 text-[15px] font-semibold m-text">{'rc' in l ? <span>{l.title}</span> : <IssueTypeChip t={typeView(l.title)} />}<span className="font-normal m-text-3 text-[14px]">{l.keys!.size} kayıt</span></h4>}
                             <div className="grid gap-3 items-stretch" style={{ gridTemplateColumns: grid }}>
                                 {cols.map(c => (
                                     <div key={c.id || 'none'} className="flex flex-col gap-2 rounded-xl p-1.5 min-h-[64px]" style={{ background: 'color-mix(in srgb, var(--m-fill-2, #f2f2f7) 55%, transparent)' }}>
-                                        {(dist.get(c.id) || []).filter(i => !l.keys || l.keys.has(i.key)).map(i => <TestCard key={i.key} i={i} done={c.done} tasks={tasks} onViewTask={onViewTask} />)}
+                                        {(dist.get(c.id) || []).filter(i => !l.keys || l.keys.has(i.key)).map(i => <TestCard key={i.key} i={i} done={c.done} tasks={tasks} onViewTask={onViewTask} rc={rcOf(i)} />)}
                                     </div>
                                 ))}
                             </div>

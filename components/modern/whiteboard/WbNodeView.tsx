@@ -113,11 +113,11 @@ const LinkedBody: React.FC<{ n: WbNode; env: NodeEnv }> = ({ n, env }) => {
     }
     if (n.type === 'workPackage') {
         const w = project.workPackages.find(x => x.id === n.ref);
-        if (!w) return <Missing what="İş paketi" />;
+        if (!w) return <Missing what="Epic" />;
         const list = tasksOfRef(project, 'workPackage', w.id);
         return (
             <Card stripe="#0891b2">
-                <Kind icon="briefcase" label="İş paketi" />
+                <Kind icon="briefcase" label="Epic" />
                 <div className="text-[15px] font-semibold m-text line-clamp-2">{w.name}</div>
                 <Progress tasks={list} project={project} />
             </Card>

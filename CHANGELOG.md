@@ -3,6 +3,34 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## v3.13.0
+
+**Proje takvimi: RC sürümleri ve test haftası (MS Project tarzı)**
+- Adlı sprintler (ör. RC1–RC6) takvimde yayın kilometre taşı olarak görünür: sprint sonu cuma – pazar; testi sonraki pazartesi sürüm kurulumuyla başlar. Takvim (.ics) dışa aktarımında da yayın cuma–pazar olayıdır.
+- Geliştirmesi bitmiş, testteki işler (Jira durumu Testing / Resolved) yalnız test yükü sayılır: geçen haftanın (ör. RC2) testleri bu hafta test ekibinin (Destek) yükünde görünür; atanan test ekibindeyse ona düşer.
+- Test süresi = geliştirme × oran; oran takvimde değiştirilir, "orantılı" seçilirse 2 / 4 / 6 saat kademeleri kullanılmaz.
+- "Takvime aktar" açılınca, kişilerin en yüksek yükünün üstünde planlanan haftalar uyarı penceresinde listelenir (iş gücü eksik planlama).
+- Üst kayıt: Jira'da bağlantılarla (Child-Issue, Aktiviteler …) en az iki kaydı toplayan kayıt (ör. "Test Bulguları") genel takvimde tek satırdır; bağlı kayıtlar ekip yoğunluğunda kendi RC haftalarına dağılır, ayrıntıda her kaydın üst kaydı, bağlantı türü ve RC'si yazar.
+- Sprint adları (RC3 gibi) iş paketi tahminine girmez.
+
+**İş paketi = Jira bileşeni, Epic = Jira epic, Milestone = RC**
+- Modern arayüzde eski "İş paketleri" kaydının adı Epic oldu (Jira epic'i; Proje › Diğer › Epic'ler, görev formu, pano kulvarı, dashboard, whiteboard, takvim). İş paketi artık Jira bileşenidir (Proje ayarları › İş paketleri · bileşen, görevin bileşenleri).
+- Proje takviminde "İş paketi" görünümü Jira bileşenine, "Epic" görünümü Jira epic'ine, "Milestone (RC)" görünümü RC'ye (adlı sprint) göre gruplar; birden çok bileşenli kayıt test ekibininki dışındaki bileşende sayılır.
+- Jira eşitlemesi epic bağlantısını (Server/DC: Epic Link alanı, adından bulunur ya da JIRA_EPIC_LINK_FIELD; Cloud: türü Epic olan üst kayıt) alır ve görevi uygulamadaki epic'e (Jira anahtarı eşleşen) bağlar.
+
+**Proje takvimi: MS Project tarzı Gantt düzenleme**
+- Grup satırları (iş paketi / epic / RC) özet çubuğudur; ▸ ile açılınca her görev kendi çubuğuyla görünür.
+- "Planı düzenle"de görev çubuğu sürüklenerek taşınır; sol kenarından başlangıç, sağ kenarından bitiş değişir (sprint adımıyla, en çok 4 sprint). Klavyede ok taşır, Shift+ok bitişi, Alt+ok başlangıcı değiştirir; ayrıntıda süre seçilebilir.
+- Otomatik planlama: bir işin bitişi ileri alınınca ardılları öncül bittikten sonraki sprinte kayar (kapatılabilir). Öncülü bitmeden başlayan iş kırmızı çerçeveyle işaretlenir.
+- Taban çizgisi: kaydedilmemiş değişiklikte görevin kaydedilmiş yeri kesik çizgiyle görünür.
+- Kilometre taşı yalnız RC'lerdir; Milestone etiketleri kilometre taşı sayılmaz (RC dışındaki işler "RC dışı").
+
+**Testler sekmesi**
+- RC'ye göre kulvarlar: her RC'nin geliştirme, yayın ve test haftası takvimle aynı; kartlarda RC ve test başlangıcı.
+
+**Jira**
+- Jira bağlantıları (tür, yön, karşı kayıt) eşitlemede görevlere alınır.
+
 ## v3.12.0
 
 **Jira kayıtlarına bağlantı**

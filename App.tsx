@@ -42,6 +42,7 @@ import { boardForProject, DEFAULT_SCHEME_ID, effectiveScheme, migrateTasksToWork
 import ProjectWorkflowSheet from './components/modern/ProjectWorkflowSheet';
 import ProjectListsSheet, { ProjectSettingsTab } from './components/modern/ProjectListsSheet';
 import { applyJiraSettings, JiraProjectSettings, jiraSettingsSummary } from './utils/planning/jiraProjectSettings';
+import { linkEpics } from './utils/workPackages';
 import ModernWhiteboard from './components/modern/whiteboard/ModernWhiteboard';
 import ModernTests from './components/modern/tests/ModernTests';
 import { useTestSnapshots } from './components/modern/tests/useTestSnapshots';
@@ -1707,7 +1708,8 @@ const App: React.FC = () => {
       if (!project || !canEditProjectContent(ws, identityOf(ws), projectId)) return ws;
       const syncSettings = settings || project.jiraSync;
       const r = applyJiraSync(project.tasks, issues, opts, addNew, ws.projects.filter(p => p.id !== projectId).flatMap(p => p.tasks.map(t => t.id)), syncSettings);
-      const tasks = pushed?.done.length ? markPushed(r.tasks, pushed.done) : r.tasks;
+      // Jira'daki epic bağlantısı (Epic Link) görevin epic'ine yazılır
+      const tasks = linkEpics(pushed?.done.length ? markPushed(r.tasks, pushed.done) : r.tasks, project.workPackages || []);
       // Jira'daki atanan kişiler: Veri Havuzu'na ve proje ekibine (ayar açıksa)
       const ppl = syncSettings?.autoPeople ? ensureJiraPeople(ws.people, project.resources, tasks, issues) : null;
       const peopleChanged = !!ppl && (ppl.people !== ws.people || ppl.resources !== project.resources);

@@ -27,7 +27,7 @@ export const REQUIRED_FIELD_LABELS: Record<SchemeRequiredField, string> = {
     estimate: 'Süre tahmini',
     issueType: 'Kayıt türü',
     labels: 'En az bir etiket',
-    workPackage: 'İş paketi',
+    workPackage: 'Epic',
     component: 'Bileşen',
     fixVersion: 'Hedef sürüm',
     resolution: 'Çözüm',

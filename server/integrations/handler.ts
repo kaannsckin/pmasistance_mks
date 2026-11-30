@@ -20,6 +20,7 @@ import type { JiraAgileBoard, JiraAgileList, JiraSprint } from '../../types.js';
  *   JIRA_BASE_URL + (JIRA_TOKEN | JIRA_EMAIL + JIRA_API_TOKEN)
  *   JIRA_ALLOWED_PROJECTS                   (isteğe bağlı: erişilebilecek proje anahtarları, virgülle)
  *   JIRA_STORY_POINTS_FIELD                 (isteğe bağlı: story point alanı, ör. customfield_10002; yoksa adından bulunur)
+ *   JIRA_EPIC_LINK_FIELD                    (isteğe bağlı: Epic Link alanı, ör. customfield_10100; yoksa adından bulunur)
  *   JIRA_ALLOW_CREATE                       (isteğe bağlı, "1": planlamadaki kayıtlar Jira'da açılabilir; yoksa yalnız okuma)
  *   JIRA_ALLOW_UPDATE                       (isteğe bağlı, "1": uygulamadan Jira kaydı güncellenebilir — alan, durum geçişi, yorum)
  *   TEAMS_WEBHOOK_URL                       (Teams kanalı / Power Automate iş akışı)
@@ -442,6 +443,10 @@ export interface JiraIssueRecord {
     assigneeEmail?: string;
     /** Bu kaydı engelleyen kayıtlar ("is blocked by") */
     blockedBy: string[];
+    /** Jira bağlantıları: tür adı, yön (out: bu kayıttan karşıya) ve karşı kayıt */
+    links?: { type: string; dir: 'in' | 'out'; key: string }[];
+    /** Bağlı olduğu epic (Server/DC: Epic Link alanı; Cloud: türü Epic olan üst kayıt) */
+    epicKey?: string;
     transitions: JiraTransition[];
     /** Jira'daki termin (duedate, YYYY-AA-GG) */
     due: string | null;
@@ -500,7 +505,7 @@ export const plainDescription = (v: unknown): string => {
 
 type Cache<T> = Map<string, { at: number; value: T }>;
 const statusCache: Cache<Map<string, JiraStatusCategory>> = new Map();
-const pointsCache: Cache<string | null> = new Map();
+const fieldsCache: Cache<{ points: string | null; epic: string | null }> = new Map();
 const cached = async <T>(cache: Cache<T>, key: string, ttlMs: number, load: () => Promise<T>, fallback: T): Promise<T> => {
     const hit = cache.get(key);
     if (hit && Date.now() - hit.at < ttlMs) return hit.value;
@@ -592,13 +597,21 @@ const transitionsOf = (histories: JiraHistoryRaw[], categories: Map<string, Jira
 
 const person = (v: unknown): string => str((v as { displayName?: unknown })?.displayName) || str((v as { name?: unknown })?.name);
 
-export const normalizeIssue = (raw: JiraFullIssueRaw, categories: Map<string, JiraStatusCategory>, pointsField: string | null): JiraIssueRecord => {
+export const normalizeIssue = (raw: JiraFullIssueRaw, categories: Map<string, JiraStatusCategory>, pointsField: string | null, epicField: string | null = null): JiraIssueRecord => {
     const f = raw.fields || {};
     const status = (f.status || {}) as { name?: unknown; id?: unknown; statusCategory?: { key?: unknown } };
-    const links = Array.isArray(f.issuelinks) ? f.issuelinks as { type?: { name?: unknown; inward?: unknown }; inwardIssue?: { key?: unknown } }[] : [];
+    const links = Array.isArray(f.issuelinks) ? f.issuelinks as { type?: { name?: unknown; inward?: unknown }; inwardIssue?: { key?: unknown }; outwardIssue?: { key?: unknown } }[] : [];
+    const allLinks = links.flatMap((l): { type: string; dir: 'in' | 'out'; key: string }[] => {
+        const type = str(l.type?.name);
+        const out = str(l.outwardIssue?.key), inn = str(l.inwardIssue?.key);
+        return out ? [{ type, dir: 'out' as const, key: out }] : inn ? [{ type, dir: 'in' as const, key: inn }] : [];
+    });
     const points = pointsField ? Number(f[pointsField]) : NaN;
     const tracking = (f.timetracking || {}) as { originalEstimateSeconds?: unknown; remainingEstimateSeconds?: unknown; timeSpentSeconds?: unknown };
     const parentKey = jiraKey(f.parent);
+    const parentIsEpic = /^epic$/i.test(str(((f.parent as { fields?: { issuetype?: { name?: unknown } } } | undefined)?.fields?.issuetype?.name)));
+    const epicKey = (epicField && typeof f[epicField] === 'string' && /^[A-Za-z][A-Za-z0-9_]{1,19}-\d{1,9}$/.test(str(f[epicField]).trim()) ? str(f[epicField]).trim().toUpperCase() : '')
+        || (parentIsEpic && parentKey ? parentKey : '');
     const subtaskKeys = Array.isArray(f.subtasks) ? f.subtasks.map(jiraKey).filter((v): v is string => !!v) : [];
     const timeField = (field: string, nested: unknown) => f[field] === undefined ? seconds(nested) : seconds(f[field]);
     const records = raw.changelog?.histories || [];
@@ -632,7 +645,8 @@ export const normalizeIssue = (raw: JiraFullIssueRaw, categories: Map<string, Ji
         aggregateOriginalEstimateSeconds: seconds(f.aggregatetimeoriginalestimate),
         aggregateRemainingEstimateSeconds: seconds(f.aggregatetimeestimate),
         aggregateTimeSpentSeconds: seconds(f.aggregatetimespent),
-        ...(parentKey ? { parentKey } : {}),
+        ...(parentKey && !parentIsEpic ? { parentKey } : {}),
+        ...(epicKey ? { epicKey } : {}),
         subtaskKeys,
         storyPoints: Number.isFinite(points) && points > 0 ? points : null,
         assignee: str((f.assignee as { displayName?: unknown })?.displayName) || str((f.assignee as { name?: unknown })?.name),
@@ -641,6 +655,8 @@ export const normalizeIssue = (raw: JiraFullIssueRaw, categories: Map<string, Ji
         blockedBy: links
             .filter(l => /block|engel/i.test(str(l.type?.name)) && /blocked by|engellen/i.test(str(l.type?.inward)) && str(l.inwardIssue?.key))
             .map(l => str(l.inwardIssue!.key)),
+        // Boş da olsa gönderilir: istemci bağlantı ve epic bilgisinin geldiğini buradan anlar
+        links: allLinks,
         transitions: transitionsOf(raw.changelog?.histories || [], categories),
         due: typeof f.duedate === 'string' && DATE_RE.test(f.duedate.slice(0, 10)) ? f.duedate.slice(0, 10) : null,
         ...(isoOf(f.updated) ? { updated: isoOf(f.updated) } : {}),
@@ -685,14 +701,19 @@ export const fetchIssuesByJql = async (
         const list = await get('/rest/api/2/status') as { id?: unknown; statusCategory?: { key?: unknown } }[];
         return new Map(list.flatMap(s => { const c = asCategory(s.statusCategory?.key); return c ? [[str(s.id), c] as [string, JiraStatusCategory]] : []; }));
     }, new Map());
-    const pointsField = clean(env.JIRA_STORY_POINTS_FIELD) || await cached(pointsCache, base, 60 * 60_000, async () => {
+    // Özel alanlar adından bulunur (ortam değişkeniyle verilebilir): story point ve Epic Link
+    const both = !!clean(env.JIRA_STORY_POINTS_FIELD) && !!clean(env.JIRA_EPIC_LINK_FIELD);
+    const found = both ? { points: null, epic: null } : await cached(fieldsCache, base, 60 * 60_000, async () => {
         const list = await get('/rest/api/2/field') as { id?: unknown; name?: unknown }[];
-        return str(list.find(x => /^story ?points?( estimate)?$|^story point estimate$/i.test(str(x.name).trim()))?.id) || null;
-    }, null);
+        const byName = (re: RegExp) => str(list.find(x => re.test(str(x.name).trim()))?.id) || null;
+        return { points: byName(/^story ?points?( estimate)?$|^story point estimate$/i), epic: byName(/^epic link$/i) };
+    }, { points: null, epic: null });
+    const pointsField = clean(env.JIRA_STORY_POINTS_FIELD) || found.points;
+    const epicField = clean(env.JIRA_EPIC_LINK_FIELD) || found.epic;
 
     const cloud = isJiraCloud(base);
     const size = Math.max(10, Math.min(JIRA_PAGE_MAX, Math.round(q.pageSize || JIRA_PAGE_MAX)));
-    const params = `jql=${encodeURIComponent(jql)}&fields=${ISSUE_FIELDS}${pointsField ? `,${pointsField}` : ''}&expand=changelog&maxResults=${size}`;
+    const params = `jql=${encodeURIComponent(jql)}&fields=${ISSUE_FIELDS}${pointsField ? `,${pointsField}` : ''}${epicField ? `,${epicField}` : ''}&expand=changelog&maxResults=${size}`;
     const { issues: raws, total, next } = await searchJiraPage<JiraFullIssueRaw>(get, cloud, params, q.cursor);
     // Aramada değişiklik geçmişi kısaltılmışsa kaydın kendisinden tamamlanır
     let refetched = 0;
@@ -705,7 +726,7 @@ export const fetchIssuesByJql = async (
             if ((full.changelog?.histories?.length || 0) > (c.histories?.length || 0)) r.changelog = full.changelog;
         } catch { /* kısaltılmış geçmişle devam */ }
     }
-    return { issues: raws.map(r => normalizeIssue(r, categories, pointsField)), total, next };
+    return { issues: raws.map(r => normalizeIssue(r, categories, pointsField, epicField)), total, next };
 };
 
 // ---------------------------------------------------------------- Jira canlı eşitleme (kapsamlı okuma + güncelleme)

@@ -25,7 +25,7 @@ const download = (name: string, text: string, type: string) => {
 };
 const safeName = (s: string) => s.replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '') || 'pano';
 
-const ABOUT = 'FigJam tarzı serbest çalışma alanı: yapışkan not, şekil, bağlantı, bölüm ve kalem. "/" ile projenin görev, sprint, iş paketi, risk ve sürümlerini kart olarak ekleyin; kartlar Jira eşitlemesiyle güncel kalır. Notta "//" ile görev referansı ekleyin. Notları tek tıkla göreve dönüştürün, oylama ve zamanlayıcıyla toplantı yürütün. Aynı panoyu açan herkes değişiklikleri canlı görür.';
+const ABOUT = 'FigJam tarzı serbest çalışma alanı: yapışkan not, şekil, bağlantı, bölüm ve kalem. "/" ile projenin görev, sprint, epic, risk ve sürümlerini kart olarak ekleyin; kartlar Jira eşitlemesiyle güncel kalır. Notta "//" ile görev referansı ekleyin. Notları tek tıkla göreve dönüştürün, oylama ve zamanlayıcıyla toplantı yürütün. Aynı panoyu açan herkes değişiklikleri canlı görür.';
 
 /** "i" bilgi düğmesi: açıklama düz metin olarak yazılmaz, tıklayınca (ya da üzerine gelince) açılır */
 const InfoTip: React.FC<{ text: string; label?: string }> = ({ text, label = 'Bilgi' }) => {

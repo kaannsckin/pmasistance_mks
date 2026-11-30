@@ -234,7 +234,7 @@ describe('Jira kayıt geçmişi', () => {
     });
 
     it('Jira Cloud: yeni arama ucu ve sayfa jetonu', async () => {
-        const env = { ...BASE_ENV, JIRA_BASE_URL: 'https://kurum.atlassian.net', JIRA_EMAIL: 'pa@kurum.gov.tr', JIRA_API_TOKEN: 't', JIRA_STORY_POINTS_FIELD: 'customfield_10016' };
+        const env = { ...BASE_ENV, JIRA_BASE_URL: 'https://kurum.atlassian.net', JIRA_EMAIL: 'pa@kurum.gov.tr', JIRA_API_TOKEN: 't', JIRA_STORY_POINTS_FIELD: 'customfield_10016', JIRA_EPIC_LINK_FIELD: 'customfield_10014' };
         const calls: string[] = [];
         const fetchImpl = (async (url: string) => {
             calls.push(url);

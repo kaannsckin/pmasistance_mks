@@ -19,6 +19,20 @@ const EXCEL: JiraSyncSettings = { projectKey: 'MPS', discover: false, autoMinute
 const page = (issues: JiraIssueRecord[], missing: string[] = []): JiraSyncPage => ({ issues, total: issues.length, next: null, missing });
 
 describe('alan bazında Jira eşitleme', () => {
+    it('Jira bağlantıları her eşitlemede alınır; bağlantı bilgisi gelmezse eldeki korunur', () => {
+        const links = [{ type: 'Aktiviteler', dir: 'out' as const, key: 'MPS-6902' }];
+        const r = applyJiraSync([task('a', 'MPS-6881')], [issue('MPS-6881', { links })], OPTS, false, [], EXCEL);
+        expect(r.tasks[0].jiraLinks).toEqual(links);
+        const kept = applyJiraSync(r.tasks, [issue('MPS-6881')], OPTS, false, [], EXCEL);
+        expect(kept.tasks[0].jiraLinks).toEqual(links);
+        const cleared = applyJiraSync(r.tasks, [issue('MPS-6881', { links: [] })], OPTS, false, [], EXCEL);
+        expect(cleared.tasks[0].jiraLinks).toBeUndefined();
+        // Epic bağlantısı da aynı yolla alınır
+        expect(applyJiraSync([task('c', 'MPS-2')], [issue('MPS-2', { links: [], epicKey: 'MPS-6386' })], OPTS, false, [], EXCEL).tasks[0].jiraEpicKey).toBe('MPS-6386');
+        // Alan ayarı yoksa (eski davranış) da alınır
+        expect(applyJiraSync([task('b', 'MPS-1')], [issue('MPS-1', { links })], OPTS, false).tasks[0].jiraLinks).toEqual(links);
+    });
+
     it('etiket, bileşen ve sürüm uygulamadan Jira\'ya yazılır (liste sırasız karşılaştırılır)', () => {
         const s: JiraSyncSettings = { discover: false, autoMinutes: 0, fields: { labels: 'push', components: 'both', fixVersion: 'push' } };
         expect(fieldPolicy(s)).toMatchObject({ labels: 'push', components: 'both', fixVersion: 'push' });

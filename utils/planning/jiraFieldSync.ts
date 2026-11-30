@@ -231,6 +231,11 @@ export const applyFieldPolicy = (before: Task, merged: Task, issue: JiraIssueRec
     if (merged.createdAt) out.createdAt = merged.createdAt;
     // Jira'daki tür adı yalnız görünüm içindir (panoda alt görev / değişiklik talebi ayrımı): her zaman alınır
     if (merged.jiraIssueType) out.jiraIssueType = merged.jiraIssueType;
+    // Jira bağlantıları (takvimde üst kayıt / bağlı kayıt gösterimi) her zaman Jira'dan
+    if (issue.links) {
+        if (merged.jiraLinks?.length) out.jiraLinks = merged.jiraLinks; else delete out.jiraLinks;
+        if (merged.jiraEpicKey) out.jiraEpicKey = merged.jiraEpicKey; else delete out.jiraEpicKey;
+    }
     if (!before.predecessor && merged.predecessor) out.predecessor = merged.predecessor;
     if (Object.keys(base).length) out.jiraBase = base;
     return { task: out, pulled, conflicts };

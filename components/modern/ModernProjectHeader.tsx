@@ -77,7 +77,7 @@ const ModernProjectHeader: React.FC<ModernProjectHeaderProps> = ({ project, owne
             { key: 'requests', label: 'Müşteri istekleri', icon: 'inbox' as IconName, view: View.Requests },
             { key: 'notes', label: 'Günlük', icon: 'pen' as IconName, view: View.Notes },
         ] : []),
-        { key: 'wp', label: 'İş paketleri', icon: 'briefcase', run: onOpenWorkPackages, section: 'workPackages' },
+        { key: 'wp', label: "Epic'ler", icon: 'briefcase', run: onOpenWorkPackages, section: 'workPackages' },
         ...(!project.testBoard && !exec ? [{ key: 'tests', label: 'Testler', icon: 'check' as IconName, view: View.Tests, section: 'tests' as ProjectSectionKey }] : []),
         ...(onOpenAutomation && !exec ? [{ key: 'rules', label: 'Kural setleri', icon: 'refresh' as IconName, run: onOpenAutomation }] : []),
         ...(onOpenReports && !exec ? [{ key: 'reports', label: 'Rapor otomasyonu', icon: 'send' as IconName, run: onOpenReports }] : []),

@@ -66,8 +66,8 @@ const SWIMLANES: { value: BoardSwimlane; label: string }[] = [
     { value: 'expedite', label: 'Expedite' },
     { value: 'assignee', label: 'Kişiye göre' },
     { value: 'priority', label: 'Önceliğe göre' },
-    { value: 'workPackage', label: 'İş paketine göre' },
-    { value: 'component', label: 'Bileşene göre' },
+    { value: 'workPackage', label: "Epic'e göre" },
+    { value: 'component', label: 'İş paketine (bileşen) göre' },
     { value: 'fixVersion', label: 'Hedef sürüme göre' },
 ];
 
@@ -105,7 +105,7 @@ const Card: React.FC<{
                     {done && t.resolution && <span className="self-start inline-flex items-center h-5 px-1.5 rounded text-[11px] font-semibold m-tone-ok" title="Çözüm">{t.resolution}</span>}
                     {(t.components?.length || t.fixVersion) ? (
                         <span className="flex flex-wrap gap-1">
-                            {(t.components || []).slice(0, 2).map(c => <span key={c} title="Bileşen" className="inline-flex items-center gap-0.5 h-5 px-1.5 rounded text-[11px] font-semibold m-accent-tint"><Icon name="grid" size={10} />{c}</span>)}
+                            {(t.components || []).slice(0, 2).map(c => <span key={c} title="İş paketi (bileşen)" className="inline-flex items-center gap-0.5 h-5 px-1.5 rounded text-[11px] font-semibold m-accent-tint"><Icon name="grid" size={10} />{c}</span>)}
                             {t.fixVersion && <span title="Hedef sürüm" className="inline-flex items-center gap-0.5 h-5 px-1.5 rounded text-[11px] font-semibold m-tone-ok"><Icon name="flag" size={10} />{t.fixVersion}</span>}
                         </span>
                     ) : null}

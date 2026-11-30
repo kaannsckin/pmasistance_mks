@@ -16,7 +16,7 @@ export interface WorkPackageSummary {
 }
 
 const UNASSIGNED_ID = '';
-const UNASSIGNED_NAME = 'İş paketi atanmamış';
+const UNASSIGNED_NAME = 'Epic atanmamış';
 
 export const summarizeWorkPackages = (workPackages: WorkPackage[], tasks: Task[]): WorkPackageSummary[] => {
     const wpById = new Map(workPackages.map(wp => [wp.id, wp.name]));
@@ -63,4 +63,25 @@ export const summarizeWorkPackages = (workPackages: WorkPackage[], tasks: Task[]
     }
 
     return rows;
+};
+
+/** Epic'in Jira anahtarı: kayıttaki jiraKey ya da açıklamadaki "Jira: MPS-6386" */
+export const epicJiraKey = (wp: Pick<WorkPackage, 'jiraKey' | 'description'>): string =>
+    (wp.jiraKey || /Jira:\s*([A-Za-z][A-Za-z0-9_]*-\d+)/.exec(wp.description || '')?.[1] || '').trim().toUpperCase();
+
+/**
+ * Jira'dan gelen epic bağlantısını (Epic Link) görevin epic'ine yazar. Jira'daki
+ * epic uygulamada tanımlı değilse görevin epic'i değişmez.
+ */
+export const linkEpics = (tasks: Task[], workPackages: WorkPackage[]): Task[] => {
+    const byKey = new Map<string, string>(workPackages.map(wp => [epicJiraKey(wp), wp.id] as [string, string]).filter(([k]) => !!k));
+    if (!byKey.size) return tasks;
+    let changed = false;
+    const out = tasks.map(t => {
+        const id = t.jiraEpicKey ? byKey.get(t.jiraEpicKey.toUpperCase()) : undefined;
+        if (!id || t.workPackageId === id) return t;
+        changed = true;
+        return { ...t, workPackageId: id };
+    });
+    return changed ? out : tasks;
 };

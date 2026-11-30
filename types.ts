@@ -20,10 +20,16 @@ export interface Objective {
 }
 
 // Fix: Add WorkPackage interface to resolve import errors in components/TimelineView.tsx and components/WorkPackageManager.tsx.
+/**
+ * Epic (Jira Epic). Arayüzde "Epic" olarak gösterilir; iş paketi ise Jira
+ * bileşenidir (Task.components, Project.components). Tarihsel adı WorkPackage.
+ */
 export interface WorkPackage {
   id: string;
   name: string;
   description: string;
+  /** Jira'daki epic kaydının anahtarı (ör. MPS-6386); görevin Epic Link'i bununla eşleşir */
+  jiraKey?: string;
 }
 
 export interface TimeEstimate {
@@ -76,6 +82,14 @@ export interface Task {
   historySummary?: JiraHistorySummary;
   jiraParentKey?: string;
   jiraSubtaskKeys?: string[];
+  /**
+   * Jira bağlantıları (Child-Issue, Aktiviteler, Blocks …): tür, yön ve karşı kayıt.
+   * Giden bağlantısı olan kayıt (ör. "Test Bulguları" üst kaydı) takvimde bağlı
+   * kayıtlarının özeti olarak gösterilir. Her Jira eşitlemesinde yenilenir.
+   */
+  jiraLinks?: JiraLink[];
+  /** Jira'daki epic'in anahtarı (Epic Link); epic kaydına (workPackages) eşlenir */
+  jiraEpicKey?: string;
   /**
    * Jira worklog'ları (billing hours): kim, hangi gün, kaç saat. Eşitlemede
    * actualHours değişince yenilenir; forHours o anki actualHours'tur.
@@ -841,6 +855,8 @@ export interface PlanRules {
   testUnit?: string;
   /** Test ve bulgu eforu oranı (0–1) */
   testRatio?: number;
+  /** Test süresi geliştirme × oran (kademe yok); verilmezse 2 / 4 / 6 saat kademelerinden en yakını */
+  testProportional?: boolean;
   /** Odak katsayısı (0,3–1) */
   focus?: number;
   /** Birim → bulgu sorumlusu (boş: otomatik) */
@@ -855,6 +871,13 @@ export interface PlanRules {
   packageLabels?: string[];
   /** Paket indirimi (0–0,5): aynı paketteki işler birlikte yapıldığından kalan efor bu oranda azalır */
   packageDiscount?: number;
+}
+
+/** Jira kayıt bağlantısı: tür adı (Jira'daki), yön (out: bu kayıttan, in: bu kayda) ve karşı kayıt */
+export interface JiraLink {
+  type: string;
+  dir: 'in' | 'out';
+  key: string;
 }
 
 /** Proje risk kaydı — olasılık × etki (1-5), skor 1-25 */

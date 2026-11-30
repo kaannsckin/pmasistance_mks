@@ -81,7 +81,7 @@ const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({ task, project, author
         ['Birim', task.unit || '—'],
         ['Sprint', sprintSpanOf(task) > 1 ? `${sprintLabel(task.version, project.settings.sprintNames)} → ${sprintLabel(lastSprintOf(task), project.settings.sprintNames)} (sprintler arası, ${sprintSpanOf(task)} sprint)` : sprintLabel(task.version, project.settings.sprintNames)],
         ...(task.fixVersion ? [['Hedef sürüm', task.fixVersion] as [string, React.ReactNode]] : []),
-        ...(task.components?.length ? [['Bileşen', task.components.join(', ')] as [string, React.ReactNode]] : []),
+        ...(task.components?.length ? [['İş paketi (bileşen)', task.components.join(', ')] as [string, React.ReactNode]] : []),
         ...(task.resolution ? [['Çözüm', task.resolution] as [string, React.ReactNode]] : []),
         ['Termin', task.dueDate ? <>{shortDate(task.dueDate)}{late > 0 && <span className="ml-2 m-ink-bad font-semibold">{late} gün gecikti</span>}</> : '—'],
         ['Süre', pert > 0 ? `${num(pert)} gün (PERT) · ${task.time.best} / ${task.time.avg} / ${task.time.worst}${task.estimateSource === 'reference' ? ' · geçmiş kayıtlardan' : ''}` : <span className="m-ink-warn">Tahmin yok</span>],
@@ -92,7 +92,7 @@ const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({ task, project, author
             {closedIn !== null && <span className={`ml-2 font-semibold ${closedIn <= task.forecast.p80Days ? 'm-ink-ok' : 'm-ink-warn'}`}>{closedIn <= task.forecast.p80Days ? 'aralıkta kapandı' : 'P80 aşıldı'}</span>}
         </>] as [string, React.ReactNode]] : []),
         ['Öncül', pred ? pred.name : task.predecessor ? 'Silinmiş görev' : '—'],
-        ['İş paketi', wp?.name || '—'],
+        ['Epic', wp?.name || (task.jiraEpicKey ? `Jira ${task.jiraEpicKey}` : '—')],
         ['Hedef', objective ? `${objective.name}${kr ? ` · ${kr.name}` : ''}` : '—'],
         ['Jira', task.jiraId ? <><JiraKeyLink issueKey={task.jiraId} className="font-semibold" />{`${task.fixVersion ? ` · ${task.fixVersion}` : ''}${task.storyPoints ? ` · ${task.storyPoints} SP` : ''}${task.actualHours ? ` · ${task.actualHours} sa harcandı` : ''}`}</> : '—'],
         ['Planlama', task.includeInSprints !== false ? 'Sprint planına dahil' : 'Sprint planı dışında'],

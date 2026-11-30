@@ -114,7 +114,7 @@ const ProjectListsSheet: React.FC<{
                 </>
             ) : undefined}>
             <div role="tablist" className="flex gap-1 p-1 rounded-xl m-fill-2 self-start">
-                {([['versions', `Sürümler (${versions.length})`], ['components', `Bileşenler (${components.length})`], ['roles', `Roller (${Object.values(cleanMembers).reduce((n: number, l: string[]) => n + l.length, 0)} üye)`], ...(workflow ? [['progress', 'İlerleme'] as const] : []), ...(workflow && hasPoc ? [['poc', 'PoC skoru'] as const] : []), ['jira', 'Jira'] as const] as const).map(([k, l]) => (
+                {([['versions', `Sürümler (${versions.length})`], ['components', `İş paketleri · bileşen (${components.length})`], ['roles', `Roller (${Object.values(cleanMembers).reduce((n: number, l: string[]) => n + l.length, 0)} üye)`], ...(workflow ? [['progress', 'İlerleme'] as const] : []), ...(workflow && hasPoc ? [['poc', 'PoC skoru'] as const] : []), ['jira', 'Jira'] as const] as const).map(([k, l]) => (
                     <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
                         className={`h-8 px-3 rounded-lg border-0 cursor-pointer text-[14px] ${tab === k ? 'm-surface font-semibold m-text' : 'bg-transparent m-text-2'}`}>{l}</button>
                 ))}
@@ -253,7 +253,7 @@ const ProjectListsSheet: React.FC<{
                     {components.length === 0 && <p className="m-0 py-3 text-[14px] m-text-3">Henüz bileşen yok.</p>}
                     {components.map(c => (
                         <div key={c.id} className="grid gap-2 items-center py-1.5 border-t m-sep" style={{ gridTemplateColumns: 'minmax(140px,1fr) minmax(160px,1.2fr) 180px 150px 60px 36px', borderTopStyle: 'solid', borderTopWidth: 1 }}>
-                            <input aria-label="Bileşen adı" className="m-input !h-9 !py-0 text-[14px]" value={c.name} disabled={!canEdit} maxLength={60}
+                            <input aria-label="İş paketi (bileşen) adı" className="m-input !h-9 !py-0 text-[14px]" value={c.name} disabled={!canEdit} maxLength={60}
                                 onFocus={e => (e.currentTarget.dataset.old = c.name)} onChange={e => renameComponent(c, e.target.value)} onBlur={e => commitComponentName(c, e.currentTarget.dataset.old || c.name)} />
                             <input aria-label="Açıklama" className="m-input !h-9 !py-0 text-[13px]" value={c.description || ''} disabled={!canEdit} onChange={e => setComponents(l => l.map(x => (x.id === c.id ? { ...x, description: e.target.value || undefined } : x)))} />
                             <select aria-label="Sorumlu" className="m-input !h-9 !py-0 text-[13px]" value={c.lead || ''} disabled={!canEdit} onChange={e => setComponents(l => l.map(x => (x.id === c.id ? { ...x, lead: e.target.value || undefined, assignLead: e.target.value ? x.assignLead : undefined } : x)))}>

@@ -55,7 +55,7 @@ export const SCREEN_KEYS = Object.keys(SCREENS) as ScreenKey[];
 export const DIALOGS: Record<DialogKey, string> = {
     veri_sagligi: 'Veri sağlığı denetimi',
     denetim_gunlugu: 'Denetim günlüğü',
-    is_paketleri: 'İş paketleri (açık proje)',
+    is_paketleri: "Epic'ler (açık proje)",
     profil: 'Profil (rol / kişi) seçimi',
 };
 export const DIALOG_KEYS = Object.keys(DIALOGS) as DialogKey[];
@@ -113,6 +113,6 @@ export const dialogProblem = (dialog: DialogKey, env: UiEnv): string | null => {
     if (env.consoleMode && dialog !== 'profil') return 'Yönetici (admin) rolü yalnız yönetici konsolunu kullanır.';
     if (dialog === 'veri_sagligi' && !env.canDataHealth) return 'Veri sağlığı denetimi bu rolde açık değil.';
     if (dialog === 'denetim_gunlugu' && !env.canAudit) return 'Denetim günlüğü bu rolde açık değil.';
-    if (dialog === 'is_paketleri' && !env.activeProjectId) return 'İş paketleri için önce bir proje açılmalı.';
+    if (dialog === 'is_paketleri' && !env.activeProjectId) return "Epic'ler için önce bir proje açılmalı.";
     return null;
 };

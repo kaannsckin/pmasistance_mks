@@ -7,7 +7,7 @@ let n = 0;
 const task = (p: Partial<Task> & { days: number }): Task => ({
     id: p.id || `t${++n}`, name: p.name || `Görev ${n}`, availability: true, priority: 'Medium', version: p.version ?? 0, predecessor: null,
     unit: p.unit || 'EMS', resourceName: p.resourceName ?? 'Ali', time: { best: p.days, avg: p.days, worst: p.days }, jiraId: p.jiraId || '',
-    notes: '', status: p.status || TaskStatus.ToDo, labels: p.labels, sprintSpan: p.sprintSpan, progressPct: p.progressPct,
+    notes: '', status: p.status || TaskStatus.ToDo, labels: p.labels, components: p.components, sprintSpan: p.sprintSpan, progressPct: p.progressPct,
 });
 const team = [res('Ali', 'EMS'), res('Ayşe', 'EMS'), res('Osman', 'EMS'), res('Test1', 'Destek'), res('Test2', 'Destek')];
 // Sprint 1: 23–27 Kasım 2026; haftalık sprint; hedef 31.12 → Sprint 6 (28 Ara) test haftası
@@ -29,15 +29,15 @@ describe('proje takvimi', () => {
         expect(cal.sprints.map(s => s.kind)).toEqual(['dev', 'dev', 'dev', 'dev', 'test', 'after']);
     });
 
-    it('iş paketleri: etikete göre gruplanır, öncelik ve hedefe yetişme', () => {
+    it('iş paketleri: Jira bileşenine göre (bileşeni yoksa birim), öncelik ve hedefe yetişme', () => {
         const tasks = [
-            task({ days: 2, version: 2, labels: ['smtp', 'Öncelik: 9'] }),
-            task({ days: 2, version: 3, labels: ['smtp', 'Öncelik: 7'], resourceName: 'Ayşe' }),
-            task({ days: 1, version: 6, labels: ['arşiv', 'Öncelik: 3'] }),
+            task({ days: 2, version: 2, components: ['smtp'], labels: ['smtp', 'Öncelik: 9'] }),
+            task({ days: 2, version: 3, components: ['smtp'], labels: ['smtp', 'Öncelik: 7'], resourceName: 'Ayşe' }),
+            task({ days: 1, version: 6, components: ['arşiv'], labels: ['arşiv', 'Öncelik: 3'] }),
             task({ days: 1, version: 2 }),
         ];
         const cal = buildProjectCalendar({ project: project(tasks, { packageLabels: ['smtp', 'arşiv'] }), today });
-        expect(cal.groups.map(g => g.key)).toEqual(['smtp', 'arşiv', 'Paketsiz']);
+        expect(cal.groups.map(g => g.key)).toEqual(['smtp', 'arşiv', 'EMS']);
         const smtp = cal.groups[0];
         expect([smtp.start, smtp.end, smtp.priority, smtp.fits]).toEqual([0, 1, 9, true]);
         expect(smtp.people).toEqual(['Ali', 'Ayşe']);
@@ -45,7 +45,7 @@ describe('proje takvimi', () => {
         expect(smtp.planned[1]).toBeCloseTo(1);
         expect(cal.groups[1].fits).toBe(false); // son sürüm Sprint 5; Sprint 6 test haftası
         expect(cal.releases[1]).toEqual(['smtp']);
-        expect(cal.kpi).toMatchObject({ groupsFit: 1, groupsTotal: 2, itemsTotal: 4 });
+        expect(cal.kpi).toMatchObject({ groupsFit: 2, groupsTotal: 3, itemsTotal: 4 });
     });
 
     it('kişi yükü: geliştirme sprintinde, test ve bulgu sürümden sonraki sprintte', () => {
@@ -74,13 +74,13 @@ describe('proje takvimi', () => {
         expect(ali.load.dev.slice(0, 3)).toEqual([0, 2, 2]);
         const ayse = cal.people.find(p => p.name === 'Ayşe')!;
         expect(ayse.load.dev[0]).toBe(1);
-        expect(cal.groups.find(g => g.key === 'Paketsiz')!.items.find(i => i.task.resourceName === 'Ayşe')!.progress).toBe(0.75);
+        expect(cal.groups.find(g => g.key === 'EMS')!.items.find(i => i.task.resourceName === 'Ayşe')!.progress).toBe(0.75);
     });
 
     it('paket indirimi: en az iki işi olan paketin kalan eforu azalır', () => {
         const tasks = [
-            task({ days: 5, version: 2, labels: ['smtp'] }), task({ days: 5, version: 3, labels: ['smtp'] }),
-            task({ days: 5, version: 2, labels: ['arşiv'], resourceName: 'Ayşe' }),
+            task({ days: 5, version: 2, components: ['smtp'], labels: ['smtp'] }), task({ days: 5, version: 3, components: ['smtp'], labels: ['smtp'] }),
+            task({ days: 5, version: 2, components: ['arşiv'], labels: ['arşiv'], resourceName: 'Ayşe' }),
         ];
         const cal = buildProjectCalendar({ project: project(tasks, { packageLabels: ['smtp', 'arşiv'], packageDiscount: 0.2 }), today });
         expect(cal.groups.find(g => g.key === 'smtp')!.remaining).toBe(8);
@@ -120,7 +120,7 @@ describe('proje takvimi', () => {
     it('gruplama: kişi ve milestone', () => {
         const tasks = [task({ days: 1, version: 2, labels: ['Milestone-Gib-1'] }), task({ days: 1, version: 2, resourceName: '' })];
         expect(buildProjectCalendar({ project: project(tasks), groupBy: 'person', today }).groups.map(g => g.key).sort()).toEqual(['Ali', 'Atanmamış']);
-        expect(buildProjectCalendar({ project: project(tasks), groupBy: 'ms', today }).groups.map(g => g.key).sort()).toEqual(['Milestone yok', 'Milestone-Gib-1']);
+        expect(buildProjectCalendar({ project: project(tasks), groupBy: 'ms', today }).groups.map(g => g.key).sort()).toEqual(['RC dışı']); // kilometre taşı yalnız RC (adlı sprint)
     });
 });
 
@@ -133,8 +133,8 @@ describe('takvim yardımcıları', () => {
 
     it('paket etiketleri: kural varsa o, yoksa tahmin', () => {
         const tasks = [
-            task({ days: 1, labels: ['smtp', 'Öncelik: 3', 'Milestone-Gib-0', 'GIB', 'hizli_aksiyon'] }),
-            task({ days: 1, labels: ['arşiv', 'GIB'] }),
+            task({ days: 1, components: ['smtp'], labels: ['smtp', 'Öncelik: 3', 'Milestone-Gib-0', 'GIB', 'hizli_aksiyon'] }),
+            task({ days: 1, components: ['arşiv'], labels: ['arşiv', 'GIB'] }),
             task({ days: 1, labels: ['GIB', 'Karşılanmadı'] }),
             task({ days: 1, labels: ['GIB'] }),
         ];
@@ -143,7 +143,7 @@ describe('takvim yardımcıları', () => {
     });
 
     it('panodan aktarım yeni paket etiketlerini listeye ekler', () => {
-        const a = task({ days: 1, labels: ['GIB'] }), b = task({ days: 1, labels: ['smtp'] });
+        const a = task({ days: 1, labels: ['GIB'] }), b = task({ days: 1, components: ['smtp'], labels: ['smtp'] });
         const p = project([a, b], { packageLabels: ['smtp'] });
         const after = [{ ...a, labels: ['GIB', 'imap', 'Öncelik: 8'] }, b];
         expect(mergePackageLabels(p, after)).toEqual(['imap', 'smtp']);
@@ -152,7 +152,7 @@ describe('takvim yardımcıları', () => {
     });
 
     it('düzenleme: sprint ve sorumlu değişir, grup kaydırılır', () => {
-        const a = task({ days: 1, version: 2, labels: ['smtp'] }), b = task({ days: 1, version: 3, labels: ['smtp'] });
+        const a = task({ days: 1, version: 2, components: ['smtp'], labels: ['smtp'] }), b = task({ days: 1, version: 3, components: ['smtp'], labels: ['smtp'] });
         const cal = buildProjectCalendar({ project: project([a, b], { packageLabels: ['smtp'] }), today });
         const edits = shiftGroup(cal.groups[0], 1, { [a.id]: { resourceName: 'Ayşe' } });
         const changes = calendarChanges([a, b], edits);
@@ -172,8 +172,8 @@ describe('takvim yardımcıları', () => {
 
 describe('takvim dışa aktarımı', () => {
     const tasks = [
-        task({ days: 2, version: 2, labels: ['smtp', 'Öncelik: 9'], jiraId: 'MPS-1', name: 'SMTP, kuyruk; yeniden deneme' }),
-        task({ days: 1, version: 6, labels: ['arşiv'], jiraId: 'MPS-2' }),
+        task({ days: 2, version: 2, components: ['smtp'], labels: ['smtp', 'Öncelik: 9'], jiraId: 'MPS-1', name: 'SMTP, kuyruk; yeniden deneme' }),
+        task({ days: 1, version: 6, components: ['arşiv'], labels: ['arşiv'], jiraId: 'MPS-2' }),
     ];
     const cal = buildProjectCalendar({ project: project(tasks, { packageLabels: ['smtp', 'arşiv'] }), today });
 

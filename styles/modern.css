@@ -813,6 +813,19 @@ html:not(.dark) .ui-modern .text-gray-300, html:not(.dark) .ui-modern .text-gray
 .ui-modern .pc-editing .pc-grid { user-select: none; -webkit-user-select: none; }
 .ui-modern .pc-editing .pc-bar { cursor: grab; touch-action: none; }
 .ui-modern .pc-editing .pc-bar:active { cursor: grabbing; }
+/* Gantt görev satırları (MS Project tarzı): açılan grubun görevleri, kenar tutamakları, taban çizgisi, öncül çakışması */
+.ui-modern .pc-row.is-task .pc-lab { padding-left: 18px; }
+.ui-modern .pc-row.is-task .pc-track { min-height: 34px; }
+.ui-modern .pc-bar.is-task { top: 6px; height: 22px; font-size: 12px; font-weight: 600; border-radius: 6px; padding: 0 8px; }
+.ui-modern .pc-bar.is-testing { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.22) 0 6px, transparent 6px 12px); }
+.ui-modern .pc-bar.is-conflict { outline: 2px solid var(--m-bad); outline-offset: 1px; }
+.ui-modern .pc-ghost { position: absolute; top: 4px; height: 26px; border: 2px dashed var(--m-label-3); border-radius: 7px; pointer-events: none; opacity: .6; }
+.ui-modern .pc-handle { position: absolute; top: 0; bottom: 0; width: 9px; cursor: ew-resize; z-index: 1; }
+.ui-modern .pc-handle::after { content: ""; position: absolute; top: 5px; bottom: 5px; left: 3px; width: 3px; border-radius: 2px; background: rgba(255,255,255,.85); }
+.ui-modern .pc-handle.is-start { left: 0; }
+.ui-modern .pc-handle.is-end { right: 0; }
+.ui-modern .pc-expand { border: 0; background: transparent; padding: 0; width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; color: var(--m-label-2); cursor: pointer; flex: none; border-radius: 4px; }
+.ui-modern .pc-expand:focus-visible { outline: 2px solid var(--m-accent); }
 .ui-modern .pc-rel { display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; border-left: 1px solid var(--m-sep); font-size: 12px; color: var(--m-label-2); min-width: 0; }
 .ui-modern .pc-rel b { display: inline-flex; align-items: center; gap: 6px; color: var(--m-label); }
 .ui-modern .pc-rel b::before { content: ""; width: 9px; height: 9px; transform: rotate(45deg); background: var(--m-accent); flex: none; }

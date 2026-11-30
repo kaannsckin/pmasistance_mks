@@ -75,11 +75,11 @@ const PLANNING: Guide = {
         },
         {
             id: 'calendar', icon: 'calendar', title: 'Takvime aktar: proje takvimi',
-            summary: 'Sprint planını haftalık proje takvimine döker: iş paketleri, epic, milestone ya da kişi satırları, cuma sürümleri, test haftası, ekip yoğunluğu (geliştirme + test + bulgu, fazla mesai) ve plan eğrisi.',
+            summary: 'Sprint planını haftalık proje takvimine döker: iş paketi (Jira bileşeni), epic (Jira epic), milestone (RC) ya da kişi satırları, cuma sürümleri, test haftası, ekip yoğunluğu (geliştirme + test + bulgu, fazla mesai) ve plan eğrisi.',
             how: [
                 'Planlama başlığındaki "Takvime aktar" düğmesine basın; ekip (ör. EMS) ve gruplamayı seçin.',
                 'Çubuğa dokunun: paketin işleri, kişileri ve sprint sonu planlanan ilerlemesi. Kesik çerçeveli çubuk hedefe yetişmiyor.',
-                '"İş paketleri" ile paket sayılacak etiketleri ve paket indirimini (ör. %20) kaydedin.',
+                'İş paketleri Jira bileşenlerinden gelir; "İş paketleri" ile paket indirimini (ör. %20) kaydedin.',
                 'Takvim görüntülemedir; "Planı düzenle" ile çubukları sürükleyin, görevin sprintini ve sorumlusunu değiştirin, Kaydet ile plana yazın.',
                 'Excel, PDF (A3 yatay) ve Outlook / Google takvimi (.ics) olarak dışa aktarın.',
             ],
@@ -124,11 +124,11 @@ const PLANNING: Guide = {
             id: 'release', icon: 'flag', title: 'Sürüm planı sihirbazı', mode: 'release',
             summary: 'Bir sürümün bütün kayıtlarını altı adımda planlar. Taslak otomatik kaydedilir; listeden "Devam et" ile kaldığınız adımdan sürdürürsünüz.',
             how: [
-                'Tanım: ad, hedef tarih, özet, iş paketleri ve test süresi.',
+                "Tanım: ad, hedef tarih, özet, epic'ler ve test süresi.",
                 'Kayıtlar: tek tek ekleyin, Excel ya da Jira\'dan yapıştırın veya havuzdan seçin; isterseniz kendi tahminlerinizi girin.',
                 'Öneriler: her satırda geçmiş kayıtlar, AI ve model önerisi; kaynağı seçin, elle düzeltin ya da kaydı kapsam dışı bırakın.',
                 'Simülasyon: P50 · P80 · P95 teslim ve hedefe yetişme olasılığı. Hedef tutmuyorsa "Kapsam önerisi hesapla".',
-                'Kilometre taşları: iş paketine ya da önceliğe göre kurun; her taşın tarihi simülasyondan gelir.',
+                "Kilometre taşları: epic'e ya da önceliğe göre kurun; her taşın tarihi simülasyondan gelir.",
                 'Aktarım: "Planı aktar" görevleri açar, Hedefler\'e ekler ve planı taban çizgisi olarak dondurur.',
             ],
             scenario: { title: 'Örnek senaryo', text: 'Sürüm 2.0 için 18 kayıt yapıştırdınız; hedef 4 Kasım. Simülasyon hedefin %55 olasılıkla tuttuğunu söyler. "Kapsam önerisi hesapla" düşük öncelikli 3 kaydı çıkarınca olasılık %82 olur ve planı aktarırsınız. Haftalar sonra "Güncel tahmin" taban çizgisine göre kaç iş günü kaydığınızı gösterir.' },

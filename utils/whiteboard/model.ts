@@ -261,7 +261,7 @@ export const taskStatusText = (t: Pick<Task, 'status' | 'jiraStatus'>): string =
 /** Görevin metinde geçecek referansı: Jira anahtarı, yoksa #kimlik */
 export const taskToken = (t: Pick<Task, 'id' | 'jiraId'>): string => t.jiraId?.trim() || `#${t.id}`;
 
-export const KIND_LABEL: Record<WbRefKind, string> = { task: 'Görev', sprint: 'Sprint', workPackage: 'İş paketi', risk: 'Risk', version: 'Sürüm' };
+export const KIND_LABEL: Record<WbRefKind, string> = { task: 'Görev', sprint: 'Sprint', workPackage: 'Epic', risk: 'Risk', version: 'Sürüm' };
 
 /**
  * "/" komut paletinde arama: görev (anahtar ya da ad), sprint, iş paketi,
@@ -589,7 +589,7 @@ export const boardOutline = (b: Whiteboard, project: Project): string => {
     const label = (n: WbNode): string => {
         if (n.type === 'task') { const t = tasks.get(n.ref || ''); return t ? `${t.jiraId ? `${t.jiraId} ` : ''}${t.name} (${taskStatusText(t)})` : 'Silinmiş görev'; }
         if (n.type === 'sprint') return sprintName(Number(n.ref), project.settings?.sprintNames);
-        if (n.type === 'workPackage') return project.workPackages.find(w => w.id === n.ref)?.name || 'İş paketi';
+        if (n.type === 'workPackage') return project.workPackages.find(w => w.id === n.ref)?.name || 'Epic';
         if (n.type === 'risk') return project.risks?.find(r => r.id === n.ref)?.title || 'Risk';
         if (n.type === 'version') return project.versions?.find(v => v.id === n.ref)?.name || 'Sürüm';
         if (n.type === 'stamp') return n.stamp || '';

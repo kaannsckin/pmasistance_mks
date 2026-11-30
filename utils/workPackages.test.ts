@@ -32,7 +32,7 @@ describe('summarizeWorkPackages', () => {
     it('geçersiz/eksik iş paketini "atanmamış" kovasına toplar', () => {
         const rows = summarizeWorkPackages(p.workPackages, p.tasks);
         const un = rows.find(r => r.id === '')!;
-        expect(un.name).toBe('İş paketi atanmamış');
+        expect(un.name).toBe('Epic atanmamış');
         expect(un.taskCount).toBe(2); // t4 + t5
         expect(un.assignees).toEqual(['Cem Demir', 'Deniz']);
     });

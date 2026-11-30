@@ -84,7 +84,7 @@ export const filterLabel = (f: DashboardFilter | undefined, wpName?: (id: string
     return [
         f.labels?.length ? f.labels.join(' / ') : '',
         f.excludeLabels?.length ? `${f.excludeLabels.join(', ')} hariç` : '',
-        f.workPackageId ? (wpName?.(f.workPackageId) || 'iş paketi') : '',
+        f.workPackageId ? (wpName?.(f.workPackageId) || 'epic') : '',
         f.assignee || '',
         f.openOnly ? 'açık kayıtlar' : '',
     ].filter(Boolean).join(' · ');
@@ -112,7 +112,7 @@ export const dimValues = (t: Task, dim: DashboardDim, c: DimContext): string[] =
         case 'priority': return [PRIORITY_TR[t.priority] || t.priority];
         case 'assignee': return [t.resourceName?.trim() || 'Atanmamış'];
         case 'unit': return [t.unit?.trim() || NONE];
-        case 'workPackage': return [c.project.workPackages.find(w => w.id === t.workPackageId)?.name || 'İş paketi yok'];
+        case 'workPackage': return [c.project.workPackages.find(w => w.id === t.workPackageId)?.name || 'Epic yok'];
         case 'issueType': return [t.issueType ? ISSUE_TYPE_LABELS[t.issueType] : 'Tür yok'];
         case 'sprint': return [sprintLabel(t.version || 0, c.project.settings.sprintNames)];
         case 'fixVersion': return [t.fixVersion?.trim() || 'Sürüm yok'];
@@ -136,7 +136,7 @@ export const dimValues = (t: Task, dim: DashboardDim, c: DimContext): string[] =
 
 export const DIM_LABELS: Record<Exclude<DashboardDim['kind'], 'labels'>, string> = {
     status: 'İş akışı durumu', category: 'Durum kategorisi', priority: 'Öncelik', assignee: 'Atanan kişi', unit: 'Birim',
-    workPackage: 'İş paketi (epic)', issueType: 'Kayıt türü', sprint: 'Sprint', fixVersion: 'Hedef sürüm', component: 'Bileşen', dueMonth: 'Termin ayı',
+    workPackage: 'Epic', issueType: 'Kayıt türü', sprint: 'Sprint', fixVersion: 'Hedef sürüm', component: 'İş paketi (bileşen)', dueMonth: 'Termin ayı',
 };
 
 export const dimLabel = (d: DashboardDim): string =>

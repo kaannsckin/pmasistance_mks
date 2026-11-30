@@ -893,7 +893,7 @@ const WhiteboardEditor: React.FC<WhiteboardEditorProps> = ({ board, project, can
         };
         if (n.type === 'section') return <input {...common} className="bg-transparent border-0 outline-none min-w-[160px] font-semibold" style={{ color: 'inherit', font: 'inherit' }} aria-label="Bölüm adı" />;
         return <textarea {...common} className="w-full h-full resize-none bg-transparent border-0 outline-none p-0 m-0" style={{ color: 'inherit', font: 'inherit', textAlign: n.type === 'shape' ? 'center' : 'left' }}
-            placeholder="Yazın · // ile görev, sprint ya da iş paketi ekleyin" aria-label="Not metni" />;
+            placeholder="Yazın · // ile görev, sprint ya da epic ekleyin" aria-label="Not metni" />;
     };
 
     const toolbarBtn = (active: boolean) => `w-10 h-10 flex-none rounded-xl grid place-items-center border-0 cursor-pointer ${active ? 'm-tone-accent' : 'bg-transparent m-text-2 hover:m-fill-2'}`;
@@ -1028,7 +1028,7 @@ const WhiteboardEditor: React.FC<WhiteboardEditorProps> = ({ board, project, can
                     <div className="text-center max-w-[460px] px-6">
                         <p className="m-0 text-[20px] font-semibold m-text">Boş pano</p>
                         <p className="mt-2 mb-0 text-[14.5px] m-text-3">{canEdit
-                            ? 'Not eklemek için çift tıklayın. "/" ile görev, sprint, iş paketi, risk ve şablon ekleyin. Notta "//" yazınca görev referansı eklenir.'
+                            ? 'Not eklemek için çift tıklayın. "/" ile görev, sprint, epic, risk ve şablon ekleyin. Notta "//" yazınca görev referansı eklenir.'
                             : 'Bu panoda henüz bir şey yok.'}</p>
                     </div>
                 </div>
@@ -1201,7 +1201,7 @@ const WhiteboardEditor: React.FC<WhiteboardEditorProps> = ({ board, project, can
                     {canEdit && <>
                         <span className="w-px h-7 m-fill-2 mx-1" />
                         <button type="button" title="Öğeler: şekiller ve hazır çizimler" aria-label="Öğeler" aria-pressed={elementsOpen} className={toolbarBtn(elementsOpen)} onClick={() => setElementsOpen(o => !o)}><Icon name="grid" size={19} /></button>
-                        <button type="button" title="Ekle: görev, sprint, iş paketi, risk, şablon (/)" aria-label="Komut paleti" className="h-10 px-3 rounded-xl border-0 cursor-pointer m-tone-accent inline-flex items-center gap-1.5 text-[14px] font-semibold" onClick={() => openPalette('insert', viewportCenter())}>
+                        <button type="button" title="Ekle: görev, sprint, epic, risk, şablon (/)" aria-label="Komut paleti" className="h-10 px-3 rounded-xl border-0 cursor-pointer m-tone-accent inline-flex items-center gap-1.5 text-[14px] font-semibold" onClick={() => openPalette('insert', viewportCenter())}>
                             <Icon name="slash" size={16} />Ekle
                         </button>
                         <label className={`${toolbarBtn(false)} cursor-pointer`} title="Görsel ekle (ya da yapıştır / sürükle)" aria-label="Görsel ekle">
