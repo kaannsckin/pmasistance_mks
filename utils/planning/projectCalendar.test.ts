@@ -120,7 +120,7 @@ describe('proje takvimi', () => {
     it('gruplama: kişi ve milestone', () => {
         const tasks = [task({ days: 1, version: 2, labels: ['Milestone-Gib-1'] }), task({ days: 1, version: 2, resourceName: '' })];
         expect(buildProjectCalendar({ project: project(tasks), groupBy: 'person', today }).groups.map(g => g.key).sort()).toEqual(['Ali', 'Atanmamış']);
-        expect(buildProjectCalendar({ project: project(tasks), groupBy: 'ms', today }).groups.map(g => g.key).sort()).toEqual(['Milestone yok', 'Milestone-Gib-1']);
+        expect(buildProjectCalendar({ project: project(tasks), groupBy: 'ms', today }).groups.map(g => g.key).sort()).toEqual(['RC dışı']); // kilometre taşı yalnız RC (adlı sprint)
     });
 });
 

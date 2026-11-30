@@ -18,6 +18,13 @@ buradan alır (`.github/workflows/exe.yml`).
 - Proje takviminde "İş paketi" görünümü Jira bileşenine, "Epic" görünümü Jira epic'ine, "Milestone (RC)" görünümü RC'ye (adlı sprint) göre gruplar; birden çok bileşenli kayıt test ekibininki dışındaki bileşende sayılır.
 - Jira eşitlemesi epic bağlantısını (Server/DC: Epic Link alanı, adından bulunur ya da JIRA_EPIC_LINK_FIELD; Cloud: türü Epic olan üst kayıt) alır ve görevi uygulamadaki epic'e (Jira anahtarı eşleşen) bağlar.
 
+**Proje takvimi: MS Project tarzı Gantt düzenleme**
+- Grup satırları (iş paketi / epic / RC) özet çubuğudur; ▸ ile açılınca her görev kendi çubuğuyla görünür.
+- "Planı düzenle"de görev çubuğu sürüklenerek taşınır; sol kenarından başlangıç, sağ kenarından bitiş değişir (sprint adımıyla, en çok 4 sprint). Klavyede ok taşır, Shift+ok bitişi, Alt+ok başlangıcı değiştirir; ayrıntıda süre seçilebilir.
+- Otomatik planlama: bir işin bitişi ileri alınınca ardılları öncül bittikten sonraki sprinte kayar (kapatılabilir). Öncülü bitmeden başlayan iş kırmızı çerçeveyle işaretlenir.
+- Taban çizgisi: kaydedilmemiş değişiklikte görevin kaydedilmiş yeri kesik çizgiyle görünür.
+- Kilometre taşı yalnız RC'lerdir; Milestone etiketleri kilometre taşı sayılmaz (RC dışındaki işler "RC dışı").
+
 **Testler sekmesi**
 - RC'ye göre kulvarlar: her RC'nin geliştirme, yayın ve test haftası takvimle aynı; kartlarda RC ve test başlangıcı.
 

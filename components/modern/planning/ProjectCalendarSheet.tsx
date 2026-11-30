@@ -3,14 +3,17 @@ import { createPortal } from 'react-dom';
 import * as XLSX from 'xlsx';
 import { Leave, Person, PlanRules, Project, Task } from '../../../types';
 import {
-    buildProjectCalendar, CalendarEdit, CalendarGroupBy, calendarChanges, CalGroup, CalLoadKind, CalPerson, shiftGroup, withEdits,
+    buildProjectCalendar, CalendarEdit, CalendarGroupBy, calendarChanges, cascadeSuccessors, CalGroup, CalItem, CalLoadKind, CalPerson, dependencyConflicts,
+    GanttHandle, resizeTask, shiftGroup, taskWindow, withEdits,
 } from '../../../utils/planning/projectCalendar';
 import { calendarIcs, calendarPrintHtml, calendarWorkbook, priorityText, weekKind } from '../../../utils/planning/calendarExport';
+import { priorityLevel } from '../../../utils/planning/projectCalendar';
 import { DEFAULT_TEST_UNIT, isoOf } from '../../../utils/planning/bottleneck';
 import type { SprintChange } from '../../../utils/planning/planBoard';
 import { downloadFile, printHtml } from '../weekly/shared';
 import { Icon } from '../icons';
 import { SelectionStrip, Sheet } from '../ui';
+import { sprintSpanOf as sprintSpanOfTask } from '../../../utils/sprintSpan';
 import TaskKeyButton from '../TaskKeyButton';
 
 /**
@@ -97,7 +100,21 @@ const ProjectCalendarSheet: React.FC<Props> = ({ project, people, leaves, canEdi
         if (!g || !delta) return;
         setEdits(prev => shiftGroup(g, delta, prev, { min: c.sprints[0].version, max: c.sprints[c.sprints.length - 1].version }));
     }, []);
-    const drag = useRef<{ key: string; x: number; colW: number; moved: boolean } | null>(null);
+    // Gantt: görev çubuğu (taşı / başlangıç / bitiş) ve otomatik planlama (ardıllar öncül bitince başlar)
+    const [autoSchedule, setAutoSchedule] = useState(true);
+    const autoRef = useRef(autoSchedule);
+    autoRef.current = autoSchedule;
+    const taskEdit = useCallback((taskId: string, handle: GanttHandle, delta: number) => {
+        const c = calRef.current;
+        const t = project.tasks.find(x => x.id === taskId);
+        if (!t || !delta) return;
+        const bounds = { min: c.sprints[0].version, max: c.sprints[c.sprints.length - 1].version };
+        setEdits(prev => {
+            const next = resizeTask(t, handle, delta, prev, bounds);
+            return next !== prev && autoRef.current ? cascadeSuccessors(project.tasks, next, taskId, { max: bounds.max }) : next;
+        });
+    }, [project.tasks]);
+    const drag = useRef<{ key: string; task?: GanttHandle; x: number; colW: number; moved: boolean } | null>(null);
     useEffect(() => {
         if (!editing) return;
         const move = (e: PointerEvent) => {
@@ -107,17 +124,21 @@ const ProjectCalendarSheet: React.FC<Props> = ({ project, people, leaves, canEdi
             if (!k) return;
             d.x += k * d.colW;
             d.moved = true;
-            shift(d.key, k);
+            if (d.task) taskEdit(d.key, d.task, k); else shift(d.key, k);
         };
         const up = () => {
             const d = drag.current;
             drag.current = null;
-            if (d && !d.moved) setDetail({ kind: 'group', key: d.key });
+            if (d && !d.moved && !d.task) setDetail({ kind: 'group', key: d.key });
         };
         window.addEventListener('pointermove', move);
         window.addEventListener('pointerup', up);
         return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
-    }, [editing, shift]);
+    }, [editing, shift, taskEdit]);
+    // Açılan gruplar (özet satırı → görev satırları)
+    const [expanded, setExpanded] = useState<Set<string>>(new Set());
+    const toggleGroup = (key: string) => setExpanded(prev => { const n = new Set(prev); if (n.has(key)) n.delete(key); else n.add(key); return n; });
+    const conflicts = useMemo(() => dependencyConflicts(project.tasks, edits), [project.tasks, edits]);
 
     // Ayrıntı açıkken Esc yalnız ayrıntıyı kapatır
     useEffect(() => {
@@ -179,6 +200,48 @@ const ProjectCalendarSheet: React.FC<Props> = ({ project, people, leaves, canEdi
             ))}
         </div>
     );
+
+    // Görev çubuğu (Gantt): gövde taşır, sol kenar başlangıcı, sağ kenar bitişi değiştirir; taşınanın eski yeri kesik çizgi
+    const colOf = (v: number) => Math.max(0, Math.min(N - 1, v - (cal.sprints[0]?.version ?? 1)));
+    const taskBar = (it: CalItem, g: CalGroup) => {
+        const t = it.task;
+        const orig = project.tasks.find(x => x.id === t.id) || t;
+        const left = (c: number) => `calc((100% / ${N}) * ${c} + 3px)`;
+        const width = (a: number, b: number) => `calc((100% / ${N}) * ${b - a + 1} - 6px)`;
+        const ow = taskWindow(orig, {});
+        const moved = !!edits[t.id] && (taskWindow(orig, edits).start !== ow.start || taskWindow(orig, edits).end !== ow.end);
+        const pred = conflicts.get(t.id);
+        const predTask = pred ? project.tasks.find(x => x.id === pred) : undefined;
+        const name = `${t.jiraId ? `${t.jiraId} · ` : ''}${t.name}`;
+        const when = `${sprintLabel(it.start, it.end)} (${cal.sprints[it.start] ? dm(cal.sprints[it.start].start) : ''} – ${cal.sprints[it.end] ? dm(cal.sprints[it.end].end) : ''})`;
+        const label = `${name} · ${when}${it.testing ? ' · testte' : ` · ${num(it.remaining)} g kalan`}${predTask ? ` · öncülü ${predTask.jiraId || predTask.name} bitmeden başlıyor` : ''}`;
+        const startDrag = (e: React.PointerEvent, handle: GanttHandle) => {
+            if (!editing || it.testing) return;
+            e.preventDefault(); e.stopPropagation();
+            const track = (e.currentTarget as HTMLElement).closest('.pc-track') as HTMLElement;
+            drag.current = { key: t.id, task: handle, x: e.clientX, colW: track.getBoundingClientRect().width / N, moved: false };
+        };
+        return (
+            <>
+                {moved && <div className="pc-ghost" style={{ left: left(colOf(ow.start)), width: width(colOf(ow.start), colOf(ow.end)) }} title="Taban çizgisi: kaydedilmiş plan" />}
+                <button type="button" className={`pc-bar is-task ${it.testing ? 'is-testing' : ''} ${pred ? 'is-conflict' : ''} ${moved ? 'is-moved' : ''}`}
+                    style={{ left: left(it.start), width: width(it.start, it.end), background: pcol(groupBy === 'pkg' && g.parent ? 11 : priorityLevel(t) ?? 5) }}
+                    title={label} aria-label={`${label}${editing && !it.testing ? '. Ok tuşları taşır; Shift ile bitiş, Alt ile başlangıç değişir.' : ''}`}
+                    onPointerDown={e => startDrag(e, 'move')}
+                    onClick={() => { if (!editing) onViewTask(orig); }}
+                    onKeyDown={e => {
+                        if (!editing || it.testing || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+                        e.preventDefault();
+                        taskEdit(t.id, e.shiftKey ? 'end' : e.altKey ? 'start' : 'move', e.key === 'ArrowLeft' ? -1 : 1);
+                    }}>
+                    {editing && !it.testing && <span className="pc-handle is-start" aria-hidden="true" onPointerDown={e => startDrag(e, 'start')} />}
+                    <span className="pc-fill" style={{ width: `${Math.round(it.progress * 100)}%` }} />
+                    <span className="pc-tx">{t.jiraId || t.name}{it.testing ? ' · test' : ''} · {first(t.resourceName || 'Atanmamış')}</span>
+                    {editing && !it.testing && <span className="pc-handle is-end" aria-hidden="true" onPointerDown={e => startDrag(e, 'end')} />}
+                </button>
+            </>
+        );
+    };
 
     const bar = (g: CalGroup) => {
         const left = `calc((100% / ${N}) * ${g.start} + 4px)`;
@@ -352,9 +415,15 @@ const ProjectCalendarSheet: React.FC<Props> = ({ project, people, leaves, canEdi
                 {editing && (
                     <div role="region" aria-label="Düzenleme modu" className="rounded-2xl px-4 py-3 flex flex-wrap items-center gap-3 m-tone-accent">
                         <span className="flex-1 min-w-[220px] text-[14px]">
-                            <strong>Düzenleme modu.</strong> Çubukları sürükleyerek (ya da ok tuşlarıyla) sprintini değiştirin; bir satırı açıp görevin sprintini ve sorumlusunu değiştirin.
+                            <strong>Düzenleme modu.</strong> Grup çubuğu bütün işleri kaydırır. Grubu ▸ ile açın: görev çubuğunu sürükleyerek taşıyın, sol kenarından başlangıcını, sağ kenarından bitişini değiştirin (en çok 4 sprint; klavyede ok, Shift+ok bitiş, Alt+ok başlangıç). Kesik çizgi kaydedilmiş planı, kırmızı çerçeve öncülü bitmeden başlayan işi gösterir.
                             {changes.length > 0 && <> <strong>{changes.length} görev değişti (kaydedilmedi).</strong></>}
+                            {conflicts.size > 0 && <> <span className="m-ink-bad font-semibold">{conflicts.size} iş öncülü bitmeden başlıyor.</span></>}
                         </span>
+                        <label className="flex items-center gap-2 text-[14px] cursor-pointer" title="MS Project'teki otomatik planlama: bir işin bitişi ileri alınınca ardılları öncül bittikten sonraki sprinte kayar">
+                            <input type="checkbox" className="w-4 h-4" checked={autoSchedule} onChange={e => setAutoSchedule(e.target.checked)} />
+                            Ardılları otomatik kaydır
+                        </label>
+                        <button type="button" className="m-btn m-btn-gray" onClick={() => setExpanded(expanded.size ? new Set() : new Set(cal.groups.map(g => g.key)))}>{expanded.size ? 'Görevleri gizle' : 'Tüm görevleri aç'}</button>
                         <button type="button" className="m-btn m-btn-gray" onClick={cancelEdit}>Vazgeç</button>
                         <button type="button" className="m-btn m-btn-primary" onClick={save} disabled={!changes.length}>Kaydet</button>
                     </div>
@@ -430,9 +499,13 @@ const ProjectCalendarSheet: React.FC<Props> = ({ project, people, leaves, canEdi
                                     {groupBy === 'person'
                                         ? personRows(cal.people)
                                         : cal.groups.map(g => (
-                                            <div key={g.key} className="pc-row">
+                                            <React.Fragment key={g.key}>
+                                            <div className="pc-row">
                                                 <div className="pc-lab">
                                                     <div className="pc-nm">
+                                                        <button type="button" className="pc-expand" aria-expanded={expanded.has(g.key)} aria-label={`${g.key}: görevleri ${expanded.has(g.key) ? 'gizle' : 'göster'}`} onClick={() => toggleGroup(g.key)}>
+                                                            <Icon name={expanded.has(g.key) ? 'chevronDown' : 'chevronRight'} size={14} />
+                                                        </button>
                                                         {g.parent ? <span className="pc-chip m-tone-accent" title="Üst kayıt: Jira'da bağlı kayıtları bu satırda toplanır">Üst</span>
                                                             : groupBy === 'pkg' && <span className="pc-chip" style={{ background: pcol(g.priority) }}>{priorityText(g.priority)}</span>}
                                                         <span title={g.key}>{g.key}</span>
@@ -441,6 +514,19 @@ const ProjectCalendarSheet: React.FC<Props> = ({ project, people, leaves, canEdi
                                                 </div>
                                                 <div className={`pc-track ${g.fits ? '' : 'is-late'}`} style={{ ['--late' as string]: Math.max(0, N - 1 - lastRelease) } as React.CSSProperties}>{bar(g)}</div>
                                             </div>
+                                            {expanded.has(g.key) && g.items.map(it => {
+                                                const pred = it.task.predecessor ? project.tasks.find(x => x.id === it.task.predecessor) : undefined;
+                                                return (
+                                                    <div key={it.task.id} className="pc-row is-task">
+                                                        <div className="pc-lab">
+                                                            <div className="pc-nm"><span title={it.task.name}>{it.task.jiraId ? `${it.task.jiraId} · ` : ''}{it.task.name}</span></div>
+                                                            <div className="pc-meta">{first(it.task.resourceName || 'Atanmamış')} · {sprintName(it.task.version || 0)}{sprintSpanOfTask(it.task) > 1 ? `–${sprintName((it.task.version || 0) + sprintSpanOfTask(it.task) - 1)}` : ''}{pred ? ` · öncül ${pred.jiraId || pred.name}` : ''}{originOf(it.task) && g.parent ? ` · ${g.parent.children[it.task.id] || ''}` : ''}</div>
+                                                        </div>
+                                                        <div className="pc-track">{taskBar(it, g)}</div>
+                                                    </div>
+                                                );
+                                            })}
+                                            </React.Fragment>
                                         ))}
                                     {groupBy !== 'person' && !cal.groups.length && <div className="text-[14px] m-text-3 py-4">Sprinte alınmış açık iş yok.</div>}
                                     {targetLeft && groupBy !== 'person' && (
@@ -607,6 +693,12 @@ const ProjectCalendarSheet: React.FC<Props> = ({ project, people, leaves, canEdi
                                                                 {(t.version || 0) < cal.sprints[0].version && <option value={t.version || 0}>Sprint {t.version} (geçmiş)</option>}
                                                                 {cal.sprints.map((s, i) => <option key={s.version} value={s.version}>H{i + 1} · Sprint {s.version} ({dm(s.start)})</option>)}
                                                                 <option value={0}>Havuz (takvimden çıkar)</option>
+                                                            </select>
+                                                        </label>
+                                                        <label className="flex items-center gap-1 m-text-2">Süre
+                                                            <select className="m-input min-h-[32px] py-0" value={taskWindow(project.tasks.find(x => x.id === t.id) || t, edits).end - taskWindow(project.tasks.find(x => x.id === t.id) || t, edits).start + 1}
+                                                                onChange={e => { const o = project.tasks.find(x => x.id === t.id) || t; const w = taskWindow(o, edits); taskEdit(t.id, 'end', w.start + Number(e.target.value) - 1 - w.end); }}>
+                                                                {[1, 2, 3, 4].map(n => <option key={n} value={n}>{n} sprint</option>)}
                                                             </select>
                                                         </label>
                                                         <label className="flex items-center gap-1 m-text-2">Sorumlu

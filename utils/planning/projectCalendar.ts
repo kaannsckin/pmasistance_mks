@@ -5,7 +5,7 @@ import { pertOf, remainingEffort, UNASSIGNED } from './capacity';
 import { isWorkday } from './workdays';
 import { DEFAULT_TEST_UNIT, testHoursFor } from './bottleneck';
 import { isUnassigned } from './jiraPeople';
-import { sprintSpanOf } from '../sprintSpan';
+import { MAX_SPRINT_SPAN, sprintSpanOf } from '../sprintSpan';
 import { applyPlanChanges, PlanChange } from './planOptimizer';
 import { epicJiraKey } from '../workPackages';
 
@@ -231,7 +231,6 @@ export const componentOf = (t: Pick<Task, 'components' | 'unit'>, testUnit?: str
     const u = (t.unit || '').trim();
     return u && fold(u) !== 'genel' && fold(u) !== 'atanmamis' ? u : undefined;
 };
-const milestoneOf = (t: Task): string => (t.labels || []).find(l => /milestone/i.test(l)) || '';
 
 export const buildProjectCalendar = (input: CalendarInput): ProjectCalendar => {
     const { project, people = [], leaves = [], unit } = input;
@@ -296,7 +295,7 @@ export const buildProjectCalendar = (input: CalendarInput): ProjectCalendar => {
         const p = parentOf.get(t.id) || parentById.get(t.id);
         if (p && groupBy === 'pkg') return parentRow(p);
         if (groupBy === 'epic') return epicOf(t) || 'Epic yok';
-        if (groupBy === 'ms') return sprintNameOf(t) || milestoneOf(t) || 'Milestone yok';
+        if (groupBy === 'ms') return sprintNameOf(t) || 'RC dışı';
         if (groupBy === 'person') return isUnassigned(t.resourceName) ? UNASSIGNED : t.resourceName;
         return packageOf(t) || 'Bileşensiz';
     };
@@ -448,7 +447,7 @@ export const buildProjectCalendar = (input: CalendarInput): ProjectCalendar => {
     const devCap = round2(peopleRows.filter(p => p.role === 'dev' && p.name !== UNASSIGNED).reduce((s, p) => s + p.limit.slice(0, lastRelease + 1).reduce((a, b) => a + b, 0), 0));
     const remaining = round2(items.reduce((s, it) => s + it.remaining, 0));
     const perFte = wins.slice(0, lastRelease + 1).reduce((s, w) => s + w.totalWorkdays, 0) * focus * Math.max(1, (rules.maxLoad ?? 100) / 100);
-    const realGroups = groups.filter(g => !['Bileşensiz', 'Epic yok', 'Milestone yok'].includes(g.key));
+    const realGroups = groups.filter(g => !['Bileşensiz', 'Epic yok', 'RC dışı'].includes(g.key));
     // İş gücü eksik planlanan haftalar: kişinin yükü en yüksek yükün üstünde
     const overloads: CalOverload[] = sprints.map((_, c) => ({
         col: c,
@@ -469,7 +468,7 @@ export const buildProjectCalendar = (input: CalendarInput): ProjectCalendar => {
 };
 
 /** Takvimde yapılan düzenlemeler: görev → yeni sprint ve/veya sorumlu */
-export interface CalendarEdit { version?: number; resourceName?: string }
+export interface CalendarEdit { version?: number; sprintSpan?: number; resourceName?: string }
 
 /** Düzenlemeleri plan değişikliğine çevirir (Plan ekranının sprint/sorumlu kaydıyla aynı yol) */
 export const calendarChanges = (tasks: Task[], edits: Record<string, CalendarEdit>): PlanChange[] => tasks.flatMap(t => {
@@ -477,8 +476,16 @@ export const calendarChanges = (tasks: Task[], edits: Record<string, CalendarEdi
     if (!e) return [];
     const to = e.version !== undefined ? Math.max(0, Math.round(e.version)) : t.version || 0;
     const toResource = e.resourceName !== undefined && e.resourceName !== t.resourceName ? e.resourceName : undefined;
-    if (to === (t.version || 0) && toResource === undefined) return [];
-    return [{ taskId: t.id, from: t.version || 0, to, ...(toResource !== undefined ? { fromResource: t.resourceName, toResource } : {}), reason: 'takvim' }];
+    const fromSpan = sprintSpanOf(t);
+    const toSpan = e.sprintSpan !== undefined ? Math.max(1, Math.min(MAX_SPRINT_SPAN, Math.round(e.sprintSpan))) : undefined;
+    const spanChanged = toSpan !== undefined && toSpan !== fromSpan;
+    if (to === (t.version || 0) && toResource === undefined && !spanChanged) return [];
+    return [{
+        taskId: t.id, from: t.version || 0, to,
+        ...(spanChanged ? { fromSpan, toSpan } : {}),
+        ...(toResource !== undefined ? { fromResource: t.resourceName, toResource } : {}),
+        reason: 'takvim',
+    }];
 });
 
 /**
@@ -500,4 +507,97 @@ export const shiftGroup = (group: CalGroup, delta: number, edits: Record<string,
 export const withEdits = (project: Project, edits: Record<string, CalendarEdit>): Project => {
     const changes = calendarChanges(project.tasks, edits);
     return changes.length ? applyPlanChanges(project, changes) : project;
+};
+
+// ------------------------------------------------------------------ Gantt düzenleme (MS Project tarzı)
+
+/** Görevin düzenlemeler uygulanmış başlangıç ve bitiş sprinti */
+export const taskWindow = (t: Pick<Task, 'id' | 'version' | 'sprintSpan'>, edits: Record<string, CalendarEdit>): { start: number; end: number } => {
+    const e = edits[t.id] || {};
+    const start = e.version ?? t.version ?? 0;
+    const span = e.sprintSpan ?? sprintSpanOf(t);
+    return { start, end: start + Math.max(1, span) - 1 };
+};
+
+export type GanttHandle = 'move' | 'start' | 'end';
+
+/**
+ * Görev çubuğunu `delta` sprint kadar değiştirir: taşı (başlangıç ve bitiş
+ * birlikte), başlangıç (bitiş sabit) ya da bitiş (başlangıç sabit). Süre
+ * 1–MAX_SPRINT_SPAN sprint, sprint `min`–`max` arasında kalır. Sınıra takılan
+ * değişiklik kısmen uygulanır; hiç değişmediyse aynı nesne döner.
+ */
+export const resizeTask = (
+    t: Pick<Task, 'id' | 'version' | 'sprintSpan'>,
+    handle: GanttHandle,
+    delta: number,
+    edits: Record<string, CalendarEdit>,
+    bounds: { min?: number; max?: number } = {},
+): Record<string, CalendarEdit> => {
+    const { start, end } = taskWindow(t, edits);
+    if (start <= 0 || !delta) return edits;
+    const min = Math.max(1, bounds.min ?? 1), max = Math.max(min, bounds.max ?? Infinity);
+    let s = start, e = end;
+    if (handle === 'move') {
+        const d = Math.max(min - start, Math.min(max - end, delta));
+        s += d; e += d;
+    } else if (handle === 'start') {
+        s = Math.max(min, e - MAX_SPRINT_SPAN + 1, Math.min(e, start + delta));
+    } else {
+        e = Math.min(max, s + MAX_SPRINT_SPAN - 1, Math.max(s, end + delta));
+    }
+    if (s === start && e === end) return edits;
+    return { ...edits, [t.id]: { ...edits[t.id], version: s, sprintSpan: e - s + 1 } };
+};
+
+/**
+ * Otomatik planlama: öncülü (Task.predecessor) bitmeden başlayan ardıllar,
+ * öncülün bitişinden sonraki sprinte kaydırılır (süreleri korunur); zincir
+ * boyunca sürer. Bitmiş ya da sprinte alınmamış ardıllar kaymaz.
+ */
+export const cascadeSuccessors = (
+    tasks: Pick<Task, 'id' | 'version' | 'sprintSpan' | 'predecessor' | 'status'>[],
+    edits: Record<string, CalendarEdit>,
+    fromId: string,
+    bounds: { max?: number } = {},
+): Record<string, CalendarEdit> => {
+    let next = edits;
+    const byPred = new Map<string, typeof tasks>();
+    tasks.forEach(t => { if (t.predecessor) byPred.set(t.predecessor, [...(byPred.get(t.predecessor) || []), t]); });
+    const byId = new Map(tasks.map(t => [t.id, t]));
+    const queue = [fromId];
+    const seen = new Set<string>();
+    while (queue.length) {
+        const id = queue.shift()!;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const p = byId.get(id);
+        if (!p) continue;
+        const pEnd = taskWindow(p, next).end;
+        for (const s of byPred.get(id) || []) {
+            if (s.status === TaskStatus.Done) continue;
+            const w = taskWindow(s, next);
+            if (w.start <= 0 || w.start > pEnd) continue;
+            const moved = resizeTask(s, 'move', pEnd + 1 - w.start, next, { max: bounds.max });
+            if (moved !== next) { next = moved; queue.push(s.id); }
+        }
+    }
+    return next;
+};
+
+/** Öncülü bitmeden (aynı ya da önceki sprintte) başlayan açık görevler: görev → öncül */
+export const dependencyConflicts = (
+    tasks: Pick<Task, 'id' | 'version' | 'sprintSpan' | 'predecessor' | 'status'>[],
+    edits: Record<string, CalendarEdit> = {},
+): Map<string, string> => {
+    const byId = new Map(tasks.map(t => [t.id, t]));
+    const out = new Map<string, string>();
+    tasks.forEach(t => {
+        if (!t.predecessor || t.status === TaskStatus.Done) return;
+        const p = byId.get(t.predecessor);
+        if (!p || p.status === TaskStatus.Done) return;
+        const a = taskWindow(t, edits), b = taskWindow(p, edits);
+        if (a.start > 0 && b.start > 0 && a.start <= b.end) out.set(t.id, p.id);
+    });
+    return out;
 };

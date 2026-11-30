@@ -8,7 +8,7 @@ let n = 0;
 const task = (p: Partial<Task> & { days: number }): Task => ({
     id: p.id || `t${++n}`, name: p.name || `Görev ${n}`, availability: true, priority: 'Medium', version: p.version ?? 0, predecessor: null,
     unit: p.unit || 'EMS', resourceName: p.resourceName ?? 'Ali', time: { best: p.days, avg: p.days, worst: p.days }, jiraId: p.jiraId || '',
-    notes: '', status: p.status || TaskStatus.ToDo, labels: p.labels, jiraStatus: p.jiraStatus, jiraLinks: p.jiraLinks, includeInSprints: p.includeInSprints,
+    notes: '', status: p.status || TaskStatus.ToDo, labels: p.labels, jiraStatus: p.jiraStatus, jiraLinks: p.jiraLinks, includeInSprints: p.includeInSprints, sprintSpan: p.sprintSpan,
 });
 const team = [res('Ali', 'EMS'), res('Ayşe', 'EMS'), res('Osman', 'EMS'), res('Vedat', 'Destek'), res('Fatma', 'Destek')];
 // Sprint 1 = RC1 (16 Kas); bugün 30 Kas = Sprint 3 (RC3)
@@ -110,5 +110,45 @@ describe('iş paketi = bileşen, epic = epic, milestone = RC', () => {
         expect(linkEpics([t], wps)[0].workPackageId).toBe('ep1');
         const u = task({ days: 1 }); u.jiraEpicKey = 'MPS-9999';
         expect(linkEpics([u], wps)[0]).toBe(u);
+    });
+});
+
+describe('Gantt düzenleme (MS Project tarzı)', () => {
+    it('taşı, başlangıç ve bitiş: süre 1–4 sprint, sınırlar içinde', async () => {
+        const { resizeTask, taskWindow, calendarChanges } = await import('./projectCalendar');
+        const t = task({ id: 'a', days: 2, version: 4 });
+        let e = resizeTask(t, 'end', 2, {});
+        expect(taskWindow(t, e)).toEqual({ start: 4, end: 6 });
+        e = resizeTask(t, 'start', -1, e);
+        expect(taskWindow(t, e)).toEqual({ start: 3, end: 6 });
+        expect(resizeTask(t, 'end', 3, e)).toBe(e); // 4 sprintten uzun olamaz
+        e = resizeTask(t, 'move', -5, e, { min: 3 });
+        expect(taskWindow(t, e)).toEqual({ start: 3, end: 6 }); // bugünün sprintinden geriye gidemez
+        e = resizeTask(t, 'start', 5, e);
+        expect(taskWindow(t, e)).toEqual({ start: 6, end: 6 });
+        expect(calendarChanges([t], e)).toEqual([{ taskId: 'a', from: 4, to: 6, reason: 'takvim' }]);
+        expect(calendarChanges([t], { a: { version: 4, sprintSpan: 2 } })).toEqual([{ taskId: 'a', from: 4, to: 4, fromSpan: 1, toSpan: 2, reason: 'takvim' }]);
+    });
+
+    it('otomatik planlama: ardıllar öncül bitince başlar; çakışmalar bulunur', async () => {
+        const { cascadeSuccessors, dependencyConflicts, resizeTask, taskWindow } = await import('./projectCalendar');
+        const a = task({ id: 'a', days: 1, version: 3 });
+        const b = { ...task({ id: 'b', days: 1, version: 4 }), predecessor: 'a' };
+        const c = { ...task({ id: 'c', days: 1, version: 5, sprintSpan: 2 }), predecessor: 'b' };
+        const done = { ...task({ id: 'd', days: 1, version: 4, status: TaskStatus.Done }), predecessor: 'a' };
+        const all = [a, b, c, done];
+        expect(dependencyConflicts(all).size).toBe(0);
+        let e = resizeTask(a, 'end', 1, {}); // a: 3–4 → b ile çakışır
+        expect([...dependencyConflicts(all, e)]).toEqual([['b', 'a']]);
+        e = cascadeSuccessors(all, e, 'a');
+        expect([taskWindow(b, e), taskWindow(c, e), taskWindow(done, e)]).toEqual([{ start: 5, end: 5 }, { start: 6, end: 7 }, { start: 4, end: 4 }]);
+        expect(dependencyConflicts(all, e).size).toBe(0);
+    });
+
+    it('milestone görünümü yalnız RC: Milestone-Gib etiketi kilometre taşı değil', () => {
+        const t1 = task({ days: 1, version: 3, labels: ['Milestone-Gib-0'] });
+        const t2 = task({ days: 1, version: 7, labels: ['Milestone-Gib-1'] });
+        const keys = buildProjectCalendar({ project: project([t1, t2]), today, groupBy: 'ms' }).groups.map(g => g.key).sort();
+        expect(keys).toEqual(['RC dışı', 'RC3']);
     });
 });
