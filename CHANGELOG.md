@@ -3,7 +3,7 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
-## Yayımlanmamış
+## v3.13.1
 
 **Proje takvimi: iş paketi = takım**
 - İş paketi satırları takım satırıdır (EMS takımı, İstemci takımı, Destek takımı): hata kaydı satırı "Hata" yapmaz, satırda iş, hata ve kalan gün sayısı yazar; öncelik etiketi yalnız "Öncelik: N" etiketlerinden.
