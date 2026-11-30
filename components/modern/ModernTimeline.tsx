@@ -18,12 +18,18 @@ import SprintTeamCalendar from './SprintTeamCalendar';
 import PlanReadinessSheet from './planning/PlanReadinessSheet';
 import BottleneckSheet from './planning/BottleneckSheet';
 import BoardImportSheet from './planning/BoardImportSheet';
+import ProjectCalendarSheet from './planning/ProjectCalendarSheet';
+import { applyPlanChanges } from '../../utils/planning/planOptimizer';
+import { mergePackageLabels } from '../../utils/planning/projectCalendar';
 import { checkPlanReadiness, PlanReadiness } from '../../utils/planning/planReadiness';
 
 /**
  * Modern zaman çizelgesi (sprint planı). Üstte tüm sprintleri ve test
  * dönemlerini tek şeritte gösteren zaman çizelgesi; altında sprint sütunları.
  * Görevler sütunlar arasında sürüklenir; her sprintte birim kapasitesi izlenir.
+ * Varsayılan görüntüleme: sürükle-bırak, otomatik planla, sprint ekle/sil,
+ * toplu sprint, panodan aktar ve takvim ayarı yalnız "Planı düzenle" kipinde.
+ * Değişiklikler hemen plana yazılır; Vazgeç düzenleme başındaki plana döner.
  */
 
 export interface CalendarSettings {
@@ -61,6 +67,13 @@ interface ModernTimelineProps {
     onOpenPeriodJira?: (period: DayRange) => void;
     onOpenManualRelease?: (ids: ReadonlySet<string>) => void;
 }
+
+interface PlanSnapshot { tasks: Task[]; calendar: CalendarSettings; names: Record<number, string> }
+const calendarOf = (p: Project): CalendarSettings => {
+    const c = sprintCalendar(p.settings);
+    return { projectStartDate: p.settings.projectStartDate, sprintDuration: c.weeks, globalTestDays: c.testDays, parallelTest: c.parallelTest, useJiraRemainingEstimate: p.settings.useJiraRemainingEstimate };
+};
+const snapshotOf = (p: Project): PlanSnapshot => ({ tasks: p.tasks, calendar: calendarOf(p), names: { ...(p.settings.sprintNames || {}) } });
 
 const dm = (d?: Date) => (d ? d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }) : '');
 const num = (v: number) => v.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
@@ -185,6 +198,9 @@ export const CalendarSheet: React.FC<{ value: CalendarSettings; onClose: () => v
 
 const ModernTimeline: React.FC<ModernTimelineProps> = ({ project, people, leaves, identity, canEdit, onMoveTask, onPlanGenerated, onInsertSprint, onDeleteSprint, onRenameSprint, onUpdateCalendar, onUpdatePlanRules, onViewTask, onNewTask, period, me, initialSelection, initialSprint, onPeriodChange, onBulkMove, onOpenFilteredList, onOpenPeriodJira, onOpenManualRelease }) => {
     const [extra, setExtra] = useState(0);
+    // Planı düzenle: düzenleme başındaki plan (Vazgeç buna döner). Görev listesinden "sprinte al" ile gelindiyse düzenleme kipinde açılır
+    const [snapshot, setSnapshot] = useState<PlanSnapshot | null>(() => canEdit && initialSelection?.length ? snapshotOf(project) : null);
+    const editing = canEdit && !!snapshot;
     const [dates, setDates] = useState<DayRange>(period || { start: '', end: '' });
     const [selection, setSelection] = useState<Set<string> | null>(() => initialSelection ? new Set(initialSelection) : null);
     const [targetSprint, setDestination] = useState<number>();
@@ -198,6 +214,24 @@ const ModernTimeline: React.FC<ModernTimelineProps> = ({ project, people, leaves
     const names = project.settings.sprintNames || {};
     const { weeks, testDays, parallelTest } = sprintCalendar(project.settings);
     const excluded = project.tasks.filter(t => t.includeInSprints === false).length;
+    const calendarValue = calendarOf(project);
+    const dirty = !!snapshot && (snapshot.tasks !== project.tasks || JSON.stringify(snapshot.calendar) !== JSON.stringify(calendarValue) || JSON.stringify(snapshot.names) !== JSON.stringify(names));
+    const finishEdit = () => { setSnapshot(null); setSelection(null); };
+    const cancelEdit = () => {
+        const snap = snapshot;
+        if (snap && dirty) {
+            if (!window.confirm('Düzenleme başındaki plana dönülsün mü? Bu düzenlemede yapılan sprint, takvim ve görev değişiklikleri geri alınır.')) return;
+            if (snap.tasks !== project.tasks) onPlanGenerated(snap.tasks);
+            if (JSON.stringify(snap.calendar) !== JSON.stringify(calendarValue)) onUpdateCalendar(snap.calendar);
+            new Set([...Object.keys(names), ...Object.keys(snap.names)]).forEach(k => {
+                const v = Number(k);
+                if ((names[v] || '') !== (snap.names[v] || '')) onRenameSprint(v, snap.names[v] || '');
+            });
+            setResult({ warnings: [], text: 'Düzenleme geri alındı.' });
+        }
+        setExtra(0);
+        finishEdit();
+    };
     const [poolOpen, setPoolOpen] = useState(false);
     const [renaming, setRenaming] = useState<{ v: number; name: string } | null>(null);
     const [dropTarget, setDropTarget] = useState<number | null>(null);
@@ -209,6 +243,7 @@ const ModernTimeline: React.FC<ModernTimelineProps> = ({ project, people, leaves
     const [readiness, setReadiness] = useState<PlanReadiness | null>(null);
     const [bottleneckOpen, setBottleneckOpen] = useState(false);
     const [boardImportOpen, setBoardImportOpen] = useState(false);
+    const [projectCalendarOpen, setProjectCalendarOpen] = useState(false);
     const laneRefs = useRef(new Map<number, HTMLElement>());
     useEffect(() => {
         if (initialSprint) laneRefs.current.get(initialSprint)?.scrollIntoView({ inline: 'start', block: 'nearest' });
@@ -282,7 +317,7 @@ const ModernTimeline: React.FC<ModernTimelineProps> = ({ project, people, leaves
         endDate: l.end?.toLocaleDateString('tr-TR'),
     })));
 
-    const dropProps = (v: number) => (canEdit ? {
+    const dropProps = (v: number) => (editing ? {
         onDragOver: (e: React.DragEvent) => { e.preventDefault(); if (dropTarget !== v) setDropTarget(v); },
         onDragLeave: (e: React.DragEvent) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setDropTarget(null); },
         onDrop: (e: React.DragEvent) => {
@@ -340,7 +375,7 @@ const ModernTimeline: React.FC<ModernTimelineProps> = ({ project, people, leaves
                         </h3>
                     )}
                     {nowVersion === l.version && !isRenaming && <span className="inline-flex items-center h-6 px-2 rounded-full text-[12px] font-semibold m-tone-accent">Şimdi</span>}
-                    {canEdit && !isRenaming && (
+                    {editing && !isRenaming && (
                         <LaneMenu label={`${label} işlemleri`} items={[
                             { label: 'Yeniden adlandır', run: () => setRenaming({ v: l.version, name: names[l.version] || '' }) },
                             { label: 'Önüne yeni sprint ekle', run: () => onInsertSprint(l.version) },
@@ -376,21 +411,33 @@ const ModernTimeline: React.FC<ModernTimelineProps> = ({ project, people, leaves
                     {excluded > 0 && <span className="m-text-3"> · {excluded} görev plan dışı</span>}
                 </p>
                 <div className="flex flex-wrap items-center gap-2.5">
-                    {canEdit && <button type="button" className="m-btn m-btn-gray" onClick={() => setCalendarOpen(true)}><Icon name="sliders" size={18} />Takvim</button>}
+                    {editing && <button type="button" className="m-btn m-btn-gray" onClick={() => setCalendarOpen(true)}><Icon name="sliders" size={18} />Takvim</button>}
                     <button type="button" className={`m-btn ${teamCalendarMode ? 'm-btn-primary' : 'm-btn-gray'}`} aria-pressed={teamCalendarMode} disabled={!sprints.length && !teamCalendarMode}
                         onClick={() => { setTeamCalendarMode(!teamCalendarMode); setTeamCalendarSprint(null); }}>
                         <Icon name="calendar" size={18} />{teamCalendarMode ? 'Ekip takvimini gizle' : 'Ekip takvimini göster'}
                     </button>
-                    {onBulkMove && <button type="button" className="m-btn m-btn-gray" aria-expanded={!!selection} onClick={() => {
+                    {editing && onBulkMove && <button type="button" className="m-btn m-btn-gray" aria-expanded={!!selection} onClick={() => {
                         setSelection(selection ? null : new Set());
                         setDestination(undefined);
                     }}><Icon name="list" size={18} />Toplu sprint planı</button>}
                     <button type="button" className="m-btn m-btn-gray" onClick={() => setBottleneckOpen(true)} disabled={!project.tasks.length}><Icon name="gauge" size={18} />Darboğaz</button>
-                    {canEdit && <button type="button" className="m-btn m-btn-gray" onClick={() => setBoardImportOpen(true)} disabled={!project.tasks.length}><Icon name="upload" size={18} />Panodan aktar</button>}
+                    <button type="button" className="m-btn m-btn-gray" onClick={() => setProjectCalendarOpen(true)} disabled={!project.tasks.length}><Icon name="calendar" size={18} />Takvime aktar</button>
+                    {editing && <button type="button" className="m-btn m-btn-gray" onClick={() => setBoardImportOpen(true)} disabled={!project.tasks.length}><Icon name="upload" size={18} />Panodan aktar</button>}
                     <button type="button" className="m-btn m-btn-gray" onClick={exportExcel} disabled={!project.tasks.length}><Icon name="download" size={18} />Excel</button>
-                    {canEdit && <button type="button" className="m-btn m-btn-primary" onClick={autoPlan} disabled={!project.tasks.length}><Icon name="rocket" size={18} />Otomatik planla</button>}
+                    {editing && <button type="button" className="m-btn m-btn-primary" onClick={autoPlan} disabled={!project.tasks.length}><Icon name="rocket" size={18} />Otomatik planla</button>}
+                    {canEdit && !editing && <button type="button" className="m-btn m-btn-primary" onClick={() => { setResult(null); setSnapshot(snapshotOf(project)); }}><Icon name="pencil" size={18} />Planı düzenle</button>}
                 </div>
             </div>
+            {editing && (
+                <div role="region" aria-label="Düzenleme modu" className="rounded-2xl px-4 py-3 flex flex-wrap items-center gap-3 m-tone-accent">
+                    <span className="flex-1 min-w-[220px] text-[14px]">
+                        <strong>Düzenleme modu.</strong> Görevleri sprintler arasında sürükleyin, sprint ekleyin / silin, otomatik planlayın ya da panodan aktarın. Değişiklikler hemen plana yazılır; Vazgeç düzenleme başındaki plana döner.
+                        {dirty ? <strong> Planda değişiklik var.</strong> : ' Henüz değişiklik yok.'}
+                    </span>
+                    <button type="button" className="m-btn m-btn-gray" onClick={cancelEdit}>Vazgeç</button>
+                    <button type="button" className="m-btn m-btn-primary" onClick={() => { if (dirty) setResult({ warnings: [], text: 'Plan kaydedildi.' }); finishEdit(); }}>Kaydet</button>
+                </div>
+            )}
             {teamCalendarMode && <p className="m-0 text-[14px] m-text-2" role="status">Ekip yoğunluğunu açmak için zaman şeridinden veya sütun başlığından bir sprint seçin.</p>}
 
             <section aria-label="Plan aralığı" className="m-surface rounded-2xl p-3.5 flex flex-wrap items-end gap-2.5">
@@ -414,7 +461,7 @@ const ModernTimeline: React.FC<ModernTimelineProps> = ({ project, people, leaves
                 )}
             </section>
 
-            {selection && onBulkMove && (
+            {editing && selection && onBulkMove && (
                 <section aria-label="Toplu sprint planı" className="m-surface rounded-2xl p-4 flex flex-col gap-3">
                     <TaskQueryPicker projectId={project.id} tasks={bulkTasks} ctx={bulkContext} selected={selected} onChange={setSelection} onViewTask={onViewTask} label="Sprint için görev bul" />
                     <div className="flex flex-wrap gap-2 items-end">
@@ -504,7 +551,7 @@ const ModernTimeline: React.FC<ModernTimelineProps> = ({ project, people, leaves
                             </div>
                             <p className="m-0 px-3 pb-2 text-[13px] m-text-3">Henüz bir sprinte atanmamış görevler</p>
                             <div className="flex flex-col gap-2 px-2.5 pb-3">
-                                {pool.tasks.map(t => <TaskChip key={t.id} task={t} draggable={canEdit} onOpen={() => onViewTask(t)} />)}
+                                {pool.tasks.map(t => <TaskChip key={t.id} task={t} draggable={editing} onOpen={() => onViewTask(t)} />)}
                                 {pool.tasks.length === 0 && <span className="px-1 py-6 text-center text-[14px] m-text-3">Havuz boş</span>}
                             </div>
                         </section>
@@ -534,13 +581,13 @@ const ModernTimeline: React.FC<ModernTimelineProps> = ({ project, people, leaves
                         >
                             {laneHeader(l)}
                             <div className="flex flex-col gap-2 px-2.5 pb-3">
-                                {l.tasks.map(t => <TaskChip key={t.id} task={t} draggable={canEdit} sprint={l.version} sprintNames={names} onOpen={() => onViewTask(t)} />)}
-                                {l.tasks.length === 0 && <span className="px-1 py-6 text-center text-[14px] m-text-3">{canEdit ? 'Görevleri buraya sürükleyin' : 'Görev yok'}</span>}
+                                {l.tasks.map(t => <TaskChip key={t.id} task={t} draggable={editing} sprint={l.version} sprintNames={names} onOpen={() => onViewTask(t)} />)}
+                                {l.tasks.length === 0 && <span className="px-1 py-6 text-center text-[14px] m-text-3">{editing ? 'Görevleri buraya sürükleyin' : 'Görev yok'}</span>}
                             </div>
                         </section>
                     ))}
 
-                    {canEdit && (
+                    {editing && (
                         <div className="w-[200px] flex-none flex flex-col gap-2.5">
                             <button type="button" onClick={() => setExtra(e => Math.min(10, e + 1))} className="m-row-link rounded-2xl min-h-[96px] flex flex-col items-center justify-center gap-1.5 text-[15px] font-semibold m-accent" style={{ border: '2px dashed var(--m-sep)' }}>
                                 <Icon name="plus" size={20} strokeWidth={2.2} />
@@ -557,7 +604,7 @@ const ModernTimeline: React.FC<ModernTimelineProps> = ({ project, people, leaves
 
             {calendarOpen && (
                 <CalendarSheet
-                    value={{ projectStartDate: project.settings.projectStartDate, sprintDuration: weeks, globalTestDays: testDays, parallelTest, useJiraRemainingEstimate: project.settings.useJiraRemainingEstimate }}
+                    value={calendarValue}
                     onClose={() => setCalendarOpen(false)}
                     onSave={c => { onUpdateCalendar(c); setCalendarOpen(false); }}
                 />
@@ -570,7 +617,7 @@ const ModernTimeline: React.FC<ModernTimelineProps> = ({ project, people, leaves
                     onSave={saveReadinessEdits} />
             )}
             {bottleneckOpen && (
-                <BottleneckSheet project={project} people={people} leaves={leaves} canEdit={canEdit}
+                <BottleneckSheet project={project} people={people} leaves={leaves} canEdit={editing}
                     onSaveRules={canEdit ? onUpdatePlanRules : undefined}
                     onClose={() => setBottleneckOpen(false)}
                     onViewTask={onViewTask}
@@ -581,7 +628,18 @@ const ModernTimeline: React.FC<ModernTimelineProps> = ({ project, people, leaves
             )}
             {boardImportOpen && (
                 <BoardImportSheet project={project} onClose={() => setBoardImportOpen(false)} onViewTask={onViewTask}
-                    onApply={(tasks, text) => { onPlanGenerated(tasks); setResult({ warnings: [], text }); }} />
+                    onApply={(tasks, text) => {
+                        onPlanGenerated(tasks);
+                        // Panonun etiketleri iş paketidir: proje takviminin paket listesine eklenir
+                        const labels = mergePackageLabels(project, tasks);
+                        if (labels && onUpdatePlanRules) onUpdatePlanRules({ ...project.settings.planRules, packageLabels: labels });
+                        setResult({ warnings: [], text });
+                    }} />
+            )}
+            {projectCalendarOpen && (
+                <ProjectCalendarSheet project={project} people={people} leaves={leaves} canEdit={canEdit} onClose={() => setProjectCalendarOpen(false)} onViewTask={onViewTask}
+                    onSetSprints={canEdit ? changes => onPlanGenerated(applyPlanChanges(project, changes, new Date()).tasks) : undefined}
+                    onSaveRules={canEdit ? onUpdatePlanRules : undefined} />
             )}
             {teamCalendarLane && <SprintTeamCalendar project={project} lane={teamCalendarLane} people={people} leaves={leaves} identity={identity}
                 selection={teamCalendarSelection} onSelection={setTeamCalendarSelection}

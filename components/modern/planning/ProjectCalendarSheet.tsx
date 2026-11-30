@@ -1,0 +1,633 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import * as XLSX from 'xlsx';
+import { Leave, Person, PlanRules, Project, Task, TaskStatus } from '../../../types';
+import {
+    buildProjectCalendar, CalendarEdit, CalendarGroupBy, calendarChanges, CalGroup, CalLoadKind, CalPerson, shiftGroup, withEdits,
+} from '../../../utils/planning/projectCalendar';
+import { calendarIcs, calendarPrintHtml, calendarWorkbook, priorityText, weekKind } from '../../../utils/planning/calendarExport';
+import { DEFAULT_TEST_UNIT, isoOf } from '../../../utils/planning/bottleneck';
+import type { SprintChange } from '../../../utils/planning/planBoard';
+import { downloadFile, printHtml } from '../weekly/shared';
+import { Icon } from '../icons';
+import { SelectionStrip, Sheet } from '../ui';
+import TaskKeyButton from '../TaskKeyButton';
+
+/**
+ * Proje takvimi (Planlama → Takvime aktar): sprint planını haftalık takvime
+ * döker. İş paketi / epic / milestone / kişi satırları, cuma sürümleri, test
+ * haftası, ekip yoğunluğu (geliştirme + test + bulgu, fazla mesai), plan
+ * eğrisi ve hafta özeti. Varsayılan görüntüleme; "Planı düzenle" ile çubuklar
+ * sürüklenir, görevin sprinti ve sorumlusu değiştirilir, Kaydet ile plana yazılır.
+ * Hesap: utils/planning/projectCalendar.ts; dışa aktarım: calendarExport.ts.
+ */
+
+interface Props {
+    project: Project;
+    people: Person[];
+    leaves: Leave[];
+    canEdit: boolean;
+    onClose: () => void;
+    onViewTask: (task: Task) => void;
+    /** Düzenlemeleri kaydeder (sprint ve sorumlu); verilmezse takvim salt okunur */
+    onSetSprints?: (changes: SprintChange[], label: string) => void;
+    /** İş paketi etiketlerini proje plan kurallarına kaydeder */
+    onSaveRules?: (rules: PlanRules) => void;
+}
+
+type Detail = { kind: 'group'; key: string } | { kind: 'cell'; person: string; col: number } | null;
+
+const GROUPS: { id: CalendarGroupBy; label: string }[] = [
+    { id: 'pkg', label: 'İş paketi' }, { id: 'epic', label: 'Epic' }, { id: 'ms', label: 'Milestone' }, { id: 'person', label: 'Kişi' },
+];
+const SECTION: Record<CalendarGroupBy, string> = { pkg: 'İş paketleri · aynı etiket birlikte biter', epic: 'Epic', ms: 'Milestone', person: 'Kişi · haftalık iş' };
+const KIND: Record<CalLoadKind, string> = { dev: 'geliştirme', test: 'test', fix: 'bulgu' };
+const ROLE: Record<CalPerson['role'], string> = { dev: 'Geliştirme', fixer: 'Bulgu sorumlusu', test: 'Test' };
+const AY = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+const GUN = ['pazar', 'pazartesi', 'salı', 'çarşamba', 'perşembe', 'cuma', 'cumartesi'];
+const dm = (d: Date) => `${d.getDate()} ${AY[d.getMonth()]}`;
+const num = (v: number) => v.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
+const pct = (v: number) => `%${Math.round(v * 100)}`;
+/** Kısa ad: ilk ad; aynı ilk adı taşıyan başka kişi varsa tam ad */
+const shortNamer = (names: string[]) => {
+    const count = new Map<string, number>();
+    new Set(names).forEach(n => { const f = n.split(' ')[0]; count.set(f, (count.get(f) || 0) + 1); });
+    return (n: string) => { const f = n.split(' ')[0]; return (count.get(f) || 0) > 1 ? n : f; };
+};
+const pcol = (p?: number) => `var(--pc-p${p === undefined ? 1 : p >= 11 ? 11 : p >= 10 ? 10 : p >= 9 ? 9 : p >= 8 ? 8 : p >= 7 ? 7 : p >= 6 ? 6 : p >= 2 ? 5 : 1})`;
+const used = (p: CalPerson, i: number) => p.load.dev[i] + p.load.test[i] + p.load.fix[i];
+const toneOf = (load: number, cap: number, limit: number) =>
+    load < 0.05 ? 'm-fill-2 m-text-3' : load > limit + 0.05 ? 'pc-tone-over' : load > cap + 0.05 ? 'pc-tone-ot' : load / (cap || 1) >= 0.95 ? 'm-tone-bad' : load / (cap || 1) >= 0.75 ? 'm-tone-warn' : 'm-tone-ok';
+const safeName = (s: string) => (s || 'proje').replace(/[^\wÀ-ſ-]+/g, '-').slice(0, 40);
+
+const ProjectCalendarSheet: React.FC<Props> = ({ project, people, leaves, canEdit, onClose, onViewTask, onSetSprints, onSaveRules }) => {
+    const rules = project.settings.planRules || {};
+    const testUnit = rules.testUnit ?? DEFAULT_TEST_UNIT;
+    const units = useMemo(() => Array.from(new Set<string>(project.resources.map(r => r.unit || 'Genel'))).sort((a, b) => a.localeCompare(b, 'tr')), [project.resources]);
+    const [groupBy, setGroupBy] = useState<CalendarGroupBy>('pkg');
+    const [unit, setUnit] = useState('');
+    const [week, setWeek] = useState(0);
+    const [detail, setDetail] = useState<Detail>(null);
+    const [editing, setEditing] = useState(false);
+    const [edits, setEdits] = useState<Record<string, CalendarEdit>>({});
+    const [pickerOpen, setPickerOpen] = useState(false);
+    const [notice, setNotice] = useState<{ tone: string; text: string } | null>(null);
+    const editable = canEdit && !!onSetSprints;
+
+    const edited = useMemo(() => withEdits(project, edits), [project, edits]);
+    const cal = useMemo(() => buildProjectCalendar({ project: edited, people, leaves, groupBy, unit }), [edited, people, leaves, groupBy, unit]);
+    const changes = useMemo(() => calendarChanges(project.tasks, edits), [project.tasks, edits]);
+    const calRef = useRef(cal);
+    calRef.current = cal;
+    const N = cal.sprints.length;
+    const taskById = useMemo(() => new Map(edited.tasks.map(t => [t.id, t])), [edited.tasks]);
+    const team = useMemo(() => Array.from(new Set<string>(project.resources.map(r => r.name))).sort((a, b) => a.localeCompare(b, 'tr')), [project.resources]);
+    const first = useMemo(() => shortNamer([...team, ...project.tasks.map(t => t.resourceName).filter(Boolean)]), [team, project.tasks]);
+    const target = cal.targetDate ? new Date(`${cal.targetDate}T00:00:00`) : undefined;
+    const today = new Date();
+    const col = Math.min(week, N - 1);
+    const lastRelease = Math.max(0, Math.min(cal.lastRelease, N - 1));
+
+    // Düzenleme: grup kaydırma (sürükle, ok tuşları, ayrıntıdaki düğmeler)
+    const shift = useCallback((key: string, delta: number) => {
+        const c = calRef.current;
+        const g = c.groups.find(x => x.key === key);
+        if (!g || !delta) return;
+        setEdits(prev => shiftGroup(g, delta, prev, { min: c.sprints[0].version, max: c.sprints[c.sprints.length - 1].version }));
+    }, []);
+    const drag = useRef<{ key: string; x: number; colW: number; moved: boolean } | null>(null);
+    useEffect(() => {
+        if (!editing) return;
+        const move = (e: PointerEvent) => {
+            const d = drag.current;
+            if (!d) return;
+            const k = Math.round((e.clientX - d.x) / d.colW);
+            if (!k) return;
+            d.x += k * d.colW;
+            d.moved = true;
+            shift(d.key, k);
+        };
+        const up = () => {
+            const d = drag.current;
+            drag.current = null;
+            if (d && !d.moved) setDetail({ kind: 'group', key: d.key });
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+        return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+    }, [editing, shift]);
+
+    // Ayrıntı açıkken Esc yalnız ayrıntıyı kapatır
+    useEffect(() => {
+        if (!detail) return;
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); setDetail(null); } };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
+    }, [detail]);
+
+    const close = () => {
+        if (changes.length && !window.confirm('Kaydedilmemiş takvim değişiklikleri var. Çıkılsın mı?')) return;
+        onClose();
+    };
+    const cancelEdit = () => { setEdits({}); setEditing(false); };
+    const save = () => {
+        if (!onSetSprints || !changes.length) { setEditing(false); return; }
+        onSetSprints(changes, `Proje takvimi: ${changes.length} görev`);
+        setNotice({ tone: 'm-tone-ok', text: `${changes.length} görevin sprinti / sorumlusu plana yazıldı.` });
+        setEdits({});
+        setEditing(false);
+    };
+    const setTaskEdit = (t: Task, patch: CalendarEdit) => setEdits(prev => ({ ...prev, [t.id]: { ...prev[t.id], ...patch } }));
+
+    const title = project.name || 'Proje';
+    const fileBase = `${safeName(title)}-proje-takvimi-${isoOf(today)}`;
+    const exportXlsx = () => XLSX.writeFile(calendarWorkbook(cal, title), `${fileBase}.xlsx`);
+    const exportIcs = () => downloadFile(`${fileBase}.ics`, calendarIcs(cal, title, { projectId: project.id }), 'text/calendar;charset=utf-8');
+    const subtitle = `${unit || 'Tüm ekipler'} · ${N ? `${dm(cal.sprints[0].start)} – ${target ? dm(target) : dm(cal.sprints[N - 1].end)}` : ''}${N ? ` · her ${GUN[cal.sprints[0].end.getDay()]} sürüm · son sürüm ${dm(cal.sprints[lastRelease].end)}` : ''}${target ? ` · hedef ${dm(target)}` : ''}`;
+    const exportPdf = () => {
+        if (!printHtml(calendarPrintHtml(cal, title, subtitle))) setNotice({ tone: 'm-tone-warn', text: 'Yazdırma penceresi açılamadı; tarayıcının açılır pencere iznini verin.' });
+    };
+
+    // KPI
+    const k = cal.kpi;
+    const groupWord = groupBy === 'pkg' ? 'paket' : groupBy === 'epic' ? 'epic' : groupBy === 'ms' ? 'milestone' : 'kişi';
+    const overdue = cal.groups.reduce((s, g) => s + g.items.filter(i => i.overdue).length, 0);
+
+    // Hedef çizgisi: hedef gününün sütun içindeki yeri
+    const targetLeft = (() => {
+        if (!target || cal.targetIndex < 0 || cal.targetIndex >= N) return null;
+        const s = cal.sprints[cal.targetIndex];
+        const days = (s.end.getTime() - s.start.getTime()) / 864e5 + 1;
+        const frac = Math.max(0, Math.min(1, ((target.getTime() - s.start.getTime()) / 864e5 + 1) / days));
+        return `calc((100% / ${N}) * ${cal.targetIndex + frac})`;
+    })();
+
+    const weekHead = (compact = false) => (
+        <div className="pc-row">
+            <div className="pc-lab" />
+            {cal.sprints.map((s, i) => (
+                <button key={s.version} type="button" className={`pc-wk ${s.kind === 'test' ? 'is-test' : s.kind === 'after' ? 'is-after' : ''}`} aria-pressed={col === i} onClick={() => setWeek(i)}
+                    aria-label={`H${i + 1}, Sprint ${s.version}, ${dm(s.start)} – ${dm(s.end)}: hafta özeti`}>
+                    <span className="pc-t">H{i + 1}{compact ? '' : ` · Sprint ${s.version}`}</span>
+                    <span className="pc-d">{dm(s.start)}{compact ? '' : ` – ${dm(s.end)}`}</span>
+                    {!compact && <span className="pc-k">{weekKind(cal, i)}</span>}
+                    {!compact && i === 0 && <> <span className="pc-k is-today">Bugün {dm(today)}</span></>}
+                    {!compact && i === cal.targetIndex && target && <> <span className="pc-k is-target">Hedef {dm(target)}</span></>}
+                </button>
+            ))}
+        </div>
+    );
+
+    const bar = (g: CalGroup) => {
+        const left = `calc((100% / ${N}) * ${g.start} + 4px)`;
+        const width = `calc((100% / ${N}) * ${g.end - g.start + 1} - 8px)`;
+        const end = cal.sprints[g.end];
+        const label = `${g.key} · ${pct(g.now)} → ${pct(g.planned[g.end] ?? 1)} · ${g.fits ? `sürüm ${dm(end.end)}` : 'hedefe yetişmiyor'}`;
+        const moved = g.items.some(it => edits[it.task.id]);
+        return (
+            <button type="button" className={`pc-bar ${g.fits ? '' : 'is-late'} ${moved ? 'is-moved' : ''}`} style={{ left, width, background: pcol(groupBy === 'pkg' ? g.priority : g.priority ?? 5) }}
+                title={label} aria-label={`${label}${editing ? '. Ok tuşlarıyla sprintini değiştirin.' : ''}`}
+                onPointerDown={e => {
+                    if (!editing) return;
+                    e.preventDefault();
+                    const track = e.currentTarget.parentElement as HTMLElement;
+                    drag.current = { key: g.key, x: e.clientX, colW: track.getBoundingClientRect().width / N, moved: false };
+                }}
+                onClick={() => { if (!editing) setDetail({ kind: 'group', key: g.key }); }}
+                onKeyDown={e => {
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDetail({ kind: 'group', key: g.key }); }
+                    if (editing && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); shift(g.key, e.key === 'ArrowLeft' ? -1 : 1); }
+                }}>
+                <span className="pc-fill" style={{ width: `${Math.round(g.now * 100)}%` }} />
+                <span className="pc-tx">{label}</span>
+            </button>
+        );
+    };
+
+    const loadCell = (p: CalPerson | null, i: number, load: number, cap: number, limit: number, label: string) => {
+        if (cap <= 0 && load < 0.05) return <div key={i} className="pc-cell"><button type="button" className="m-fill-2 m-text-3" disabled aria-label={`${label}, H${i + 1}: kapasite yok`}>–</button></div>;
+        const ot = load - cap;
+        return (
+            <div key={i} className="pc-cell">
+                <button type="button" className={toneOf(load, cap, limit)} disabled={!p || load < 0.05}
+                    onClick={() => p && setDetail({ kind: 'cell', person: p.name, col: i })}
+                    title={`${num(load)} / ${num(cap)} gün${p ? ` · geliştirme ${num(p.load.dev[i])}, test ${num(p.load.test[i])}, bulgu ${num(p.load.fix[i])}` : ''}${ot > 0.05 ? ` · fazla mesai ${num(ot * 8)} saat` : ''}${load > limit + 0.05 ? ' · en yüksek yükün üstünde' : ''}`}
+                    aria-label={`${label}, H${i + 1}: ${num(load)} / ${num(cap)} gün`}>
+                    {load < 0.05 ? '' : cap > 0 ? pct(load / cap) : '—'}
+                    <small>{load < 0.05 ? 'boş' : `${num(load)} g${ot > 0.05 ? ` · ${num(ot)} mesai` : ''}`}</small>
+                </button>
+            </div>
+        );
+    };
+
+    const personRows = (rows: CalPerson[]) => rows.map(p => {
+        const tot = cal.sprints.slice(0, lastRelease + 1).reduce((s, _, i) => s + used(p, i), 0);
+        const capTot = p.capacity.slice(0, lastRelease + 1).reduce((a, b) => a + b, 0);
+        return (
+            <div key={p.name} className="pc-row">
+                <div className="pc-lab">
+                    <div className="pc-nm"><span title={p.name}>{p.name}</span></div>
+                    <div className={`pc-meta ${tot > capTot + 0.05 ? 'm-ink-bad' : ''}`}>{ROLE[p.role]} · {p.unit} · {num(tot)} / {num(capTot)} g</div>
+                </div>
+                {cal.sprints.map((_, i) => loadCell(p, i, used(p, i), p.capacity[i], p.limit[i], p.name))}
+            </div>
+        );
+    });
+
+    // Hafta özeti
+    const summary = (() => {
+        const s = cal.sprints[col];
+        if (!s) return [];
+        const rel = cal.releases[col];
+        const starts = cal.groups.filter(g => g.start === col && !g.items.every(it => it.overdue)).map(g => g.key);
+        const testing = col > 0 ? cal.groups.filter(g => g.end === col - 1).map(g => g.key) : [];
+        const devs = cal.people.filter(p => p.capacity[col] > 0);
+        const busy = devs.filter(p => used(p, col) / p.capacity[col] >= 0.95 && used(p, col) <= p.capacity[col] + 0.05).map(p => first(p.name));
+        const ot = devs.filter(p => used(p, col) > p.capacity[col] + 0.05).map(p => `${first(p.name)} (${num(used(p, col) - p.capacity[col])} g)`);
+        const idle = devs.filter(p => used(p, col) / p.capacity[col] < 0.5).map(p => first(p.name));
+        const testLoad = cal.people.reduce((a, p) => a + p.load.test[col], 0);
+        const fixLoad = cal.people.reduce((a, p) => a + p.load.fix[col], 0);
+        return [
+            ['Sürüme girecek', s.kind === 'test' ? 'Bu hafta sürüm yok: son sürüm test ediliyor, bulgular düzeltiliyor.' : rel.length ? `${rel.join(', ')} · ${GUN[s.end.getDay()]} ${dm(s.end)}` : 'Bu hafta biten yok.'],
+            ['Başlayanlar', starts.join(', ') || '—'],
+            [`${testUnit || 'Test'} ekibi test ediyor`, testing.length ? `${testing.join(', ')} · ${num(testLoad)} g test, ${num(fixLoad)} g bulgu` : '—'],
+            ['Kaynak kullanımı', `${num(cal.team.load[col])} / ${num(cal.team.capacity[col])} gün (${cal.team.capacity[col] ? pct(cal.team.load[col] / cal.team.capacity[col]) : '–'})`],
+            ['Fazla mesai', ot.join(', ') || 'yok'],
+            ['Dolu kişiler', busy.join(', ') || 'yok'],
+            ['Boşluğu olanlar', idle.join(', ') || 'yok'],
+        ] as [string, string][];
+    })();
+
+    // Plan / gerçekleşen eğrisi
+    const curve = (() => {
+        const W = 560, H = 220, L = 36, B = 26, T = 14, R = 12;
+        const tot = Math.max(1, cal.curve.total);
+        const x = (i: number) => L + (W - L - R) * (i + 1) / Math.max(1, N);
+        const y = (v: number) => T + (H - T - B) * (1 - v / tot);
+        const pts = [`${L},${y(cal.curve.done)}`, ...cal.curve.planned.map((v, i) => `${x(i)},${y(v)}`)].join(' ');
+        const tx = cal.targetIndex >= 0 && cal.targetIndex < N ? x(cal.targetIndex) : null;
+        return (
+            <svg className="pc-svg" viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Plan eğrisi: bugün ${cal.curve.done} / ${cal.curve.total} iş tamamlandı; son sütunda ${cal.curve.planned[N - 1] ?? cal.curve.done} iş planlanıyor`}>
+                {[0, 0.5, 1].map(f => (
+                    <g key={f}><line x1={L} x2={W - R} y1={y(tot * f)} y2={y(tot * f)} stroke="var(--m-sep)" /><text x={4} y={y(tot * f) + 4}>{Math.round(tot * f)}</text></g>
+                ))}
+                {cal.sprints.map((s, i) => <text key={s.version} x={x(i) - 10} y={H - 6}>H{i + 1}</text>)}
+                {tx !== null && <line x1={tx} x2={tx} y1={T} y2={H - B} stroke="var(--m-bad)" strokeWidth={1.5} />}
+                <polyline fill="none" stroke="var(--m-accent)" strokeWidth={3} points={pts} />
+                <circle cx={L} cy={y(cal.curve.done)} r={5} fill="var(--m-ok)" />
+                <text x={L + 8} y={Math.max(T + 10, y(cal.curve.done) - 10)}>{cal.curve.done} tamamlandı (bugün)</text>
+            </svg>
+        );
+    })();
+
+    // Ayrıntı paneli
+    const group = detail?.kind === 'group' ? cal.groups.find(g => g.key === detail.key) : undefined;
+    const cellPerson = detail?.kind === 'cell' ? cal.people.find(p => p.name === detail.person) : undefined;
+    const sprintLabel = (start: number, end: number) => start === end ? `H${start + 1}` : `H${start + 1}–H${end + 1}`;
+
+    // İş paketi etiketi seçimi
+    const allLabels = useMemo(() => {
+        const m = new Map<string, number>();
+        project.tasks.filter(t => t.status !== TaskStatus.Done).forEach(t => (t.labels || []).forEach(l => { if (!/^öncelik\s*:/i.test(l.trim())) m.set(l, (m.get(l) || 0) + 1); }));
+        return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'tr'));
+    }, [project.tasks]);
+    const [picked, setPicked] = useState<Set<string>>(() => new Set(cal.packageLabels));
+    const [discountDraft, setDiscountDraft] = useState(() => String(Math.round((rules.packageDiscount ?? 0) * 100)));
+    const discountValue = Math.max(0, Math.min(50, Math.round(Number(discountDraft.replace(',', '.')) || 0))) / 100;
+    const canSaveRules = canEdit && !!onSaveRules;
+
+    return (
+        <Sheet title="Proje takvimi" subtitle={`${title} · ${subtitle}`} onClose={close} xxl>
+            <div className={`flex flex-col gap-4 ${editing ? 'pc-editing' : ''}`}>
+                <div className="flex flex-wrap items-center gap-2">
+                    {units.length > 1 && (
+                        <SelectionStrip className="m-segmented" role="radiogroup" label="Ekip" selection={unit}>
+                            <button type="button" role="radio" className="m-segment" aria-checked={unit === ''} onClick={() => { setUnit(''); setDetail(null); }}>Tümü</button>
+                            {units.map(u => <button key={u} type="button" role="radio" className="m-segment" aria-checked={unit === u} onClick={() => { setUnit(u); setDetail(null); }}>{u}</button>)}
+                        </SelectionStrip>
+                    )}
+                    <SelectionStrip className="m-segmented" role="radiogroup" label="Gruplama" selection={groupBy}>
+                        {GROUPS.map(g => <button key={g.id} type="button" role="radio" className="m-segment" aria-checked={groupBy === g.id} onClick={() => { setGroupBy(g.id); setDetail(null); }}>{g.label}</button>)}
+                    </SelectionStrip>
+                    <span className="flex-1" />
+                    {groupBy === 'pkg' && (
+                        <button type="button" className="m-btn m-btn-gray" aria-expanded={pickerOpen} onClick={() => { setPicked(new Set(cal.packageLabels)); setDiscountDraft(String(Math.round((rules.packageDiscount ?? 0) * 100))); setPickerOpen(v => !v); }}>
+                            <Icon name="bookmark" size={18} />İş paketleri
+                        </button>
+                    )}
+                    <button type="button" className="m-btn m-btn-gray" onClick={exportXlsx}><Icon name="download" size={18} />Excel</button>
+                    <button type="button" className="m-btn m-btn-gray" onClick={exportPdf}><Icon name="printer" size={18} />PDF</button>
+                    <button type="button" className="m-btn m-btn-gray" onClick={exportIcs} title="Outlook / Google Takvim: sürüm günleri, test haftası, paketler, hedef"><Icon name="calendar" size={18} />Takvim (.ics)</button>
+                    {editable && !editing && (
+                        <button type="button" className="m-btn m-btn-primary" onClick={() => { setNotice(null); setEditing(true); }}><Icon name="pencil" size={18} />Planı düzenle</button>
+                    )}
+                </div>
+
+                {notice && (
+                    <div role="status" className={`rounded-2xl px-4 py-3 flex items-center gap-3 ${notice.tone}`}>
+                        <span className="flex-1 text-[15px]">{notice.text}</span>
+                        <button type="button" className="m-icon-btn" aria-label="Kapat" onClick={() => setNotice(null)}><Icon name="x" size={18} /></button>
+                    </div>
+                )}
+
+                {editing && (
+                    <div role="region" aria-label="Düzenleme modu" className="rounded-2xl px-4 py-3 flex flex-wrap items-center gap-3 m-tone-accent">
+                        <span className="flex-1 min-w-[220px] text-[14px]">
+                            <strong>Düzenleme modu.</strong> Çubukları sürükleyerek (ya da ok tuşlarıyla) sprintini değiştirin; bir satırı açıp görevin sprintini ve sorumlusunu değiştirin.
+                            {changes.length > 0 && <> <strong>{changes.length} görev değişti (kaydedilmedi).</strong></>}
+                        </span>
+                        <button type="button" className="m-btn m-btn-gray" onClick={cancelEdit}>Vazgeç</button>
+                        <button type="button" className="m-btn m-btn-primary" onClick={save} disabled={!changes.length}>Kaydet</button>
+                    </div>
+                )}
+
+                {pickerOpen && groupBy === 'pkg' && (
+                    <section aria-label="İş paketi etiketleri" className="m-fill-2 rounded-2xl px-4 py-3 flex flex-col gap-2">
+                        <div className="text-[14px] m-text-2">
+                            İş paketi sayılacak etiketler: aynı etiketli işler bir paket olarak birlikte planlanır ve biter.
+                            {cal.packageLabelsAuto ? ' Şu an etiketlerden tahmin ediliyor; seçip kaydedin.' : ' Proje plan kurallarında kayıtlı.'}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                            {allLabels.map(([l, n]) => {
+                                const on = picked.has(l);
+                                return (
+                                    <button key={l} type="button" aria-pressed={on} disabled={!canSaveRules}
+                                        className={`min-h-[32px] px-3 rounded-full border-0 text-[13px] font-semibold ${on ? 'm-tone-accent' : 'm-surface m-text-2'} ${canSaveRules ? 'cursor-pointer' : ''}`}
+                                        onClick={() => setPicked(prev => { const next = new Set(prev); if (on) next.delete(l); else next.add(l); return next; })}>
+                                        {on ? '✓ ' : ''}{l} <span className="m-text-3 font-normal">{n}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                        <label className="flex flex-wrap items-center gap-2 text-[14px] m-text-2">
+                            Paket indirimi
+                            <input type="number" inputMode="numeric" min={0} max={50} className="m-input m-tabular !w-[96px]" value={discountDraft} disabled={!canSaveRules}
+                                onChange={e => setDiscountDraft(e.target.value)} aria-describedby="pc-discount-hint" />
+                            <span id="pc-discount-hint" className="text-[13px] m-text-3">% · aynı paketteki işler birlikte yapıldığı için kalan efor bu oranda azalır (en az iki işli pakette)</span>
+                        </label>
+                        {canSaveRules ? (
+                            <div className="flex flex-wrap gap-2">
+                                <button type="button" className="m-btn m-btn-primary" disabled={!picked.size} onClick={() => { onSaveRules!({ ...rules, packageLabels: [...picked].sort((a, b) => a.localeCompare(b, 'tr')), packageDiscount: discountValue || undefined }); setPickerOpen(false); }}>Kaydet</button>
+                                {!cal.packageLabelsAuto && <button type="button" className="m-btn m-btn-gray" onClick={() => { onSaveRules!({ ...rules, packageLabels: undefined }); setPickerOpen(false); }}>Tahmine dön</button>}
+                                <button type="button" className="m-btn m-btn-plain" onClick={() => setPickerOpen(false)}>Kapat</button>
+                            </div>
+                        ) : <div className="text-[13px] m-text-3">Etiket seçimini projeyi düzenleyebilen kişi kaydeder.</div>}
+                    </section>
+                )}
+
+                <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }}>
+                    <div className={`rounded-2xl px-4 py-3 ${k.groupsFit === k.groupsTotal ? 'm-tone-ok' : 'm-fill-2'}`}>
+                        <div className="text-[13px] font-semibold">Hedefe yetişen {groupWord}</div>
+                        <div className="text-[22px] font-bold m-tabular">{k.groupsFit} / {k.groupsTotal}</div>
+                        <div className="text-[12px]">{k.itemsFit} / {k.itemsTotal} iş{target ? ` · hedef ${dm(target)}` : ''}</div>
+                    </div>
+                    <div className={`rounded-2xl px-4 py-3 ${k.remaining > k.devCapacity ? 'm-tone-bad' : 'm-tone-ok'}`}>
+                        <div className="text-[13px] font-semibold">Kalan iş / geliştirme kapasitesi</div>
+                        <div className="text-[22px] font-bold m-tabular">{num(k.remaining)} / {num(k.devCapacity)} g</div>
+                        <div className="text-[12px]">son sürüme kadar, en yüksek yükle (%{rules.maxLoad ?? 100}){rules.packageDiscount ? ` · paket indirimi %${Math.round(rules.packageDiscount * 100)}` : ''}</div>
+                    </div>
+                    <div className={`rounded-2xl px-4 py-3 ${k.extraPeople > 0 ? 'm-tone-warn' : 'm-fill-2'}`}>
+                        <div className="text-[13px] font-semibold">Ek kapasite ihtiyacı</div>
+                        <div className="text-[22px] font-bold m-tabular">{num(k.extraPeople)} kişi</div>
+                        <div className="text-[12px]">kalanın tamamı hedefe yetişsin diye (en az)</div>
+                    </div>
+                    <div className={`rounded-2xl px-4 py-3 ${cal.unplanned.length || cal.unestimated.length || overdue ? 'm-tone-warn' : 'm-fill-2'}`}>
+                        <div className="text-[13px] font-semibold">Takvim dışı / gecikmiş</div>
+                        <div className="text-[22px] font-bold m-tabular">{cal.unplanned.length} · {cal.unestimated.length} · {overdue}</div>
+                        <div className="text-[12px]">havuzda · efor yok · geçmiş sprintte kalan</div>
+                    </div>
+                </div>
+
+                <section aria-label="Plan takvimi" className="m-surface rounded-2xl p-4 flex flex-col gap-2">
+                    <div className="flex flex-wrap items-center gap-3 text-[12px] m-text-3">
+                        <span className="text-[17px] font-semibold m-text">Plan takvimi</span>
+                        {[[11, 'Hata'], [10, 'Öncelik 10'], [9, '9'], [8, '8'], [7, '7'], [6, '6'], [5, '5 ve altı']].map(([p, t]) => <span key={p}><span className="pc-dot" style={{ background: pcol(p as number) }} />{t}</span>)}
+                        <span>açık renk: bugünkü ilerleme</span>
+                        <span className="m-ink-bad">kesik çerçeve: hedefe yetişmiyor</span>
+                    </div>
+                    {N === 0 ? <div className="text-[14px] m-text-3">Sprint takvimi yok.</div> : (
+                        <div className="pc-scroll">
+                            <div className="pc-grid" style={{ ['--n' as string]: N } as React.CSSProperties}>
+                                {weekHead()}
+                                <div style={{ position: 'relative' }}>
+                                    <div className="pc-row">
+                                        <div className="pc-lab"><div className="pc-nm"><span>Sürümler</span></div><div className="pc-meta">{GUN[cal.sprints[0].end.getDay()]} · biten {groupWord}</div></div>
+                                        {cal.sprints.map((s, i) => (
+                                            <div key={s.version} className={`pc-rel ${cal.releases[i].length && s.kind !== 'test' ? '' : 'is-none'}`}>
+                                                <b>{s.kind === 'test' ? 'Sürüm yok' : s.kind === 'after' ? 'Hedef sonrası' : dm(s.end)}</b>
+                                                <span>{s.kind === 'test' ? 'son sürümün testi, bulgu düzeltme' : cal.releases[i].join(', ') || '—'}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                    <div className="pc-sec">{SECTION[groupBy]}</div>
+                                    {groupBy === 'person'
+                                        ? personRows(cal.people)
+                                        : cal.groups.map(g => (
+                                            <div key={g.key} className="pc-row">
+                                                <div className="pc-lab">
+                                                    <div className="pc-nm">
+                                                        {groupBy === 'pkg' && <span className="pc-chip" style={{ background: pcol(g.priority) }}>{priorityText(g.priority)}</span>}
+                                                        <span title={g.key}>{g.key}</span>
+                                                    </div>
+                                                    <div className="pc-meta">{g.items.length} iş · {num(g.remaining)} g kalan · {g.people.map(first).join(', ')}</div>
+                                                </div>
+                                                <div className={`pc-track ${g.fits ? '' : 'is-late'}`} style={{ ['--late' as string]: Math.max(0, N - 1 - lastRelease) } as React.CSSProperties}>{bar(g)}</div>
+                                            </div>
+                                        ))}
+                                    {groupBy !== 'person' && !cal.groups.length && <div className="text-[14px] m-text-3 py-4">Sprinte alınmış açık iş yok.</div>}
+                                    {targetLeft && groupBy !== 'person' && (
+                                        <div style={{ position: 'absolute', top: 0, bottom: 0, left: 'var(--label)', right: 0, pointerEvents: 'none' }}>
+                                            <div className="pc-vline" style={{ left: targetLeft }} title={target ? `Hedef ${dm(target)}` : undefined} />
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                    <p className="m-0 text-[13px] m-text-3">
+                        {groupBy === 'person'
+                            ? 'Kişi görünümü: hücre o haftanın yükü (geliştirme + test + bulgu). Dokunun: o haftanın işleri.'
+                            : 'Çubuk: grubun başladığı ve bittiği sprint (görevlerin sprint planından); içindeki açık renk bugünkü ilerleme. Dokunun: işler, kişiler, haftalık ilerleme.'}
+                        {cal.unplanned.length > 0 && ` Havuzda (sprint verilmemiş) ${cal.unplanned.length} iş takvimde yok.`}
+                    </p>
+                </section>
+
+                <section aria-label="Ekip yoğunluğu" className="m-surface rounded-2xl p-4 flex flex-col gap-2">
+                    <div className="flex flex-wrap items-center gap-3 text-[12px] m-text-3">
+                        <span className="text-[17px] font-semibold m-text">Ekip yoğunluğu</span>
+                        <span><span className="pc-dot m-tone-ok" />%75 altı</span>
+                        <span><span className="pc-dot m-tone-warn" />%75–95</span>
+                        <span><span className="pc-dot m-tone-bad" />%95–100</span>
+                        <span><span className="pc-dot pc-tone-ot" />fazla mesai</span>
+                        <span><span className="pc-dot pc-tone-over" />en yüksek yükün üstü</span>
+                    </div>
+                    {N > 0 && (
+                        <div className="pc-scroll">
+                            <div className="pc-grid" style={{ ['--n' as string]: N } as React.CSSProperties}>
+                                {weekHead(true)}
+                                {(['dev', 'fixer', 'test'] as const).map(role => {
+                                    const rows = cal.people.filter(p => p.role === role);
+                                    if (!rows.length) return null;
+                                    return (
+                                        <React.Fragment key={role}>
+                                            <div className="pc-sec">{role === 'test' ? `Test · ${testUnit}` : ROLE[role]}</div>
+                                            {personRows(rows)}
+                                        </React.Fragment>
+                                    );
+                                })}
+                                <div className="pc-sec">Toplam</div>
+                                <div className="pc-row">
+                                    <div className="pc-lab"><div className="pc-nm"><span>Ekip toplamı</span></div><div className="pc-meta">kaynak kullanımı</div></div>
+                                    {cal.sprints.map((_, i) => loadCell(null, i, cal.team.load[i], cal.team.capacity[i], cal.team.limit[i], 'Ekip toplamı'))}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                    <p className="m-0 text-[13px] m-text-3">
+                        Kapasite: iş günü (bugünden) × katılım × odak %{Math.round((rules.focus ?? 0.85) * 100)}, izinler düşülür; %100 üstü fazla mesai, en yüksek yük %{rules.maxLoad ?? 100}.
+                        {testUnit ? ` Test: sürümden sonraki hafta ${testUnit} ekibi, geliştirme eforunun %${Math.round((rules.testRatio ?? 0.2) * 100)}'si (2 / 4 / 6 saat).` : ''}
+                        {' '}Bulgu: birimin bulgu sorumlusu{Object.keys(rules.fixers || {}).length ? ` (${Object.entries(rules.fixers || {}).map(([u, n]) => `${u}: ${n}`).join(', ')})` : ''}, yoksa işin sahibi; test kadar.
+                    </p>
+                </section>
+
+                <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+                    <section aria-label="Plan ve gerçekleşen" className="m-surface rounded-2xl p-4 flex flex-col gap-2">
+                        <div className="flex flex-wrap items-center gap-3 text-[12px] m-text-3">
+                            <span className="text-[17px] font-semibold m-text">Plan / gerçekleşen</span>
+                            <span><span className="pc-dot" style={{ background: 'var(--m-accent)' }} />Planlanan (sprint planına göre, iş sayısı)</span>
+                            <span><span className="pc-dot" style={{ background: 'var(--m-ok)' }} />Tamamlanan</span>
+                        </div>
+                        {curve}
+                    </section>
+                    <section aria-label="Hafta özeti" className="m-surface rounded-2xl p-4 flex flex-col gap-2">
+                        {cal.sprints[col] && (
+                            <>
+                                <div className="text-[17px] font-semibold m-text">H{col + 1} · Sprint {cal.sprints[col].version} · {dm(cal.sprints[col].start)} – {dm(cal.sprints[col].end)}</div>
+                                <div className="text-[13px] m-text-3">Hafta başlığına dokunarak hafta değiştirin.</div>
+                                <ul className="m-0 p-0 list-none flex flex-col gap-2">
+                                    {summary.map(([b, s]) => (
+                                        <li key={b} className="m-fill-2 rounded-xl px-3 py-2">
+                                            <div className="text-[13px] font-semibold m-text">{b}</div>
+                                            <div className="text-[13px] m-text-2">{s}</div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </>
+                        )}
+                    </section>
+                </div>
+            </div>
+
+            {detail && (group || cellPerson) && createPortal(
+                <div className="pc-drawer" role="dialog" aria-modal="false" aria-label={group ? group.key : cellPerson!.name} onClick={e => e.stopPropagation()}>
+                    <div className="flex items-start gap-3 px-5 pt-4 pb-2">
+                        <h2 className="m-0 flex-1 text-[20px] font-bold m-text">{group ? group.key : `${cellPerson!.name} · H${(detail as { col: number }).col + 1}`}</h2>
+                        <button type="button" className="m-icon-btn" aria-label="Ayrıntıyı kapat" onClick={() => setDetail(null)}><Icon name="x" /></button>
+                    </div>
+                    <div className="px-5 pb-6 overflow-y-auto flex flex-col gap-4">
+                        {group && (
+                            <>
+                                <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>
+                                    {([
+                                        ['Öncelik', group.priority === undefined ? '—' : group.priority >= 11 ? 'Hata kaydı' : `Öncelik ${group.priority}`],
+                                        ['Haftalar', `${sprintLabel(group.start, group.end)} · Sprint ${cal.sprints[group.start].version}${group.end > group.start ? `–${cal.sprints[group.end].version}` : ''}`],
+                                        ['Sürüm', group.fits ? `${GUN[cal.sprints[group.end].end.getDay()]} ${dm(cal.sprints[group.end].end)}` : 'hedefe yetişmiyor'],
+                                        ['İlerleme', `${pct(group.now)} bugün`],
+                                        ['Kalan iş', `${num(group.remaining)} gün`],
+                                        ['Kişiler', group.people.join(', ')],
+                                    ] as [string, string][]).map(([a, b]) => (
+                                        <div key={a} className="m-fill-2 rounded-xl px-3 py-2 text-[12px] m-text-3">{a}<b className="block text-[14px] m-text">{b}</b></div>
+                                    ))}
+                                </div>
+                                {editing && (
+                                    <div className="m-tone-accent rounded-xl px-3 py-2 flex flex-wrap items-center gap-2">
+                                        <span className="flex-1 text-[13px] font-semibold">Tüm işleri kaydır</span>
+                                        <button type="button" className="m-btn m-btn-gray" onClick={() => shift(group.key, -1)}>◀ Bir sprint öne</button>
+                                        <button type="button" className="m-btn m-btn-gray" onClick={() => shift(group.key, 1)}>Bir sprint sonraya ▶</button>
+                                    </div>
+                                )}
+                                <div>
+                                    <div className="text-[13px] font-semibold m-text">Sprint sonunda planlanan ilerleme</div>
+                                    <div className="pc-spark mt-6" aria-hidden="true">
+                                        {group.planned.map((v, i) => <div key={i} style={{ height: Math.max(2, v * 46), opacity: cal.sprints[i].kind === 'dev' ? 1 : 0.45 }}>{(N <= 8 || i <= Math.max(cal.targetIndex, group.end)) && <span>{pct(v)}</span>}</div>)}
+                                    </div>
+                                    <div className="flex gap-1 text-[10.5px] m-text-3">{cal.sprints.map((s, i) => <span key={s.version} className="flex-1 text-center">H{i + 1}</span>)}</div>
+                                </div>
+                                <ul className="m-0 p-0 list-none flex flex-col gap-2">
+                                    {group.items.map(it => {
+                                        const t = it.task;
+                                        const orig = project.tasks.find(x => x.id === t.id) || t;
+                                        return (
+                                            <li key={t.id} className="m-fill-2 rounded-xl px-3 py-2 flex flex-col gap-1.5">
+                                                <div className="flex items-center gap-2 min-w-0">
+                                                    <TaskKeyButton task={orig} onOpen={() => onViewTask(orig)} />
+                                                    <span className="flex-1 min-w-0 text-[14px] m-text truncate" title={t.name}>{t.name}</span>
+                                                </div>
+                                                {editing ? (
+                                                    <div className="flex flex-wrap items-center gap-2 text-[13px]">
+                                                        <label className="flex items-center gap-1 m-text-2">Sprint
+                                                            <select className="m-input min-h-[32px] py-0" value={t.version || 0} onChange={e => setTaskEdit(t, { version: Number(e.target.value) })}>
+                                                                {(t.version || 0) < cal.sprints[0].version && <option value={t.version || 0}>Sprint {t.version} (geçmiş)</option>}
+                                                                {cal.sprints.map((s, i) => <option key={s.version} value={s.version}>H{i + 1} · Sprint {s.version} ({dm(s.start)})</option>)}
+                                                                <option value={0}>Havuz (takvimden çıkar)</option>
+                                                            </select>
+                                                        </label>
+                                                        <label className="flex items-center gap-1 m-text-2">Sorumlu
+                                                            <select className="m-input min-h-[32px] py-0" value={t.resourceName || ''} onChange={e => setTaskEdit(t, { resourceName: e.target.value })}>
+                                                                {!team.includes(t.resourceName) && <option value={t.resourceName || ''}>{t.resourceName || 'Atanmamış'}</option>}
+                                                                {team.map(n => <option key={n} value={n}>{n}</option>)}
+                                                            </select>
+                                                        </label>
+                                                        <span className="m-text-3">{num(it.remaining)} g · {pct(it.progress)}</span>
+                                                    </div>
+                                                ) : (
+                                                    <div className="text-[12px] m-text-3">
+                                                        {t.resourceName || 'Atanmamış'} · {sprintLabel(it.start, it.end)} · {num(it.remaining)} g kalan · {pct(it.progress)}{t.jiraStatus ? ` · ${t.jiraStatus}` : ''}
+                                                        {it.overdue && <span className="m-ink-bad font-semibold"> · geçmiş sprintte kaldı (Sprint {t.version})</span>}
+                                                    </div>
+                                                )}
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </>
+                        )}
+                        {cellPerson && detail.kind === 'cell' && (() => {
+                            const i = detail.col, p = cellPerson;
+                            return (
+                                <>
+                                    <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))' }}>
+                                        {([
+                                            ['Yük', `${num(used(p, i))} / ${num(p.capacity[i])} gün`],
+                                            ['En yüksek', `${num(p.limit[i])} gün`],
+                                            ['Hafta', `${dm(cal.sprints[i].start)} – ${dm(cal.sprints[i].end)}`],
+                                            ['Geliştirme · test · bulgu', `${num(p.load.dev[i])} · ${num(p.load.test[i])} · ${num(p.load.fix[i])}`],
+                                        ] as [string, string][]).map(([a, b]) => (
+                                            <div key={a} className="m-fill-2 rounded-xl px-3 py-2 text-[12px] m-text-3">{a}<b className="block text-[14px] m-text">{b}</b></div>
+                                        ))}
+                                    </div>
+                                    <ul className="m-0 p-0 list-none flex flex-col gap-1.5">
+                                        {p.cells[i].map(c => {
+                                            const t = project.tasks.find(x => x.id === c.taskId) || taskById.get(c.taskId);
+                                            return (
+                                                <li key={`${c.taskId}-${c.kind}`} className="flex items-center gap-2 text-[14px] m-text">
+                                                    {t && <TaskKeyButton task={t} onOpen={() => onViewTask(t)} />}
+                                                    <span className="flex-1 min-w-0 truncate" title={t?.name}>{t?.name || c.taskId}</span>
+                                                    <span className="text-[12px] m-text-3 whitespace-nowrap">{KIND[c.kind]} · {num(c.days)} g</span>
+                                                </li>
+                                            );
+                                        })}
+                                        {!p.cells[i].length && <li className="text-[14px] m-text-3">Bu hafta iş yok.</li>}
+                                    </ul>
+                                </>
+                            );
+                        })()}
+                    </div>
+                </div>,
+                (document.querySelector('.ui-modern') as HTMLElement | null) || document.body,
+            )}
+        </Sheet>
+    );
+};
+
+export default ProjectCalendarSheet;

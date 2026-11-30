@@ -2,6 +2,8 @@ import { DashboardDim, DashboardFilter, DashboardMeasure, Project, Task, TaskSta
 import { taskStatusLabel, taskWorkflow } from '../workflow';
 import { ISSUE_TYPE_LABELS } from '../planning/lifecycle';
 import { sprintLabel } from '../../components/modern/taskMeta';
+import { buildSprintWindows } from '../taskToAllocation';
+import { sprintSpanOf } from '../sprintSpan';
 
 /**
  * Proje dashboard'unun hesapları: süzgeç, gruplama boyutları, kırılım, çapraz
@@ -29,12 +31,29 @@ export const effortOf = (t: Task) => Math.max(0, t.time?.avg || 0);
 export const versionNamed = (project: Pick<Project, 'versions'> | undefined, name: string) =>
     project?.versions?.find(v => fold(v.name) === fold(name));
 
+type PlanSource = Pick<Project, 'versions'> & Partial<Pick<Project, 'settings'>>;
+const sprintEnds = new WeakMap<object, string[]>();
+/** Sprint planındaki bitiş: görevin son sprintinin iş bitişi (sürüm günü); sprinte alınmamışsa yok */
+export const sprintDue = (t: Pick<Task, 'version' | 'sprintSpan'>, project?: Partial<Pick<Project, 'settings'>>): string | undefined => {
+    const v = t.version || 0;
+    if (v <= 0 || !project?.settings) return undefined;
+    const last = v + sprintSpanOf(t) - 1;
+    let ends = sprintEnds.get(project.settings);
+    if (!ends || ends.length < last) {
+        ends = buildSprintWindows({ settings: project.settings } as Project, Math.max(last, 26)).map(w => dayIso(w.end));
+        sprintEnds.set(project.settings, ends);
+    }
+    return ends[last - 1];
+};
+
 /**
- * Planlanan bitiş: görevin termini; yoksa hedef sürümünün ya da etiketiyle
- * eşleşen sürümün (MS0…) bitiş tarihi.
+ * Planlanan bitiş: görevin termini; yoksa sprint planındaki bitişi (son
+ * sprintinin sürüm günü); yoksa hedef sürümünün ya da etiketiyle eşleşen
+ * sürümün (MS0…) bitiş tarihi.
  */
-export const plannedDue = (t: Task, project?: Pick<Project, 'versions'>): string | undefined =>
+export const plannedDue = (t: Task, project?: PlanSource): string | undefined =>
     t.dueDate?.slice(0, 10)
+    || sprintDue(t, project)
     || (t.fixVersion ? versionNamed(project, t.fixVersion)?.releaseDate : undefined)
     || (t.labels || []).map(l => versionNamed(project, l)?.releaseDate).find(Boolean);
 
@@ -265,11 +284,11 @@ export const milestonePlan = (tasks: Task[], dim: DashboardDim, c: DimContext, m
 export interface BurnupPoint { date: string; planned: number; done: number; scope: number }
 
 /**
- * Haftalık: planlanan (termini o haftaya kadar olanların kümülatif ölçüsü) ve
+ * Haftalık: planlanan (planlanan bitişi — termin, sprint planı ya da sürüm — o haftaya kadar olanların kümülatif ölçüsü) ve
  * gerçekleşen (o haftaya kadar kapananlar). Kapanış tarihi yoksa son
  * güncelleme ya da termin kullanılır.
  */
-export const burnup = (tasks: Task[], m: DashboardMeasure = 'count', now = new Date(), maxWeeks = 52, project?: Pick<Project, 'versions'>): BurnupPoint[] => {
+export const burnup = (tasks: Task[], m: DashboardMeasure = 'count', now = new Date(), maxWeeks = 52, project?: PlanSource): BurnupPoint[] => {
     if (!tasks.length) return [];
     const due = (t: Task) => plannedDue(t, project);
     const doneAt = (t: Task) => (t.resolvedAt || t.updatedAt || t.dueDate || '').slice(0, 10);
