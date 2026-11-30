@@ -815,6 +815,7 @@ html:not(.dark) .ui-modern .text-gray-300, html:not(.dark) .ui-modern .text-gray
 .ui-modern .pc-editing .pc-bar:active { cursor: grabbing; }
 /* Gantt görev satırları (MS Project tarzı): açılan grubun görevleri, kenar tutamakları, taban çizgisi, öncül çakışması */
 .ui-modern .pc-row.is-task .pc-lab { padding-left: 18px; }
+.ui-modern .pc-row.is-task.is-nested .pc-lab { padding-left: 34px; }
 .ui-modern .pc-row.is-task .pc-track { min-height: 34px; }
 .ui-modern .pc-bar.is-task { top: 6px; height: 22px; font-size: 12px; font-weight: 600; border-radius: 6px; padding: 0 8px; }
 .ui-modern .pc-bar.is-testing { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.22) 0 6px, transparent 6px 12px); }
