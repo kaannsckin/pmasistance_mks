@@ -3,7 +3,7 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
-## Yayımlanmamış
+## v3.13.0
 
 **Proje takvimi: RC sürümleri ve test haftası (MS Project tarzı)**
 - Adlı sprintler (ör. RC1–RC6) takvimde yayın kilometre taşı olarak görünür: sprint sonu cuma – pazar; testi sonraki pazartesi sürüm kurulumuyla başlar. Takvim (.ics) dışa aktarımında da yayın cuma–pazar olayıdır.
