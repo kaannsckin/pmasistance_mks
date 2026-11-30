@@ -73,8 +73,8 @@ export interface CalGroup {
     key: string;
     /** Öncelik seviyesi ("Öncelik: N" etiketi; hata kaydı 11); yoksa undefined */
     priority?: number;
-    /** Üst kayıt satırı: bağlı kayıtları tek satırda gösterir */
-    parent?: CalParent;
+    /** Hata kaydı sayısı */
+    bugs: number;
     start: number;
     end: number;
     fits: boolean;
@@ -106,21 +106,26 @@ export const isAwaitingTest = (t: Pick<Task, 'jiraStatus'>): boolean => /test|re
 
 /**
  * Üst kayıtlar: Jira'da en az iki projedeki kayda giden (üst-alt) bağlantısı olan
- * kayıt. Dönen harita bağlı kayıt kimliği → üst kayıt.
+ * kayıt ya da uygulamadaki özet görev (alt görevlerinin outlineParentId'si).
+ * Dönen harita bağlı kayıt kimliği → üst kayıt.
  */
 export const parentLinks = (tasks: Task[]): { parents: CalParent[]; parentOf: Map<string, CalParent> } => {
     const byKey = new Map(tasks.filter(t => t.jiraId).map(t => [t.jiraId.trim().toUpperCase(), t]));
     const parents: CalParent[] = [];
     const parentOf = new Map<string, CalParent>();
-    for (const t of tasks) {
+    const outline = new Map<string, string[]>();
+    tasks.forEach(t => { if (t.outlineParentId && t.outlineParentId !== t.id) outline.set(t.outlineParentId, [...(outline.get(t.outlineParentId) || []), t.id]); });
+    // Özet görevler önce: alt görevleri Jira bağlantısıyla başka üste düşmez (bir alt görev tek üste bağlanır)
+    for (const t of [...tasks.filter(x => outline.has(x.id)), ...tasks.filter(x => !outline.has(x.id))]) {
         const children: Record<string, string> = {};
+        for (const id of outline.get(t.id) || []) if (!parentOf.has(id)) children[id] = 'Özet görev';
         for (const l of t.jiraLinks || []) {
             if (l.dir !== 'out' || NOT_PARENT_LINK.test(l.type)) continue;
             const c = byKey.get(l.key.toUpperCase());
             if (c && c.id !== t.id && !parentOf.has(c.id)) children[c.id] = l.type;
         }
-        if (Object.keys(children).length < 2) continue;
-        const p: CalParent = { taskId: t.id, key: t.jiraId || t.name, name: t.name, children };
+        if (Object.keys(children).length < (outline.has(t.id) ? 1 : 2)) continue;
+        const p: CalParent = { taskId: t.id, key: t.jiraId || 'Özet', name: t.name, children };
         parents.push(p);
         Object.keys(children).forEach(id => parentOf.set(id, p));
     }
@@ -175,6 +180,16 @@ const STOP_LABELS = new Set(['gib', 'aksiyon', 'test', 'arastirma', 'destek', 'b
 /** "Öncelik: N" etiketinden öncelik seviyesi; hata kaydı 11 */
 export const priorityLevel = (t: Pick<Task, 'labels' | 'issueType'>): number | undefined => {
     if (t.issueType === 'bug' || (t.labels || []).some(l => fold(l) === 'bug')) return 11;
+    let best: number | undefined;
+    for (const l of t.labels || []) {
+        const m = PRIORITY_RE.exec(l.trim());
+        if (m) best = Math.max(best ?? 0, Number(m[1]));
+    }
+    return best;
+};
+
+/** "Öncelik: N" etiketinden öncelik (hata kaydı ayrı sayılır) */
+export const labelPriority = (t: Pick<Task, 'labels'>): number | undefined => {
     let best: number | undefined;
     for (const l of t.labels || []) {
         const m = PRIORITY_RE.exec(l.trim());
@@ -287,13 +302,15 @@ export const buildProjectCalendar = (input: CalendarInput): ProjectCalendar => {
     const epicOf = (t: Task): string | undefined => (t.workPackageId && wpName.get(t.workPackageId))
         || (t.jiraEpicKey ? epicByKey.get(t.jiraEpicKey.toUpperCase()) || `Epic ${t.jiraEpicKey.toUpperCase()}` : undefined);
     const sprintNameOf = (t: Task) => (t.version ? project.settings.sprintNames?.[t.version]?.trim() : '') || '';
-    // Üst kayıt (Jira bağlantısıyla bağlı kayıtları toplayan): kendi satırında, bağlı kayıtları altında
+    // Üst kayıt (Jira bağlantısıyla bağlı kayıtları toplayan): bağlı kayıtları üst kaydın bileşeninde
+    // birlikte durur; takvimde o iş paketinin içinde alt özet olarak gösterilir
     const { parents, parentOf } = parentLinks(project.tasks);
     const parentById = new Map(parents.map(p => [p.taskId, p]));
-    const parentRow = (p: CalParent) => `${p.key} · ${p.name}`;
+    const taskOfId = new Map(project.tasks.map(t => [t.id, t]));
     const keyOf = (t: Task): string => {
         const p = parentOf.get(t.id) || parentById.get(t.id);
-        if (p && groupBy === 'pkg') return parentRow(p);
+        const pt = p ? taskOfId.get(p.taskId) : undefined;
+        if (pt && groupBy === 'pkg') return packageOf(pt) || 'Bileşensiz';
         if (groupBy === 'epic') return epicOf(t) || 'Epic yok';
         if (groupBy === 'ms') return sprintNameOf(t) || 'RC dışı';
         if (groupBy === 'person') return isUnassigned(t.resourceName) ? UNASSIGNED : t.resourceName;
@@ -335,12 +352,13 @@ export const buildProjectCalendar = (input: CalendarInput): ProjectCalendar => {
             return s + w * (x.progress + (1 - x.progress) * frac);
         }, 0) / base);
         const start = Math.min(...xs.map(x => x.start)), end = Math.max(...xs.map(x => x.end));
-        const prios = xs.map(x => priorityLevel(x.task)).filter((p): p is number => p !== undefined);
-        const parent = parents.find(p => parentRow(p) === key);
+        // Satır önceliği "Öncelik: N" etiketlerinden; hata kaydı satırı "Hata" yapmaz, ayrıca sayılır
+        const prios = xs.map(x => labelPriority(x.task)).filter((p): p is number => p !== undefined);
         return {
-            key, ...(parent ? { parent } : {}), start, end, fits: targetIndex < 0 || end <= lastRelease, now, planned: plannedP,
+            key, start, end, fits: targetIndex < 0 || end <= lastRelease, now, planned: plannedP,
             remaining: round2(xs.reduce((s, x) => s + x.remaining, 0)),
             priority: prios.length ? Math.max(...prios) : undefined,
+            bugs: xs.filter(x => priorityLevel(x.task) === 11).length,
             people: [...new Set(xs.map(x => (isUnassigned(x.task.resourceName) ? UNASSIGNED : x.task.resourceName)))],
             items: xs.sort((a, b) => a.start - b.start || (priorityLevel(b.task) ?? 0) - (priorityLevel(a.task) ?? 0)),
         };

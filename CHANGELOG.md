@@ -3,6 +3,14 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## v3.13.1
+
+**Proje takvimi: iş paketi = takım**
+- İş paketi satırları takım satırıdır (EMS takımı, İstemci takımı, Destek takımı): hata kaydı satırı "Hata" yapmaz, satırda iş, hata ve kalan gün sayısı yazar; öncelik etiketi yalnız "Öncelik: N" etiketlerinden.
+- Üst kayıtlar (ör. MPS-6881) ayrı satır değil, kendi takımının (bileşeninin) içinde alt özettir; bağlı kayıtları altında, bağlantı türüyle.
+- Ekip yoğunluğu takıma göre bölümlenir; her takımın altında takım toplamı.
+- Özet görev (MS Project "summary task"): uygulama içindeki bir görev, alt görevleri (outlineParentId) için özet olur; takvimde kendi takımında tek ve kesintisiz çubuk, kümülatif ilerlemeyle; parçalar altında sırayla.
+
 ## v3.13.0
 
 **Proje takvimi: RC sürümleri ve test haftası (MS Project tarzı)**

@@ -51,7 +51,7 @@ describe('proje takvimi: RC, test haftası, üst kayıt', () => {
         expect(cal.people.find(p => p.name === 'Osman')!.load.fix[0]).toBe(0.5); // bulgu sorumlusu
     });
 
-    it('üst kayıt: bağlı kayıtlar genel takvimde tek satırda, kişi yükleri kendi RC haftasında', () => {
+    it('üst kayıt: bağlı kayıtları üst kaydın iş paketinde (takımında), kişi yükleri kendi RC haftasında', () => {
         const parent = task({ id: 'p', jiraId: 'MPS-6881', name: 'Test Bulguları', days: 0, unit: 'Destek', resourceName: 'Vedat',
             jiraLinks: [{ type: 'Aktiviteler', dir: 'out', key: 'MPS-1' }, { type: 'Child-Issue', dir: 'out', key: 'MPS-2' }, { type: 'Blocks', dir: 'out', key: 'MPS-3' }] });
         const a = task({ id: 'a', jiraId: 'MPS-1', days: 0.5, version: 3, labels: ['RC3'], resourceName: 'Ayşe' });
@@ -61,11 +61,13 @@ describe('proje takvimi: RC, test haftası, üst kayıt', () => {
         expect(parents.map(p => p.key)).toEqual(['MPS-6881']);
         expect(parentOf.get('a')?.children).toEqual({ a: 'Aktiviteler', b: 'Child-Issue' }); // Blocks üst-alt değil
         const cal = buildProjectCalendar({ project: project([parent, a, b, c]), today });
-        const row = cal.groups.find(g => g.parent)!;
-        expect(row.key).toBe('MPS-6881 · Test Bulguları');
+        // Bağlı kayıtlar üst kaydın iş paketinde (takımında: Destek); bağsız iş kendi takımında
+        const row = cal.groups.find(g => g.key === 'Destek')!;
         expect(row.items.map(i => i.task.id).sort()).toEqual(['a', 'b']);
         expect([row.start, row.end]).toEqual([0, 1]);
-        expect(cal.groups.some(g => !g.parent && g.items.some(i => i.task.id === 'a'))).toBe(false);
+        expect(cal.groups.find(g => g.key === 'EMS')!.items.map(i => i.task.id)).toEqual(['c']);
+        // Hata kaydı satırı "Hata" yapmaz, sayılır
+        expect(row.priority).toBeUndefined();
         expect(cal.people.find(p => p.name === 'Ayşe')!.load.dev[0]).toBe(0.5);
         expect(cal.people.find(p => p.name === 'Ali')!.load.dev[1]).toBe(2); // b ve c
     });
@@ -150,5 +152,29 @@ describe('Gantt düzenleme (MS Project tarzı)', () => {
         const t2 = task({ days: 1, version: 7, labels: ['Milestone-Gib-1'] });
         const keys = buildProjectCalendar({ project: project([t1, t2]), today, groupBy: 'ms' }).groups.map(g => g.key).sort();
         expect(keys).toEqual(['RC dışı', 'RC3']);
+    });
+});
+
+describe('iş paketi satırı = takım', () => {
+    it('hata kaydı satırı "Hata" yapmaz; hata sayısı ve öncelik etiketi ayrı', () => {
+        const bug = task({ days: 1, version: 3, components: undefined }); bug.issueType = 'bug';
+        const p7 = task({ days: 1, version: 3, labels: ['Öncelik: 7'] });
+        const cal = buildProjectCalendar({ project: project([bug, p7]), today });
+        expect(cal.groups[0]).toMatchObject({ key: 'EMS', bugs: 1, priority: 7 });
+    });
+});
+
+describe('özet görev (MS Project summary task)', () => {
+    it('alt görevler özetin altında, özet kendi takımında; tek parça da yeter', () => {
+        const sum = task({ id: 's', name: 'Spam', days: 0, unit: 'EMS', resourceName: 'Ali' });
+        const a = { ...task({ id: 'a', jiraId: 'MPS-1', days: 2, version: 3 }), outlineParentId: 's' };
+        const b = { ...task({ id: 'b', jiraId: 'MPS-2', days: 2, version: 5 }), outlineParentId: 's' };
+        const { parents, parentOf } = parentLinks([sum, a, b]);
+        expect(parents).toEqual([{ taskId: 's', key: 'Özet', name: 'Spam', children: { a: 'Özet görev', b: 'Özet görev' } }]);
+        expect(parentOf.get('b')?.taskId).toBe('s');
+        expect(parentLinks([sum, a]).parents.length).toBe(1);
+        const cal = buildProjectCalendar({ project: project([sum, a, b]), today });
+        const ems = cal.groups.find(g => g.key === 'EMS')!;
+        expect([ems.start, ems.end]).toEqual([0, 2]);
     });
 });

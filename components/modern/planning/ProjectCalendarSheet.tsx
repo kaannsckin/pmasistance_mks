@@ -43,7 +43,7 @@ type Detail = { kind: 'group'; key: string } | { kind: 'cell'; person: string; c
 const GROUPS: { id: CalendarGroupBy; label: string }[] = [
     { id: 'pkg', label: 'İş paketi' }, { id: 'epic', label: 'Epic' }, { id: 'ms', label: 'Milestone (RC)' }, { id: 'person', label: 'Kişi' },
 ];
-const SECTION: Record<CalendarGroupBy, string> = { pkg: 'İş paketleri · Jira bileşeni', epic: 'Epic · Jira epic', ms: 'Milestone · RC', person: 'Kişi · haftalık iş' };
+const SECTION: Record<CalendarGroupBy, string> = { pkg: 'İş paketleri · takımlar (Jira bileşeni)', epic: 'Epic · Jira epic', ms: 'Milestone · RC', person: 'Kişi · haftalık iş' };
 const KIND: Record<CalLoadKind, string> = { dev: 'geliştirme', test: 'test', fix: 'bulgu' };
 const ROLE: Record<CalPerson['role'], string> = { dev: 'Geliştirme', fixer: 'Bulgu sorumlusu', test: 'Test' };
 const AY = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
@@ -225,7 +225,7 @@ const ProjectCalendarSheet: React.FC<Props> = ({ project, people, leaves, canEdi
             <>
                 {moved && <div className="pc-ghost" style={{ left: left(colOf(ow.start)), width: width(colOf(ow.start), colOf(ow.end)) }} title="Taban çizgisi: kaydedilmiş plan" />}
                 <button type="button" className={`pc-bar is-task ${it.testing ? 'is-testing' : ''} ${pred ? 'is-conflict' : ''} ${moved ? 'is-moved' : ''}`}
-                    style={{ left: left(it.start), width: width(it.start, it.end), background: pcol(groupBy === 'pkg' && g.parent ? 11 : priorityLevel(t) ?? 5) }}
+                    style={{ left: left(it.start), width: width(it.start, it.end), background: pcol(priorityLevel(t) ?? 5) }}
                     title={label} aria-label={`${label}${editing && !it.testing ? '. Ok tuşları taşır; Shift ile bitiş, Alt ile başlangıç değişir.' : ''}`}
                     onPointerDown={e => startDrag(e, 'move')}
                     onClick={() => { if (!editing) onViewTask(orig); }}
@@ -239,6 +239,66 @@ const ProjectCalendarSheet: React.FC<Props> = ({ project, people, leaves, canEdi
                     <span className="pc-tx">{t.jiraId || t.name}{it.testing ? ' · test' : ''} · {first(t.resourceName || 'Atanmamış')}</span>
                     {editing && !it.testing && <span className="pc-handle is-end" aria-hidden="true" onPointerDown={e => startDrag(e, 'end')} />}
                 </button>
+            </>
+        );
+    };
+
+    // Açılan satır: üst kaydı olmayan görevler, ardından her üst kayıt alt özet (bağlı kayıtları altında)
+    const taskRow = (it: CalItem, g: CalGroup, nested = false) => {
+        const pred = it.task.predecessor ? project.tasks.find(x => x.id === it.task.predecessor) : undefined;
+        const link = groupBy === 'pkg' ? cal.parentOf.get(it.task.id)?.children[it.task.id] : undefined;
+        return (
+            <div key={it.task.id} className={`pc-row is-task ${nested ? 'is-nested' : ''}`}>
+                <div className="pc-lab">
+                    <div className="pc-nm"><span title={it.task.name}>{it.task.jiraId ? `${it.task.jiraId} · ` : ''}{it.task.name}</span></div>
+                    <div className="pc-meta">{first(it.task.resourceName || 'Atanmamış')} · {sprintName(it.task.version || 0)}{sprintSpanOfTask(it.task) > 1 ? `–${sprintName((it.task.version || 0) + sprintSpanOfTask(it.task) - 1)}` : ''}{it.testing ? ' testi' : ''}{pred ? ` · öncül ${pred.jiraId || pred.name}` : ''}{link ? ` · ${link}` : ''}</div>
+                </div>
+                <div className="pc-track">{taskBar(it, g)}</div>
+            </div>
+        );
+    };
+    const expandedRows = (g: CalGroup) => {
+        if (groupBy !== 'pkg') return g.items.map(it => taskRow(it, g));
+        const byParent = new Map<string, CalItem[]>();
+        const loose: CalItem[] = [];
+        g.items.forEach(it => {
+            const p = cal.parentOf.get(it.task.id);
+            if (p && p.taskId !== it.task.id) byParent.set(p.taskId, [...(byParent.get(p.taskId) || []), it]);
+            else loose.push(it);
+        });
+        return (
+            <>
+                {loose.map(it => taskRow(it, g))}
+                {[...byParent.entries()].map(([pid, items]) => {
+                    const p = cal.parents.find(x => x.taskId === pid)!;
+                    const pt = project.tasks.find(x => x.id === pid);
+                    const s = Math.min(...items.map(i => i.start)), e = Math.max(...items.map(i => i.end));
+                    const summary = p.key === 'Özet';
+                    // Kümülatif ilerleme: parçaların eforla ağırlıklı ilerlemesi (özet çubuğu kesintisiz)
+                    const w = (it: CalItem) => Math.max(0.01, it.remaining + 0.01, it.task.time ? (it.task.time.best + 4 * it.task.time.avg + it.task.time.worst) / 6 : 0);
+                    const tot = items.reduce((a, it) => a + w(it), 0);
+                    const nowP = items.reduce((a, it) => a + w(it) * it.progress, 0) / (tot || 1);
+                    const remaining = items.reduce((a, it) => a + it.remaining, 0);
+                    const title = `${summary ? p.name : `${p.key} · ${p.name}`} · ${items.length} parça · ${pct(nowP)} → %100 · ${cal.sprints[e] ? `${cal.sprints[e].name || `Sprint ${cal.sprints[e].version}`} sonunda biter` : ''} · ${num(remaining)} g kalan`;
+                    return (
+                        <React.Fragment key={pid}>
+                            <div className="pc-row is-task">
+                                <div className="pc-lab">
+                                    <div className="pc-nm"><span className="pc-chip m-tone-accent" title={summary ? 'Özet görev (uygulama içi): parçaları altında' : "Üst kayıt: Jira'da bağlı kayıtları altında"}>{summary ? 'Özet' : 'Üst'}</span><span title={p.name}>{summary ? p.name : `${p.key} · ${p.name}`}</span></div>
+                                    <div className="pc-meta">{items.length} {summary ? 'parça' : 'bağlı kayıt'} · {rcSpread({ items })} · {num(remaining)} g kalan</div>
+                                </div>
+                                <div className="pc-track">
+                                    <button type="button" className="pc-bar is-task" style={{ left: `calc((100% / ${N}) * ${s} + 3px)`, width: `calc((100% / ${N}) * ${e - s + 1} - 6px)`, background: 'var(--m-accent)' }}
+                                        title={title} aria-label={title} onClick={() => { if (pt && !editing) onViewTask(pt); }}>
+                                        <span className="pc-fill" style={{ width: `${Math.round(nowP * 100)}%` }} />
+                                        <span className="pc-tx">{summary ? p.name : p.key} · {pct(nowP)} → %100 · {items.length} parça</span>
+                                    </button>
+                                </div>
+                            </div>
+                            {items.map(it => taskRow(it, g, true))}
+                        </React.Fragment>
+                    );
+                })}
             </>
         );
     };
@@ -309,7 +369,7 @@ const ProjectCalendarSheet: React.FC<Props> = ({ project, people, leaves, canEdi
         cal.groups.forEach(g => g.items.forEach(it => { if (it.testing && it.start === col) testingNow.set(it.task.version || 0, (testingNow.get(it.task.version || 0) || 0) + 1); }));
         const testing = [
             ...[...testingNow.entries()].sort((a, b) => a[0] - b[0]).map(([v, n]) => `${project.settings.sprintNames?.[v]?.trim() || `Sprint ${v}`} testi (${n} kayıt)`),
-            ...(col > 0 ? cal.groups.filter(g => g.end === col - 1 && !g.parent).map(g => g.key) : []),
+            ...(col > 0 ? cal.groups.filter(g => g.end === col - 1).map(g => g.key) : []),
         ];
         const devs = cal.people.filter(p => p.capacity[col] > 0);
         const busy = devs.filter(p => used(p, col) / p.capacity[col] >= 0.95 && used(p, col) <= p.capacity[col] + 0.05).map(p => first(p.name));
@@ -358,10 +418,13 @@ const ProjectCalendarSheet: React.FC<Props> = ({ project, people, leaves, canEdi
     const [discountDraft, setDiscountDraft] = useState(() => String(Math.round((rules.packageDiscount ?? 0) * 100)));
     const discountValue = Math.max(0, Math.min(50, Math.round(Number(discountDraft.replace(',', '.')) || 0))) / 100;
     const canSaveRules = canEdit && !!onSaveRules;
+    // Takımlar (iş paketi = Jira bileşeni = birim): geliştirme takımları, ardından Genel ve test takımı
+    const teams = useMemo(() => [...new Set<string>(cal.people.map(p => p.unit))]
+        .sort((a, b) => Number(a === testUnit) - Number(b === testUnit) || Number(a === 'Genel') - Number(b === 'Genel') || a.localeCompare(b, 'tr')), [cal.people, testUnit]);
     // Sprint adı (RC3) ya da numarası
     const sprintName = (v: number) => project.settings.sprintNames?.[v]?.trim() || `Sprint ${v}`;
     /** Üst kayıt satırı: bağlı kayıtların sprintlere (RC) dağılımı */
-    const rcSpread = (g: CalGroup) => {
+    const rcSpread = (g: { items: CalItem[] }) => {
         const n = new Map<number, number>();
         g.items.forEach(it => n.set(it.task.version || 0, (n.get(it.task.version || 0) || 0) + 1));
         return [...n.entries()].sort((a, b) => a[0] - b[0]).map(([v, c]) => `${v ? sprintName(v) : 'Havuz'} ${c}`).join(', ');
@@ -506,26 +569,14 @@ const ProjectCalendarSheet: React.FC<Props> = ({ project, people, leaves, canEdi
                                                         <button type="button" className="pc-expand" aria-expanded={expanded.has(g.key)} aria-label={`${g.key}: görevleri ${expanded.has(g.key) ? 'gizle' : 'göster'}`} onClick={() => toggleGroup(g.key)}>
                                                             <Icon name={expanded.has(g.key) ? 'chevronDown' : 'chevronRight'} size={14} />
                                                         </button>
-                                                        {g.parent ? <span className="pc-chip m-tone-accent" title="Üst kayıt: Jira'da bağlı kayıtları bu satırda toplanır">Üst</span>
-                                                            : groupBy === 'pkg' && <span className="pc-chip" style={{ background: pcol(g.priority) }}>{priorityText(g.priority)}</span>}
-                                                        <span title={g.key}>{g.key}</span>
+                                                        {g.priority !== undefined && <span className="pc-chip" style={{ background: pcol(g.priority) }} title="En yüksek öncelik etiketi">{priorityText(g.priority)}</span>}
+                                                        <span title={g.key}>{groupBy === 'pkg' ? (g.key === 'Bileşensiz' ? 'Takımı belirsiz (bileşen yok)' : `${g.key} takımı`) : g.key}</span>
                                                     </div>
-                                                    <div className="pc-meta">{g.parent ? `${g.items.length} bağlı kayıt · ${rcSpread(g)}` : `${g.items.length} iş · ${num(g.remaining)} g kalan · ${g.people.map(first).join(', ')}`}</div>
+                                                    <div className="pc-meta">{g.items.length} iş{g.bugs ? ` · ${g.bugs} hata` : ''} · {num(g.remaining)} g kalan · {g.people.map(first).join(', ')}</div>
                                                 </div>
                                                 <div className={`pc-track ${g.fits ? '' : 'is-late'}`} style={{ ['--late' as string]: Math.max(0, N - 1 - lastRelease) } as React.CSSProperties}>{bar(g)}</div>
                                             </div>
-                                            {expanded.has(g.key) && g.items.map(it => {
-                                                const pred = it.task.predecessor ? project.tasks.find(x => x.id === it.task.predecessor) : undefined;
-                                                return (
-                                                    <div key={it.task.id} className="pc-row is-task">
-                                                        <div className="pc-lab">
-                                                            <div className="pc-nm"><span title={it.task.name}>{it.task.jiraId ? `${it.task.jiraId} · ` : ''}{it.task.name}</span></div>
-                                                            <div className="pc-meta">{first(it.task.resourceName || 'Atanmamış')} · {sprintName(it.task.version || 0)}{sprintSpanOfTask(it.task) > 1 ? `–${sprintName((it.task.version || 0) + sprintSpanOfTask(it.task) - 1)}` : ''}{pred ? ` · öncül ${pred.jiraId || pred.name}` : ''}{originOf(it.task) && g.parent ? ` · ${g.parent.children[it.task.id] || ''}` : ''}</div>
-                                                        </div>
-                                                        <div className="pc-track">{taskBar(it, g)}</div>
-                                                    </div>
-                                                );
-                                            })}
+                                            {expanded.has(g.key) && expandedRows(g)}
                                             </React.Fragment>
                                         ))}
                                     {groupBy !== 'person' && !cal.groups.length && <div className="text-[14px] m-text-3 py-4">Sprinte alınmış açık iş yok.</div>}
@@ -559,13 +610,21 @@ const ProjectCalendarSheet: React.FC<Props> = ({ project, people, leaves, canEdi
                         <div className="pc-scroll">
                             <div className="pc-grid" style={{ ['--n' as string]: N } as React.CSSProperties}>
                                 {weekHead(true)}
-                                {(['dev', 'fixer', 'test'] as const).map(role => {
-                                    const rows = cal.people.filter(p => p.role === role);
-                                    if (!rows.length) return null;
+                                {teams.map(team => {
+                                    // İş paketi = takım: kişiler takımına göre, altında takım toplamı
+                                    const rows = cal.people.filter(p => p.unit === team).sort((a, b) => ({ dev: 0, fixer: 1, test: 2 }[a.role] - { dev: 0, fixer: 1, test: 2 }[b.role]) || a.name.localeCompare(b.name, 'tr'));
+                                    const sum = (f: (p: CalPerson, i: number) => number) => cal.sprints.map((_, i) => rows.reduce((s, p) => s + f(p, i), 0));
+                                    const load = sum(used), cap = sum((p, i) => p.capacity[i]), lim = sum((p, i) => p.limit[i]);
                                     return (
-                                        <React.Fragment key={role}>
-                                            <div className="pc-sec">{role === 'test' ? `Test · ${testUnit}` : ROLE[role]}</div>
+                                        <React.Fragment key={team}>
+                                            <div className="pc-sec">{team} takımı{team === testUnit ? ' · test' : ''}</div>
                                             {personRows(rows)}
+                                            {rows.length > 1 && (
+                                                <div className="pc-row">
+                                                    <div className="pc-lab"><div className="pc-nm"><span>{team} toplamı</span></div><div className="pc-meta">{rows.length} kişi</div></div>
+                                                    {cal.sprints.map((_, i) => loadCell(null, i, load[i], cap[i], lim[i], `${team} toplamı`))}
+                                                </div>
+                                            )}
                                         </React.Fragment>
                                     );
                                 })}
