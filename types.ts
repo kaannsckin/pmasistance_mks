@@ -20,10 +20,16 @@ export interface Objective {
 }
 
 // Fix: Add WorkPackage interface to resolve import errors in components/TimelineView.tsx and components/WorkPackageManager.tsx.
+/**
+ * Epic (Jira Epic). Arayüzde "Epic" olarak gösterilir; iş paketi ise Jira
+ * bileşenidir (Task.components, Project.components). Tarihsel adı WorkPackage.
+ */
 export interface WorkPackage {
   id: string;
   name: string;
   description: string;
+  /** Jira'daki epic kaydının anahtarı (ör. MPS-6386); görevin Epic Link'i bununla eşleşir */
+  jiraKey?: string;
 }
 
 export interface TimeEstimate {
@@ -82,6 +88,8 @@ export interface Task {
    * kayıtlarının özeti olarak gösterilir. Her Jira eşitlemesinde yenilenir.
    */
   jiraLinks?: JiraLink[];
+  /** Jira'daki epic'in anahtarı (Epic Link); epic kaydına (workPackages) eşlenir */
+  jiraEpicKey?: string;
   /**
    * Jira worklog'ları (billing hours): kim, hangi gün, kaç saat. Eşitlemede
    * actualHours değişince yenilenir; forHours o anki actualHours'tur.

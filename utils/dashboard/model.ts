@@ -23,10 +23,10 @@ export const WIDGETS: WidgetDef[] = [
     { type: 'kpi', label: 'Projeye özel gösterge', description: 'Elle girilen ya da aktarımla gelen ölçüm (ör. PoC skoru): güncel değer, hedef, geçmiş eğrisi', icon: 'target', group: 'Göstergeler', size: 2 },
     { type: 'progress', label: 'İlerleme halkası', description: 'Tamamlanan / süreçte / bekleyen payı; kayıt ya da efora göre', icon: 'activity', group: 'Grafikler', size: 1, config: { measure: 'count' } },
     { type: 'statusMix', label: 'Durum dağılımı', description: 'Kayıtların iş akışı durumlarına dağılımı', icon: 'columns', group: 'Grafikler', size: 2, config: { dim: { kind: 'status' } } },
-    { type: 'breakdown', label: 'Kırılım', description: 'Seçtiğiniz boyuta göre adet, tamamlanma ve gecikme: etiket ailesi (MS, önem, PoC sonucu…), iş paketi, kişi, birim, öncelik…', icon: 'list', group: 'Grafikler', size: 2, config: { dim: { kind: 'workPackage' }, measure: 'count', chart: 'bar' } },
+    { type: 'breakdown', label: 'Kırılım', description: 'Seçtiğiniz boyuta göre adet, tamamlanma ve gecikme: etiket ailesi (MS, önem, PoC sonucu…), epic, iş paketi (bileşen), kişi, birim, öncelik…', icon: 'list', group: 'Grafikler', size: 2, config: { dim: { kind: 'workPackage' }, measure: 'count', chart: 'bar' } },
     { type: 'milestones', label: 'Kilometre taşı planı', description: 'Her taşın kapsamı, efor, tarih aralığı, tamamlanma ve kümülatif plan (MS, sprint ya da sürüm)', icon: 'flag', group: 'Tablolar', size: 4, config: { dim: { kind: 'sprint' }, measure: 'count' } },
-    { type: 'workPackages', label: 'İş paketi (epic) durumu', description: 'İş paketi başına kayıt, efor, ilerleme, geciken ve son termin', icon: 'briefcase', group: 'Tablolar', size: 4, config: { measure: 'effort' } },
-    { type: 'pivot', label: 'Çapraz tablo', description: 'İki boyutu karşılaştırın (ör. önem × durum, MS × iş paketi); ısı haritası', icon: 'grid', group: 'Tablolar', size: 4, config: { dim: { kind: 'priority' }, dim2: { kind: 'category' }, measure: 'count' } },
+    { type: 'workPackages', label: 'Epic durumu', description: 'Epic başına kayıt, efor, ilerleme, geciken ve son termin', icon: 'briefcase', group: 'Tablolar', size: 4, config: { measure: 'effort' } },
+    { type: 'pivot', label: 'Çapraz tablo', description: 'İki boyutu karşılaştırın (ör. önem × durum, MS × epic); ısı haritası', icon: 'grid', group: 'Tablolar', size: 4, config: { dim: { kind: 'priority' }, dim2: { kind: 'category' }, measure: 'count' } },
     { type: 'burnup', label: 'Plan / gerçekleşen eğrisi', description: 'Haftalık kümülatif: termine göre planlanan ve kapanan', icon: 'timeline', group: 'Grafikler', size: 2, config: { measure: 'count' } },
     { type: 'team', label: 'Ekip yükü', description: 'Kişi ya da birim başına açık iş, geciken ve kalan efor', icon: 'users', group: 'Tablolar', size: 2, config: { dim: { kind: 'assignee' }, limit: 8 } },
     { type: 'deadlines', label: 'Geciken ve yaklaşan', description: 'Termini geçmiş ve 14 gün içinde bitecek kayıtlar', icon: 'clock', group: 'Listeler', size: 2, config: { limit: 8 } },
@@ -68,7 +68,7 @@ export const TEMPLATES: Template[] = [
     {
         key: 'genel',
         label: 'Genel bakış',
-        description: 'İlerleme, takvim, durum, kilometre taşları, ekip ve iş paketleri',
+        description: 'İlerleme, takvim, durum, kilometre taşları, ekip ve epic\'ler',
         build: project => {
             const ms = familyPrefix(project.tasks, /^ms$/i);
             return [

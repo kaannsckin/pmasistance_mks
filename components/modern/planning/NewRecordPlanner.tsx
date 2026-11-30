@@ -277,7 +277,7 @@ const NewRecordPlanner: React.FC<Props> = ({ project, history, people, leaves, v
                         <datalist id="nr-units">{units.map(u => <option key={u} value={u} />)}</datalist>
                     </Field>
                     {project.workPackages.length > 0 && (
-                        <Field label="İş paketi" htmlFor="nr-wp">
+                        <Field label="Epic" htmlFor="nr-wp">
                             <select id="nr-wp" className="m-input" value={workPackageId} onChange={e => setWorkPackageId(e.target.value)}>
                                 <option value="">Seçilmedi</option>
                                 {project.workPackages.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}

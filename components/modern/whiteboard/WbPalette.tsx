@@ -98,7 +98,7 @@ export const WbPalette: React.FC<{
             <div className="flex items-center gap-2 px-3 h-12 border-b m-sep" style={{ borderBottomStyle: 'solid', borderBottomWidth: 1 }}>
                 <Icon name={mode === 'reference' ? 'slash' : 'search'} size={17} className="m-text-3" />
                 <input ref={input} value={q} onChange={e => setQ(e.target.value)} className="flex-1 bg-transparent border-0 outline-none text-[15px] m-text"
-                    placeholder={mode === 'reference' ? 'Görev, sprint, iş paketi ara…' : 'Görev anahtarı ya da ad, "sprint 3", "risk", komut…'}
+                    placeholder={mode === 'reference' ? 'Görev, sprint, epic ara…' : 'Görev anahtarı ya da ad, "sprint 3", "risk", komut…'}
                     role="combobox" aria-expanded="true" aria-controls="wb-palette-list" aria-activedescendant={rows[active] ? `wb-row-${active}` : undefined}
                     onKeyDown={e => {
                         if (e.key === 'ArrowDown') { e.preventDefault(); setActive(a => Math.min(rows.length - 1, a + 1)); }
@@ -136,7 +136,7 @@ export const WbPalette: React.FC<{
             <div className="px-3 py-2 text-[11.5px] m-text-3 border-t m-sep" style={{ borderTopStyle: 'solid', borderTopWidth: 1 }}>
                 {mode === 'reference'
                     ? 'Enter: metne ekle · görev anahtarı panoda düğme olur'
-                    : 'Enter: ekle · Shift+Enter: ekle ve açık kalsın · Alt+Enter: sprint / iş paketini görevleriyle · "görev", "sprint", "risk" ile süz'}
+                    : 'Enter: ekle · Shift+Enter: ekle ve açık kalsın · Alt+Enter: sprint / epic\'i görevleriyle · "görev", "sprint", "risk" ile süz'}
             </div>
         </div>
     );

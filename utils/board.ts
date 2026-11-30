@@ -229,7 +229,7 @@ export const buildLanes = (tasks: Task[], cfg: BoardConfig, wpNames: Map<string,
         }
         case 'assignee': return group(t => t.resourceName || '', undefined, k => k || 'Atanmamış');
         case 'priority': return group(t => t.priority, PRIORITY_ORDER, k => PRIORITY_TR[k as Task['priority']] || k);
-        case 'workPackage': return group(t => (t.workPackageId && wpNames.get(t.workPackageId)) || '', undefined, k => k || 'İş paketi yok');
+        case 'workPackage': return group(t => (t.workPackageId && wpNames.get(t.workPackageId)) || '', undefined, k => k || 'Epic yok');
         case 'component': return group(t => t.components?.[0] || '', undefined, k => k || 'Bileşen yok');
         case 'fixVersion': return group(t => t.fixVersion || '', undefined, k => k || 'Hedef sürüm yok');
         default: return [{ id: 'lane-all', title: '', tasks }];

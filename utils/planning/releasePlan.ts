@@ -345,7 +345,7 @@ export const autoMilestones = (plan: ReleasePlan, project: Pick<Project, 'workPa
     if (!items.length) return [];
     const wps = [...new Set(items.map(i => i.workPackageId).filter(Boolean) as string[])];
     if (wps.length >= 2) {
-        const out = wps.map(w => ({ id: newId('ms'), name: project.workPackages.find(x => x.id === w)?.name || 'İş paketi', itemIds: items.filter(i => i.workPackageId === w).map(i => i.id) }));
+        const out = wps.map(w => ({ id: newId('ms'), name: project.workPackages.find(x => x.id === w)?.name || 'Epic', itemIds: items.filter(i => i.workPackageId === w).map(i => i.id) }));
         const rest = items.filter(i => !i.workPackageId).map(i => i.id);
         if (rest.length) out.push({ id: newId('ms'), name: 'Diğer kayıtlar', itemIds: rest });
         return out;

@@ -84,3 +84,31 @@ describe('paket tahmini', () => {
         expect(packageLabelsOf(project(tasks)).labels).toEqual(['imap', 'smtp']);
     });
 });
+
+describe('iş paketi = bileşen, epic = epic, milestone = RC', () => {
+    it('gruplar Jira bileşeni, epic ve RC sprintine göre', async () => {
+        const { componentOf } = await import('./projectCalendar');
+        expect(componentOf({ components: ['Destek', 'İstemci'], unit: 'Destek' }, 'Destek')).toBe('İstemci');
+        expect(componentOf({ components: [], unit: 'Genel' }, 'Destek')).toBeUndefined();
+        const p = project([
+            task({ id: 'x', days: 1, version: 3, labels: ['RC3'], jiraId: 'MPS-1' }),
+            task({ id: 'y', days: 1, version: 4, labels: ['RC4'], jiraId: 'MPS-2' }),
+        ]);
+        p.tasks[0].components = ['İstemci']; p.tasks[0].jiraEpicKey = 'MPS-6386';
+        p.tasks[1].workPackageId = 'ep2';
+        p.workPackages = [{ id: 'ep1', name: 'EP-01 · Kimlik', description: 'x · Jira: MPS-6386' }, { id: 'ep2', name: 'EP-02 · Mesaj', description: '' }];
+        const keys = (g: 'pkg' | 'epic' | 'ms') => buildProjectCalendar({ project: p, today, groupBy: g }).groups.map(x => x.key).sort();
+        expect(keys('pkg')).toEqual(['EMS', 'İstemci']);
+        expect(keys('epic')).toEqual(['EP-01 · Kimlik', 'EP-02 · Mesaj']);
+        expect(keys('ms')).toEqual(['RC3', 'RC4']);
+    });
+
+    it('Jira epic bağlantısı görevin epic\'ine yazılır', async () => {
+        const { linkEpics } = await import('../workPackages');
+        const t = task({ days: 1 }); t.jiraEpicKey = 'MPS-6386';
+        const wps = [{ id: 'ep1', name: 'EP-01', description: 'Jira: MPS-6386' }];
+        expect(linkEpics([t], wps)[0].workPackageId).toBe('ep1');
+        const u = task({ days: 1 }); u.jiraEpicKey = 'MPS-9999';
+        expect(linkEpics([u], wps)[0]).toBe(u);
+    });
+});

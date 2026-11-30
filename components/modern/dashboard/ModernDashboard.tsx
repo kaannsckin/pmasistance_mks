@@ -90,7 +90,7 @@ const ModernDashboard: React.FC<Props> = ({ workspace, project, canEdit, role, p
         assistant?.ask(`${project.name} projesinin dashboard'unu yorumla: genel ilerleme, kilometre taşlarının durumu, geciken işler ve riskler${kpis ? `; özel göstergeler: ${kpis}` : ''}. Hedefe ulaşmak için en önemli 3 aksiyonu öner.`);
     };
 
-    const wpName = (id: string) => project.workPackages.find(w => w.id === id)?.name || 'iş paketi';
+    const wpName = (id: string) => project.workPackages.find(w => w.id === id)?.name || 'epic';
 
     return (
         <div className="flex flex-col gap-4">

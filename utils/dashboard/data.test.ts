@@ -55,7 +55,7 @@ describe('dashboard verisi', () => {
         expect(rows.map(r => [r.key, r.total, r.done, r.overdue])).toEqual([['MS0', 2, 1, 1], ['MS1', 2, 0, 0], ['MS10', 1, 0, 0], ['MS yok', 1, 1, 0]]);
         expect(rows[0].pct).toBe(0.5);
         const eff = breakdown(p.tasks, { kind: 'workPackage' }, ctx(p), 'effort', NOW);
-        expect(eff.map(r => [r.key, r.measure])).toEqual([['EP-02 · Temel Mesajlaşma', 6], ['EP-01 · Kimlik ve Oturum', 4], ['İş paketi yok', 4]]);
+        expect(eff.map(r => [r.key, r.measure])).toEqual([['EP-02 · Temel Mesajlaşma', 6], ['EP-01 · Kimlik ve Oturum', 4], ['Epic yok', 4]]);
         expect(dimValues(p.tasks[0], { kind: 'labels', values: ['Zorunlu', 'Olması beklenen'] }, ctx(p))).toEqual(['Zorunlu']);
     });
 

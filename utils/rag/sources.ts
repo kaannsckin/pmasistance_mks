@@ -131,8 +131,8 @@ export const workspaceDocs = (ctx: ToolContext): RagDoc[] => {
         for (const w of p.workPackages) {
             if (!w.description?.trim()) continue;
             docs.push({
-                ...base, id: `ip:${p.id}:${w.id}`, type: 'proje', title: `İş paketi — ${w.name}`, ref: at(View.Tasks),
-                text: lines(`İş paketi: ${w.name}`, w.description.trim()),
+                ...base, id: `ip:${p.id}:${w.id}`, type: 'proje', title: `Epic — ${w.name}`, ref: at(View.Tasks),
+                text: lines(`Epic: ${w.name}`, w.description.trim()),
             });
         }
     }

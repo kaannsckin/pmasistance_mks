@@ -124,7 +124,7 @@ const FilterEditor: React.FC<{ value?: DashboardFilter; project: Project; onChan
                 </Field>
             )}
             <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="İş paketi" htmlFor="wf-wp">
+                <Field label="Epic" htmlFor="wf-wp">
                     <select id="wf-wp" className="m-input" value={f.workPackageId || ''} onChange={e => set({ workPackageId: e.target.value || undefined })}>
                         <option value="">Tümü</option>
                         {project.workPackages.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}

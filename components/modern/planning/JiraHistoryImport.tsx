@@ -137,7 +137,7 @@ const JiraHistoryImport: React.FC<Props> = ({ project, onImport, onOpenList, onC
                                 <option value="all">Açık kayıtlar dahil</option>
                             </select>
                         </Field>
-                        <Field label="Bileşeni olmayanların birimi" htmlFor="jh-unit">
+                        <Field label="İş paketi (bileşen) olmayanların birimi" htmlFor="jh-unit">
                             <select id="jh-unit" className="m-input" value={unit} disabled={busy} onChange={e => setUnit(e.target.value)}>
                                 {[...units, ...(units.includes('Genel') ? [] : ['Genel'])].map(u => <option key={u} value={u}>{u}</option>)}
                             </select>
@@ -198,7 +198,7 @@ const JiraHistoryImport: React.FC<Props> = ({ project, onImport, onOpenList, onC
                                     ); })}</tbody>
                                 </table>
                             </div>
-                            <p className="m-0 text-[13px] m-text-3">Var olan kayıtlar Jira anahtarıyla eşleşir. Uygulamadaki sprint, öncül, iş paketi, hedef bağlantısı, termin ve kendi tahmininiz korunur; kapanmış kayıtlar sprint planına girmez, geçmiş veri olarak kalır.</p>
+                            <p className="m-0 text-[13px] m-text-3">Var olan kayıtlar Jira anahtarıyla eşleşir. Uygulamadaki sprint, öncül, epic, hedef bağlantısı, termin ve kendi tahmininiz korunur; kapanmış kayıtlar sprint planına girmez, geçmiş veri olarak kalır.</p>
                             <div className="flex flex-wrap gap-2">
                                 <button type="button" className="m-btn m-btn-primary" disabled={!preview.added && !preview.updated} onClick={commit}>
                                     <Icon name="check" size={18} />{preview.added || preview.updated ? `Aktar (${num(preview.added + preview.updated)} kayıt)` : 'Değişiklik yok'}

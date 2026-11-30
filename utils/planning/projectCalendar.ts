@@ -7,6 +7,7 @@ import { DEFAULT_TEST_UNIT, testHoursFor } from './bottleneck';
 import { isUnassigned } from './jiraPeople';
 import { sprintSpanOf } from '../sprintSpan';
 import { applyPlanChanges, PlanChange } from './planOptimizer';
+import { epicJiraKey } from '../workPackages';
 
 /**
  * Proje takvimi: projedeki sprint planını (görevin sprinti ve sprint sayısı)
@@ -219,6 +220,17 @@ export const mergePackageLabels = (before: Pick<Project, 'tasks' | 'settings'>, 
     return fresh.length ? [...current, ...fresh].sort((a, b) => a.localeCompare(b, 'tr')) : undefined;
 };
 
+/**
+ * İş paketi = Jira bileşeni. Birden çok bileşen varsa test ekibininki dışındaki
+ * ilki (Destek + İstemci → İstemci); bileşen yoksa birim (Genel değilse).
+ */
+export const componentOf = (t: Pick<Task, 'components' | 'unit'>, testUnit?: string): string | undefined => {
+    const list = (t.components || []).map(c => c.trim()).filter(Boolean);
+    const pick = list.find(c => !testUnit || fold(c) !== fold(testUnit)) || list[0];
+    if (pick) return pick;
+    const u = (t.unit || '').trim();
+    return u && fold(u) !== 'genel' && fold(u) !== 'atanmamis' ? u : undefined;
+};
 const milestoneOf = (t: Task): string => (t.labels || []).find(l => /milestone/i.test(l)) || '';
 
 export const buildProjectCalendar = (input: CalendarInput): ProjectCalendar => {
@@ -268,24 +280,25 @@ export const buildProjectCalendar = (input: CalendarInput): ProjectCalendar => {
     const col = (version: number) => Math.max(0, Math.min(N - 1, version - 1 - first));
 
     // Gruplama anahtarı
+    // İş paketi = Jira bileşeni; epic = Jira epic (workPackages); milestone = RC (adlı sprint)
     const pk = packageLabelsOf(project);
-    const pkSet = new Map(pk.labels.map(l => [fold(l), l]));
     const wpName = new Map((project.workPackages || []).map(w => [w.id, w.name]));
-    const packageOf = (t: Task): string | undefined => {
-        for (const l of t.labels || []) { const hit = pkSet.get(fold(l)); if (hit) return hit; }
-        return undefined;
-    };
+    const epicByKey = new Map((project.workPackages || []).map(w => [epicJiraKey(w), w.name] as [string, string]).filter(([k]) => !!k));
+    const packageOf = (t: Task): string | undefined => componentOf(t, testUnit);
+    const epicOf = (t: Task): string | undefined => (t.workPackageId && wpName.get(t.workPackageId))
+        || (t.jiraEpicKey ? epicByKey.get(t.jiraEpicKey.toUpperCase()) || `Epic ${t.jiraEpicKey.toUpperCase()}` : undefined);
+    const sprintNameOf = (t: Task) => (t.version ? project.settings.sprintNames?.[t.version]?.trim() : '') || '';
     // Üst kayıt (Jira bağlantısıyla bağlı kayıtları toplayan): kendi satırında, bağlı kayıtları altında
     const { parents, parentOf } = parentLinks(project.tasks);
     const parentById = new Map(parents.map(p => [p.taskId, p]));
     const parentRow = (p: CalParent) => `${p.key} · ${p.name}`;
     const keyOf = (t: Task): string => {
         const p = parentOf.get(t.id) || parentById.get(t.id);
-        if (p && groupBy !== 'person') return parentRow(p);
-        if (groupBy === 'epic') return (t.workPackageId && wpName.get(t.workPackageId)) || 'Epic yok';
-        if (groupBy === 'ms') return milestoneOf(t) || 'Milestone yok';
+        if (p && groupBy === 'pkg') return parentRow(p);
+        if (groupBy === 'epic') return epicOf(t) || 'Epic yok';
+        if (groupBy === 'ms') return sprintNameOf(t) || milestoneOf(t) || 'Milestone yok';
         if (groupBy === 'person') return isUnassigned(t.resourceName) ? UNASSIGNED : t.resourceName;
-        return packageOf(t) || 'Paketsiz';
+        return packageOf(t) || 'Bileşensiz';
     };
     // Paket indirimi: en az iki açık işi olan paketin işleri birlikte yapılır, kalan efor azalır
     const discount = Math.max(0, Math.min(0.5, rules.packageDiscount ?? 0));
@@ -435,7 +448,7 @@ export const buildProjectCalendar = (input: CalendarInput): ProjectCalendar => {
     const devCap = round2(peopleRows.filter(p => p.role === 'dev' && p.name !== UNASSIGNED).reduce((s, p) => s + p.limit.slice(0, lastRelease + 1).reduce((a, b) => a + b, 0), 0));
     const remaining = round2(items.reduce((s, it) => s + it.remaining, 0));
     const perFte = wins.slice(0, lastRelease + 1).reduce((s, w) => s + w.totalWorkdays, 0) * focus * Math.max(1, (rules.maxLoad ?? 100) / 100);
-    const realGroups = groups.filter(g => g.key !== 'Paketsiz');
+    const realGroups = groups.filter(g => !['Bileşensiz', 'Epic yok', 'Milestone yok'].includes(g.key));
     // İş gücü eksik planlanan haftalar: kişinin yükü en yüksek yükün üstünde
     const overloads: CalOverload[] = sprints.map((_, c) => ({
         col: c,

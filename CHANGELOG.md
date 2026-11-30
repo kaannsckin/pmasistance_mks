@@ -13,6 +13,11 @@ buradan alır (`.github/workflows/exe.yml`).
 - Üst kayıt: Jira'da bağlantılarla (Child-Issue, Aktiviteler …) en az iki kaydı toplayan kayıt (ör. "Test Bulguları") genel takvimde tek satırdır; bağlı kayıtlar ekip yoğunluğunda kendi RC haftalarına dağılır, ayrıntıda her kaydın üst kaydı, bağlantı türü ve RC'si yazar.
 - Sprint adları (RC3 gibi) iş paketi tahminine girmez.
 
+**İş paketi = Jira bileşeni, Epic = Jira epic, Milestone = RC**
+- Modern arayüzde eski "İş paketleri" kaydının adı Epic oldu (Jira epic'i; Proje › Diğer › Epic'ler, görev formu, pano kulvarı, dashboard, whiteboard, takvim). İş paketi artık Jira bileşenidir (Proje ayarları › İş paketleri · bileşen, görevin bileşenleri).
+- Proje takviminde "İş paketi" görünümü Jira bileşenine, "Epic" görünümü Jira epic'ine, "Milestone (RC)" görünümü RC'ye (adlı sprint) göre gruplar; birden çok bileşenli kayıt test ekibininki dışındaki bileşende sayılır.
+- Jira eşitlemesi epic bağlantısını (Server/DC: Epic Link alanı, adından bulunur ya da JIRA_EPIC_LINK_FIELD; Cloud: türü Epic olan üst kayıt) alır ve görevi uygulamadaki epic'e (Jira anahtarı eşleşen) bağlar.
+
 **Testler sekmesi**
 - RC'ye göre kulvarlar: her RC'nin geliştirme, yayın ve test haftası takvimle aynı; kartlarda RC ve test başlangıcı.
 

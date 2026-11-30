@@ -366,7 +366,7 @@ export const WorkPackagesWidget: React.FC<{ w: DashboardWidget; tasks: Task[]; e
             <table className="w-full text-[13.5px] border-collapse">
                 <thead>
                     <tr className="text-left m-text-3 text-[12.5px]">
-                        <th className="font-semibold py-1 pr-2">İş paketi</th><th className="font-semibold py-1 px-2 text-right">Kayıt</th><th className="font-semibold py-1 px-2 text-right">Efor (gün)</th>
+                        <th className="font-semibold py-1 pr-2">Epic</th><th className="font-semibold py-1 px-2 text-right">Kayıt</th><th className="font-semibold py-1 px-2 text-right">Efor (gün)</th>
                         <th className="font-semibold py-1 px-2 w-[28%]">İlerleme</th><th className="font-semibold py-1 px-2 text-right">Geciken</th><th className="font-semibold py-1 pl-2">Son termin</th>
                     </tr>
                 </thead>
@@ -727,7 +727,7 @@ const EffortStatusWidget: React.FC<{ tasks: Task[]; env: WidgetEnv }> = ({ tasks
         </> : <p className="m-0 text-[13px] m-text-3">Karşılaştırma için tahmin, harcanan ve kalan süre gerekli.</p>}
         <label className="flex items-center flex-wrap gap-2 text-[13px] m-text-2">
             Kırılım <select className="m-input !w-auto" value={dimension} onChange={e => setDimension(e.target.value as TimeTrackingGroup)}>
-                <option value="project">Proje</option><option value="release">Sürüm</option><option value="component">Bileşen</option><option value="person">Atanan kişi</option>
+                <option value="project">Proje</option><option value="release">Sürüm</option><option value="component">İş paketi (bileşen)</option><option value="person">Atanan kişi</option>
             </select>
         </label>
         {groups.length > 0 && <ul className="m-0 p-0 list-none max-h-44 overflow-auto">
@@ -779,7 +779,7 @@ export const widgetTitle = (w: DashboardWidget, project: Project): string => {
         case 'statusMix': return 'Durum dağılımı';
         case 'breakdown': return c.dim ? `${dimLabel(c.dim)} kırılımı` : 'Kırılım';
         case 'milestones': return c.dim ? `Kilometre taşları · ${dimLabel(c.dim).replace(/^Etiket: /, '')}` : 'Kilometre taşları';
-        case 'workPackages': return 'İş paketleri';
+        case 'workPackages': return "Epic'ler";
         case 'pivot': return `${dimLabel(c.dim || { kind: 'priority' }).replace(/^Etiket: /, '')} × ${dimLabel(c.dim2 || { kind: 'category' }).replace(/^Etiket: /, '')}`;
         case 'burnup': return 'Plan / gerçekleşen';
         case 'team': return c.dim?.kind === 'unit' ? 'Birim yükü' : 'Ekip yükü';

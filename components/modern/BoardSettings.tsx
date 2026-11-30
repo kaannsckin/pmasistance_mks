@@ -219,7 +219,7 @@ const BoardSettings: React.FC<{
                     )}
                     {(compNames.length > 0 || verNames.length > 0) && (
                         <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[13px] m-text-3 mr-1">Bileşen / sürümden tek tıkla:</span>
+                            <span className="text-[13px] m-text-3 mr-1">İş paketi (bileşen) / sürümden tek tıkla:</span>
                             {compNames.filter(n => !cfg.quickFilters.some(f => f.components?.length === 1 && f.components[0] === n)).map(n => <button key={`c-${n}`} type="button" className="m-pill" onClick={() => addFilter({ name: n, components: [n] })}><Icon name="plus" size={12} />{n}</button>)}
                             {verNames.filter(n => !cfg.quickFilters.some(f => f.fixVersions?.length === 1 && f.fixVersions[0] === n)).map(n => <button key={`v-${n}`} type="button" className="m-pill" onClick={() => addFilter({ name: `Sürüm ${n}`, fixVersions: [n] })}><Icon name="plus" size={12} />Sürüm {n}</button>)}
                         </div>
@@ -272,8 +272,8 @@ const BoardSettings: React.FC<{
                             <option value="expedite">Expedite (acil işler üstte)</option>
                             <option value="assignee">Kişiye göre</option>
                             <option value="priority">Önceliğe göre</option>
-                            <option value="workPackage">İş paketine göre</option>
-                            <option value="component">Bileşene göre</option>
+                            <option value="workPackage">Epic'e göre</option>
+                            <option value="component">İş paketine (bileşen) göre</option>
                             <option value="fixVersion">Hedef sürüme göre</option>
                         </select>
                     </label>

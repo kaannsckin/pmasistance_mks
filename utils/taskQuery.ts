@@ -107,7 +107,7 @@ export const QUERY_FIELDS: FieldDef[] = [
     { key: 'labels', label: 'etiket', aliases: ['labels', 'label', 'etiketler'], type: 'list', hint: 'Etiketlerden biri' },
     { key: 'component', label: 'bileşen', aliases: ['component', 'components', 'bilesen'], type: 'list', hint: 'Bileşenlerden biri' },
     { key: 'fixVersion', label: 'sürüm', aliases: ['fixversion', 'surum', 'hedef_sürüm'], type: 'text', hint: 'Hedef sürüm (Jira Fix Version)' },
-    { key: 'workPackage', label: 'iş_paketi', aliases: ['workpackage', 'is_paketi', 'paket', 'epic'], type: 'text', hint: 'İş paketi adı' },
+    { key: 'workPackage', label: 'epic', aliases: ['workpackage', 'is_paketi', 'iş_paketi', 'paket'], type: 'text', hint: 'Epic adı' },
     { key: 'jiraStatus', label: 'jira_durumu', aliases: ['jirastatus'], type: 'text', hint: 'Jira’daki durum adı (ör. ANALYSIS)' },
     { key: 'resolution', label: 'çözüm', aliases: ['resolution', 'cozum'], type: 'text', hint: 'Jira çözümü' },
     { key: 'due', label: 'termin', aliases: ['due', 'duedate', 'bitiş', 'bitis'], type: 'date', hint: 'Bitiş tarihi' },

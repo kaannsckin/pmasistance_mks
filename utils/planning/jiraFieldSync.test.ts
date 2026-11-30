@@ -27,6 +27,8 @@ describe('alan bazında Jira eşitleme', () => {
         expect(kept.tasks[0].jiraLinks).toEqual(links);
         const cleared = applyJiraSync(r.tasks, [issue('MPS-6881', { links: [] })], OPTS, false, [], EXCEL);
         expect(cleared.tasks[0].jiraLinks).toBeUndefined();
+        // Epic bağlantısı da aynı yolla alınır
+        expect(applyJiraSync([task('c', 'MPS-2')], [issue('MPS-2', { links: [], epicKey: 'MPS-6386' })], OPTS, false, [], EXCEL).tasks[0].jiraEpicKey).toBe('MPS-6386');
         // Alan ayarı yoksa (eski davranış) da alınır
         expect(applyJiraSync([task('b', 'MPS-1')], [issue('MPS-1', { links })], OPTS, false).tasks[0].jiraLinks).toEqual(links);
     });

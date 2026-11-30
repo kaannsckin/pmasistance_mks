@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import * as XLSX from 'xlsx';
-import { Leave, Person, PlanRules, Project, Task, TaskStatus } from '../../../types';
+import { Leave, Person, PlanRules, Project, Task } from '../../../types';
 import {
     buildProjectCalendar, CalendarEdit, CalendarGroupBy, calendarChanges, CalGroup, CalLoadKind, CalPerson, shiftGroup, withEdits,
 } from '../../../utils/planning/projectCalendar';
@@ -38,9 +38,9 @@ interface Props {
 type Detail = { kind: 'group'; key: string } | { kind: 'cell'; person: string; col: number } | null;
 
 const GROUPS: { id: CalendarGroupBy; label: string }[] = [
-    { id: 'pkg', label: 'İş paketi' }, { id: 'epic', label: 'Epic' }, { id: 'ms', label: 'Milestone' }, { id: 'person', label: 'Kişi' },
+    { id: 'pkg', label: 'İş paketi' }, { id: 'epic', label: 'Epic' }, { id: 'ms', label: 'Milestone (RC)' }, { id: 'person', label: 'Kişi' },
 ];
-const SECTION: Record<CalendarGroupBy, string> = { pkg: 'İş paketleri · aynı etiket birlikte biter', epic: 'Epic', ms: 'Milestone', person: 'Kişi · haftalık iş' };
+const SECTION: Record<CalendarGroupBy, string> = { pkg: 'İş paketleri · Jira bileşeni', epic: 'Epic · Jira epic', ms: 'Milestone · RC', person: 'Kişi · haftalık iş' };
 const KIND: Record<CalLoadKind, string> = { dev: 'geliştirme', test: 'test', fix: 'bulgu' };
 const ROLE: Record<CalPerson['role'], string> = { dev: 'Geliştirme', fixer: 'Bulgu sorumlusu', test: 'Test' };
 const AY = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
@@ -292,13 +292,6 @@ const ProjectCalendarSheet: React.FC<Props> = ({ project, people, leaves, canEdi
     const cellPerson = detail?.kind === 'cell' ? cal.people.find(p => p.name === detail.person) : undefined;
     const sprintLabel = (start: number, end: number) => start === end ? `H${start + 1}` : `H${start + 1}–H${end + 1}`;
 
-    // İş paketi etiketi seçimi
-    const allLabels = useMemo(() => {
-        const m = new Map<string, number>();
-        project.tasks.filter(t => t.status !== TaskStatus.Done).forEach(t => (t.labels || []).forEach(l => { if (!/^öncelik\s*:/i.test(l.trim())) m.set(l, (m.get(l) || 0) + 1); }));
-        return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'tr'));
-    }, [project.tasks]);
-    const [picked, setPicked] = useState<Set<string>>(() => new Set(cal.packageLabels));
     const [discountDraft, setDiscountDraft] = useState(() => String(Math.round((rules.packageDiscount ?? 0) * 100)));
     const discountValue = Math.max(0, Math.min(50, Math.round(Number(discountDraft.replace(',', '.')) || 0))) / 100;
     const canSaveRules = canEdit && !!onSaveRules;
@@ -337,7 +330,7 @@ const ProjectCalendarSheet: React.FC<Props> = ({ project, people, leaves, canEdi
                     </SelectionStrip>
                     <span className="flex-1" />
                     {groupBy === 'pkg' && (
-                        <button type="button" className="m-btn m-btn-gray" aria-expanded={pickerOpen} onClick={() => { setPicked(new Set(cal.packageLabels)); setDiscountDraft(String(Math.round((rules.packageDiscount ?? 0) * 100))); setPickerOpen(v => !v); }}>
+                        <button type="button" className="m-btn m-btn-gray" aria-expanded={pickerOpen} onClick={() => { setDiscountDraft(String(Math.round((rules.packageDiscount ?? 0) * 100))); setPickerOpen(v => !v); }}>
                             <Icon name="bookmark" size={18} />İş paketleri
                         </button>
                     )}
@@ -368,22 +361,10 @@ const ProjectCalendarSheet: React.FC<Props> = ({ project, people, leaves, canEdi
                 )}
 
                 {pickerOpen && groupBy === 'pkg' && (
-                    <section aria-label="İş paketi etiketleri" className="m-fill-2 rounded-2xl px-4 py-3 flex flex-col gap-2">
+                    <section aria-label="İş paketleri" className="m-fill-2 rounded-2xl px-4 py-3 flex flex-col gap-2">
                         <div className="text-[14px] m-text-2">
-                            İş paketi sayılacak etiketler: aynı etiketli işler bir paket olarak birlikte planlanır ve biter.
-                            {cal.packageLabelsAuto ? ' Şu an etiketlerden tahmin ediliyor; seçip kaydedin.' : ' Proje plan kurallarında kayıtlı.'}
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                            {allLabels.map(([l, n]) => {
-                                const on = picked.has(l);
-                                return (
-                                    <button key={l} type="button" aria-pressed={on} disabled={!canSaveRules}
-                                        className={`min-h-[32px] px-3 rounded-full border-0 text-[13px] font-semibold ${on ? 'm-tone-accent' : 'm-surface m-text-2'} ${canSaveRules ? 'cursor-pointer' : ''}`}
-                                        onClick={() => setPicked(prev => { const next = new Set(prev); if (on) next.delete(l); else next.add(l); return next; })}>
-                                        {on ? '✓ ' : ''}{l} <span className="m-text-3 font-normal">{n}</span>
-                                    </button>
-                                );
-                            })}
+                            İş paketleri Jira bileşenlerinden gelir (Proje ayarları › İş paketleri · bileşen); birden çok bileşenli kayıt test ekibininki dışındaki bileşende sayılır, bileşeni olmayan kayıt biriminde.
+                            Epic görünümü Jira epic'ine, Milestone görünümü RC'ye (adlı sprint) göredir.
                         </div>
                         <label className="flex flex-wrap items-center gap-2 text-[14px] m-text-2">
                             Paket indirimi
@@ -393,11 +374,10 @@ const ProjectCalendarSheet: React.FC<Props> = ({ project, people, leaves, canEdi
                         </label>
                         {canSaveRules ? (
                             <div className="flex flex-wrap gap-2">
-                                <button type="button" className="m-btn m-btn-primary" disabled={!picked.size} onClick={() => { onSaveRules!({ ...rules, packageLabels: [...picked].sort((a, b) => a.localeCompare(b, 'tr')), packageDiscount: discountValue || undefined }); setPickerOpen(false); }}>Kaydet</button>
-                                {!cal.packageLabelsAuto && <button type="button" className="m-btn m-btn-gray" onClick={() => { onSaveRules!({ ...rules, packageLabels: undefined }); setPickerOpen(false); }}>Tahmine dön</button>}
+                                <button type="button" className="m-btn m-btn-primary" onClick={() => { onSaveRules!({ ...rules, packageDiscount: discountValue || undefined }); setPickerOpen(false); }}>Kaydet</button>
                                 <button type="button" className="m-btn m-btn-plain" onClick={() => setPickerOpen(false)}>Kapat</button>
                             </div>
-                        ) : <div className="text-[13px] m-text-3">Etiket seçimini projeyi düzenleyebilen kişi kaydeder.</div>}
+                        ) : <div className="text-[13px] m-text-3">Paket indirimini projeyi düzenleyebilen kişi kaydeder.</div>}
                     </section>
                 )}
 

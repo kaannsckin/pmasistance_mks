@@ -189,8 +189,8 @@ const TaskFormSheet: React.FC<TaskFormSheetProps> = ({ task, tasks, resources, p
                     </Field>
                     {(projectComponents.length > 0 || (d.components || []).length > 0) && (
                         <div className="flex flex-col gap-1.5">
-                            <span className="text-[13px] font-semibold m-text-2">Bileşenler</span>
-                            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Bileşenler">
+                            <span className="text-[13px] font-semibold m-text-2">İş paketleri (bileşen)</span>
+                            <div className="flex flex-wrap gap-1.5" role="group" aria-label="İş paketleri (bileşen)">
                                 {[...new Set([...projectComponents.map(c => c.name), ...(d.components || [])])].map(n => {
                                     const on = (d.components || []).includes(n);
                                     return (
@@ -296,9 +296,9 @@ const TaskFormSheet: React.FC<TaskFormSheetProps> = ({ task, tasks, resources, p
                                 {predecessors.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
                             </select>
                         </Field>
-                        <Field label="İş paketi" htmlFor="tf-wp">
+                        <Field label="Epic" htmlFor="tf-wp">
                             <select id="tf-wp" className="m-input" value={d.workPackageId || ''} disabled={workPackages.length === 0} onChange={e => set({ workPackageId: e.target.value || undefined })}>
-                                <option value="">{workPackages.length ? 'Atanmamış' : 'İş paketi tanımlı değil'}</option>
+                                <option value="">{workPackages.length ? 'Atanmamış' : 'Epic tanımlı değil'}</option>
                                 {workPackages.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
                             </select>
                         </Field>

@@ -11,7 +11,7 @@ import { rowSep } from './ui';
 
 /**
  * Modern Takvim: aylık tahsis (AA), izin ve görev terminleri tek ısı
- * haritasında. Kapsam: Takvimim / Ekip / Proje / İş paketi. Yanında
+ * haritasında. Kapsam: Takvimim / Ekip / Proje / Epic. Yanında
  * yaklaşan ve geciken terminler.
  */
 
@@ -21,7 +21,7 @@ const SCOPES: { id: ScheduleScope; label: string }[] = [
     { id: 'me', label: 'Takvimim' },
     { id: 'team', label: 'Ekip' },
     { id: 'project', label: 'Proje' },
-    { id: 'workpackage', label: 'İş paketi' },
+    { id: 'workpackage', label: 'Epic' },
 ];
 
 type Tone = 'over' | 'full' | 'ok' | 'leave' | 'empty' | 'tasks';
@@ -113,7 +113,7 @@ const ModernCalendar: React.FC<ModernCalendarProps> = ({ workspace, identity, on
             stats.push({ label: 'Aşırı yük', value: over, hint: over ? 'Kapasitesini aşan kişi (bu ay)' : 'Bu ay aşım yok', tone: over ? 'm-ink-bad' : 'm-ink-ok' });
         }
     } else if (tasksMetric) {
-        stats.push({ label: `${year} terminli görev`, value: monthTotals.reduce((s, v) => s + v, 0), hint: `${schedule.rows.length} iş paketi` });
+        stats.push({ label: `${year} terminli görev`, value: monthTotals.reduce((s, v) => s + v, 0), hint: `${schedule.rows.length} epic` });
     }
     stats.push({ label: 'Geciken', value: overdue, hint: overdue ? 'Termini geçmiş açık görev' : 'Geciken görev yok', tone: overdue ? 'm-ink-bad' : undefined });
     stats.push({ label: '14 gün içinde', value: soon, hint: 'Yaklaşan termin' });
@@ -165,7 +165,7 @@ const ModernCalendar: React.FC<ModernCalendarProps> = ({ workspace, identity, on
                                     <thead>
                                         <tr>
                                             <th scope="col" className="text-left text-[13px] font-semibold m-text-3 px-2 py-1.5 min-w-[180px]">
-                                                {scope === 'me' ? 'Proje' : scope === 'workpackage' ? 'İş paketi' : 'Kişi'}
+                                                {scope === 'me' ? 'Proje' : scope === 'workpackage' ? 'Epic' : 'Kişi'}
                                             </th>
                                             {MONTHS_TR.map((mo, i) => (
                                                 <th key={mo} scope="col" className={`text-center text-[13px] font-semibold px-0.5 py-1.5 w-[54px] ${isThisYear && i === m ? 'm-accent' : 'm-text-3'}`} aria-current={isThisYear && i === m ? 'date' : undefined}>{mo}</th>

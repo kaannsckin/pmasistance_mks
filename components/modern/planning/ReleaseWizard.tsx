@@ -194,7 +194,7 @@ const StepDefine: React.FC<{ plan: ReleasePlan; project: Project; canEdit: boole
         </Field>
         {project.workPackages.length > 0 && (
             <fieldset className="m-0 p-0 border-0 flex flex-col gap-1.5">
-                <legend className="p-0 mb-1 text-[13px] font-semibold m-text-2">İş paketleri</legend>
+                <legend className="p-0 mb-1 text-[13px] font-semibold m-text-2">Epic'ler</legend>
                 <div className="flex flex-wrap gap-x-5 gap-y-1">
                     {project.workPackages.map(w => (
                         <label key={w.id} className="flex items-center gap-2 min-h-[36px] text-[15px] m-text cursor-pointer">
@@ -345,7 +345,7 @@ const StepItems: React.FC<{ plan: ReleasePlan; project: Project; me?: string; ca
                                 </select>
                             </Field>
                             {wps.length > 0 && (
-                                <Field label="İş paketi" htmlFor={`rp-wp-${i.id}`}>
+                                <Field label="Epic" htmlFor={`rp-wp-${i.id}`}>
                                     <select id={`rp-wp-${i.id}`} className="m-input" disabled={!canEdit} value={i.workPackageId || ''} onChange={e => setItem(update, i.id, { workPackageId: e.target.value || undefined })}>
                                         <option value="">Seçilmedi</option>
                                         {wps.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
@@ -641,7 +641,7 @@ const StepMilestones: React.FC<{ plan: ReleasePlan; project: Project; sim: SimSt
                 {canEdit && (
                     <div className="flex flex-wrap gap-2">
                         {ai.available && <button type="button" className="m-btn m-btn-gray" disabled={ai.loading || !items.length} onClick={askAi}><Icon name="sparkles" size={18} />{ai.loading ? 'AI çalışıyor…' : 'AI ile öner'}</button>}
-                        <button type="button" className="m-btn m-btn-plain" onClick={() => set(autoMilestones(plan, project))}>İş paketine / önceliğe göre kur</button>
+                        <button type="button" className="m-btn m-btn-plain" onClick={() => set(autoMilestones(plan, project))}>Epic'e / önceliğe göre kur</button>
                         <button type="button" className="m-btn m-btn-plain" onClick={() => update(p => ({ ...p, milestones: [...p.milestones, { id: newId('ms'), name: `Kilometre taşı ${p.milestones.length + 1}`, itemIds: [] }] }))}><Icon name="plus" size={18} />Taş ekle</button>
                     </div>
                 )}

@@ -43,7 +43,7 @@ export const projectContext = (p: Project, now: Date, opts: { includeNotes?: boo
     L.push(`Proje: ${p.name}${p.code ? ` (${p.code})` : ''}`);
     if (p.ragNote) L.push(`Haftalık durum notu: ${clip(p.ragNote, 300)}`);
     if (p.objectives.length) L.push(`Hedefler: ${p.objectives.map(o => o.name).join('; ')}`);
-    if (p.workPackages.length) L.push(`İş paketleri: ${p.workPackages.map(w => w.name).join('; ')}`);
+    if (p.workPackages.length) L.push(`Epic'ler: ${p.workPackages.map(w => w.name).join('; ')}`);
     if (p.tasks.length) {
         L.push('Görevler:');
         p.tasks.slice(0, 40).forEach(t => {
