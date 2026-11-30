@@ -193,10 +193,15 @@ export const defaultTargetDate = (today = new Date()): string => isoOf(new Date(
 export const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** Test / bulgu saati: oran × efor, en yakın kademeye */
+/**
+ * Test / bulgu saati: geliştirme eforu × oran. Kademe verilirse (2 / 4 / 6 saat)
+ * en yakın kademe; kademe listesi boşsa orantılı (proje kuralı testProportional).
+ */
 export const testHoursFor = (devDays: number, ratio: number, steps: number[]): number => {
-    const s = [...steps].filter(x => x > 0).sort((a, b) => a - b);
-    if (!s.length || devDays <= 0 || ratio <= 0) return 0;
+    if (devDays <= 0 || ratio <= 0) return 0;
     const h = devDays * HOURS * ratio;
+    const s = [...steps].filter(x => x > 0).sort((a, b) => a - b);
+    if (!s.length) return round2(h);
     return s.reduce((best, x) => (Math.abs(x - h) < Math.abs(best - h) ? x : best), s[0]);
 };
 
@@ -673,6 +678,7 @@ export const settingsFromRules = (
     testUnit: rules?.testUnit ?? DEFAULT_TEST_UNIT,
     testRatio: rules?.testRatio ?? DEFAULT_BOTTLENECK.testRatio,
     focus: rules?.focus ?? DEFAULT_BOTTLENECK.focus,
+    testHourSteps: rules?.testProportional ? [] : DEFAULT_BOTTLENECK.testHourSteps,
     fixers: rules?.fixers || {},
     scopeMilestone: rules?.scopeMilestone,
     maxLoad: rules?.maxLoad ?? 100,

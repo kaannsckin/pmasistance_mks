@@ -3,6 +3,22 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## Yayımlanmamış
+
+**Proje takvimi: RC sürümleri ve test haftası (MS Project tarzı)**
+- Adlı sprintler (ör. RC1–RC6) takvimde yayın kilometre taşı olarak görünür: sprint sonu cuma – pazar; testi sonraki pazartesi sürüm kurulumuyla başlar. Takvim (.ics) dışa aktarımında da yayın cuma–pazar olayıdır.
+- Geliştirmesi bitmiş, testteki işler (Jira durumu Testing / Resolved) yalnız test yükü sayılır: geçen haftanın (ör. RC2) testleri bu hafta test ekibinin (Destek) yükünde görünür; atanan test ekibindeyse ona düşer.
+- Test süresi = geliştirme × oran; oran takvimde değiştirilir, "orantılı" seçilirse 2 / 4 / 6 saat kademeleri kullanılmaz.
+- "Takvime aktar" açılınca, kişilerin en yüksek yükünün üstünde planlanan haftalar uyarı penceresinde listelenir (iş gücü eksik planlama).
+- Üst kayıt: Jira'da bağlantılarla (Child-Issue, Aktiviteler …) en az iki kaydı toplayan kayıt (ör. "Test Bulguları") genel takvimde tek satırdır; bağlı kayıtlar ekip yoğunluğunda kendi RC haftalarına dağılır, ayrıntıda her kaydın üst kaydı, bağlantı türü ve RC'si yazar.
+- Sprint adları (RC3 gibi) iş paketi tahminine girmez.
+
+**Testler sekmesi**
+- RC'ye göre kulvarlar: her RC'nin geliştirme, yayın ve test haftası takvimle aynı; kartlarda RC ve test başlangıcı.
+
+**Jira**
+- Jira bağlantıları (tür, yön, karşı kayıt) eşitlemede görevlere alınır.
+
 ## v3.12.0
 
 **Jira kayıtlarına bağlantı**

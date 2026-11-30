@@ -89,6 +89,7 @@ export const issueToTask = (issue: JiraIssueRecord, opts: JiraImportOptions, id 
         ...(issue.status ? { jiraStatus: issue.status } : {}),
         ...(issue.components.length ? { components: issue.components } : {}),
         ...(issue.updated ? { updatedAt: issue.updated } : {}),
+        ...(issue.links?.length ? { jiraLinks: issue.links.map(l => ({ type: l.type, dir: l.dir, key: l.key.toUpperCase() })) } : {}),
     };
 };
 
@@ -102,6 +103,8 @@ const updateFrom = (e: Task, fresh: Task, issue: JiraIssueRecord): Task => ({
     priority: issue.priority ? fresh.priority : e.priority,
     issueType: fresh.issueType ?? e.issueType,
     jiraIssueType: fresh.jiraIssueType ?? e.jiraIssueType,
+    // Bağlantılar Jira'dan gelince yenilenir; bağlantı bilgisi gelmeyen kaynak (eski sunucu, CSV) eldekini korur
+    jiraLinks: issue.links ? fresh.jiraLinks : e.jiraLinks,
     status: fresh.status,
     createdAt: fresh.createdAt ?? e.createdAt,
     startedAt: fresh.startedAt ?? (fresh.statusLog ? undefined : e.startedAt),

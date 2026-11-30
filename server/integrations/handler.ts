@@ -442,6 +442,8 @@ export interface JiraIssueRecord {
     assigneeEmail?: string;
     /** Bu kaydı engelleyen kayıtlar ("is blocked by") */
     blockedBy: string[];
+    /** Jira bağlantıları: tür adı, yön (out: bu kayıttan karşıya) ve karşı kayıt */
+    links?: { type: string; dir: 'in' | 'out'; key: string }[];
     transitions: JiraTransition[];
     /** Jira'daki termin (duedate, YYYY-AA-GG) */
     due: string | null;
@@ -595,7 +597,12 @@ const person = (v: unknown): string => str((v as { displayName?: unknown })?.dis
 export const normalizeIssue = (raw: JiraFullIssueRaw, categories: Map<string, JiraStatusCategory>, pointsField: string | null): JiraIssueRecord => {
     const f = raw.fields || {};
     const status = (f.status || {}) as { name?: unknown; id?: unknown; statusCategory?: { key?: unknown } };
-    const links = Array.isArray(f.issuelinks) ? f.issuelinks as { type?: { name?: unknown; inward?: unknown }; inwardIssue?: { key?: unknown } }[] : [];
+    const links = Array.isArray(f.issuelinks) ? f.issuelinks as { type?: { name?: unknown; inward?: unknown }; inwardIssue?: { key?: unknown }; outwardIssue?: { key?: unknown } }[] : [];
+    const allLinks = links.flatMap((l): { type: string; dir: 'in' | 'out'; key: string }[] => {
+        const type = str(l.type?.name);
+        const out = str(l.outwardIssue?.key), inn = str(l.inwardIssue?.key);
+        return out ? [{ type, dir: 'out' as const, key: out }] : inn ? [{ type, dir: 'in' as const, key: inn }] : [];
+    });
     const points = pointsField ? Number(f[pointsField]) : NaN;
     const tracking = (f.timetracking || {}) as { originalEstimateSeconds?: unknown; remainingEstimateSeconds?: unknown; timeSpentSeconds?: unknown };
     const parentKey = jiraKey(f.parent);
@@ -641,6 +648,7 @@ export const normalizeIssue = (raw: JiraFullIssueRaw, categories: Map<string, Ji
         blockedBy: links
             .filter(l => /block|engel/i.test(str(l.type?.name)) && /blocked by|engellen/i.test(str(l.type?.inward)) && str(l.inwardIssue?.key))
             .map(l => str(l.inwardIssue!.key)),
+        ...(allLinks.length ? { links: allLinks } : {}),
         transitions: transitionsOf(raw.changelog?.histories || [], categories),
         due: typeof f.duedate === 'string' && DATE_RE.test(f.duedate.slice(0, 10)) ? f.duedate.slice(0, 10) : null,
         ...(isoOf(f.updated) ? { updated: isoOf(f.updated) } : {}),

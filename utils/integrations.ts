@@ -113,6 +113,8 @@ export interface JiraIssueRecord {
     /** Atanan kişinin e-postası (Jira gizlemiyorsa) */
     assigneeEmail?: string;
     blockedBy: string[];
+    /** Jira bağlantıları: tür adı, yön (out: bu kayıttan karşıya) ve karşı kayıt */
+    links?: { type: string; dir: 'in' | 'out'; key: string }[];
     /** Durum geçişleri; `by` geçişi yapan kişi (eski sunucu sürümleri göndermeyebilir) */
     transitions: { at: string; by?: string; from: string; to: string; fromCategory: JiraIssueRecord['statusCategory']; toCategory: JiraIssueRecord['statusCategory'] }[];
     /** Jira'daki termin (duedate, YYYY-AA-GG); eski sunucu sürümleri göndermeyebilir */

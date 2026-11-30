@@ -20,6 +20,7 @@ export const weekKind = (cal: ProjectCalendar, i: number): string => {
     const s = cal.sprints[i];
     if (s.kind === 'test') return 'Test ve bulgu';
     if (s.kind === 'after') return 'Hedef sonrası';
+    if (s.name) return `◆ ${s.name} ${s.releaseFrom.getDate()}–${dm(s.releaseTo)}`;
     return i === cal.lastRelease ? `Son sürüm ${dm(s.end)}` : `Sürüm ${dm(s.end)}`;
 };
 export const priorityText = (p?: number) => p === undefined ? '—' : p >= 11 ? 'Hata' : String(p);
@@ -109,8 +110,10 @@ export const calendarIcs = (cal: ProjectCalendar, title: string, opts: { project
         }
         if (s.kind === 'after') return;
         const done = cal.releases[i];
-        ev(`${uidBase}-surum-${s.version}`, s.end, s.end, `${title} · ${i === cal.lastRelease ? 'Son sürüm' : 'Sürüm'} (Sprint ${s.version})`,
-            done.length ? `Biten: ${done.join(', ')}` : 'Bu sürümde biten iş paketi yok.');
+        // Adlı sprint (ör. RC3): cuma–pazar yayın kilometre taşı; testi sonraki pazartesi kurulumla başlar
+        ev(`${uidBase}-surum-${s.version}`, s.releaseFrom, s.name ? s.releaseTo : s.releaseFrom,
+            `${title} · ${s.name ? `${s.name} yayını` : i === cal.lastRelease ? 'Son sürüm' : 'Sürüm'} (Sprint ${s.version})`,
+            `${done.length ? `Biten: ${done.join(', ')}` : 'Bu sürümde biten iş paketi yok.'}${s.name ? '\nTest sonraki pazartesi sürüm kurulumuyla başlar.' : ''}`);
     });
     cal.groups.forEach(g => {
         const start = cal.sprints[g.start].start, end = cal.sprints[g.end].end;
