@@ -1,6 +1,7 @@
 
 import React from 'react';
 import { Task, TaskStatus } from '../types';
+import { jiraIssueUrl } from '../utils/jiraLink';
 import { STATUS_LABELS } from '../constants';
 
 interface TaskCardProps {
@@ -21,7 +22,7 @@ const PRIORITY_STYLES = {
 
 const TaskCard: React.FC<TaskCardProps> = ({ task, onView, onEdit, onNotify, onDelete, onStatusChange }) => {
     const isDataMissing = task.time.avg === 0;
-    const jiraUrl = task.jiraId ? `https://jira.bilgem.tubitak.gov.tr/browse/${task.jiraId}` : '#';
+    const jiraUrl = jiraIssueUrl(task.jiraId) || '#';
 
     return (
         <div className={`bg-white dark:bg-gray-800 rounded-xl shadow-sm hover:shadow-md border border-gray-200 dark:border-gray-700 flex flex-col h-full transition-all duration-300 group`}>

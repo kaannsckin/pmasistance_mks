@@ -8,6 +8,7 @@ import { ISSUE_TYPE_LABELS, taskDurations } from '../../utils/planning/lifecycle
 import { daysLate, initialsOf, PRIORITY_META, shortDate, sprintLabel, TASK_STATUS_LABELS } from './taskMeta';
 import { JiraIssueRecord } from '../../utils/integrations';
 import JiraIssuePanel from './JiraIssuePanel';
+import JiraKeyLink from './JiraKeyLink';
 import TaskTimeTracking from './TaskTimeTracking';
 import TaskJiraHistory from './TaskJiraHistory';
 import TaskJiraWorklogs from './TaskJiraWorklogs';
@@ -93,7 +94,7 @@ const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({ task, project, author
         ['Öncül', pred ? pred.name : task.predecessor ? 'Silinmiş görev' : '—'],
         ['İş paketi', wp?.name || '—'],
         ['Hedef', objective ? `${objective.name}${kr ? ` · ${kr.name}` : ''}` : '—'],
-        ['Jira', task.jiraId ? `${task.jiraId}${task.fixVersion ? ` · ${task.fixVersion}` : ''}${task.storyPoints ? ` · ${task.storyPoints} SP` : ''}${task.actualHours ? ` · ${task.actualHours} sa harcandı` : ''}` : '—'],
+        ['Jira', task.jiraId ? <><JiraKeyLink issueKey={task.jiraId} className="font-semibold" />{`${task.fixVersion ? ` · ${task.fixVersion}` : ''}${task.storyPoints ? ` · ${task.storyPoints} SP` : ''}${task.actualHours ? ` · ${task.actualHours} sa harcandı` : ''}`}</> : '—'],
         ['Planlama', task.includeInSprints !== false ? 'Sprint planına dahil' : 'Sprint planı dışında'],
     ];
 

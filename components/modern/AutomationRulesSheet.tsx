@@ -9,6 +9,7 @@ import {
 import { CATEGORY_LABELS } from '../../utils/workflow';
 import { Icon } from './icons';
 import TaskKeyButton from './TaskKeyButton';
+import JiraKeyLink from './JiraKeyLink';
 import { Sheet, ToggleSwitch } from './ui';
 
 /**
@@ -206,7 +207,7 @@ const AutomationRulesSheet: React.FC<{
                         return (
                             <div key={i} className="flex items-center gap-3 py-2 border-t m-sep text-[14px]" style={{ borderTopStyle: 'solid', borderTopWidth: 1 }}>
                                 <span className="w-[120px] flex-none text-[12.5px] m-text-3 m-tabular">{new Date(e.at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })}</span>
-                                {task ? <TaskKeyButton task={task} onOpen={() => onViewTask(task)} /> : <span className="text-[13px] m-text-3">{e.taskKey}</span>}
+                                {task ? <TaskKeyButton task={task} onOpen={() => onViewTask(task)} /> : <JiraKeyLink issueKey={e.taskKey} className="text-[13px] m-text-3" />}
                                 <span className="flex-1 min-w-0"><b className="m-text">{e.ruleName}</b> <span className="m-text-2">{e.summary}</span></span>
                             </div>
                         );

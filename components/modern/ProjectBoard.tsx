@@ -7,6 +7,7 @@ import { MIN_PRIORITY_OPTIONS, taskComparator, TaskPriority, taskPassesView } fr
 import BoardSettings from './BoardSettings';
 import IssueTypeChip from './IssueTypeChip';
 import { Icon } from './icons';
+import { JiraOpenLink } from './JiraKeyLink';
 import TaskActionsMenu from './TaskActionsMenu';
 import TaskKeyButton from './TaskKeyButton';
 import { celebrationFor, daysLate, initialsOf, PRIORITY_META, shortDate, sprintLabel, uniq } from './taskMeta';
@@ -125,6 +126,7 @@ const Card: React.FC<{
                         ) : <span className={`${t.dueDate ? '' : 'ml-auto'} w-7 h-7 rounded-full m-fill-2 m-text-3 flex items-center justify-center flex-none`} title="Atanmamış"><Icon name="users" size={13} /></span>}
                     </span>
                 </button>
+                <JiraOpenLink issueKey={t.jiraId} className="min-h-[32px] mt-1" />
                 {menu}
             </div>
             {parentKey && (

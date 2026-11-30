@@ -4,6 +4,7 @@ import { fetchIntegrationHealth, fetchJiraIssuesPage, IntegrationHealth, JiraIss
 import { issueToTask, JiraImportOptions, previewJiraImport, sinceMonths } from '../../../utils/planning/jiraImport';
 import { ISSUE_TYPE_LABELS, taskDurations } from '../../../utils/planning/lifecycle';
 import { Icon } from '../icons';
+import JiraKeyLink from '../JiraKeyLink';
 import { Field, rowSep } from '../ui';
 
 /**
@@ -181,7 +182,7 @@ const JiraHistoryImport: React.FC<Props> = ({ project, onImport, onOpenList, onC
                                     </tr></thead>
                                     <tbody>{sample.map(({ t, days }, i) => { const sep = rowSep(i); return (
                                         <tr key={t.jiraId} className={sep.className} style={sep.style}>
-                                            <td className="py-2 px-1 m-text max-w-[320px] truncate"><span className="m-text-3 m-tabular">{t.jiraId}</span> {t.name}</td>
+                                            <td className="py-2 px-1 m-text max-w-[320px] truncate"><JiraKeyLink issueKey={t.jiraId || ''} className="m-text-3 m-tabular" /> {t.name}</td>
                                             <td className="py-2 px-1 m-text-2 whitespace-nowrap">{t.issueType ? ISSUE_TYPE_LABELS[t.issueType] : '—'}</td>
                                             <td className="py-2 px-1 m-text-2 whitespace-nowrap">{t.status === TaskStatus.Done ? 'Kapandı' : t.status === TaskStatus.InProgress ? 'Sürüyor' : 'Açık'}</td>
                                             <td className="py-2 px-1 text-right m-tabular whitespace-nowrap">{days !== null ? `${num(days)} iş günü` : '—'}</td>
