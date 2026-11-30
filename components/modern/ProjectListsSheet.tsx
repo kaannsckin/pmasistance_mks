@@ -8,6 +8,10 @@ import {
 } from '../../utils/projectLists';
 import { Icon } from './icons';
 import { Sheet } from './ui';
+import JiraSettingsPanel from './JiraSettingsPanel';
+import { JiraProjectSettings, jiraSettingsChanged, jiraSettingsOf, jiraSettingsProblems } from '../../utils/planning/jiraProjectSettings';
+
+export type ProjectSettingsTab = 'components' | 'versions' | 'roles' | 'progress' | 'poc' | 'jira';
 
 /**
  * Projenin bileşen ve sürüm listeleri (Jira "Components" ve "Releases").
@@ -21,15 +25,18 @@ const ProjectListsSheet: React.FC<{
     people: string[];
     canEdit: boolean;
     onClose: () => void;
-    onSave: (patch: { components: ProjectComponent[]; versions: ProjectVersion[]; tasks: Task[]; roleMembers?: Project['roleMembers']; progressModel?: ProjectProgressModel; pocSettings?: PocScoreSettings | null }, summary: string) => void;
+    onSave: (patch: { components: ProjectComponent[]; versions: ProjectVersion[]; tasks: Task[]; roleMembers?: Project['roleMembers']; progressModel?: ProjectProgressModel; pocSettings?: PocScoreSettings | null; jira?: JiraProjectSettings }, summary: string) => void;
     /** Projenin iş akışı (ilerleme yüzdeleri durum başına girilir) */
     workflow?: WorkflowConfig;
     /** Proje rolleri: tanımlar (yönetici) ve üye seçilecek havuz */
     roleDefs?: ProjectRoleDef[];
     pool?: Person[];
-    initialTab?: 'components' | 'versions' | 'roles' | 'progress' | 'poc';
+    initialTab?: ProjectSettingsTab;
 }> = ({ project, people, canEdit, onClose, onSave, roleDefs = [], pool = [], workflow, initialTab }) => {
-    const [tab, setTab] = useState<'components' | 'versions' | 'roles' | 'progress' | 'poc'>(initialTab || 'versions');
+    const [tab, setTab] = useState<ProjectSettingsTab>(initialTab || 'versions');
+    const [jira, setJira] = useState<JiraProjectSettings>(() => jiraSettingsOf(project));
+    const jiraChanged = jiraSettingsChanged(project, jira);
+    const jiraProblems = jiraChanged ? jiraSettingsProblems(jira) : [];
     const hasPoc = !!project.poc?.tests?.length;
     const [pocSettings, setPocSettings] = useState<PocScoreSettings | undefined>(() => project.poc?.settings && JSON.parse(JSON.stringify(project.poc.settings)));
     const cleanPoc = cleanPocSettings(pocSettings);
@@ -94,24 +101,26 @@ const ProjectListsSheet: React.FC<{
     const visibleVersions = versions.filter(v => showArchived || v.status !== 'archived');
     const cleanMembers: Record<string, string[]> = Object.fromEntries((Object.entries(members) as [string, string[]][]).filter(([, v]) => v.length));
     const membersChanged = JSON.stringify(cleanMembers) !== JSON.stringify(Object.fromEntries((Object.entries(project.roleMembers || {}) as [string, string[]][]).filter(([, v]) => v.length)));
-    const dirty = log.length > 0 || membersChanged || modelChanged || pocChanged || JSON.stringify(components) !== JSON.stringify(project.components || []) || JSON.stringify(versions) !== JSON.stringify(project.versions || []);
+    const dirty = log.length > 0 || membersChanged || jiraChanged || modelChanged || pocChanged || JSON.stringify(components) !== JSON.stringify(project.components || []) || JSON.stringify(versions) !== JSON.stringify(project.versions || []);
 
     return (
-        <Sheet xl title={`Proje ayarları: ${project.name}`} subtitle="Jira'daki gibi: sürüm = görevlerin hedef sürümü ve yayın planı, bileşen = projenin modülü (sorumlusu olabilir), rol = bu projede kimin hangi ekipte olduğu (geçiş kuralları ve bildirimler role göre çalışır)."
+        <Sheet xl title={`Proje ayarları: ${project.name}`} subtitle={tab === 'jira' ? "Projenin bütün Jira ayarları: proje, alanlara göre filtre, eşitleme ve alan yönleri. Diğer ekranlarda yalnız \"Güncelle\" düğmesi bulunur." : "Jira'daki gibi: sürüm = görevlerin hedef sürümü ve yayın planı, bileşen = projenin modülü (sorumlusu olabilir), rol = bu projede kimin hangi ekipte olduğu (geçiş kuralları ve bildirimler role göre çalışır)."}
             onClose={onClose}
             footer={canEdit ? (
                 <>
-                    {errors.length ? <span role="alert" className="flex-1 text-[13px] m-ink-bad">{errors[0]}</span> : <span className="flex-1 text-[13px] m-text-3">{log.length ? `Bekleyen: ${log.join('; ')}` : 'Değişiklikler "Kaydet" ile görevlerle birlikte yazılır.'}</span>}
+                    {jiraProblems.length ? <span role="alert" className="flex-1 text-[13px] m-ink-bad">Jira: {jiraProblems[0]}</span> : errors.length ? <span role="alert" className="flex-1 text-[13px] m-ink-bad">{errors[0]}</span> : <span className="flex-1 text-[13px] m-text-3">{log.length ? `Bekleyen: ${log.join('; ')}` : 'Değişiklikler "Kaydet" ile görevlerle birlikte yazılır.'}</span>}
                     <button type="button" className="m-btn m-btn-gray" onClick={onClose}>Vazgeç</button>
-                    <button type="button" className="m-btn m-btn-primary" disabled={!!errors.length || !dirty || invalidWeights || invalidPoc} onClick={() => onSave({ components, versions, tasks, roleMembers: Object.keys(cleanMembers).length ? cleanMembers : undefined, progressModel: cleanModel, ...(pocChanged ? { pocSettings: cleanPoc || null } : {}) }, [...log, ...(membersChanged ? ['rol üyeleri güncellendi'] : []), ...(modelChanged ? ['ilerleme modeli güncellendi'] : []), ...(pocChanged ? ['PoC skor modeli güncellendi'] : [])].join('; ') || 'liste güncellendi')}><Icon name="check" size={16} />Kaydet</button>
+                    <button type="button" className="m-btn m-btn-primary" disabled={!!errors.length || !!jiraProblems.length || !dirty || invalidWeights || invalidPoc} onClick={() => onSave({ components, versions, tasks, roleMembers: Object.keys(cleanMembers).length ? cleanMembers : undefined, progressModel: cleanModel, ...(pocChanged ? { pocSettings: cleanPoc || null } : {}), ...(jiraChanged ? { jira } : {}) }, [...log, ...(membersChanged ? ['rol üyeleri güncellendi'] : []), ...(modelChanged ? ['ilerleme modeli güncellendi'] : []), ...(pocChanged ? ['PoC skor modeli güncellendi'] : []), ...(jiraChanged ? ['Jira ayarları güncellendi'] : [])].join('; ') || 'liste güncellendi')}><Icon name="check" size={16} />Kaydet</button>
                 </>
             ) : undefined}>
             <div role="tablist" className="flex gap-1 p-1 rounded-xl m-fill-2 self-start">
-                {([['versions', `Sürümler (${versions.length})`], ['components', `Bileşenler (${components.length})`], ['roles', `Roller (${Object.values(cleanMembers).reduce((n: number, l: string[]) => n + l.length, 0)} üye)`], ...(workflow ? [['progress', 'İlerleme'] as const] : []), ...(workflow && hasPoc ? [['poc', 'PoC skoru'] as const] : [])] as const).map(([k, l]) => (
+                {([['versions', `Sürümler (${versions.length})`], ['components', `Bileşenler (${components.length})`], ['roles', `Roller (${Object.values(cleanMembers).reduce((n: number, l: string[]) => n + l.length, 0)} üye)`], ...(workflow ? [['progress', 'İlerleme'] as const] : []), ...(workflow && hasPoc ? [['poc', 'PoC skoru'] as const] : []), ['jira', 'Jira'] as const] as const).map(([k, l]) => (
                     <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
                         className={`h-8 px-3 rounded-lg border-0 cursor-pointer text-[14px] ${tab === k ? 'm-surface font-semibold m-text' : 'bg-transparent m-text-2'}`}>{l}</button>
                 ))}
             </div>
+
+            {tab === 'jira' && <JiraSettingsPanel project={project} value={jira} onChange={setJira} disabled={!canEdit} />}
 
             {tab === 'versions' && (
                 <div className="flex flex-col gap-2">

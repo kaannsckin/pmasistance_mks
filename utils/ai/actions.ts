@@ -198,7 +198,7 @@ export const validateAction = (ws: WorkspaceData, action: AiAction): string | nu
     if (action.type === 'jira_esitle') {
         if (!canEditProjectContent(ws, id, action.projectId)) return `"${project.name}" projesinde Jira eşitlemesi yalnız projenin PY'si tarafından yapılır.`;
         if (!linkedSyncKeys(project.tasks, project.jiraSync).length && !(project.jiraSync?.discover && sourceOf(project.jiraSync))) {
-            return `"${project.name}" projesinde Jira anahtarlı kayıt ya da eşitleme kaynağı yok (Planlama › Jira eşitleme).`;
+            return `"${project.name}" projesinde Jira anahtarlı kayıt ya da eşitleme kaynağı yok (Proje ayarları › Jira).`;
         }
         return null;
     }

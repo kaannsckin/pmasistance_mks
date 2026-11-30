@@ -40,6 +40,8 @@ interface ModernProjectHeaderProps {
     onOpenAutomation?: () => void;
     /** Rapor otomasyonu (zamanlanmış rapor) */
     onOpenReports?: () => void;
+    /** Proje ayarları (sürüm, bileşen, rol, ilerleme, Jira) */
+    onOpenSettings?: () => void;
     /** Rolün görebildiği sekmeler (admin görünüm ayarı); yoksa hepsi */
     sections?: ReadonlySet<ProjectSectionKey>;
 }
@@ -63,7 +65,7 @@ const fmt = (iso?: string) => {
     return isNaN(d.getTime()) ? '' : d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
-const ModernProjectHeader: React.FC<ModernProjectHeaderProps> = ({ project, ownerName, currentView, onNavigate, onBack, exec, aiEnabled, onStatusReport, onNewTask, onOpenWorkPackages, onOpenAutomation, onOpenReports, sections }) => {
+const ModernProjectHeader: React.FC<ModernProjectHeaderProps> = ({ project, ownerName, currentView, onNavigate, onBack, exec, aiEnabled, onStatusReport, onNewTask, onOpenWorkPackages, onOpenAutomation, onOpenReports, onOpenSettings, sections }) => {
     const [moreOpen, setMoreOpen] = useState(false);
     const shows = (s?: ProjectSectionKey) => !s || !sections || sections.has(s);
     // Testler sekmesi test panosu kurulu projede; kurulmamışsa "Daha fazla" menüsünden açılır
@@ -80,6 +82,7 @@ const ModernProjectHeader: React.FC<ModernProjectHeaderProps> = ({ project, owne
         ...(onOpenAutomation && !exec ? [{ key: 'rules', label: 'Kural setleri', icon: 'refresh' as IconName, run: onOpenAutomation }] : []),
         ...(onOpenReports && !exec ? [{ key: 'reports', label: 'Rapor otomasyonu', icon: 'send' as IconName, run: onOpenReports }] : []),
         ...(aiEnabled ? [{ key: 'ai', label: 'Asistan (tam ekran)', icon: 'message' as IconName, view: View.AI, section: 'assistant' as ProjectSectionKey }] : []),
+        ...(onOpenSettings && !exec ? [{ key: 'settings', label: 'Ayarlar (Jira, sürüm, bileşen)', icon: 'sliders' as IconName, run: onOpenSettings }] : []),
     ] as MoreItem[]).filter(m => shows(m.section));
     const moreActive = more.find(m => m.view === currentView);
 

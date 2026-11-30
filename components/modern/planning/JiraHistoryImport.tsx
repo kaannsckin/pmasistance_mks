@@ -19,6 +19,8 @@ interface Props {
     onImport: (key: string, issues: JiraIssueRecord[], opts: JiraImportOptions, label: string) => void;
     onOpenList: () => void;
     onClose: () => void;
+    /** Proje ayarları › Jira (proje anahtarı ve geçmiş filtresi orada seçilir) */
+    onOpenSettings?: () => void;
 }
 
 const PERIODS: { months: number; label: string }[] = [
@@ -35,14 +37,16 @@ type Phase =
     | { kind: 'preview'; issues: JiraIssueRecord[]; opts: JiraImportOptions; note?: string }
     | { kind: 'done'; text: string };
 
-const JiraHistoryImport: React.FC<Props> = ({ project, onImport, onOpenList, onClose }) => {
+const JiraHistoryImport: React.FC<Props> = ({ project, onImport, onOpenList, onClose, onOpenSettings }) => {
     const units = useMemo<string[]>(() => {
         const n = new Map<string, number>();
         project.resources.forEach(r => { const u = (r.unit || '').trim(); if (u) n.set(u, (n.get(u) || 0) + 1); });
         return [...n].sort((a, b) => b[1] - a[1]).map(([u]) => u);
     }, [project.resources]);
     const [health, setHealth] = useState<IntegrationHealth | null>(null);
-    const [key, setKey] = useState(project.jiraProjectKey || '');
+    // Kaynak Proje ayarları › Jira'dan: proje anahtarı ve (varsa) geçmiş aktarım filtresi
+    const key = project.jiraProjectKey || project.jiraSync?.projectKey || '';
+    const filter = project.jiraSync?.historyFilter;
     const [months, setMonths] = useState(12);
     const [scope, setScope] = useState<'done' | 'all'>('done');
     const [unit, setUnit] = useState(units[0] || 'Genel');
@@ -71,7 +75,7 @@ const JiraHistoryImport: React.FC<Props> = ({ project, onImport, onOpenList, onC
         try {
             for (let page = 0; ; page++) {
                 if (page >= MAX_PAGES) { note = `İlk ${num(issues.length)} kayıt alındı; daha fazlası için dönemi daraltıp yeniden aktarın.`; break; }
-                const r = await fetchJiraIssuesPage({ projectKey: key.trim(), scope, since: sinceMonths(months), cursor }, health.authMode, c.signal);
+                const r = await fetchJiraIssuesPage({ projectKey: key.trim(), scope, since: sinceMonths(months), cursor, ...(filter?.id ? { filterId: filter.id } : {}) }, health.authMode, c.signal);
                 issues.push(...r.issues);
                 total = r.total ?? total;
                 setPhase({ kind: 'fetching', done: issues.length, total });
@@ -115,10 +119,13 @@ const JiraHistoryImport: React.FC<Props> = ({ project, onImport, onOpenList, onC
                 </div>
             ) : (
                 <>
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                        <Field label="Jira proje anahtarı" htmlFor="jh-key">
-                            <input id="jh-key" className="m-input uppercase" value={key} maxLength={20} placeholder="Ör. MKS" disabled={busy} onChange={e => setKey(e.target.value.replace(/\s/g, ''))} aria-invalid={!!key && !validKey} />
-                        </Field>
+                    <p className="m-0 text-[14px] m-text-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        {validKey
+                            ? <span>Kaynak · proje <b className="m-tabular">{key.toUpperCase()}</b>{filter ? <> · filtre <b>{filter.name || `#${filter.id}`}</b></> : ' · tüm kayıtlar'}</span>
+                            : <span role="alert" className="m-ink-warn">Jira proje anahtarı seçilmemiş.</span>}
+                        {onOpenSettings && <button type="button" className="m-btn m-btn-plain !min-h-[32px] !px-2 text-[14px]" onClick={onOpenSettings}><Icon name="sliders" size={15} />Jira ayarları</button>}
+                    </p>
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         <Field label="Dönem (kapanış tarihi)" htmlFor="jh-period">
                             <select id="jh-period" className="m-input" value={months} disabled={busy} onChange={e => setMonths(Number(e.target.value))}>
                                 {PERIODS.map(p => <option key={p.months} value={p.months}>{p.label}</option>)}

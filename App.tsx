@@ -40,7 +40,8 @@ import TransitionDialog from './components/modern/TransitionDialog';
 import { describeNotify, fetchIntegrationHealth, fetchJiraSyncPage, JiraIssueRecord, JiraIssueWorklog, sendNotification, updateJiraIssue } from './utils/integrations';
 import { boardForProject, DEFAULT_SCHEME_ID, effectiveScheme, migrateTasksToWorkflow, schemeOf, schemeUsage, validateProjectWorkflow, validateScheme } from './utils/projectScheme';
 import ProjectWorkflowSheet from './components/modern/ProjectWorkflowSheet';
-import ProjectListsSheet from './components/modern/ProjectListsSheet';
+import ProjectListsSheet, { ProjectSettingsTab } from './components/modern/ProjectListsSheet';
+import { applyJiraSettings, JiraProjectSettings, jiraSettingsSummary } from './utils/planning/jiraProjectSettings';
 import ModernWhiteboard from './components/modern/whiteboard/ModernWhiteboard';
 import ModernTests from './components/modern/tests/ModernTests';
 import { useTestSnapshots } from './components/modern/tests/useTestSnapshots';
@@ -118,7 +119,7 @@ import { appendModelEval } from './utils/planning/ml/estimateModel';
 import { JiraImportOptions, mergeJiraIssues } from './utils/planning/jiraImport';
 import { linkJiraKeys } from './utils/planning/jiraExport';
 import { departmentLeadIds } from './utils/staffing';
-import { applyJiraSync, hasSyncWork, JiraPushOutcome, pullIssueIntoTasks, readSyncState, runFullSync, sourceLabel, writeSyncState } from './utils/planning/jiraSync';
+import { applyJiraSync, hasSyncWork, JiraPushOutcome, pullIssueIntoTasks, readSyncState, runFullSync, writeSyncState } from './utils/planning/jiraSync';
 import { syncProjectNow } from './components/modern/planning/syncNow';
 import { relativeTime } from './utils/recentChanges';
 import { markPushed } from './utils/planning/jiraFieldSync';
@@ -245,7 +246,8 @@ const App: React.FC = () => {
   const [workflowSheetProject, setWorkflowSheetProject] = useState<string | null>(null);
   // Bileşen ve sürüm listeleri penceresi (proje kimliği)
   const [listsSheetProject, setListsSheetProject] = useState<string | null>(null);
-  const [listsSheetTab, setListsSheetTab] = useState<'roles' | 'components' | 'progress' | undefined>(undefined);
+  const [listsSheetTab, setListsSheetTab] = useState<ProjectSettingsTab | undefined>(undefined);
+  const openProjectSettings = useCallback((projectId: string, tab?: ProjectSettingsTab) => { setListsSheetTab(tab); setListsSheetProject(projectId); }, []);
   const [automationSheetProject, setAutomationSheetProject] = useState<string | null>(null);
   const [reportSheetProject, setReportSheetProject] = useState<string | null>(null);
   useEffect(() => { if (!flowNotice) return; const id = window.setTimeout(() => setFlowNotice(null), 6000); return () => window.clearTimeout(id); }, [flowNotice]);
@@ -1529,7 +1531,7 @@ const App: React.FC = () => {
     });
   }, [updateWorkspace]);
   // Projenin bileşen ve sürüm listeleri: proje sahibi ya da admin (görev başvurularıyla birlikte)
-  const handleSaveProjectLists = useCallback((projectId: string, patch: { components: ProjectComponent[]; versions: ProjectVersion[]; tasks: Task[]; roleMembers?: Project['roleMembers']; progressModel?: Project['progressModel']; pocSettings?: PocScoreSettings | null }, summary: string) => {
+  const handleSaveProjectLists = useCallback((projectId: string, patch: { components: ProjectComponent[]; versions: ProjectVersion[]; tasks: Task[]; roleMembers?: Project['roleMembers']; progressModel?: Project['progressModel']; pocSettings?: PocScoreSettings | null; jira?: JiraProjectSettings }, summary: string) => {
     updateWorkspace(ws => {
       const project = ws.projects.find(p => p.id === projectId);
       const who = identityOf(ws);
@@ -1548,10 +1550,12 @@ const App: React.FC = () => {
           const { settings: _old, ...rest } = out.poc;
           out = refreshPocKpis({ ...out, poc: { ...rest, ...(patch.pocSettings ? { settings: patch.pocSettings } : {}) } }, trClock(now).day, 'Skor modeli değişti');
         }
+        // Jira ayarları (Proje ayarları › Jira): eşitleme, proje anahtarı, alan filtreleri
+        if (patch.jira) out = applyJiraSettings(out, patch.jira, now);
         return out;
       };
       const next = { ...ws, projects: ws.projects.map(p => (p.id === projectId ? nextProject(p) : p)) };
-      return appendAudit(next, 'config.update', `"${project.name}" proje ayarları: ${summary} · ${patch.components.length} bileşen, ${patch.versions.length} sürüm`, projectId);
+      return appendAudit(next, 'config.update', `"${project.name}" proje ayarları: ${summary} · ${patch.components.length} bileşen, ${patch.versions.length} sürüm${patch.jira ? ` · Jira: ${jiraSettingsSummary(patch.jira)}` : ''}`, projectId);
     });
   }, [updateWorkspace]);
   const handleSaveAutomationRules = useCallback((projectId: string, rules: AutomationRule[], summary: string) => {
@@ -1669,11 +1673,6 @@ const App: React.FC = () => {
     });
   }, [updateWorkspace]);
 
-  const handleSetJiraKey = useCallback((projectId: string, key: string) => {
-    updateWorkspace(ws => (canEditProjectContent(ws, identityOf(ws), projectId)
-      ? { ...ws, projects: ws.projects.map(p => (p.id === projectId ? { ...p, jiraProjectKey: key } : p)) }
-      : ws));
-  }, [updateWorkspace]);
 
   // ---- Planlama: Jira'dan kayıt geçmişi (Jira anahtarıyla birleştirilir; yaşam döngüsü Jira'dan gelir) ----
   const handleImportJiraHistory = useCallback((projectId: string, key: string, issues: JiraIssueRecord[], opts: JiraImportOptions, label: string) => {
@@ -1702,15 +1701,6 @@ const App: React.FC = () => {
   }, [updateWorkspace]);
 
   // ---- Jira canlı eşitleme: ayar, çekilen kayıtların uygulanması (elle / otomatik), tek kaydı Jira'dan alma ----
-  const handleSetJiraSync = useCallback((projectId: string, settings: JiraSyncSettings) => {
-    updateWorkspace(ws => {
-      const project = ws.projects.find(p => p.id === projectId);
-      if (!project || !canEditProjectContent(ws, identityOf(ws), projectId)) return ws;
-      const next = { ...ws, projects: ws.projects.map(p => (p.id === projectId ? { ...p, jiraSync: { ...settings, ...(p.jiraSync?.lastSyncAt ? { lastSyncAt: p.jiraSync.lastSyncAt } : {}) }, jiraProjectKey: p.jiraProjectKey || settings.projectKey, updatedAt: new Date().toISOString() } : p)) };
-      return appendAudit(next, 'data.import', `"${project.name}" · Jira eşitleme ayarı: ${sourceLabel(settings) || 'yalnız bağlı açık kayıtlar'}${settings.discover ? ', yeni kayıtlar eklenir' : ''}, otomatik ${settings.autoMinutes ? `${settings.autoMinutes} dk` : 'kapalı'}`, projectId);
-    });
-  }, [updateWorkspace]);
-
   const handleApplyJiraSync = useCallback((projectId: string, issues: JiraIssueRecord[], opts: JiraImportOptions, addNew: boolean, label: string, pushed?: JiraPushOutcome, settings?: JiraSyncSettings) => {
     updateWorkspace(ws => {
       const project = ws.projects.find(p => p.id === projectId);
@@ -1748,6 +1738,11 @@ const App: React.FC = () => {
       return appendAudit(next, 'data.import', `"${project.name}" · Jira eşitleme (${label}): ${parts.join(' · ')}`, projectId);
     });
   }, [updateWorkspace]);
+  /** Projeyi kayıtlı Jira ayarıyla (Proje ayarları › Jira) şimdi eşitler; ekranlardaki "Jira'dan güncelle" düğmesi */
+  const syncLatestProject = useCallback((projectId: string, label: string): Promise<string> => {
+    const p = workspaceRef.current?.projects.find(x => x.id === projectId);
+    return p ? syncProjectNow(p, handleApplyJiraSync, label) : Promise.reject(new Error('Proje bulunamadı.'));
+  }, [handleApplyJiraSync]);
 
   const handleJiraPull = useCallback((projectId: string, issue: JiraIssueRecord) => {
     updateWorkspace(ws => {
@@ -2306,7 +2301,7 @@ const App: React.FC = () => {
           onUnpublishWeek={handleUnpublishWeek}
           onMarkEmailed={handleMarkReportEmailed}
           onUpdateSettings={handleUpdateReportSettings}
-          onSetJiraKey={handleSetJiraKey}
+          onOpenJiraSettings={id => openProjectSettings(id, 'jira')}
           onOpenMeetings={() => setCurrentView(View.Meetings)}
           onRatePmo={handleRatePmo}
           onSetAiAssessment={handleSetAiAssessment}
@@ -2524,7 +2519,7 @@ const App: React.FC = () => {
         onCelebrate={celebrate}
         sprintNames={ps.sprintNames || {}}
         onJiraSync={canEditProjectContent(workspace, identity, activeProject.id) && hasSyncWork(activeProject)
-          ? () => { const p = workspaceRef.current?.projects.find(x => x.id === activeProject.id); return p ? syncProjectNow(p, handleApplyJiraSync, 'pano') : Promise.reject(new Error('Proje bulunamadı.')); }
+          ? () => syncLatestProject(activeProject.id, 'pano')
           : undefined}
         jiraSyncHint={(() => { const st = readSyncState(activeProject.id); return st ? `son eşitleme ${relativeTime(st.at)}${st.ok ? '' : ' (hata)'}` : undefined; })()}
         me={boardMe}
@@ -2639,7 +2634,8 @@ const App: React.FC = () => {
             setCurrentView(View.Kanban);
           }}
           onLinkJira={(key, links) => handleLinkJira(activeProject.id, key, links)}
-          onSaveJiraSync={settings => handleSetJiraSync(activeProject.id, settings)}
+          onJiraUpdate={() => syncLatestProject(activeProject.id, 'planlama')}
+          onOpenJiraSettings={() => openProjectSettings(activeProject.id, 'jira')}
           onApplyJiraSync={(issues, opts, addNew, label, pushed, settings) => handleApplyJiraSync(activeProject.id, issues, opts, addNew, label, pushed, settings)}
           onSetSprints={(changes: SprintChange[], label: string) => handleSetTaskSprints(activeProject.id, changes, label)}
           onUpdateCalendar={(c: CalendarSettings) => updateActiveProject(p => ({ ...p, settings: { ...p.settings, ...c } }))}
@@ -2753,6 +2749,7 @@ const App: React.FC = () => {
           actor={currentActorName}
           onUpdateProject={updateActiveProject}
           onViewTask={viewTask}
+          onOpenJiraSettings={canEditProjectContent(workspace, identity, activeProject.id) ? () => openProjectSettings(activeProject.id, 'jira') : undefined}
         />
       );
     }
@@ -2974,7 +2971,7 @@ const App: React.FC = () => {
     const problem = validateAction(current, action);
     if (problem) return { ok: false, message: problem };
     if (action.type === 'jira_esitle') {
-      // Planlama › Jira eşitleme'deki "Şimdi eşitle" ile aynı yol: oku, (seçildiyse) Jira'ya yaz, uygula, damgala
+      // "Jira'dan güncelle" ile aynı yol: oku, (seçildiyse) Jira'ya yaz, uygula, damgala
       return (async () => {
         const project = current.projects.find(p => p.id === action.projectId)!;
         const health = await fetchIntegrationHealth();
@@ -3228,6 +3225,7 @@ const App: React.FC = () => {
                   onOpenWorkPackages={() => setIsWpManagerOpen(true)}
                   onOpenAutomation={() => setAutomationSheetProject(activeProject.id)}
                   onOpenReports={() => setReportSheetProject(activeProject.id)}
+                  onOpenSettings={can(identity, 'screen.admin') || canEditProjectContent(workspace, identity, activeProject.id) ? () => openProjectSettings(activeProject.id) : undefined}
                   sections={roleView.projectSections}
                 />
               )}

@@ -15,6 +15,7 @@ import { startStepFor } from '../../utils/guides';
 import JiraExport from './planning/JiraExport';
 import JiraHistoryImport from './planning/JiraHistoryImport';
 import JiraSync from './planning/JiraSync';
+import JiraUpdateButton from './JiraUpdateButton';
 import JiraSprintPlan from './planning/JiraSprintPlan';
 import NewRecordPlanner from './planning/NewRecordPlanner';
 import PlanSimulator from './planning/PlanSimulator';
@@ -56,8 +57,11 @@ interface Props {
     onImportJira?: (key: string, issues: JiraIssueRecord[], opts: JiraImportOptions, label: string) => void;
     /** Jira'da açılan kayıtların anahtarlarını görevlere yazar (yalnız düzenleyebilen) */
     onLinkJira?: (key: string, links: Record<string, string>) => void;
-    /** Jira canlı eşitleme: ayarı kaydeder ve çekilen kayıtları görevlere uygular (yalnız düzenleyebilen) */
-    onSaveJiraSync?: (settings: JiraSyncSettings) => void;
+    /** Jira'dan güncelle: projenin kayıtlı Jira ayarıyla eşitler, özet döner (yalnız düzenleyebilen) */
+    onJiraUpdate?: () => Promise<string>;
+    /** Proje ayarları › Jira */
+    onOpenJiraSettings?: () => void;
+    /** Termin aralığı eşitlemesinde çekilen kayıtları görevlere uygular (yalnız düzenleyebilen) */
     onApplyJiraSync?: (issues: JiraIssueRecord[], opts: JiraImportOptions, addNew: boolean, label: string, pushed?: JiraPushOutcome, settings?: JiraSyncSettings) => void;
     /** Plan ekranı: görevlerin sprintini değiştirir (sürükle-bırak, otomatik dağıt, devir) */
     onSetSprints: (changes: SprintChange[], label: string) => void;
@@ -73,7 +77,7 @@ export type Mode = 'plan' | 'record' | 'release' | 'simulate' | 'jira-sprints';
 
 const num = (v: number) => v.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
 
-const ModernPlanning: React.FC<Props> = ({ project, workspace, me, visibleProjectIds, canEdit, onAddTask, onViewTask, onOpenList, onOpenFilteredList, onTransferJiraSprint, onOpenLocalSprint, period, initialJiraPeriod, initialReleaseTasks, onSaveReleasePlan, onDeleteReleasePlan, onCommitReleasePlan, onOpenGoals, onImportJira, onLinkJira, onSaveJiraSync, onApplyJiraSync, onSetSprints, onUpdateCalendar, onUpdatePlanRules, initialMode }) => {
+const ModernPlanning: React.FC<Props> = ({ project, workspace, me, visibleProjectIds, canEdit, onAddTask, onViewTask, onOpenList, onOpenFilteredList, onTransferJiraSprint, onOpenLocalSprint, period, initialJiraPeriod, initialReleaseTasks, onSaveReleasePlan, onDeleteReleasePlan, onCommitReleasePlan, onOpenGoals, onImportJira, onLinkJira, onJiraUpdate, onOpenJiraSettings, onApplyJiraSync, onSetSprints, onUpdateCalendar, onUpdatePlanRules, initialMode }) => {
     const [mode, setMode] = useState<Mode>(initialMode || 'plan');
     const [releaseTasks] = useState(initialReleaseTasks);
     const [jiraOpen, setJiraOpen] = useState(false);
@@ -107,10 +111,8 @@ const ModernPlanning: React.FC<Props> = ({ project, workspace, me, visibleProjec
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <button type="button" className="m-btn m-btn-primary" onClick={() => setCalendarOpen(true)} title="Sprint planını haftalık proje takvimine aktarır: iş paketleri, sürümler, ekip yoğunluğu"><Icon name="calendar" size={18} />Takvime aktar</button>
-                    {canEdit && onSaveJiraSync && onApplyJiraSync && (
-                        <button type="button" className="m-btn m-btn-gray" aria-expanded={syncOpen} onClick={() => { setExportOpen(null); setJiraOpen(false); setSyncPeriod(undefined); setSyncOpen(v => !v); }}><Icon name="refresh" size={18} />Jira eşitleme</button>
-                    )}
-                    {period && canEdit && onSaveJiraSync && onApplyJiraSync && (
+                    {canEdit && onJiraUpdate && <JiraUpdateButton onUpdate={onJiraUpdate} onOpenSettings={onOpenJiraSettings} />}
+                    {period && canEdit && onApplyJiraSync && (
                         <button type="button" className="m-btn m-btn-gray" onClick={() => { setExportOpen(null); setJiraOpen(false); setSyncPeriod(period); setSyncOpen(true); }}><Icon name="calendar" size={18} />Aralığı eşitle</button>
                     )}
                     {canEdit && onImportJira && (
@@ -133,11 +135,11 @@ const ModernPlanning: React.FC<Props> = ({ project, workspace, me, visibleProjec
                 <ProjectCalendarSheet project={project} people={people} leaves={leaves} canEdit={canEdit} onClose={() => setCalendarOpen(false)} onViewTask={onViewTask}
                     onSetSprints={canEdit ? onSetSprints : undefined} onSaveRules={canEdit ? onUpdatePlanRules : undefined} />
             )}
-            {syncOpen && canEdit && onSaveJiraSync && onApplyJiraSync && (
-                <JiraSync key={`jira-sync-${project.id}-${syncPeriod?.start || ''}-${syncPeriod?.end || ''}`} project={project} period={syncPeriod} onSaveSettings={onSaveJiraSync} onApply={onApplyJiraSync} onClose={() => setSyncOpen(false)} />
+            {syncOpen && syncPeriod && canEdit && onApplyJiraSync && (
+                <JiraSync key={`jira-sync-${project.id}-${syncPeriod.start}-${syncPeriod.end}`} project={project} period={syncPeriod} onApply={onApplyJiraSync} onOpenSettings={onOpenJiraSettings} onClose={() => setSyncOpen(false)} />
             )}
             {jiraOpen && canEdit && onImportJira && (
-                <JiraHistoryImport key={`jira-${project.id}`} project={project} onImport={onImportJira} onOpenList={onOpenList} onClose={() => setJiraOpen(false)} />
+                <JiraHistoryImport key={`jira-${project.id}`} project={project} onImport={onImportJira} onOpenList={onOpenList} onOpenSettings={onOpenJiraSettings} onClose={() => setJiraOpen(false)} />
             )}
             {exportOpen && canEdit && onLinkJira && (
                 <JiraExport key={`jira-out-${project.id}`} project={project} preselect={exportOpen.preselect} onLinked={onLinkJira} onClose={() => setExportOpen(null)} />

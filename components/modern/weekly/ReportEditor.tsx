@@ -21,6 +21,7 @@ import {
 import { parseWorklogRows, summarizeWorklog, worklogInWeek } from '../../../utils/worklog';
 import { useAiRun } from '../../assistant/AiButton';
 import { Icon } from '../icons';
+import JiraKeyLink from '../JiraKeyLink';
 import { readRows } from '../readRows';
 import ScoreScale from '../ScoreScale';
 import { Card, Field, Sheet } from '../ui';
@@ -194,10 +195,10 @@ const SuggestionList: React.FC<{ items: ReportItem[]; check: SuggestionCheck; wi
 
 // ---------------------------------------------------------------- kaynaklar
 
-const SourceRow: React.FC<{ title: string; sub?: string; action: string; onAdd: () => void; added?: boolean }> = ({ title, sub, action, onAdd, added }) => (
+const SourceRow: React.FC<{ title: string; sub?: string; action: string; onAdd: () => void; added?: boolean; issueKey?: string }> = ({ title, sub, action, onAdd, added, issueKey }) => (
     <div className="flex items-start gap-2 py-2">
         <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-            <span className="text-[14px] m-text leading-snug">{title}</span>
+            <span className="text-[14px] m-text leading-snug">{issueKey && <><JiraKeyLink issueKey={issueKey} className="font-semibold m-tabular" />{' '}</>}{title}</span>
             {sub && <span className="text-[12.5px] m-text-3">{sub}</span>}
         </div>
         <button type="button" className="m-btn m-btn-plain !min-h-[34px] !px-2.5 text-[14px] flex-none" disabled={added} onClick={onAdd}>
@@ -223,7 +224,8 @@ export interface ReportEditorProps {
     onSave: (r: WeeklyReport) => boolean;
     onAdvance: (r: WeeklyReport) => boolean;
     onReturn: (note: string) => boolean;
-    onSetJiraKey: (projectId: string, key: string) => void;
+    /** Proje ayarları › Jira (Jira projesi orada seçilir) */
+    onOpenJiraSettings: (projectId: string) => void;
     onOpenMeetings: () => void;
     /** AI önerisi günlüğü (uygulandı / vazgeçildi / hata; metin yazılmaz) */
     onLogAi?: (entry: ReportAiLogEntry) => void;
@@ -291,7 +293,7 @@ const ProjectCardSheet: React.FC<{ profile?: ProjectAiProfile; canEdit: boolean;
     );
 };
 
-const ReportEditor: React.FC<ReportEditorProps> = ({ workspace, identity, report, isNew, dictionary, health, onBack, onSave, onAdvance, onReturn, onSetJiraKey, onOpenMeetings, onLogAi, onSaveProjectProfile, onSetExemplar, onHelp }) => {
+const ReportEditor: React.FC<ReportEditorProps> = ({ workspace, identity, report, isNew, dictionary, health, onBack, onSave, onAdvance, onReturn, onOpenJiraSettings, onOpenMeetings, onLogAi, onSaveProjectProfile, onSetExemplar, onHelp }) => {
     const [draft, setDraft] = useState<WeeklyReport>(report);
     const [dirty, setDirty] = useState(false);
     const [notice, setNotice] = useState<NoticeState>(null);
@@ -300,7 +302,6 @@ const ReportEditor: React.FC<ReportEditorProps> = ({ workspace, identity, report
     const [returnNote, setReturnNote] = useState('');
     const [showHistory, setShowHistory] = useState(false);
     const [abbrInputs, setAbbrInputs] = useState<Record<string, string>>({});
-    const [jiraKey, setJiraKey] = useState('');
     const [busy, setBusy] = useState<'file' | 'jira' | null>(null);
     const [suggestion, setSuggestion] = useState<{ s: ReportSuggestion; raw: string; input: string; promptVersion: string; model?: string; check: SuggestionCheck; repaired: boolean; repairNote?: string } | null>(null);
     const [repairing, setRepairing] = useState(false);
@@ -856,7 +857,7 @@ const ReportEditor: React.FC<ReportEditorProps> = ({ workspace, identity, report
 
                                     <SubHead count={worklog.length}>Worklog{worklogHours ? ` · ${worklogHours} saat` : ''}</SubHead>
                                     {worklog.slice(0, 8).map(w => (
-                                        <SourceRow key={w.issueKey || w.summary} title={`${w.issueKey ? `${w.issueKey} ` : ''}${w.summary}`} sub={[`${w.hours} sa`, w.authors.slice(0, 3).filter(Boolean).join(', ')].filter(Boolean).join(' · ')} action="Madde" added={addedText(worklogText(w))} onAdd={() => addItem('thisWeek', newItem('ongoing', worklogText(w), { source: 'worklog' }))} />
+                                        <SourceRow key={w.issueKey || w.summary} issueKey={w.issueKey || undefined} title={w.summary} sub={[`${w.hours} sa`, w.authors.slice(0, 3).filter(Boolean).join(', ')].filter(Boolean).join(' · ')} action="Madde" added={addedText(worklogText(w))} onAdd={() => addItem('thisWeek', newItem('ongoing', worklogText(w), { source: 'worklog' }))} />
                                     ))}
                                     <div className="flex flex-wrap items-center gap-2 py-1.5">
                                         <button type="button" className="m-btn m-btn-gray !min-h-[38px] text-[14px]" disabled={busy !== null} onClick={() => fileRef.current?.click()}>
@@ -871,10 +872,10 @@ const ReportEditor: React.FC<ReportEditorProps> = ({ workspace, identity, report
                                         <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = ''; }} />
                                     </div>
                                     {project && !project.jiraProjectKey && (
-                                        <form className="flex items-end gap-2 py-1" onSubmit={e => { e.preventDefault(); if (jiraKey.trim()) onSetJiraKey(project.id, jiraKey.trim().toUpperCase()); }}>
-                                            <div className="flex-1"><Field label="Jira proje anahtarı" htmlFor="wr-jira"><input id="wr-jira" className="m-input" value={jiraKey} placeholder="Ör. MKS" onChange={e => setJiraKey(e.target.value)} /></Field></div>
-                                            <button type="submit" className="m-btn m-btn-gray" disabled={!/^[A-Za-z][A-Za-z0-9_]{1,19}$/.test(jiraKey.trim())}>Kaydet</button>
-                                        </form>
+                                        <p className="m-0 py-1 flex flex-wrap items-center gap-2 text-[13.5px] m-text-3">
+                                            Worklog çekmek için projenin Jira projesi seçilmeli.
+                                            <button type="button" className="m-btn m-btn-gray !min-h-[34px] text-[14px]" onClick={() => onOpenJiraSettings(project.id)}><Icon name="sliders" size={15} />Jira ayarları</button>
+                                        </p>
                                     )}
                                     <p className="m-0 pb-1 text-[12.5px] m-text-3">
                                         {health?.jira

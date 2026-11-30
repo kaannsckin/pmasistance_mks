@@ -191,6 +191,7 @@ describe('Jira kayıt geçmişi', () => {
         expect(buildIssueJql('mks', 'done', '2025-10-01')).toBe('project = "MKS" AND statusCategory = Done AND resolved >= "2025-10-01" ORDER BY key ASC');
         expect(buildIssueJql('mks', 'all', '2025-10-01')).toBe('project = "MKS" AND (statusCategory != Done OR resolved >= "2025-10-01") ORDER BY key ASC');
         expect(buildIssueJql('mks', 'all')).toBe('project = "MKS" ORDER BY key ASC');
+        expect(buildIssueJql('mks', 'done', undefined, '12345')).toBe('project = "MKS" AND filter = 12345 AND statusCategory = Done ORDER BY key ASC');
         expect(plainDescription('a {code:java}x{code} [metin|http://u] !resim.png! b\n\n\n\nc')).toBe('a x metin b\n\nc');
     });
 
@@ -515,6 +516,22 @@ describe('Jira canlı eşitleme (jira-sync)', () => {
         expect(body.errors[0].message).toBe('Jira iş akışı bu kayıt için "Blocked" durumuna doğrudan geçişe izin vermiyor (Jira\'daki geçişler: Testing, Resolved, Closed).');
         // Geçersiz ad reddedilir (enjeksiyon yok)
         expect((await run({ op: 'update', key: 'MKS-1', changes: { statusName: 'a"; drop' } }, fetchImpl, on)).status).toBe(400);
+    });
+
+    it('güncelleme: etiket, bileşen ve düzeltme sürümü Jira\'ya yazılır; geçersiz ad reddedilir', async () => {
+        const on = { ...env, JIRA_ALLOW_UPDATE: '1' };
+        const puts: Record<string, unknown>[] = [];
+        const fetchImpl = (async (url: string, init?: RequestInit) => {
+            if ((init?.method || 'GET') === 'PUT') { puts.push(JSON.parse(String(init!.body))); return new Response(null, { status: 204 }); }
+            if (url.includes('/search?')) return jsonRes(200, { issues: [raw('MKS-1', '6')], total: 1 });
+            return jsonRes(404, {});
+        }) as unknown as typeof fetch;
+        const res = await run({ op: 'update', key: 'MKS-1', changes: { labels: ['ms1', 'ms1', 'rapor'], components: ['Sunucu'], fixVersions: [] } }, fetchImpl, on);
+        const body = await res.json() as { applied: string[] };
+        expect(puts).toEqual([{ fields: { labels: ['ms1', 'rapor'], components: [{ name: 'Sunucu' }], fixVersions: [] } }]);
+        expect(body.applied.sort()).toEqual(['components', 'fixVersions', 'labels']);
+        // Boşluklu etiket Jira'da olamaz; kısmi yazım yapılmaz
+        expect((await run({ op: 'update', key: 'MKS-1', changes: { labels: ['iki kelime'] } }, fetchImpl, on)).status).toBe(400);
     });
 
     it('güncelleme: kapalıysa reddedilir; alan, durum geçişi, yorum ve worklog ayrı ayrı uygulanır', async () => {

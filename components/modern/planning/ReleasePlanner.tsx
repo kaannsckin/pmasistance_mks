@@ -8,6 +8,7 @@ import { runSimulationAsync } from '../../../utils/planning/runSimulation';
 import { buildSimulation, dateAtOffset } from '../../../utils/planning/simulationInput';
 import { workdaysBetween } from '../../../utils/planning/workdays';
 import { Icon } from '../icons';
+import TaskKeyButton from '../TaskKeyButton';
 import { rowSep } from '../ui';
 import ReleaseWizard from './ReleaseWizard';
 import ManualReleasePlan from './ManualReleasePlan';
@@ -187,8 +188,9 @@ const BaselineView: React.FC<{ plan: ReleasePlan; project: Project; history: Pla
                 <div className="flex flex-col gap-2">
                     <p className="m-0 text-[14px] m-text-2">Manuel plan · {done}/{tasks.length} görev tamamlandı{plan.startDate ? ` · başlangıç ${fmtDay(plan.startDate)}` : ''}{plan.targetDate ? ` · hedef ${fmtDay(plan.targetDate)}` : ''}</p>
                     <ul className="m-0 p-0 list-none">
-                        {tasks.map(t => <li key={t.id} className="border-t m-sep">
-                            <button type="button" className="m-row-link flex gap-2 py-2 px-1" onClick={() => onViewTask(t)}>{t.name}{t.jiraId && <span className="m-text-3">{t.jiraId}</span>}</button>
+                        {tasks.map(t => <li key={t.id} className="border-t m-sep flex items-center gap-2 py-1.5 px-1">
+                            <TaskKeyButton task={t} onOpen={() => onViewTask(t)} />
+                            <span className="min-w-0 break-words text-[15px] m-text">{t.name}</span>
                         </li>)}
                     </ul>
                 </div>

@@ -153,7 +153,7 @@ const ProjectBoard: React.FC<ProjectBoardProps> = ({
     const runJiraSync = async () => {
         if (!onJiraSync || syncing) return;
         setSyncing(true); setSyncNote(null);
-        try { setSyncNote({ ok: true, text: `Jira ile eşitlendi: ${await onJiraSync()}` }); }
+        try { setSyncNote({ ok: true, text: `Jira'dan güncellendi: ${await onJiraSync()}` }); }
         catch (e) { setSyncNote({ ok: false, text: `Jira eşitlemesi yapılamadı: ${e instanceof Error ? e.message : String(e)}` }); }
         finally { setSyncing(false); }
     };
@@ -298,12 +298,12 @@ const ProjectBoard: React.FC<ProjectBoardProps> = ({
                         <span aria-hidden="true" className="flex-1 h-1.5 rounded-full m-fill overflow-hidden"><span className="block h-full rounded-full" style={{ width: `${pct}%`, background: 'var(--m-ok)' }}></span></span>
                         <span className="text-[13px] m-text-2 whitespace-nowrap"><b className="m-tabular">{doneCount}/{mappedTotal}</b> tamam</span>
                     </span>
-                    {onJiraSync && <button type="button" className="m-btn m-btn-gray !min-h-[36px] !px-3 text-[14px]" disabled={syncing} onClick={runJiraSync} title={`Panodaki görevleri Jira'daki güncel hâliyle eşitler (Planlama › Jira eşitleme ayarıyla)${jiraSyncHint ? ` · ${jiraSyncHint}` : ''}`}>
-                        <Icon name="refresh" size={15} className={syncing ? 'animate-spin' : ''} />{syncing ? 'Eşitleniyor…' : 'Jira ile eşitle'}
+                    {onJiraSync && <button type="button" className="m-btn m-btn-gray !min-h-[36px] !px-3 text-[14px]" disabled={syncing} onClick={runJiraSync} title={`Panodaki görevleri Jira'daki güncel hâliyle eşitler (Proje ayarları › Jira'daki kaynak ve alan yönleriyle)${jiraSyncHint ? ` · ${jiraSyncHint}` : ''}`}>
+                        <Icon name="refresh" size={15} className={syncing ? 'animate-spin' : ''} />{syncing ? 'Güncelleniyor…' : 'Jira\'dan güncelle'}
                     </button>}
                     {!readOnly && <button type="button" className="m-btn m-btn-primary !min-h-[36px] !px-3 text-[14px]" onClick={onNewTask}><Icon name="plus" size={15} />Görev</button>}
                     {schemeName && <span className="hidden lg:inline-flex items-center gap-1 h-7 px-2.5 rounded-full m-fill-2 text-[12.5px] m-text-2" title={`Yönetici tarafından atanan proje yapılandırması${boardSource === 'project' ? ' · bu projeye özel pano' : ''}`}><Icon name="sliders" size={12} />{schemeName}{boardSource === 'project' ? ' · özel pano' : ''}</span>}
-                    {onOpenLists && <button type="button" className="m-btn m-btn-gray !min-h-[36px] !px-3 text-[14px]" onClick={onOpenLists} title="Projenin sürümleri, bileşenleri ve rol üyeleri"><Icon name="grid" size={15} />Proje ayarları</button>}
+                    {onOpenLists && <button type="button" className="m-btn m-btn-gray !min-h-[36px] !px-3 text-[14px]" onClick={onOpenLists} title="Projenin sürümleri, bileşenleri, rol üyeleri ve Jira ayarları"><Icon name="grid" size={15} />Proje ayarları</button>}
                     {onOpenAutomation && <button type="button" className="m-btn m-btn-gray !min-h-[36px] !px-3 text-[14px]" onClick={onOpenAutomation} title="Kural setleri: durum değişince ya da her gün otomatik işlem"><Icon name="refresh" size={15} />Kurallar</button>}
                     {onOpenWorkflow && <button type="button" className="m-btn m-btn-gray !min-h-[36px] !px-3 text-[14px]" onClick={onOpenWorkflow} title="Bu projenin iş akışı: durumlar arası okları çizin"><Icon name="activity" size={15} />İş akışı</button>}
                     {canConfigure && <button type="button" className="m-btn m-btn-gray !min-h-[36px] !px-3 text-[14px]" onClick={() => setSettingsOpen(true)} title="Kolonlar, durum/etiket kuralları, WIP, hızlı filtreler, kulvarlar"><Icon name="sliders" size={15} />Panoyu yapılandır</button>}

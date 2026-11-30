@@ -928,6 +928,19 @@ export interface JiraSyncSettings {
   autoPeople?: boolean;
   /** Son başarılı eşitlemenin zamanı (ISO); PoC "Bugün" skoru bu ana dayanır */
   lastSyncAt?: string;
+  /**
+   * "Jira'dan geçmiş" aktarımında kullanılan kayıtlı filtre (proje koşuluyla
+   * birlikte daraltır). Planlama / eşitleme kaynağından farklı olabilir; test
+   * panosunun filtresi `testBoard.settings.filterId`'dedir. Hepsi Proje
+   * ayarları › Jira'dan seçilir.
+   */
+  historyFilter?: JiraFilterRef;
+}
+
+/** Kayıtlı Jira filtresi (numara ve okunabilir adı) */
+export interface JiraFilterRef {
+  id: string;
+  name?: string;
 }
 
 /** Eşitlenebilen alanlar (uygulama ↔ Jira) */

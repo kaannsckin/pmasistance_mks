@@ -34,7 +34,7 @@ Ekibin kılavuz ve karar belgeleri bilgi tabanına eklenebiliyorsa asistan yanı
 
 ![Planlama asistanında Jira eşitleme paneli](gorseller/15-jira-esitleme.png)
 
-*Planlama → Jira eşitleme. Bağlantı kurulduktan sonra hedef proje ve eşitleme seçeneklerini buradan gözden geçirin.*
+*Proje → Diğer → Ayarlar → Jira. Bağlantı kurulduktan sonra Jira projesini, alanlara göre filtreleri (planlama, testler, kayıt geçmişi) ve eşitleme seçeneklerini buradan ayarlayın. Planlama, pano ve testlerde yalnız "Jira'dan güncelle" düğmesi bulunur.*
 
 1. Yetkili kullanıcı Jira bağlantısını kurduktan sonra doğru PlanAsistan projesini ve Jira proje anahtarını eşleştirin.
 2. Kayıtları eşitlemeden önce proje, dönem ve filtreyi kontrol edin. Aktarım sonrası birkaç örnek görevde Jira anahtarını, durumu, atananı, termini ve çalışma kayıtlarını karşılaştırın.

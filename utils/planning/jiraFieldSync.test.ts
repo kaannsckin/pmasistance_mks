@@ -19,6 +19,23 @@ const EXCEL: JiraSyncSettings = { projectKey: 'MPS', discover: false, autoMinute
 const page = (issues: JiraIssueRecord[], missing: string[] = []): JiraSyncPage => ({ issues, total: issues.length, next: null, missing });
 
 describe('alan bazında Jira eşitleme', () => {
+    it('etiket, bileşen ve sürüm uygulamadan Jira\'ya yazılır (liste sırasız karşılaştırılır)', () => {
+        const s: JiraSyncSettings = { discover: false, autoMinutes: 0, fields: { labels: 'push', components: 'both', fixVersion: 'push' } };
+        expect(fieldPolicy(s)).toMatchObject({ labels: 'push', components: 'both', fixVersion: 'push' });
+        const t = task('a', 'MPS-1', { labels: ['Rapor', 'MS0'], components: ['Sunucu', 'Arayüz'], fixVersion: '8.2' });
+        const pushes = planPushes([t], [issue('MPS-1', { labels: ['MS0', 'Rapor'], components: ['Sunucu'], fixVersions: ['8.1'] })], s);
+        // Etiketler aynı (sıra farkı sayılmaz) → yazılmaz; bileşen ilk eşitlemede (taban yok) Jira'dan alınır
+        expect(pushes).toEqual([{ taskId: 'a', key: 'MPS-1', fields: ['fixVersion'], changes: { fixVersions: ['8.2'] } }]);
+        // Taban Jira ile aynıysa uygulamadaki bileşen değişikliği yazılır
+        const based = { ...t, jiraBase: { components: 'Sunucu' } };
+        expect(planPushes([based], [issue('MPS-1', { labels: ['MS0', 'Rapor'], components: ['Sunucu'], fixVersions: ['8.2'] })], s))
+            .toEqual([{ taskId: 'a', key: 'MPS-1', fields: ['components'], changes: { components: ['Sunucu', 'Arayüz'] } }]);
+        // Yazılınca taban uygulamadaki değer olur
+        expect(markPushed([based], [{ taskId: 'a', applied: ['components', 'labels'] }])[0].jiraBase).toEqual({ components: 'Arayüz|Sunucu', labels: 'MS0|Rapor' });
+        // Uygulamada etiket yoksa tek yönlü yazım Jira'daki etiketleri silmez
+        expect(planPushes([task('b', 'MPS-2', { labels: undefined })], [issue('MPS-2')], s)).toEqual([]);
+    });
+
     it('Excel takibi ayarı: durum, atanan, termin, süre, sürüm Jira\'dan; başlık, not, etiket, öncelik, birim Excel\'de kalır', () => {
         const before = [task('gib-I-09', 'MPS-6608')];
         const r = applyJiraSync(before, [issue('MPS-6608')], OPTS, false, [], EXCEL);

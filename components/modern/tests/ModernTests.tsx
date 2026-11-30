@@ -13,6 +13,7 @@ import { Icon } from '../icons';
 import IssueTypeChip from '../IssueTypeChip';
 import { initialsOf, PRIORITY_META } from '../taskMeta';
 import TaskKeyButton from '../TaskKeyButton';
+import JiraKeyLink from '../JiraKeyLink';
 import TestSettingsSheet from './TestSettingsSheet';
 
 /**
@@ -31,6 +32,8 @@ interface Props {
     onViewTask: (t: Task) => void;
     /** Açılıştaki sekme (varsayılan pano) */
     initialTab?: Tab;
+    /** Proje ayarları › Jira (test filtresi orada seçilir) */
+    onOpenJiraSettings?: () => void;
 }
 
 type Tab = 'board' | 'report' | 'snapshots';
@@ -51,7 +54,7 @@ const KeyRef: React.FC<{ k: string; tasks: Map<string, Task>; onViewTask: (t: Ta
     const t = tasks.get(k.toUpperCase());
     return t
         ? <TaskKeyButton task={t} onOpen={() => onViewTask(t)} className="!min-h-[24px] !px-1.5 !text-[12.5px] !rounded-md" />
-        : <span className={`m-tabular font-semibold m-text-3 text-[12.5px] flex-none ${strike ? 'line-through' : ''}`}>{k}</span>;
+        : <JiraKeyLink issueKey={k} className={`m-tabular font-semibold m-text-3 text-[12.5px] flex-none ${strike ? 'line-through' : ''}`} title="Bu kayıt projede yok" />;
 };
 
 const TestCard: React.FC<{ i: TestBoardItem; done: boolean; tasks: Map<string, Task>; onViewTask: (t: Task) => void }> = ({ i, done, tasks, onViewTask }) => {
@@ -79,7 +82,7 @@ const TestCard: React.FC<{ i: TestBoardItem; done: boolean; tasks: Map<string, T
     );
 };
 
-const ModernTests: React.FC<Props> = ({ project, people, roleDefs, canEdit, actor, onUpdateProject, onViewTask, initialTab = 'board' }) => {
+const ModernTests: React.FC<Props> = ({ project, people, roleDefs, canEdit, actor, onUpdateProject, onViewTask, initialTab = 'board', onOpenJiraSettings }) => {
     const tb = project.testBoard;
     const [tab, setTab] = useState<Tab>(initialTab);
     const [settingsOpen, setSettingsOpen] = useState(false);
@@ -141,9 +144,10 @@ const ModernTests: React.FC<Props> = ({ project, people, roleDefs, canEdit, acto
                 sub={<>Kayıtlı filtre: <b className="m-text-2">{tb.settings.filterName || `#${tb.settings.filterId}`}</b>{tb.fetchedAt ? <> · {num(items.length)} kayıt · {relativeTime(tb.fetchedAt)} yenilendi</> : ' · henüz okunmadı'} · Haftalık görüntü her Cuma 20:00</>}
                 actions={canEdit ? (
                     <>
-                        <button type="button" className="m-btn m-btn-primary !min-h-[36px] !px-3 text-[14px]" disabled={busy !== null} onClick={() => refresh(false)}><Icon name="refresh" size={15} />{busy !== null ? `Okunuyor… ${num(busy)}` : 'Jira\'dan yenile'}</button>
+                        <button type="button" className="m-btn m-btn-primary !min-h-[36px] !px-3 text-[14px]" disabled={busy !== null} onClick={() => refresh(false)} title="Proje ayarları › Jira'daki test filtresinden okur"><Icon name="refresh" size={15} className={busy !== null ? 'animate-spin' : ''} />{busy !== null ? `Okunuyor… ${num(busy)}` : 'Jira\'dan güncelle'}</button>
                         <button type="button" className="m-btn m-btn-gray !min-h-[36px] !px-3 text-[14px]" disabled={busy !== null} title="Jira'dan yenileyip şimdiki hâli ara görüntü olarak saklar (haftalık görüntünün yerine geçmez)" onClick={() => refresh(true)}><Icon name="history" size={15} />Görüntü al</button>
-                        <button type="button" className="m-btn m-btn-gray !min-h-[36px] !px-3 text-[14px]" onClick={() => setSettingsOpen(true)}><Icon name="sliders" size={15} />Kolonlar ve kurallar</button>
+                        <button type="button" className="m-btn m-btn-gray !min-h-[36px] !px-3 text-[14px]" onClick={() => setSettingsOpen(true)}><Icon name="columns" size={15} />Kolonlar ve kurallar</button>
+                        {onOpenJiraSettings && <button type="button" className="m-icon-btn" aria-label="Jira ayarları" title="Jira ayarları: test filtresi (Proje ayarları › Jira)" onClick={onOpenJiraSettings}><Icon name="sliders" size={18} /></button>}
                     </>
                 ) : undefined} />
             {error && <p role="alert" className="m-0 rounded-xl m-tone-bad px-3 py-2 text-[14px]">{error}</p>}
@@ -158,7 +162,7 @@ const ModernTests: React.FC<Props> = ({ project, people, roleDefs, canEdit, acto
 
             {tab === 'board' && (items.length
                 ? <TestBoardView columns={tb.settings.columns} items={items} ctx={ctx} tasks={tasksByKey} onViewTask={onViewTask} roleName={roleName} />
-                : <p className="m-0 py-6 text-center text-[15px] m-text-3">{canEdit ? '"Jira\'dan yenile" ile filtredeki kayıtları okuyun.' : 'Kayıtlar henüz okunmadı.'}</p>)}
+                : <p className="m-0 py-6 text-center text-[15px] m-text-3">{canEdit ? '"Jira\'dan güncelle" ile filtredeki kayıtları okuyun.' : 'Kayıtlar henüz okunmadı.'}</p>)}
             {tab === 'report' && <TestReportView project={project} items={items} weekly={weekly} ctx={ctx} tasks={tasksByKey} onViewTask={onViewTask} />}
             {tab === 'snapshots' && <TestSnapshotsView snapshots={tb.snapshots || []} canEdit={canEdit} tasks={tasksByKey} onViewTask={onViewTask}
                 onDelete={id => onUpdateProject(p => (p.testBoard ? { ...p, testBoard: { ...p.testBoard, snapshots: (p.testBoard.snapshots || []).filter(s => s.id !== id) } } : p))} />}
