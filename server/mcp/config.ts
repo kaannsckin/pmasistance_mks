@@ -2,6 +2,11 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import type { UserRole } from '../../types.js';
 import { PlanAsistanMcpOptions } from './planasistan.js';
 import { fileSource, supabaseSource, WorkspaceSource } from './source.js';
+import { appSettingsBackupStore, BackupStore, dirBackupStore } from './planTools.js';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 /**
  * MCP sunucusunun ayarları — MCP istemcisinin (Claude Desktop, Claude Code…)
@@ -69,5 +74,20 @@ export const readMcpConfig = (env: McpEnv, deps: McpConfigDeps = {}): PlanAsista
         }
     }
 
-    return { ...base, role, source };
+    // Plan araçları: yazmadan önce yedek (servis anahtarıyla app_settings, yoksa yerel klasör) ve Excel çıktısı
+    let backups: BackupStore | undefined;
+    const serviceKey = v('PLANASISTAN_SUPABASE_SERVICE_KEY');
+    try {
+        if (url && serviceKey) backups = appSettingsBackupStore((deps.createSupabase || defaultSupabase)(url, serviceKey));
+        else backups = dirBackupStore(v('PLANASISTAN_BACKUP_DIR') || (file ? join(dirname(file), 'planasistan-yedekler') : join(homedir(), '.planasistan', 'yedekler')), { mkdir, writeFile, readFile, readdir }, join);
+    } catch { backups = undefined; }
+    const exportDir = v('PLANASISTAN_EXPORT_DIR') || join(tmpdir(), 'planasistan');
+    const saveExport = async (name: string, bytes: Uint8Array) => {
+        await mkdir(exportDir, { recursive: true });
+        const path = join(exportDir, name);
+        await writeFile(path, bytes);
+        return pathToFileURL(path).href;
+    };
+
+    return { ...base, role, source, backups, saveExport };
 };

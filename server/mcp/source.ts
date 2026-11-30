@@ -35,6 +35,8 @@ export interface WorkspaceSource {
     load: (o?: { fresh?: boolean }) => Promise<LoadedWorkspace>;
     /** before: load() ile okunan, after: değiştirilmiş çalışma alanı */
     save: (before: WorkspaceData, after: WorkspaceData) => Promise<void>;
+    /** load() ile okunan verinin satır sürümleri (iyimser kilit; yalnız Supabase) */
+    versionsOf?: (ws: WorkspaceData) => { core: number; projects: Record<string, number> } | null;
 }
 
 /** Kullanıcıya olduğu gibi gösterilecek yapılandırma / bağlantı hatası */
@@ -302,5 +304,6 @@ export const supabaseSource = (cfg: SupabaseSourceConfig, client: SupabaseClient
         readOnlyReason: () => null,
         load,
         save,
+        versionsOf: ws => { const st = states.get(ws); return st ? { core: st.coreVersion, projects: { ...st.projectVersions } } : null; },
     };
 };

@@ -3,6 +3,21 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## v3.14.0
+
+**GİB şablonlu Excel dışa aktarımı**
+- Görevler › İçe / dışa aktar › "Excel'e aktar (GİB şablonu)": RC takvimli projelerde `docs/gib-aralik/sablon_GIB-Aralik-plani.xlsx` ile aynı 13 sayfalık dosya (Özet, İlerleme, Kapsam, Plan/Gantt, Haftalık takvim, Test, Kişi yükü, Kontrol, PoC kalemleri, Görevler, Yük, Kaynaklar, RC takvimi); formüller, koşullu biçimler, outline gruplama, zengin metin ve dondurulmuş bölmelerle. Veri güncel projeden (RC etiketi, sorumlu, efor, ilerleme, izinler); PoC test kalemleri ve %87,2 hedef listesi `utils/export/gibAralik/reference.json`'dan.
+- Güncel PoC skoru yalnız bugünkü duruma göre (projeksiyon yok); faz planları (Spam, Shared mailbox), test ekibi kapasite dağılımı ve kapasite tamamlama aktiviteleri referans üreteçle aynı kurallarla.
+
+**Jira plan kilidi**
+- Görevde alan bazlı plan kilidi (`planLock`: RC etiketi, sorumlu, efor, sprint sayısı …): Jira eşitlemesi kilitli alanları ezmez, farklı gelen değeri "Jira farkı" (`jiraPlanDiff`) olarak işaretler; eşitleme özetinde ve Excel Kontrol sayfasında görünür.
+
+**RC ataması etiketten**
+- Etiketi sprint adıyla eşleşen görevde (RC1 … RC6) bitiş sprinti etikettir; `sprintSpan` bitişten geriye sayılır ve `version` yüklemede etiketten türetilir. Takvimde sprint/süre değişince RC etiketi yeni bitişe taşınır.
+
+**MCP plan araçları**
+- `get_project`, `apply_plan_patch` (P/N yaması, dryRun fark listesi, plan kilidi), `set_resource_capacity`, `add_leave`, `export_excel` (şablonlu dosya), `restore_backup`. Yazan araçlar dryRun + `confirm` ister, yazmadan önce yedek alır (servis anahtarıyla `app_settings`, yoksa yerel klasör) ve sürüm (iyimser kilit) denetler.
+
 ## v3.13.1
 
 **Proje takvimi: iş paketi = takım**

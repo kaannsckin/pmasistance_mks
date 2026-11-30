@@ -182,3 +182,23 @@ Değişiklik varsayılanda **kapalıdır**. `PLANASISTAN_MCP_WRITE=1` ile ve Sup
 | "birden fazla çalışma alanının üyesi" | Mesajdaki id'lerden birini `PLANASISTAN_WORKSPACE_ID` olarak verin |
 | "bulutta daha yeni bir sürüm var" | Başkası aynı anda değiştirdi; Claude'dan tekrar denemesini isteyin |
 | Değişiklik araçları yok | `planasistan_durum` nedenini söyler: `PLANASISTAN_MCP_WRITE`, kaynak, rol ya da yönetici politikası |
+
+## Plan araçları (GİB şablonu, toplu plan yaması)
+
+| Araç | Ne yapar | Yazar mı |
+|---|---|---|
+| `get_project` | Proje sürümü (iyimser kilit), RC takvimi, görevler (RC, sprint penceresi, efor, ilerleme, plan kilidi, Jira farkı), kaynaklar, plan kuralları | Hayır |
+| `apply_plan_patch` | `{ P, N }` biçiminde toplu plan yaması (`app_settings` `import:*` kayıtlarıyla aynı); dryRun'da fark listesi; değişen görevlere plan kilidi | Evet |
+| `set_resource_capacity` | Kaynak katılımı ya da tek ayın aylık planı (ay 1–12 → 0 tabanlı anahtar) | Evet |
+| `add_leave` | Çalışma alanına izin (yıl, ay, AA, neden) | Evet |
+| `export_excel` | Şablonlu Excel (`gib-aralik`) üretir, dosya bağlantısı + güncel PoC skoru döndürür | Hayır |
+| `restore_backup` | Yedekleri listeler / onayla geri yükler | Evet |
+
+Yazan araçlar varsayılan olarak **dryRun** çalışır; yazmak için `dryRun:false` ve `confirm:true` gerekir. Her yazımdan
+önce değişecek kaydın yedeği alınır, sürüm (`version`) eşleşmezse hiçbir şey yazılmaz.
+
+| Ortam değişkeni | Anlamı |
+|---|---|
+| `PLANASISTAN_SUPABASE_SERVICE_KEY` | Yedekler `app_settings` tablosuna (RLS yalnız service_role'e izin verir). Anahtar yalnız MCP sürecinde kalır. |
+| `PLANASISTAN_BACKUP_DIR` | Servis anahtarı yoksa yedek klasörü (varsayılan: JSON yedeğinin yanında `planasistan-yedekler`, ya da `~/.planasistan/yedekler`) |
+| `PLANASISTAN_EXPORT_DIR` | `export_excel` dosyalarının yazılacağı klasör (varsayılan: geçici klasör/planasistan) |

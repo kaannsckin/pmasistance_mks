@@ -1,8 +1,9 @@
 import { Project, ProjectData, ProjectSettings, WorkspaceData } from '../types';
+import { alignRcVersions } from './planning/rcPlan';
 import { migrateRolePermissions, PERMISSIONS_REV } from './permissions';
 import { migrateReleaseVersions } from './projectLists';
 
-export const APP_VERSION = '3.13.1';
+export const APP_VERSION = '3.14.0';
 export const WORKSPACE_SCHEMA_VERSION = 3; // 3: veri havuzu + tahsis + plan kilidi
 
 /** v2 çalışma alanı anahtarı */
@@ -104,7 +105,7 @@ export const migrateLegacyWorkspace = (legacy: ProjectData, projectName = 'Proje
 /** Kayıtlı/yüklenen workspace'i normalize eder (eksik alanları tamamlar). */
 export const normalizeWorkspace = (raw: Partial<WorkspaceData>): WorkspaceData => {
     const base = createEmptyWorkspace();
-    const projects = (raw.projects || []).map(p => migrateReleaseVersions({
+    const projects = (raw.projects || []).map(p => alignRcVersions(migrateReleaseVersions({
         ...createProject(p.name || 'Adsız Proje'),
         ...p,
         id: p.id || createProjectId(),
@@ -116,7 +117,7 @@ export const normalizeWorkspace = (raw: Partial<WorkspaceData>): WorkspaceData =
         objectives: p.objectives || [],
         workPackages: p.workPackages || [],
         settings: { ...defaultProjectSettings(), ...(p.settings || {}) },
-    }));
+    })));
     const activeId = raw.activeProjectId && projects.some(p => p.id === raw.activeProjectId)
         ? raw.activeProjectId
         : (projects[0]?.id ?? null);

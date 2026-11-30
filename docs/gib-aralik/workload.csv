@@ -1,0 +1,179 @@
+﻿person,team,week,kind,ref,days
+Ahmet Numan ŞEKER,Destek,RC3,Test,MPS-6586,0.5
+Fatma AKARSU,Destek,RC3,Test,MPS-6608,0.5
+Sakine Ayça ALPARSLAN,Destek,RC3,Test,MPS-6609,0.5
+Vedat GÖKOĞLU,Destek,RC3,Test,MPS-6634,0.5
+Ahmet Numan ŞEKER,Destek,RC3,Test,MPS-6660,0.5
+Fatma AKARSU,Destek,RC3,Test,MPS-6760,0.5
+Sakine Ayça ALPARSLAN,Destek,RC3,Test,MPS-6787,0.5
+Vedat GÖKOĞLU,Destek,RC3,Test,MPS-6862,0.25
+Vedat GÖKOĞLU,Destek,RC3,Test,MPS-6878,0.25
+Ahmet Numan ŞEKER,Destek,RC3,Test,MPS-6888,0.25
+Fatma AKARSU,Destek,RC3,Test,MPS-6890,0.25
+Sakine Ayça ALPARSLAN,Destek,RC3,Test,MPS-6895,0.25
+Vedat GÖKOĞLU,Destek,RC3,Test,MPS-6899,0.25
+Ahmet Numan ŞEKER,Destek,RC3,Test,MPS-6900,0.25
+Fatma AKARSU,Destek,RC3,Test,MPS-6902,0.25
+Sakine Ayça ALPARSLAN,Destek,RC3,Test,MPS-6666,0.5
+Vedat GÖKOĞLU,Destek,RC3,Test,MPS-6117,0.25
+Fatma AKARSU,Destek,RC3,Test,MPS-6362,0.25
+Vedat GÖKOĞLU,Destek,RC3,Test,MPS-6381,0.25
+Vedat GÖKOĞLU,Destek,RC3,Test,MPS-6637,0.5
+Vedat GÖKOĞLU,Destek,RC3,Test,MPS-6671,0.5
+Ahmet Numan ŞEKER,Destek,RC3,Test,MPS-6673,0.5
+Fatma AKARSU,Destek,RC3,Test,MPS-6674,0.5
+Sakine Ayça ALPARSLAN,Destek,RC3,Test,MPS-6676,0.5
+Ahmet Numan ŞEKER,Destek,RC3,Test,MPS-6677,0.5
+Fatma AKARSU,Destek,RC3,Test,MPS-6680,0.5
+Vedat GÖKOĞLU,Destek,RC3,Test,MPS-6707,0.5
+Sakine Ayça ALPARSLAN,Destek,RC3,Test,MPS-6709,0.5
+Ahmet Numan ŞEKER,Destek,RC3,Test,MPS-6714,0.5
+Vedat GÖKOĞLU,Destek,RC3,Test,MPS-6715,0.5
+Vedat GÖKOĞLU,Destek,RC3,Test,MPS-6717,0.5
+Sakine Ayça ALPARSLAN,Destek,RC3,Test,MPS-6718,0.5
+Vedat GÖKOĞLU,Destek,RC3,Test,MPS-6812,0.5
+Fatma AKARSU,Destek,RC3,Test,MPS-6870,0.25
+Ahmet Numan ŞEKER,Destek,RC3,Test,MPS-6882,0.25
+Fatma AKARSU,Destek,RC3,Test,MPS-6883,0.25
+Ahmet Numan ŞEKER,Destek,RC3,Test,MPS-6886,0.25
+Fatma AKARSU,Destek,RC3,Test,MPS-6889,0.25
+Vedat GÖKOĞLU,Destek,RC3,Test,MPS-6891,0.25
+Sakine Ayça ALPARSLAN,Destek,RC3,Test,MPS-6897,0.25
+Vedat GÖKOĞLU,Destek,RC3,Test,SP-152,0.5
+Berat DALSUNA,EMS,RC6,Geliştirme,MPS-6078,0.1
+Yasin KAYA,EMS,RC3,Geliştirme,MPS-6383,1.0
+Berat DALSUNA,EMS,RC3,Geliştirme,MPS-6568,0.15
+Berat DALSUNA,EMS,RC3,Geliştirme,MPS-6577,1.8
+İlker DEMİR,İstemci,RC3,Geliştirme,MPS-6583,2.0
+İlker BOZHÜYÜK,EMS,RC3,Geliştirme,MPS-6587,5.0
+İlker BOZHÜYÜK,EMS,RC4,Geliştirme,MPS-6587,5.0
+Tulay AVAN,İstemci,RC5,Geliştirme,MPS-6590,0.5
+Tulay AVAN,İstemci,RC5,Geliştirme,MPS-6594,2.0
+Arda YASAN,EMS,RC3,Geliştirme,MPS-6608,0.15
+Arda YASAN,EMS,RC3,Geliştirme,MPS-6612,2.5
+Begüm SÖZEN,EMS,RC5,Geliştirme,MPS-6613,3.0
+Salih OKUR,EMS,RC5,Geliştirme,MPS-6614,5.0
+Salih OKUR,EMS,RC6,Geliştirme,MPS-6614,5.0
+Salih OKUR,EMS,RC5,Geliştirme,MPS-6615,5.0
+Salih OKUR,EMS,RC6,Geliştirme,MPS-6615,5.0
+İlker BALTACI,EMS,RC5,Geliştirme,MPS-6617,3.0
+İlker BALTACI,EMS,RC6,Geliştirme,MPS-6617,3.0
+Yasin KAYA,EMS,RC4,Geliştirme,MPS-6619,2.0
+Tulay AVAN,İstemci,RC5,Geliştirme,MPS-6625,0.5
+Begüm SÖZEN,EMS,RC3,Geliştirme,MPS-6631,0.21
+Arda YASAN,EMS,RC6,Geliştirme,MPS-6632,3.5
+Salih OKUR,EMS,RC3,Geliştirme,MPS-6633,2.1
+Vedat GÖKOĞLU,Destek,RC3,Geliştirme,MPS-6638,0.5
+Yasin KAYA,EMS,RC3,Geliştirme,MPS-6647,0.75
+Begüm SÖZEN,EMS,RC4,Geliştirme,MPS-6651,0.6
+Begüm SÖZEN,EMS,RC4,Geliştirme,MPS-6652,2.0
+İlker BOZHÜYÜK,EMS,RC5,Geliştirme,MPS-6661,1.5
+İlker BOZHÜYÜK,EMS,RC6,Geliştirme,MPS-6661,1.5
+Vedat GÖKOĞLU,Destek,RC6,Geliştirme,MPS-6664,1.5
+Yasin KAYA,EMS,RC4,Geliştirme,MPS-6668,0.5
+Ahmet Numan ŞEKER,Destek,RC3,Geliştirme,MPS-6673,0.75
+Begüm SÖZEN,EMS,RC3,Geliştirme,MPS-6679,0.3
+İlker DEMİR,İstemci,RC3,Geliştirme,MPS-6680,0.75
+Begüm SÖZEN,EMS,RC3,Geliştirme,MPS-6681,1.4
+Begüm SÖZEN,EMS,RC3,Geliştirme,MPS-6682,2.0
+Arda YASAN,EMS,RC3,Geliştirme,MPS-6683,0.05
+Begüm SÖZEN,EMS,RC4,Geliştirme,MPS-6684,0.9
+Arda YASAN,EMS,RC3,Geliştirme,MPS-6685,4.0
+Berat DALSUNA,EMS,RC4,Geliştirme,MPS-6692,5.0
+Kadir KORKMAZ,İstemci,RC4,Geliştirme,MPS-6693,1.0
+Kadir KORKMAZ,İstemci,RC4,Geliştirme,MPS-6694,1.0
+Mücahit YILMAZ,İstemci,RC4,Geliştirme,MPS-6695,0.75
+Kadir KORKMAZ,İstemci,RC4,Geliştirme,MPS-6696,0.75
+Mücahit YILMAZ,İstemci,RC3,Geliştirme,MPS-6697,1.0
+Mücahit YILMAZ,İstemci,RC3,Geliştirme,MPS-6698,2.0
+Umur KAYALI,Genel,RC3,Geliştirme,MPS-6700,4.9
+Umur KAYALI,Genel,RC4,Geliştirme,MPS-6700,4.9
+Arda YASAN,EMS,RC4,Geliştirme,MPS-6704,4.5
+Arda YASAN,EMS,RC5,Geliştirme,MPS-6704,4.5
+Tulay AVAN,İstemci,RC4,Geliştirme,MPS-6705,2.0
+Kadir KORKMAZ,İstemci,RC3,Geliştirme,MPS-6712,1.5
+İlker DEMİR,İstemci,RC3,Geliştirme,MPS-6714,0.5
+İlker DEMİR,İstemci,RC5,Geliştirme,MPS-6720,1.0
+Tulay AVAN,İstemci,RC3,Geliştirme,MPS-6721,1.0
+Salih OKUR,EMS,RC3,Geliştirme,MPS-6729,1.05
+Yasin KAYA,EMS,RC5,Geliştirme,MPS-6733,2.0
+Begüm SÖZEN,EMS,RC5,Geliştirme,MPS-6734,2.5
+Berat DALSUNA,EMS,RC3,Geliştirme,MPS-6735,4.0
+Yasin KAYA,EMS,RC4,Geliştirme,MPS-6736,1.0
+Salih OKUR,EMS,RC4,Geliştirme,MPS-6738,3.0
+Arda YASAN,EMS,RC4,Geliştirme,MPS-6741,0.25
+Salih OKUR,EMS,RC4,Geliştirme,MPS-6742,5.0
+Salih OKUR,EMS,RC5,Geliştirme,MPS-6742,5.0
+Arda YASAN,EMS,RC4,Geliştirme,MPS-6743,1.0
+Arda YASAN,EMS,RC5,Geliştirme,MPS-6744,1.0
+Arda YASAN,EMS,RC6,Geliştirme,MPS-6745,0.1
+Arda YASAN,EMS,RC3,Geliştirme,MPS-6746,0.2
+Arda YASAN,EMS,RC3,Geliştirme,MPS-6747,1.0
+Arda YASAN,EMS,RC3,Geliştirme,MPS-6748,0.6
+Arda YASAN,EMS,RC3,Geliştirme,MPS-6749,0.5
+Vedat GÖKOĞLU,Destek,RC6,Geliştirme,MPS-6752,1.5
+İlker BALTACI,EMS,RC5,Geliştirme,MPS-6758,1.4
+İlker BALTACI,EMS,RC6,Geliştirme,MPS-6766,4.0
+İlker BOZHÜYÜK,EMS,RC3,Geliştirme,MPS-6768,0.375
+İlker BOZHÜYÜK,EMS,RC4,Geliştirme,MPS-6768,0.375
+İlker BOZHÜYÜK,EMS,RC5,Geliştirme,MPS-6768,0.375
+İlker BOZHÜYÜK,EMS,RC6,Geliştirme,MPS-6768,0.375
+İlker BOZHÜYÜK,EMS,RC3,Geliştirme,MPS-6769,0.15
+İlker BOZHÜYÜK,EMS,RC4,Geliştirme,MPS-6769,0.15
+İlker BOZHÜYÜK,EMS,RC5,Geliştirme,MPS-6769,0.15
+İlker BOZHÜYÜK,EMS,RC6,Geliştirme,MPS-6769,0.15
+İlker BOZHÜYÜK,EMS,RC3,Geliştirme,MPS-6770,0.35
+İlker BOZHÜYÜK,EMS,RC4,Geliştirme,MPS-6770,0.35
+İlker BOZHÜYÜK,EMS,RC5,Geliştirme,MPS-6770,0.35
+İlker BOZHÜYÜK,EMS,RC6,Geliştirme,MPS-6770,0.35
+İlker BOZHÜYÜK,EMS,RC3,Geliştirme,MPS-6771,1.25
+İlker BOZHÜYÜK,EMS,RC4,Geliştirme,MPS-6771,1.25
+İlker BOZHÜYÜK,EMS,RC5,Geliştirme,MPS-6771,1.25
+İlker BOZHÜYÜK,EMS,RC6,Geliştirme,MPS-6771,1.25
+Vedat GÖKOĞLU,Destek,RC4,Geliştirme,MPS-6774,0.5
+Yasin KAYA,EMS,RC4,Geliştirme,MPS-6775,0.15
+İlker BOZHÜYÜK,EMS,RC5,Geliştirme,MPS-6790,2.0
+Yasin KAYA,EMS,RC3,Geliştirme,MPS-6791,1.0
+Tulay AVAN,İstemci,RC3,Geliştirme,MPS-6885,0.5
+İlker BOZHÜYÜK,EMS,RC3,Geliştirme,MPS-6892,1.12
+Yasin KAYA,EMS,RC3,Geliştirme,MPS-6898,0.5
+Kadir KORKMAZ,İstemci,RC3,Geliştirme,MPS-6904,0.5
+Mücahit YILMAZ,İstemci,RC3,Geliştirme,MPS-6905,0.05
+İlker BALTACI,EMS,RC3,Geliştirme,GRUP: Spam,5.0
+İlker BALTACI,EMS,RC5,Geliştirme,GRUP: Spam,2.0
+Berat DALSUNA,EMS,RC3,Geliştirme,GRUP: Shared mailbox,13.6
+Berat DALSUNA,EMS,RC4,Geliştirme,GRUP: Shared mailbox,14.55
+Berat DALSUNA,EMS,RC5,Geliştirme,GRUP: Shared mailbox,19.55
+Berat DALSUNA,EMS,RC6,Test / eksik kapatma,GRUP: Shared mailbox,8.42
+Fatma AKARSU,Destek,RC4,Test,8 test kalemi,3.0
+Ahmet Numan ŞEKER,Destek,RC4,Test,11 test kalemi,3.75
+Sakine Ayça ALPARSLAN,Destek,RC4,Test,11 test kalemi,4.0
+Fatma AKARSU,Destek,RC5,Test,5 test kalemi,3.0
+Ahmet Numan ŞEKER,Destek,RC5,Test,6 test kalemi,3.75
+Sakine Ayça ALPARSLAN,Destek,RC5,Test,6 test kalemi,4.0
+Fatma AKARSU,Destek,RC6,Test,9 test kalemi,3.0
+Ahmet Numan ŞEKER,Destek,RC6,Test,11 test kalemi,3.75
+Sakine Ayça ALPARSLAN,Destek,RC6,Test,11 test kalemi,4.0
+Fatma AKARSU,Destek,TEST,Test,6 test kalemi,2.4
+Ahmet Numan ŞEKER,Destek,TEST,Test,8 test kalemi,3.0
+Sakine Ayça ALPARSLAN,Destek,TEST,Test,8 test kalemi,3.2
+Osman ÇÖREKCİ,EMS,RC3,Aktivite,"Geliştirme faaliyetlerine destek, PR kontrolü, ekip koordinasyonu",5.0
+Osman ÇÖREKCİ,EMS,RC4,Aktivite,"Geliştirme faaliyetlerine destek, PR kontrolü, ekip koordinasyonu",5.0
+Osman ÇÖREKCİ,EMS,RC5,Aktivite,"Geliştirme faaliyetlerine destek, PR kontrolü, ekip koordinasyonu",5.0
+Osman ÇÖREKCİ,EMS,RC6,Aktivite,"Geliştirme faaliyetlerine destek, PR kontrolü, ekip koordinasyonu",5.0
+Tulay AVAN,İstemci,RC3,Aktivite,"Geliştirme faaliyetlerine destek, PR kontrolü, ekip koordinasyonu",3.5
+Tulay AVAN,İstemci,RC4,Aktivite,"Geliştirme faaliyetlerine destek, PR kontrolü, ekip koordinasyonu",3.0
+Tulay AVAN,İstemci,RC5,Aktivite,"Geliştirme faaliyetlerine destek, PR kontrolü, ekip koordinasyonu",2.0
+Tulay AVAN,İstemci,RC6,Aktivite,"Geliştirme faaliyetlerine destek, PR kontrolü, ekip koordinasyonu",5.0
+Vedat GÖKOĞLU,Destek,RC4,Aktivite,Test faaliyetlerine destek ve Destek ekibi koordinasyonu,4.5
+Vedat GÖKOĞLU,Destek,RC5,Aktivite,Test faaliyetlerine destek ve Destek ekibi koordinasyonu,5.0
+Vedat GÖKOĞLU,Destek,RC6,Aktivite,Test faaliyetlerine destek ve Destek ekibi koordinasyonu,2.0
+Kadir KORKMAZ,İstemci,RC5,Aktivite,Bug fix ve EMS geliştirmelerinin tamamlanması,5.0
+Kadir KORKMAZ,İstemci,RC6,Aktivite,Bug fix ve EMS geliştirmelerinin tamamlanması,5.0
+Mücahit YILMAZ,İstemci,RC5,Aktivite,Bug fix ve EMS geliştirmelerinin tamamlanması,2.5
+Mücahit YILMAZ,İstemci,RC6,Aktivite,Bug fix ve EMS geliştirmelerinin tamamlanması,2.5
+İlker DEMİR,İstemci,RC5,Aktivite,Bug fix ve EMS geliştirmelerinin tamamlanması,4.0
+İlker DEMİR,İstemci,RC6,Aktivite,Bug fix ve EMS geliştirmelerinin tamamlanması,5.0
+Arda YASAN,EMS,RC6,Aktivite,Test bulgularının çözülmesi,1.4
+Begüm SÖZEN,EMS,RC6,Aktivite,Test bulgularının çözülmesi,5.0
+Yasin KAYA,EMS,RC6,Aktivite,Test bulgularının çözülmesi,5.0

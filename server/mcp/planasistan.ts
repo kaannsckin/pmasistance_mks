@@ -23,6 +23,7 @@ import {
     REPORT_WRITE_TOOLS, ReportOp, reportToolsFor,
 } from './reports.js';
 import { ConflictError, LoadedWorkspace, SourceError, WorkspaceSource } from './source.js';
+import { addLeave, applyPlanPatchToProject, BackupStore, FieldDiff, PLAN_READ_TOOLS, PLAN_TOOL_NAMES, PLAN_TOOL_SPECS, PlanPatch, setResourceCapacity, stamp, writeGibExcel } from './planTools.js';
 
 /**
  * PlanAsistan MCP sunucusu: uygulamadaki AI asistanının araç kataloğunu
@@ -76,6 +77,10 @@ export interface PlanAsistanMcpOptions {
     proposals?: ProposalStore;
     now?: () => Date;
     log?: (message: string) => void;
+    /** Plan araçlarının yazmadan önce aldığı yedeklerin deposu (app_settings ya da yerel klasör) */
+    backups?: BackupStore;
+    /** export_excel dosyasını yazar ve indirme yolunu/bağlantısını döndürür */
+    saveExport?: (name: string, bytes: Uint8Array) => Promise<string>;
 }
 
 const NOT_CONFIGURED = 'Veri kaynağı yapılandırılmamış. MCP ayarında PLANASISTAN_WORKSPACE_FILE (JSON yedeği) ya da PLANASISTAN_SUPABASE_URL + PLANASISTAN_SUPABASE_ANON_KEY + PLANASISTAN_EMAIL + PLANASISTAN_PASSWORD verin (bkz. docs/MCP_KURULUM.md).';
@@ -493,6 +498,150 @@ export const createPlanAsistanMcp = (o: PlanAsistanMcpOptions): McpServerOptions
         }
     };
 
+    /** Plan araçları (get_project, apply_plan_patch, set_resource_capacity, add_leave, export_excel, restore_backup) */
+    const planTool = async (name: string, args: Record<string, unknown>): Promise<McpToolResult> => {
+        const write = !PLAN_READ_TOOLS.has(name);
+        let s: Session;
+        try { s = await buildSession(write); } catch (e) { return fail((e as Error).message); }
+        const dryRun = args.dryRun !== false;
+        const confirmed = args.confirm === true;
+        const base = s.loaded.ws;
+        const versions = o.source?.versionsOf?.(base) || null;
+        const projectOf = (ref: unknown) => {
+            const byId = typeof ref === 'string' ? s.ctx.scoped.projects.find(x => x.id === ref.trim()) : undefined;
+            const scoped = byId || resolveProject(s.ctx, ref);
+            const p = base.projects.find(x => x.id === scoped.id);
+            if (!p) throw new Error('Proje bulunamadı.');
+            return p;
+        };
+        const gate = (projectId?: string): string | null => {
+            if (s.writeBlock) return s.writeBlock;
+            if (!o.backups) return 'Yedek deposu yapılandırılmamış: PLANASISTAN_SUPABASE_SERVICE_KEY (app_settings) ya da PLANASISTAN_BACKUP_DIR verin. Yedeksiz yazılmaz.';
+            if (projectId && !canEditProjectContent(s.ws, s.ctx.identity, projectId)) return 'Bu projeyi değiştirme yetkiniz yok.';
+            return null;
+        };
+        const checkVersion = (projectId: string): string | null => {
+            const want = args.beklenen_surum;
+            if (typeof want !== 'number') return null;
+            const have = versions?.projects[projectId];
+            return have !== undefined && have !== want ? `Sürüm uyuşmuyor: beklenen ${want}, güncel ${have}. Önce get_project ile yeniden okuyun.` : null;
+        };
+        const saveWith = async (after: WorkspaceData, backupId: string, backupData: unknown): Promise<McpToolResult | null> => {
+            try {
+                await o.backups!.put(backupId, backupData);
+                await o.source!.save(base, after);
+                return null;
+            } catch (e) {
+                if (e instanceof ConflictError) return fail(`${e.message} Hiçbir şey yazılmadı (yedek: ${backupId}); yeniden okuyup tekrar deneyin.`);
+                return fail((e as Error).message);
+            }
+        };
+        const diffOut = (diffs: FieldDiff[]) => ({ degisiklik_sayisi: diffs.length, farklar: diffs.slice(0, 400), ...(diffs.length > 400 ? { not: `${diffs.length - 400} fark daha var` } : {}) });
+        const projectWrite = async (project: { id: string }, next: WorkspaceData['projects'][number], diffs: FieldDiff[], extra: Record<string, unknown>, label: string) => {
+            const surum = versions?.projects[project.id];
+            if (dryRun || !confirmed) return text({ dryRun: true, proje: project.id, surum, ...extra, ...diffOut(diffs), durum: 'Yazılmadı. Farkları kullanıcıya göster; onaylarsa dryRun:false ve confirm:true ile tekrar çağır.' });
+            const block = gate(project.id) || checkVersion(project.id);
+            if (block) return fail(block);
+            if (!diffs.length) return text({ proje: project.id, durum: 'Değişiklik yok; hiçbir şey yazılmadı.' });
+            const before = base.projects.find(p => p.id === project.id)!;
+            const backupId = `backup:${project.id}:v${surum ?? 'x'}:${stamp(now())}`;
+            const after: WorkspaceData = { ...base, projects: base.projects.map(p => p.id === project.id ? next : p) };
+            const err = await saveWith(after, backupId, before);
+            if (err) return err;
+            log(`${label}: ${project.id} · ${diffs.length} değişiklik · yedek ${backupId}`);
+            return text({ yazildi: true, proje: project.id, onceki_surum: surum, yedek: backupId, ...extra, ...diffOut(diffs) });
+        };
+        try {
+            if (name === 'get_project') {
+                const p = projectOf(args.projectId);
+                const weeks = Object.entries(p.settings.sprintNames || {}).map(([k, n]) => `${k}=${n}`).join(', ');
+                const tasks = args.gorevler === false ? undefined : p.tasks.map(t => ({
+                    id: t.id, jira: t.jiraId || null, ad: t.name, sorumlu: t.resourceName, birim: t.unit, durum: t.status, jira_durumu: t.jiraStatus || null,
+                    sprint: t.version || 0, sprint_sayisi: t.sprintSpan || 1, dahil: t.includeInSprints !== false, efor_gun: t.time?.avg ?? 0, ilerleme: t.progressPct ?? null,
+                    etiketler: t.labels || [], ...(t.planLock ? { plan_kilidi: t.planLock } : {}), ...(t.jiraPlanDiff ? { jira_farki: t.jiraPlanDiff } : {}),
+                }));
+                return text({
+                    proje: p.id, ad: p.name, surum: versions?.projects[p.id] ?? null, cekirdek_surum: versions?.core ?? null, sprintler: weeks,
+                    ayarlar: { baslangic: p.settings.projectStartDate, sprint_hafta: p.settings.sprintDuration, plan_kurallari: p.settings.planRules, jira_kalan_tahmin: p.settings.useJiraRemainingEstimate },
+                    kaynaklar: p.resources.map(r => ({ ad: r.name, birim: r.unit, katilim: r.participation, aylik_plan: r.monthlyPlan || {} })),
+                    gorev_sayisi: p.tasks.length, kilitli_gorev: p.tasks.filter(t => t.planLock).length, jira_farki_olan: p.tasks.filter(t => t.jiraPlanDiff).length,
+                    ...(tasks ? { gorevler: tasks } : {}),
+                });
+            }
+            if (name === 'apply_plan_patch') {
+                const p = projectOf(args.projectId);
+                const patch = args.patch as PlanPatch;
+                if (!patch || typeof patch !== 'object' || (!patch.P && !patch.N)) return fail('patch { P: {...}, N: [...] } biçiminde olmalı.');
+                const r = applyPlanPatchToProject(p, patch, { lock: args.kilit !== false, source: `mcp:apply_plan_patch:${stamp(now())}`, now: now().toISOString() });
+                return projectWrite(p, r.project, r.diffs, { bulunamayan: r.missing, eklenen: r.added, atlanan: r.skipped }, 'plan yaması');
+            }
+            if (name === 'set_resource_capacity') {
+                const p = projectOf(args.projectId);
+                const r = setResourceCapacity(p, String(args.person), Number(args.participation), args.month === undefined ? undefined : Number(args.month));
+                return projectWrite(p, r.project, r.diffs, {}, 'kapasite');
+            }
+            if (name === 'add_leave') {
+                const r = addLeave(base, String(args.person), Number(args.year), Number(args.month), Number(args.aa), String(args.reason), () => `izin-${randomUUID().slice(0, 8)}`);
+                const diffs: FieldDiff[] = [{ gorev: String(args.person), alan: 'core.leaves', once: '—', sonra: `${r.leave.year}/${r.leave.month} aa ${r.leave.aa} · ${r.leave.reason}` }];
+                if (dryRun || !confirmed) return text({ dryRun: true, cekirdek_surum: versions?.core ?? null, ...diffOut(diffs), durum: 'Yazılmadı. Onaylanırsa dryRun:false ve confirm:true ile tekrar çağır.' });
+                const block = gate();
+                if (block) return fail(block);
+                const backupId = `backup:workspace-${(base.cloudWorkspaceId || 'yerel').slice(0, 8)}:v${versions?.core ?? 'x'}:${stamp(now())}`;
+                const { projects: _p, ...core } = base;
+                const err = await saveWith(r.ws, backupId, core);
+                if (err) return err;
+                return text({ yazildi: true, yedek: backupId, izin: r.leave });
+            }
+            if (name === 'export_excel') {
+                const p = projectOf(args.projectId);
+                if ((args.template || 'gib-aralik') !== 'gib-aralik') return fail('Yalnız "gib-aralik" şablonu var.');
+                const day = typeof args.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(args.today) ? new Date(`${args.today}T00:00:00`) : now();
+                const out = await writeGibExcel(p, base, day);
+                const where = o.saveExport ? await o.saveExport(out.name, out.bytes) : null;
+                return text({
+                    proje: p.id, dosya: out.name, ...(where ? { indirme: where } : { not: 'Dışa aktarım klasörü yapılandırılmamış (PLANASISTAN_EXPORT_DIR); dosya yazılmadı.' }),
+                    boyut_kb: Math.round(out.bytes.length / 1024), guncel_poc_skoru: `%${(out.poc * 100).toFixed(1)}`, bu_hafta: out.model.cur,
+                    kapasite_asimi_150: out.over, sayfalar: ['Özet', 'İlerleme', 'Kapsam', 'Plan', 'Haftalık takvim', 'Test', 'Kişi yükü', 'Kontrol', 'PoC kalemleri', 'Görevler', 'Yük', 'Kaynaklar', 'RC takvimi'],
+                });
+            }
+            if (name === 'restore_backup') {
+                if (!o.backups) return fail(gate() || 'Yedek deposu yok.');
+                const id = typeof args.backupId === 'string' ? args.backupId.trim() : '';
+                if (!id) return text({ depo: o.backups.label, yedekler: await o.backups.list('backup:') });
+                const data = await o.backups.get(id) as Record<string, unknown> | null;
+                if (!data) return fail(`Yedek bulunamadı: ${id}`);
+                const m = /^backup:(prj-[^:]+):/.exec(id);
+                let after: WorkspaceData;
+                let summary: Record<string, unknown>;
+                let currentBackup: [string, unknown];
+                if (m) {
+                    const cur = base.projects.find(p => p.id === m[1]);
+                    if (!cur) return fail(`Yedekteki proje (${m[1]}) çalışma alanında yok.`);
+                    const restored = data as unknown as WorkspaceData['projects'][number];
+                    if (restored.id !== cur.id || !Array.isArray(restored.tasks)) return fail('Yedek bu projenin verisi değil.');
+                    after = { ...base, projects: base.projects.map(p => p.id === cur.id ? restored : p) };
+                    summary = { proje: cur.id, guncel_surum: versions?.projects[cur.id], gorev: `${cur.tasks.length} → ${restored.tasks.length}` };
+                    currentBackup = [`backup:${cur.id}:v${versions?.projects[cur.id] ?? 'x'}:${stamp(now())}:geri-yukleme-oncesi`, cur];
+                    if (!dryRun && confirmed && !canEditProjectContent(s.ws, s.ctx.identity, cur.id)) return fail('Bu projeyi değiştirme yetkiniz yok.');
+                } else if (/^backup:workspace-/.test(id)) {
+                    const { projects: _p, ...core } = base;
+                    after = { ...base, ...(data as Partial<WorkspaceData>), projects: base.projects };
+                    summary = { cekirdek_surum: versions?.core, izin: `${(base.leaves || []).length} → ${((data as Partial<WorkspaceData>).leaves || []).length}`, tahsis: `${base.allocations.length} → ${((data as Partial<WorkspaceData>).allocations || []).length}` };
+                    currentBackup = [`backup:workspace-${(base.cloudWorkspaceId || 'yerel').slice(0, 8)}:v${versions?.core ?? 'x'}:${stamp(now())}:geri-yukleme-oncesi`, core];
+                } else return fail('Yedek kimliği "backup:prj-…" ya da "backup:workspace-…" ile başlamalı.');
+                if (dryRun || !confirmed) return text({ dryRun: true, yedek: id, ...summary, durum: 'Geri yükleme onay gerektirir: kullanıcı açıkça onaylarsa dryRun:false ve confirm:true ile tekrar çağır.' });
+                const block = gate();
+                if (block) return fail(block);
+                const err = await saveWith(after, currentBackup[0], currentBackup[1]);
+                if (err) return err;
+                return text({ yazildi: true, geri_yuklenen: id, onceki_hal_yedegi: currentBackup[0], ...summary });
+            }
+            return fail(`Bilinmeyen araç: ${name}`);
+        } catch (e) {
+            return fail((e as Error).message);
+        }
+    };
+
     return {
         name: 'planasistan',
         title: 'PlanAsistan',
@@ -504,8 +653,10 @@ export const createPlanAsistanMcp = (o: PlanAsistanMcpOptions): McpServerOptions
             let canApply = false;
             let jira: McpTool[] = [];
             let reports: McpTool[] = [];
+            let plan: McpTool[] = PLAN_TOOL_SPECS.filter(t => PLAN_READ_TOOLS.has(t.name));
             try {
                 const s = await buildSession();
+                plan = PLAN_TOOL_SPECS.filter(t => PLAN_READ_TOOLS.has(t.name) || !s.writeBlock);
                 specs = toolSpecsFor(s.ctx);
                 reports = reportToolsFor(s.ctx, !s.reportBlock);
                 canApply = !s.writeBlock || reports.some(t => REPORT_WRITE_TOOLS.has(t.name));
@@ -515,9 +666,10 @@ export const createPlanAsistanMcp = (o: PlanAsistanMcpOptions): McpServerOptions
                 log(`araç listesi kapsamsız sunuldu: ${(e as Error).message}`);
                 specs = AI_TOOLS.filter(t => !t.writeOnly && !t.poolWrite && !t.requires).map(t => t.spec);
             }
-            return [STATUS_SPEC, ...specs.map(toMcpTool), ...reports, ...jira, ...(canApply ? [APPLY_SPEC] : [])];
+            return [STATUS_SPEC, ...specs.map(toMcpTool), ...reports, ...jira, ...plan, ...(canApply ? [APPLY_SPEC] : [])];
         },
         callTool: async (name, rawArgs) => {
+            if (PLAN_TOOL_NAMES.has(name)) return planTool(name, (rawArgs && typeof rawArgs === 'object' ? rawArgs : {}) as Record<string, unknown>);
             const schema = SCHEMAS.get(name);
             if (!schema) return fail(`Bilinmeyen araç: ${name}`);
             const checked = validateArgs(name, schema, rawArgs);

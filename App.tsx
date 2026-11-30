@@ -133,6 +133,7 @@ import ModernPortfolio from './components/modern/ModernPortfolio';
 import ProjectBoard from './components/modern/ProjectBoard';
 import ModernProjectOverview from './components/modern/ModernProjectOverview';
 import ModernTaskList from './components/modern/ModernTaskList';
+import { downloadGibWorkbook, gibTemplateApplicable } from './utils/export/gibAralik/download';
 import ModernAllocation from './components/modern/ModernAllocation';
 import ModernExecutive from './components/modern/ModernExecutive';
 import ModernRisks from './components/modern/ModernRisks';
@@ -2812,6 +2813,10 @@ const App: React.FC = () => {
           onPlanRelease={canPlan ? openManualRelease : undefined}
           tasks={tasks}
           resources={resources}
+          onExportGib={gibTemplateApplicable(activeProject) ? async () => {
+            try { await downloadGibWorkbook(activeProject, workspace); }
+            catch (e) { alert(`GİB şablonlu Excel üretilemedi: ${e instanceof Error ? e.message : String(e)}`); }
+          } : undefined}
           bulkEdit={canEditProjectContent(workspace, identity, activeProject.id) ? {
             people: workspace.people,
             versions: activeProject.versions,

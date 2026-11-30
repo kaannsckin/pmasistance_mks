@@ -1,4 +1,5 @@
 import { Leave, Person, Project, ReleasePlan, Task, TaskStatus } from '../../types';
+import { withRcLabelForVersion } from './rcPlan';
 import { buildSprintWindows, SprintWindow } from '../taskToAllocation';
 import { lastSprintOf, MAX_SPRINT_SPAN, requestedSprintSpan, sprintSpanOf } from '../sprintSpan';
 import { capacityModel, EffortInput, remainingEffort, UNASSIGNED } from './capacity';
@@ -138,7 +139,8 @@ export const applyPlanChanges = (project: Project, changes: PlanChange[], now?: 
                 ...(stamp ? { updatedAt: stamp } : {}),
             };
             if (next.sprintSpan === undefined) delete next.sprintSpan;
-            return next;
+            // RC etiketi esas: yeni bitiş sprintinin adı etikete yazılır (bkz. rcPlan)
+            return withRcLabelForVersion(next, project.settings?.sprintNames);
         }),
     };
 };
