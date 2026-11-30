@@ -106,21 +106,26 @@ export const isAwaitingTest = (t: Pick<Task, 'jiraStatus'>): boolean => /test|re
 
 /**
  * Üst kayıtlar: Jira'da en az iki projedeki kayda giden (üst-alt) bağlantısı olan
- * kayıt. Dönen harita bağlı kayıt kimliği → üst kayıt.
+ * kayıt ya da uygulamadaki özet görev (alt görevlerinin outlineParentId'si).
+ * Dönen harita bağlı kayıt kimliği → üst kayıt.
  */
 export const parentLinks = (tasks: Task[]): { parents: CalParent[]; parentOf: Map<string, CalParent> } => {
     const byKey = new Map(tasks.filter(t => t.jiraId).map(t => [t.jiraId.trim().toUpperCase(), t]));
     const parents: CalParent[] = [];
     const parentOf = new Map<string, CalParent>();
-    for (const t of tasks) {
+    const outline = new Map<string, string[]>();
+    tasks.forEach(t => { if (t.outlineParentId && t.outlineParentId !== t.id) outline.set(t.outlineParentId, [...(outline.get(t.outlineParentId) || []), t.id]); });
+    // Özet görevler önce: alt görevleri Jira bağlantısıyla başka üste düşmez (bir alt görev tek üste bağlanır)
+    for (const t of [...tasks.filter(x => outline.has(x.id)), ...tasks.filter(x => !outline.has(x.id))]) {
         const children: Record<string, string> = {};
+        for (const id of outline.get(t.id) || []) if (!parentOf.has(id)) children[id] = 'Özet görev';
         for (const l of t.jiraLinks || []) {
             if (l.dir !== 'out' || NOT_PARENT_LINK.test(l.type)) continue;
             const c = byKey.get(l.key.toUpperCase());
             if (c && c.id !== t.id && !parentOf.has(c.id)) children[c.id] = l.type;
         }
-        if (Object.keys(children).length < 2) continue;
-        const p: CalParent = { taskId: t.id, key: t.jiraId || t.name, name: t.name, children };
+        if (Object.keys(children).length < (outline.has(t.id) ? 1 : 2)) continue;
+        const p: CalParent = { taskId: t.id, key: t.jiraId || 'Özet', name: t.name, children };
         parents.push(p);
         Object.keys(children).forEach(id => parentOf.set(id, p));
     }

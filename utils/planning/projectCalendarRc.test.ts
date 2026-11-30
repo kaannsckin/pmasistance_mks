@@ -163,3 +163,18 @@ describe('iş paketi satırı = takım', () => {
         expect(cal.groups[0]).toMatchObject({ key: 'EMS', bugs: 1, priority: 7 });
     });
 });
+
+describe('özet görev (MS Project summary task)', () => {
+    it('alt görevler özetin altında, özet kendi takımında; tek parça da yeter', () => {
+        const sum = task({ id: 's', name: 'Spam', days: 0, unit: 'EMS', resourceName: 'Ali' });
+        const a = { ...task({ id: 'a', jiraId: 'MPS-1', days: 2, version: 3 }), outlineParentId: 's' };
+        const b = { ...task({ id: 'b', jiraId: 'MPS-2', days: 2, version: 5 }), outlineParentId: 's' };
+        const { parents, parentOf } = parentLinks([sum, a, b]);
+        expect(parents).toEqual([{ taskId: 's', key: 'Özet', name: 'Spam', children: { a: 'Özet görev', b: 'Özet görev' } }]);
+        expect(parentOf.get('b')?.taskId).toBe('s');
+        expect(parentLinks([sum, a]).parents.length).toBe(1);
+        const cal = buildProjectCalendar({ project: project([sum, a, b]), today });
+        const ems = cal.groups.find(g => g.key === 'EMS')!;
+        expect([ems.start, ems.end]).toEqual([0, 2]);
+    });
+});

@@ -91,6 +91,12 @@ export interface Task {
   /** Jira'daki epic'in anahtarı (Epic Link); epic kaydına (workPackages) eşlenir */
   jiraEpicKey?: string;
   /**
+   * Özet görev (MS Project "summary task"): bu görevin bağlı olduğu, uygulama
+   * içindeki özet görevin kimliği. Jira'ya gitmez; takvimde özetin altında
+   * parça parça, özet çubuğu kesintisiz görünür.
+   */
+  outlineParentId?: string;
+  /**
    * Jira worklog'ları (billing hours): kim, hangi gün, kaç saat. Eşitlemede
    * actualHours değişince yenilenir; forHours o anki actualHours'tur.
    */

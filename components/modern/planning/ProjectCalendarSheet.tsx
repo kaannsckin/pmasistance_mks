@@ -273,17 +273,25 @@ const ProjectCalendarSheet: React.FC<Props> = ({ project, people, leaves, canEdi
                     const p = cal.parents.find(x => x.taskId === pid)!;
                     const pt = project.tasks.find(x => x.id === pid);
                     const s = Math.min(...items.map(i => i.start)), e = Math.max(...items.map(i => i.end));
+                    const summary = p.key === 'Özet';
+                    // Kümülatif ilerleme: parçaların eforla ağırlıklı ilerlemesi (özet çubuğu kesintisiz)
+                    const w = (it: CalItem) => Math.max(0.01, it.remaining + 0.01, it.task.time ? (it.task.time.best + 4 * it.task.time.avg + it.task.time.worst) / 6 : 0);
+                    const tot = items.reduce((a, it) => a + w(it), 0);
+                    const nowP = items.reduce((a, it) => a + w(it) * it.progress, 0) / (tot || 1);
+                    const remaining = items.reduce((a, it) => a + it.remaining, 0);
+                    const title = `${summary ? p.name : `${p.key} · ${p.name}`} · ${items.length} parça · ${pct(nowP)} → %100 · ${cal.sprints[e] ? `${cal.sprints[e].name || `Sprint ${cal.sprints[e].version}`} sonunda biter` : ''} · ${num(remaining)} g kalan`;
                     return (
                         <React.Fragment key={pid}>
                             <div className="pc-row is-task">
                                 <div className="pc-lab">
-                                    <div className="pc-nm"><span className="pc-chip m-tone-accent" title="Üst kayıt: Jira'da bağlı kayıtları altında">Üst</span><span title={p.name}>{p.key} · {p.name}</span></div>
-                                    <div className="pc-meta">{items.length} bağlı kayıt · {rcSpread({ items })}</div>
+                                    <div className="pc-nm"><span className="pc-chip m-tone-accent" title={summary ? 'Özet görev (uygulama içi): parçaları altında' : "Üst kayıt: Jira'da bağlı kayıtları altında"}>{summary ? 'Özet' : 'Üst'}</span><span title={p.name}>{summary ? p.name : `${p.key} · ${p.name}`}</span></div>
+                                    <div className="pc-meta">{items.length} {summary ? 'parça' : 'bağlı kayıt'} · {rcSpread({ items })} · {num(remaining)} g kalan</div>
                                 </div>
                                 <div className="pc-track">
                                     <button type="button" className="pc-bar is-task" style={{ left: `calc((100% / ${N}) * ${s} + 3px)`, width: `calc((100% / ${N}) * ${e - s + 1} - 6px)`, background: 'var(--m-accent)' }}
-                                        title={`${p.key} · ${p.name} · ${items.length} bağlı kayıt`} onClick={() => { if (pt && !editing) onViewTask(pt); }}>
-                                        <span className="pc-tx">{p.key} · {items.length} kayıt</span>
+                                        title={title} aria-label={title} onClick={() => { if (pt && !editing) onViewTask(pt); }}>
+                                        <span className="pc-fill" style={{ width: `${Math.round(nowP * 100)}%` }} />
+                                        <span className="pc-tx">{summary ? p.name : p.key} · {pct(nowP)} → %100 · {items.length} parça</span>
                                     </button>
                                 </div>
                             </div>
