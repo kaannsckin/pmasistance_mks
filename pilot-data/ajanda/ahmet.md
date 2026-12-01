@@ -1,6 +1,7 @@
-# Ajanda — ahmet (26 Kasım 2026)
+# Ajanda — ahmet (1 Aralık 2026)
 
-- [acik] Burak'ın NHR v1.16 sürüm tarihi (18 Aralık, tahmin) için kesin karar — burak, termin 2026-11-30
-- [acik] YILDIZ 1 Aralık başlangıcı ve U320 Test Mühendisi açığı (1,6 AA) için kapasite_talep ile değerlendirme — selin, termin 2026-11-30
-- [acik] Mert: U340 rolsüz 0,4 AA satırına rol girişi — mert, termin 2026-11-30
-- [acik] Elif: ATL-157 Jira atamasını Emre Koç'a yapma — elif, termin 2026-11-27
+- [acik] Burak'a NHR sürüm tarihi kararı yazıldı; NHR-128/132 sahip bilgisi, tarih listesi ve VAC fark açıklaması kontrol edilecek — burak, termin 2026-12-04
+- [acik] ATL-157 atama değişikliğini Jira yöneticisinden iste, Elif'ten teyit al — elif, termin 2026-12-02
+- [acik] ATL plan kilidi açma yolu: Mert ile netleştir — selin, termin 2026-12-02
+- [acik] H45 ATL/PSL ve NHR H46 iade/yeniden açma talebine çözüm — mert, termin 2026-12-03
+- [acik] kapasite_talep yeniden oku; açık 2,84 AA üstüne çıktıysa YILDIZ kararını gözden geçir — ahmet, termin 2026-12-04

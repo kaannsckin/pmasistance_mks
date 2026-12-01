@@ -1,7 +1,9 @@
-# Ajanda — mert (26 Kasım 2026)
+# Ajanda — mert (1 Aralık 2026)
 
-- [acik] ATL, PSL, NHR H48 raporlarına Selin kararı gelince biçim denetimi (oner_rapor_karari) ve haftayı yayınlama — mert, termin 2026-11-27
-- [acik] KLK H48 raporu bekleniyor; hatırlatma Can'a yazıldı — can, termin 2026-11-27
-- [acik] Maliyet raporu ve tahsis kontrolü, worklog ve AA tutarlılığı, U340 rol girişi (0,4 AA) — mert, termin 2026-12-03
-- [acik] H45 ATL/PSL iade yolu ve NHR H46 çıkmazı: Ahmet'e yönetim çözümü talebi — ahmet, termin 2026-12-03
-- [acik] Burak'ın NHR 45,57 AA teyidi (kendisi yazacak) ve NHR plan kilidi talebi (27 Kasım'a kadar) — burak, termin 2026-11-27
+- [tamam] H48 ATL/PSL/NHR/KLK biçim denetimi, onay ve H48 yayını — mert, termin 2026-12-01
+- [acik] Maliyet raporu ve worklog ↔ AA karşılaştırması (Kasım gerçekleşen AA girilince yeniden) — mert, termin 2026-12-03
+- [acik] NHR U340 (Can Erdem) ve U310 (Selin) rolsüz 0,4 AA satırlarına rol girilmesi — burak, termin 2026-12-03
+- [acik] H45 ATL/PSL iade yolu ve NHR H46 çıkmazı: yönetim çözümü — ahmet, termin 2026-12-03
+- [acik] NHR plan kilidi talebi ve 45,57 AA teyidi; PSL 2 gecikmiş görev tarihi — burak, termin 2026-12-03
+- [acik] KLK H45 onaycısı netleşmesi — selin, termin 2026-12-03
+- [acik] H49 raporları (8 Aralık Salı) denetimi ve yayın — mert, termin 2026-12-08

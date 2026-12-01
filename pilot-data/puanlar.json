@@ -478,5 +478,85 @@
       "eksi": 0
     },
     "gerekce": "ön puan: 16 gündür açık ATL kilit beklentisini ve Selin'in U310 beklentisini rakamla (SPI/CPI/VAC, 0,3/0,9 AA) karara bağladı; demo yoklaması 1/1/1 çağrı, tutarlı. Kilit hâlâ kapalı; karar uygulamaya yazılamadı."
+  },
+  {
+    "tarih": "2026-12-01",
+    "persona": "elif",
+    "puan": 76,
+    "kaynak": "koordinator",
+    "kirilim": {
+      "tutarlilik": 27,
+      "dongu": 13,
+      "rapor": 15,
+      "gerekce": 13,
+      "iletisim": 8,
+      "bulgu": 4,
+      "eksi": -4
+    },
+    "gerekce": "ön puan: 26 Kasım'daki yanlış 'gönderilmedi' ifadesini haftalik_rapor geçmişini okuyarak düzeltti ve açıkça yazdı; plan maddelerini (3 slipped / 2 partial) ve H49 hedeflerini yazdı. Jira aktarımı, istek kararı ve not yine sürüm çakışmasıyla yazılamadı (ben sessiz durumda oneri-c5354a0c'yi yeniden denedim, aynı hata); müşteri isteği 23 Kasım'dan beri karar bekliyor (2 iş günü aşıldı); 19 geciken görev."
+  },
+  {
+    "tarih": "2026-12-01",
+    "persona": "burak",
+    "puan": 78,
+    "kaynak": "koordinator",
+    "kirilim": {
+      "tutarlilik": 26,
+      "dongu": 14,
+      "rapor": 16,
+      "gerekce": 13,
+      "iletisim": 8,
+      "bulgu": 4,
+      "eksi": -3
+    },
+    "gerekce": "ön puan: H48 raporlarının gerçek aşamasını okuyup yeniden göndermedi, H48 plan maddelerini araçla işledi (NHR-118/NHR-78 kapandı), sahip ve tarihli mesajlar yazdı. Jira aktarımı, NHR notu, PSL riski yazılamadı; 27 Kasım'da söz verdiği NHR plan kilidi talebi ve 45,57 AA teyidi yine kaydı; PSL-124 planı hâlâ yok."
+  },
+  {
+    "tarih": "2026-12-01",
+    "persona": "selin",
+    "puan": 80,
+    "kaynak": "koordinator",
+    "kirilim": {
+      "tutarlilik": 24,
+      "dongu": 17,
+      "rapor": 17,
+      "gerekce": 13,
+      "iletisim": 8,
+      "bulgu": 4,
+      "eksi": -3
+    },
+    "gerekce": "ön puan: ATL H48'i araç rakamlarıyla doğrulayıp onayladı (kendi yanlış gecikme okumasını düzeltti); 26 Kasım kaynak kararını gerçekten tahsise yazdı; YILDIZ için yeni beklenti açtı. Ancak NHR satırını rolsüz yazdı: rolsüz talep 0,4'ten 0,8 AA'ya çıktı, kontrol #21 büyüdü; yazdığı 0,4 AA NHR BAC'ini +78.000 TL artırdı (5.620.650→5.698.650) ve Burak'ın raporundaki VAC'i farklı gösterdi, bunu mesajlarında belirtmedi."
+  },
+  {
+    "tarih": "2026-12-01",
+    "persona": "mert",
+    "puan": 88,
+    "kaynak": "koordinator",
+    "kirilim": {
+      "tutarlilik": 28,
+      "dongu": 17,
+      "rapor": 18,
+      "gerekce": 13,
+      "iletisim": 9,
+      "bulgu": 3,
+      "eksi": 0
+    },
+    "gerekce": "ön puan: H48 dört raporu biçim denetiminden geçirip onayladı, haftayı ilk denemede yayınladı (ATL kararı için Selin'i beklemesi sıra düzeltmesinin sonucu); maliyet ve worklog↔AA karşılaştırmasını rakamla yaptı, rolsüz iki satırı sahiplerine bildirdi. Rol girme aracı yok, bulgu yaptı."
+  },
+  {
+    "tarih": "2026-12-01",
+    "persona": "ahmet",
+    "puan": 84,
+    "kaynak": "koordinator",
+    "kirilim": {
+      "tutarlilik": 24,
+      "dongu": 17,
+      "rapor": 17,
+      "gerekce": 14,
+      "iletisim": 9,
+      "bulgu": 3,
+      "eksi": 0
+    },
+    "gerekce": "ön puan: YILDIZ beklentisini rakamla (uygun_kisi_bul 0,02/0,07 AA) karara bağladı; NHR sürümü için koşullu kabulü gerekçeyle yazdı; demo yoklaması 1/1/1 çağrı, tutarlı. Burak'ın VAC'ini 'gerçek dışı' diye işaretlemesi yanlış: fark Selin'in tahsis yazmasından (+0,4 AA = +78.000 TL BAC); bunu kontrol etmedi."
   }
 ]

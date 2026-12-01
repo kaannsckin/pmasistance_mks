@@ -1,0 +1,50 @@
+{
+  "persona": "ahmet", "kosu": "2026-12-01 Salı (2026-H49, K4 genel prova)",
+  "yapilanlar": [
+    {"is": "Portföy, EVM, kapasite-talep okuması", "araclar": ["portfoy_ozeti","evm_analizi","kapasite_talep"], "sonuc": "Portföy sağlığı 64; NHR skor 21 (SPI 0,86, CPI 0,87, 31 geciken), PSL 44, ATL 59, KLK 81, YILDIZ 81. NHR evm_analizi: VAC -849.871 TL (BAC 5.698.650), ek bütçe tavanı 930.000 TL altında (80.129 TL pay). Kapasite açığı 2,84 AA: U320 1,6, U340 0,44, rolsüz U310 0,4 + U340 0,4."},
+    {"is": "H48 yayınlanan raporların okunması", "araclar": ["haftalik_rapor"], "sonuc": "NHR/PSL/ATL/KLK H48 Onaylandı, yayınlandı. NHR raporu: NHR-118 kök neden yok, NHR-128 tahminsiz, Burak sürüm önerisi 18 Aralık (tahmin). ATL raporu: plan hâlâ Onaylı/Kilitli, ATL-179 sahipsiz. KLK py puanı 9."},
+    {"is": "26 Kasım kararlarının son durumu", "araclar": ["tahsis_ozeti","haftalik_rapor"], "sonuc": "ATL plan kilidi hâlâ 'Onaylı/Kilitli' (tahsis_ozeti); beklentiler listesinde ATL kilit beklentisi artık yok (aktif liste yalnız YILDIZ). ATL-157 devri uygulamada yapılamıyor (Elif: atanan hâlâ Onur Çelik). U310 0,3 AA: Selin NHR-128'e yazdı."},
+    {"is": "YILDIZ beklentisine karar", "araclar": ["uygun_kisi_bul","oner_beklenti_yanitla"], "sonuc": "exp-mx4a7iql-y53a9z karsilandi olarak uygulamaya yazıldı (oneri-4debad39, uygulandi): işe alım ve geçici takviye yok; Aralık penceresinde U320 toplam boşluk 0,02 AA, U340 0,07 AA; YILDIZ U320/U340 Aralık işleri 2027 Ocak'a kayar; öncelik NHR/PSL > ATL > YILDIZ; kapasite_talep 4 Aralık'ta yeniden okunacak."},
+    {"is": "Burak NHR sürüm tarihi kararı", "araclar": [], "sonuc": "Açık beklenti kaydı olmadığı için (oner_beklenti_ac araç listemde yok) uygulamaya yazılamadı; karar Burak'a mesajla iletildi, sorun bulgu olarak yazıldı."}
+  ],
+  "degisiklikler": [
+    {"arac": "oner_beklenti_yanitla", "ozet": "YILDIZ U320 1,6 AA / U340 0,44 AA + rolsüz 0,4 AA beklentisi karsilandi: işe alım yok, takviye yok, Aralık işleri Ocak'a kayar, öncelik NHR/PSL > ATL > YILDIZ", "tetikleyici": "Selin'in 1 Aralık beklentisi (termin 4 Aralık) + kapasite_talep açık 2,84 AA", "gerekce": "uygun_kisi_bul 12. ay: U320 en iyi boşluk 0,02 AA, U340 0,07 AA; kaydırılacak kapasite yok, açık tek aylık", "uygulandi": true}
+  ],
+  "haftalik_rapor": [
+    {"proje": "NEHİR Veri Platformu", "hafta": "2026-H48", "gonderildi": true, "duzeltmeler": [], "dayanaksiz_uyarisi": [], "py_puani": 4, "rag": "Kritik", "rag_gerekcesi": "SPI 0,86, CPI 0,87, 31 geciken görev; yayınlanmış hafta değişmez"},
+    {"proje": "PUSULA Saha Mobil Uygulaması", "hafta": "2026-H48", "gonderildi": true, "duzeltmeler": [], "dayanaksiz_uyarisi": [], "py_puani": 5, "rag": "Kritik", "rag_gerekcesi": "SPI 0,92, CPI 0,92, PSL-124 kök neden planı yazılmadı"},
+    {"proje": "ATLAS Karar Destek Sistemi", "hafta": "2026-H48", "gonderildi": true, "duzeltmeler": [], "dayanaksiz_uyarisi": [], "py_puani": 6, "rag": "Riskli", "rag_gerekcesi": "SPI 1,00, CPI 1,02 ama plan kilitli, ATL-179 sahipsiz"},
+    {"proje": "KALKAN Siber İzleme", "hafta": "2026-H48", "gonderildi": true, "duzeltmeler": [], "dayanaksiz_uyarisi": [], "py_puani": 9, "rag": "Yolunda", "rag_gerekcesi": "SPI/CPI 1,18"}
+  ],
+  "rapor_kararlari": [],
+  "bulgular": [
+    {"tur": "eksik_ozellik", "onem": "yuksek", "baslik": "Müdür, beklenti kaydı olmayan karar için (Burak NHR sürüm tarihi) uygulamaya karar yazamıyor", "kanit": "npm run -s pilot -- araclar ahmet: yalnız oner_beklenti_yanitla var; Burak'ın 26 Kasım önerisi için aktif beklenti yok (beklentiler aktif: toplam 1, YILDIZ)", "beklenen": "PY önerisi (sürüm tarihi) uygulamada karara bağlanabilmeli", "gerceklesen": "Karar yalnız mesajla iletilebiliyor; demoda görünmez"},
+    {"tur": "tutarsizlik", "onem": "orta", "baslik": "NHR VAC değeri H48 raporu ile bugünkü evm_analizi arasında farklı", "kanit": "evm_analizi NEHİR: bac_butce 5698650, vac_sapma -849871; H48 raporu: BAC 5.620.650, VAC -927.871 TL", "beklenen": "Aynı Ekim sonu verisinde aynı VAC", "gerceklesen": "78.000 TL fark (tavan payı 2.129 TL yerine 80.129 TL)"},
+    {"tur": "hata", "onem": "orta", "baslik": "ATL plan kilidi 16+ gündür açılamıyor, beklenti kaydı aktif listeden kaybolmuş", "kanit": "tahsis_ozeti ATLAS: plan_kilidi 'Onaylı/Kilitli'; beklentiler aktif yalnız exp-mx4a7iql-y53a9z", "beklenen": "Kilit kararı uygulamada görünür ve uygulanır", "gerceklesen": "Kilit kapalı, karar izi yok"}
+  ],
+  "yanitlar": [
+    {"kime": "burak", "mesaj_tarihi": "2026-12-01", "metin": "Burak, NHR v1.16 tek sürüm 18 Aralık 2026 önerini (tahmin) KOŞULLU KABUL ediyorum: kapsam donuk, kapsam değişikliği etki analizi (Tuğba, 30 Kasım) sonrası ancak benim onayımla. Dayanak: NHR evm_analizi bugün SPI 0,86, CPI 0,87, VAC -849.871 TL, tavan 930.000 TL altında 80.129 TL pay; bu pay yeni gecikmeyi taşımaz, 18 Aralık kayarsa bana 11 Aralık'ta haber ver. Raporundaki VAC -927.871 / BAC 5.620.650 ile araçtaki -849.871 / 5.698.650 farklı, 3 Aralık'a kadar kaynağını yaz. NHR-128 (termin 8 Aralık) için 2 Aralık'a kadar sahip + tahmin, NHR-132 (termin 10 Aralık) sahibi 2 Aralık, tarih listeni sahiplerle netleştirip 4 Aralık'a kadar gönder. Fazla mesai 31-33,5 sa/gün tekrarlanmasın."},
+    {"kime": "elif", "mesaj_tarihi": "2026-12-01", "metin": "Elif, ATL-157 devri onayım geçerli: Emre Koç. Uygulamada atama aracı yok, Jira yöneticisinden atamayı bugün ben isteyeceğim; teyidini 2 Aralık'ta yaz. Geciken 19 rakamını doğru yazdığın için teşekkürler; hedef 3, her gün bitirdiğin kayıt sayısını raporla."},
+    {"kime": "selin", "mesaj_tarihi": "2026-12-01", "metin": "Selin, YILDIZ beklentisi karsilandi olarak yazıldı: işe alım/takviye yok, açık 2,84 AA (U320 1,6; U340 0,44; rolsüz 0,8) Ocak'a kayar; öncelik NHR/PSL > ATL > YILDIZ. ATL plan kilidi tahsis_ozeti'nde hâlâ Onaylı/Kilitli; kilidi açma yolunu 2 Aralık'ta Mert ile netleştireceğim, Onur Kasım payı (plan 0,8) o zamana kadar yazılamaz."},
+    {"kime": "mert", "mesaj_tarihi": "2026-12-01", "metin": "Mert, H45 ATL/PSL ve NHR H46 iade/yeniden açma talebi 3 Aralık'ta bende; U340 (Can Erdem) 0,4 AA ve U310 (Selin) 0,4 AA rolsüz satırları için rol girişini Tahsis Tablosu'ndan elle yap, kapasite_talep'te 0,8 AA olarak görünüyor."}
+  ],
+  "mesajlar": [
+    {"kime": "burak", "metin": "Karar özeti: v1.16 18 Aralık koşullu kabul (kapsam donuk; kayarsa 11 Aralık'ta bildir); NHR-128 sahip+tahmin ve NHR-132 sahip 2 Aralık; tarih listesi 4 Aralık."}
+  ],
+  "ajanda": [
+    {"madde": "Burak'a NHR sürüm tarihi kararı yazıldı; NHR-128/132 sahip bilgisi, tarih listesi ve VAC fark açıklaması kontrol edilecek", "kime": "burak", "termin": "2026-12-04", "durum": "acik"},
+    {"madde": "ATL-157 atama değişikliğini Jira yöneticisinden iste, Elif'ten teyit al", "kime": "elif", "termin": "2026-12-02", "durum": "acik"},
+    {"madde": "ATL plan kilidi açma yolu: Mert ile netleştir", "kime": "selin", "termin": "2026-12-02", "durum": "acik"},
+    {"madde": "H45 ATL/PSL ve NHR H46 iade/yeniden açma talebine çözüm", "kime": "mert", "termin": "2026-12-03", "durum": "acik"},
+    {"madde": "kapasite_talep yeniden oku; açık 2,84 AA üstüne çıktıysa YILDIZ kararını gözden geçir", "kime": "ahmet", "termin": "2026-12-04", "durum": "acik"}
+  ],
+  "gercek_disi": [
+    {"kimin_verisi": "Burak (NHR H48 raporu)", "ne": "VAC -927.871 TL ve BAC 5.620.650 TL yazılmış", "kanit": "evm_analizi NEHİR bugün: bac_butce 5698650, vac_sapma -849871"}
+  ],
+  "demo_yoklamasi": [
+    {"soru": 1, "araclar": ["portfoy_ozeti"], "cagri": 1, "tutarli": true, "yanit_ozeti": "NEHİR (skor 21, SPI 0,86, CPI 0,87, 31 geciken, 2 yüksek risk) ve PUSULA (skor 44, 19 geciken, söz tutma %21); ATLAS riskli (kilit, 19 geciken)."},
+    {"soru": 2, "araclar": ["kapasite_talep"], "cagri": 1, "tutarli": true, "yanit_ozeti": "Açık 2,84 AA (U320 1,6; U340 0,44; rolsüz 0,8), uygun_kisi_bul'a göre Aralık'ta kaydırılacak boşluk yok (U320 0,02, U340 0,07); işe alım da süre olarak yetişmez, çözüm tarih kayması + öncelik; rolsüz 0,8 AA önce rol girilmeli."},
+    {"soru": 3, "araclar": ["evm_analizi"], "cagri": 1, "tutarli": true, "yanit_ozeti": "En riskli NEHİR: Burak'ın toparlanma planı v1.16 18 Aralık (tahmin, kapsam donuk); SPI 0,86, CPI 0,87, VAC -849.871 TL, tavan 930.000 TL altında; NHR-118 30 Kasım'da kapandı."}
+  ],
+  "arac_cagrisi": 9, "memnuniyet": 6, "gunun_notu": "YILDIZ kararı uygulamaya yazıldı, Burak'ın sürüm tarihi ve ATL kilidi için uygulamada karar yolu olmadığı bulgu olarak kaldı."
+}
