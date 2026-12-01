@@ -11,3 +11,4 @@
 | 2026-11-12 | kontrol 33/34 | GEÇTİ 28/28 | 1 | 0 | 85,5 | 6,2 | 3/6 | Hazır değil | Hazır değil |
 | 2026-11-19 | kontrol 33/34 | GEÇTİ 28/28 | 2 | 0 | 86,5 | 6,2 | 3/6 | Hazır değil | Hazır değil |
 | 2026-11-26 | kontrol 33/34 | GEÇTİ 28/28 | 3 | 0 | 77 | 5,8 | 3/6 | Hazır değil | Hazır değil |
+| 2026-12-01 | kontrol 33/34 | GEÇTİ 28/28 | 2 | 0 | 77 | 5,8 | 3/6 | Hazır değil (dondurulmuş önerilir) | Hazır değil |

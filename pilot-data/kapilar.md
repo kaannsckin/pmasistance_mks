@@ -40,3 +40,18 @@ Karar ve sonraki adım: K2 Geçmedi, tek ölçüt nedeniyle (DH1–DH3). Senaryo
 | `dondur --ad K3-2026-11-26` | ✓ | kopya alındı |
 
 Karar ve sonraki adım: K3 Geçmedi, tek ölçüt nedeniyle (sunum metni yok); ayrıca kontrol #21 hâlâ KALDI (33/34) ve açık orta bulgular sürüyor (B-028 kilit, B-030, B-033 sürüm çakışması). Demo, K3'te çalışan ekranlarla sınırlanır: Portföy, Haftalık Rapor (PSL/NHR yayın akışı), Tahsis›Kapasite-Talep, Görevler/Riskler/Durum Raporu; plan kilidini açan ve Jira tarihi yazan yol demoda gösterilmemeli. Karar kullanıcıda: sunum metni, kontrol #21 (rolsüz 0,4 AA satırı) ve yazma sürüm çakışması için tek kod/yönerge kararı. Kopya: `K3-2026-11-26`.
+
+## K4 Karar — 2026-12-01: Geçmedi (karar kullanıcıda)
+| Ölçüt | Durum | Kanıt |
+|---|---|---|
+| DH1 Kontroller: son 4 koşuda tümü geçti | ✗ | 12, 19, 26 Kasım ve 1 Aralık 33/34 (#21 KALDI; bugün rolsüz talep 0,8 AA) |
+| DH2 Açık yüksek yok; demo yolunu etkileyen orta yok | ✗ | Yüksek yok. Açık orta: B-025, B-028, B-030, B-033 (yazma çakışması, ikinci koşu), B-036 (rolsüz satır, yeni) |
+| DH3 Veri tutarlılığı, örneklem | ✓ (kısmen) | NHR VAC rapor (-927.871) ≠ `evm_analizi` (-849.871): fark Selin'in NHR tahsisinden (+0,4 AA = BAC +78.000 TL), Burak'ın hatası değil; kapasite açığı 2,84 AA (`kapasite_talep` = Ahmet = ben) |
+| DH4 Gerçekçilik: son 4 koşuda PY ort. ≥ 80 | ✗ | 12 Kasım 85,5; 19 Kasım 86,5; 26 Kasım 77; 1 Aralık 77; hiçbiri < 70 |
+| DH5 Senaryolar | ✗ | S1 ✓, S3 ✓ (devir onaylı, Jira ataması yapılamıyor), S6 ✗ (risk kaydı yazılamadı), S8 ✓ (YILDIZ beklentisi karara bağlandı), S10 ✗ (müşteri isteği kararı 8 gündür yazılamıyor) |
+| DH6 Demo yoklaması ≤ 3 araç çağrısı, tutarlı | ✓ | Ahmet: 1, 1, 1 çağrı |
+| DH7 Demo yolu GEÇTİ, ekran sağlığı MCP ile aynı | ✓ | `demo-testi` 28/28, portföy sağlığı 64 (= `portfoy_ozeti`) |
+| Sunumu yapacak kişi demo akışını baştan sona gezdi (canlı prova) | ✗ | Kayıt yok; kullanıcıdan teyit gerekir; sunum metni de yok (K3'ten beri) |
+| `dondur --ad K4-2026-12-01` | ✓ | kopya alındı |
+
+Karar ve sonraki adım: K4 ölçütleri sağlanmadı (DH1, DH2, DH4, DH5, canlı prova). Öneri: **Dondurulmuş.** Canlı seçilirse 3 Aralık sabahı iki rutin çalışır ve yazma çakışması (B-033: Elif, Burak ile 26 Kasım'dan beri tüm yazmalar reddediliyor) demoyu etkileyebilir; dondurulmuş kararında demo `K4-2026-12-01` kopyasıyla yapılır ve 3 Aralık koşuları atlanır. Karar sizindir: bu dosyaya "K4: canlı", "K4: dondurulmuş" ya da "K4: ertele" yazarak bildirin. Demoda göstermeyin: plan kilidi açma, Jira tarihi/atama yazma, PY'nin müşteri isteği kararı, rolsüz satırın kapatılması. Kopya: `K4-2026-12-01`.
