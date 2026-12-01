@@ -11,6 +11,9 @@ buradan alır (`.github/workflows/exe.yml`).
 - "Bu haftanın görüntüsünü al": haftalık takvimin o haftaki hâli PoC skoruyla saklanır, sonradan aynı biçimde açılır.
 - Durumlar canlıdır (Jira); plan saklanan haftalık yükten gelir. "Excel'e aktar" saklanan planla aynı dosyayı üretir.
 
+**Yeni sürüm uyarısı**
+- Açık sekme yayındaki sürümü (index.html ana betiği) beş dakikada bir ve sekmeye dönüldüğünde denetler; yeni sürüm yayınlandıysa "Yenile" uyarısı gösterir. Uzun süre açık kalan sekmenin eski kodla buluta eski biçimde kayıt yazması (ör. RC etiketinden türetilen sprint penceresi olmadan) önlenir.
+
 **Kapasite: paralel test ayrı test ekibinde**
 - Paralel testte test ayrı bir test ekibine (`planRules.testUnit`, ör. Destek) atanmışsa geliştiricinin sprint kapasitesinden test günleri düşülmez. 1 haftalık sprint + 5 gün paralel testte kapasite 0 çıkıyordu (Plan panosunda "107 / 0 gün").
 
