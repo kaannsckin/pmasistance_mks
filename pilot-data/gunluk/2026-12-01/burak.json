@@ -1,0 +1,54 @@
+{
+  "persona": "burak", "kosu": "2026-12-01 Salı (H49)",
+  "yapilanlar": [
+    {"is": "Jira güncelleme önizlemesi PSL ve NHR (26 Kasım'da yazılamayan aktarım)", "araclar": ["jira_aktar","oneriyi_uygula"], "sonuc": "PSL: 130 alınan, 3 yeni (olaylarda PSL-128/129/130 = 3, tutuyor). NHR: 132 alınan, 4 yeni (olaylarda 26-30 Kasım'da NHR-131/132 = 2; kalan 2 NHR-129/130 24-25 Kasım olayından, tutuyor). Onayla ile yazma iki projede de 'bulutta daha yeni sürüm' hatasıyla reddedildi; PSL için bir kez yeniden denendi, yine reddedildi. Uygulanmadı."},
+    {"is": "H48 raporlarının gerçek aşamasını okuma", "araclar": ["haftalik_rapor"], "sonuc": "PSL ve NHR H48 ikisi de 'PYB destekte (biçim denetimi)' aşamasında; Selin onayı mesajla bildirdi, araçta onaylı görünmüyor. Gönderilmiş olduğundan değiştirmedim, yeniden göndermedim; Salı olduğu için yeni rapor yazmadım."},
+    {"is": "H48 plan maddelerinin durumu", "araclar": ["haftalik_rapor","proje_detayi","notlari_ara"], "sonuc": "Biten: NHR-118 ve NHR-78 30 Kasım'da kapandı (76 sa/24 sa ve 69 sa/9 sa); PSL-125 27 Kasım, PSL-110 30 Kasım kapandı. Kayan: NHR-118/123 ortak kök neden (Sena, 27 Kasım -> 3 Aralık), NHR-128 tahmini (Tuğba, 27 Kasım; yazıldığı doğrulanamadı), PSL-124 planı (Barış, 30 Kasım; kayıtta görülmedi), PSL-120 nedeni (Kerem, 1 Aralık), NHR plan kilidi talebi."},
+    {"is": "Risk ve not yazmaları (NHR notu, PSL yeni risk) yeniden deneme", "araclar": ["oner_not_ekle","oner_risk_ekle","oneriyi_uygula","risk_listesi"], "sonuc": "Önce risk_listesi ile baktım: PSL'de saha test katılımı riski yok, NHR'de izin riski (skor 8) var. NHR notu (oneri-4a24a266) ve PSL saha test katılımı riski (oneri-5883ee86) hazırlandı; ikisi de aynı sürüm çakışmasıyla reddedildi. Yazma kapısı kalıcı kapalı göründüğü için kalan işleri denemeden ajandaya yazdım (araç çağrısı israfı olmasın)."},
+    {"is": "Beklentiler kontrolü", "araclar": ["beklentiler"], "sonuc": "Aktif beklenti 0; Selin'in 27 Kasım'da açtığı ek kaynak talebi (0,9 AA talep, 0,3 AA boşluk) burada görünmüyor. Yeniden açmadım."}
+  ],
+  "degisiklikler": [
+    {"arac": "oneriyi_uygula (jira_aktar PSL oneri-dcfcf666)", "ozet": "PSL Jira aktarımı", "tetikleyici": "Ajanda: yazılamayan aktarım; PSL-128/129/130 yeni kayıtlar", "gerekce": "Önizleme olaylarla tutuyor", "uygulandi": false},
+    {"arac": "oneriyi_uygula (jira_aktar NHR oneri-e404173f)", "ozet": "NHR Jira aktarımı", "tetikleyici": "NHR-131, NHR-132 yeni, NHR-118/78 kapandı", "gerekce": "Önizleme olaylarla tutuyor", "uygulandi": false},
+    {"arac": "oneriyi_uygula (oner_not_ekle NHR oneri-4a24a266)", "ozet": "NHR 1 Aralık karar notu: NHR-132 devri, tahmin haftalık, sorumlu/tarihli aksiyonlar", "tetikleyici": "30 Kasım NHR-ek-219/220 notları", "gerekce": "Karar ve aksiyonlar günlüğe işlenmeli", "uygulandi": false},
+    {"arac": "oneriyi_uygula (oner_risk_ekle PSL oneri-5883ee86)", "ozet": "PSL 'Saha testine kullanıcı katılımının düşük kalması' riski (3x4=12)", "tetikleyici": "23 Kasım PSL risk toplantısı + ajanda sözü (27 Kasım)", "gerekce": "risk_listesi'nde yok, tekrar açılış değil", "uygulandi": false}
+  ],
+  "haftalik_rapor": [],
+  "rapor_kararlari": [],
+  "bulgular": [
+    {"tur": "hata", "onem": "yuksek", "baslik": "oneriyi_uygula --onayla tüm yazmalarda 'bulutta daha yeni sürüm' ile reddediliyor, yeniden deneme sonuç vermiyor", "kanit": "npm run -s pilot -- arac burak oneriyi_uygula '{\"oneri_id\":\"oneri-dcfcf666\"}' --onayla -> {\"hata\": \"\\\"PUSULA Saha Mobil Uygulaması\\\" projesinde bulutta daha yeni bir sürüm var ... Hiçbir şey yazılmadı\"}; NHR jira, NHR not ve PSL risk için aynı", "beklenen": "Sürüm çakışmasında güncel sürümün otomatik alınıp yazmanın yeniden uygulanması ya da çakışan alanın gösterilmesi", "gerceklesen": "Hata mesajı 'tekrar deneyebilirsiniz' diyor ama 26 Kasım'dan beri her deneme reddediliyor; kimin ne değiştirdiği görünmüyor"},
+    {"tur": "tutarsizlik", "onem": "orta", "baslik": "Gecikmiş görev sayısı rapor ile proje_detayi arasında farklı", "kanit": "proje_detayi PSL: '19/39 açık görev gecikmiş', NHR: '31/36'; haftalik_rapor H48: PSL 8, NHR 19 (26 Kasım okuması)", "beklenen": "Aynı tarihte aynı sayı", "gerceklesen": "Jira aktarımı uygulanmadığı için eski veri; PSL 8 -> 19, NHR 19 -> 31"},
+    {"tur": "kullanilabilirlik", "onem": "dusuk", "baslik": "H48 raporu Selin tarafından onaylandığı bildirilmesine rağmen araçta 'PYB destekte' görünüyor", "kanit": "haftalik_rapor PSL/NHR 2026-H48 -> \"asama\": \"PYB destekte\"; selin mesajı: 'onayladım'", "beklenen": "Aşama onaylı", "gerceklesen": "Aşama araçta ilerlememiş; yazma sorunuyla ilgili olabilir"}
+  ],
+  "yanitlar": [
+    {"kime": "selin", "mesaj_tarihi": "2026-11-26", "metin": "Selin Hanım, teşekkürler. Bugün itibarıyla: NHR-118 30 Kasım'da 76 sa (tahmin 24 sa) ile, NHR-78 69 sa (tahmin 9 sa) ile kapandı; kök neden/kalıcı önlem özetini Sena Tekin 3 Aralık'a kadar yazacak, 27 Kasım termini kaçtı, iade riskinizi biliyorum. NHR-128 tahmini ve Tuğba devri hâlâ kayıtta doğrulanamadı; bugün Tuğba'dan istiyorum, 2 Aralık'a kadar. PSL-124 planı 30 Kasım'da kayıtta görünmedi (Barış'a 3 Aralık son tarih veriyorum). VAC (-927.871 TL, 930.000 TL tavan) 19 Kasım verisi; Jira aktarımım sürüm çakışmasıyla yazılamadığı için güncel rakamı alamadım, yazıldıkça aktaracağım. PSL SPI 0,90 -> 0,92 farkı: bu hafta yazılı nedenini yeni raporda vereceğim. 0,3 AA için yönetim kararını bekliyorum."},
+    {"kime": "mert", "mesaj_tarihi": "2026-11-26", "metin": "Mert Bey, NHR plan kilidi talebini ve 45,57 AA teyidini bu hafta (3 Aralık) göndereceğim; 27 Kasım'ı kaçırdım, nedeni yoğunluk ve H48 yazmalarının reddi. PSL'de 2 gecikmiş görevin tarihlerini de aynı gün vereceğim."},
+    {"kime": "ahmet", "mesaj_tarihi": "2026-11-26", "metin": "Ahmet Bey, 30 Kasım'daki sürüm kararınız bana ulaşmadı; v1.16 18 Aralık (tahmin, kapsam donuk) için bugün yanıt bekliyorum. İstediğiniz veriler: NHR-118 76 sa ile 30 Kasım'da kapandı, kök neden özeti Sena'da 3 Aralık; NHR-132 (Highest, v1.16, termin 10 Aralık) ekip içine devredilecek, 2 Aralık'a kadar sahibini atayacağım. Teklif tarih listesi sahiplerle netleştirilip bu hafta size gidecek."}
+  ],
+  "mesajlar": [
+    {"kime": "sena", "metin": "Sena, NHR-118 kapandı (76 sa/24 sa tahmin); kök neden ve kalıcı önlem özeti 3 Aralık, NHR-123 ortak neden de aynı tarihe; ayrı kayıt açmanı bekliyorum. NHR-132'yi ekip içinden alabilir misin? Cevabını 2 Aralık öğlene kadar bekliyorum, yoksa Tuğba'ya veririm."},
+    {"kime": "tugba", "metin": "Tuğba, NHR-128 tahmini hâlâ kayıtta yok (v1.16, termin 8 Aralık; Ozan 4 Aralık'a kadar izinde). 2 Aralık'a kadar tahmini gir, NHR-132 için de kapasiten var mı yaz. Etki analizi ve sürüm notları 4 Aralık."},
+    {"kime": "baris", "metin": "Barış, PSL-124 kök neden planı 30 Kasım'da kayda yazılmadı; PSL-129 yetki test senaryosu 4 Aralık. PSL-124 planı için son tarih 3 Aralık."},
+    {"kime": "kerem", "metin": "Kerem, PSL-120 çökme nedeni + test senaryosu bugün vadeli; saha test kullanıcı listesi 27 Kasım'da gelmedi. Yeni tarih ver."}
+  ],
+  "ajanda": [
+    {"madde": "H49 hedef 1: PSL ve NHR Jira aktarımı (oneri-dcfcf666 / oneri-e404173f) bulutta yazılsın; yeniden önizle, uygula", "kime": "burak", "termin": "2026-12-02", "durum": "acik"},
+    {"madde": "H49 hedef 2: NHR-132 ekip içi sahibi atanacak (aday Sena Tekin), Confluence aksiyonu", "kime": "burak", "termin": "2026-12-02", "durum": "acik"},
+    {"madde": "H49 hedef 3: NHR plan kilidi talebi + 45,57 AA teyidi Mert'e", "kime": "mert", "termin": "2026-12-03", "durum": "acik"},
+    {"madde": "H49 hedef 4: H49 raporları (PSL, NHR) 3 Aralık Perşembe gönderilsin; SPI 0,90->0,92 nedeni ve gecikmiş görev sayıları araçtan taze okunacak", "kime": "selin", "termin": "2026-12-03", "durum": "acik"},
+    {"madde": "H49 hedef 5: NHR VAC güncel rakam (930.000 TL sınırı) okunup aşım varsa oner_beklenti_ac", "kime": "yönetim", "termin": "2026-12-03", "durum": "acik"},
+    {"madde": "Yazılamayan NHR notu (oneri-4a24a266) ve PSL risk (oneri-5883ee86) yeniden yazılsın; NHR izin riski (Ozan 4 Aralık'a kadar, NHR-128) skor güncellemesi", "kime": "burak", "termin": "2026-12-02", "durum": "acik"},
+    {"madde": "Ahmet'in v1.16 18 Aralık sürüm kararı 30 Kasım'da gelmedi; yanıt bekleniyor", "kime": "ahmet", "termin": "2026-12-02", "durum": "acik"},
+    {"madde": "NHR-118/123 ortak kök neden + kalıcı önlem özeti", "kime": "sena tekin", "termin": "2026-12-03", "durum": "ertelendi"},
+    {"madde": "NHR-128 tahmin + performans ölçüm raporu", "kime": "tuğba kurt", "termin": "2026-12-02", "durum": "ertelendi"},
+    {"madde": "PSL-124 kök neden planı", "kime": "barış güneş", "termin": "2026-12-03", "durum": "ertelendi"},
+    {"madde": "PSL-120 çökme nedeni + test senaryosu; saha test kullanıcı listesi", "kime": "kerem doğan", "termin": "2026-12-03", "durum": "ertelendi"},
+    {"madde": "NHR-78 alt kayıt bölme ve NHR-78 kapandı; NHR-92/NHR-82 sapma nedenleri", "kime": "aslı çakır", "termin": "2026-12-03", "durum": "ertelendi"},
+    {"madde": "PSL 2 gecikmiş görev tarihleri, PSL 2026 plan onayı nedenleri", "kime": "mert/ahmet", "termin": "2026-12-03", "durum": "ertelendi"},
+    {"madde": "Selin'in 27 Kasım ek kaynak/öncelik kararı (0,3 AA): yönetim yanıtı gelince NHR-128 ilk öncelik", "kime": "selin", "termin": "2026-12-03", "durum": "acik"}
+  ],
+  "gercek_disi": [],
+  "demo_yoklamasi": [],
+  "arac_cagrisi": 18, "memnuniyet": 4,
+  "gunun_notu": "Hızlı karar verdim ama bulutta hiçbir yazma tutmadı: Jira, not ve risk aynı sürüm çakışmasıyla reddedildi ve uygulandi:false olarak bırakıldı."
+}
