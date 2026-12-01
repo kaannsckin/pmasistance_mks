@@ -1,5 +1,5 @@
 import { Project, ProjectSettings, Task, TaskStatus } from '../types';
-import { sprintCalendar } from './sprintCalendar';
+import { developerNetDays, sprintCalendar } from './sprintCalendar';
 import { calculatePertFuzzyPert } from './timeline';
 import { buildSprintWindows } from './taskToAllocation';
 import { isInSprint, lastSprintOf, sprintSpanOf } from './sprintSpan';
@@ -87,7 +87,7 @@ export const deleteSprint = (project: Project, n: number): Project => ({
 
 /** Bir sprintte birim başına kapasite (gün): (hafta×5 − test günü) × katılım */
 export const unitCapacities = (project: Project): Map<string, number> => {
-    const net = sprintCalendar(project.settings).netDays;
+    const net = developerNetDays(project.settings);
     const caps = new Map<string, number>();
     project.resources.forEach(r => {
         const unit = r.unit || UNASSIGNED;

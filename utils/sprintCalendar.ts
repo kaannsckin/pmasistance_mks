@@ -44,6 +44,16 @@ export const sprintCalendar = (s: Pick<ProjectSettings, 'sprintDuration' | 'glob
     };
 };
 
+/**
+ * Geliştiricinin sprintteki net günü. Paralel testte test ayrı bir test ekibine
+ * (`planRules.testUnit`, ör. Destek) atanmışsa test sonraki sprintte o ekip tarafından
+ * yapılır; geliştirme günleri test günlerinden düşülmez. Aksi hâlde `netDays`.
+ */
+export const developerNetDays = (s: (Pick<ProjectSettings, 'sprintDuration' | 'globalTestDays' | 'parallelTest'> & { planRules?: { testUnit?: string } }) | undefined): number => {
+    const c = sprintCalendar(s);
+    return c.parallelTest && s?.planRules?.testUnit?.trim() ? c.weeks * WORK_DAYS_PER_WEEK : c.netDays;
+};
+
 /** Kısa açıklama: "1 hafta · test sprint içinde" */
 export const calendarLabel = (c: SprintCalendar): string =>
     `${c.weeks} hafta · ${c.mode === 'inside' ? 'test sprint içinde' : `${c.testDays} gün test${c.mode === 'parallel' ? ' (sonraki sprintle paralel)' : ''}`}`;

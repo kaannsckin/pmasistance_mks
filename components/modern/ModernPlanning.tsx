@@ -22,6 +22,9 @@ import PlanSimulator from './planning/PlanSimulator';
 import ReleasePlanner from './planning/ReleasePlanner';
 import { usePlanningContext } from './planning/usePlanningContext';
 import PlanBoard from './planning/PlanBoard';
+import RcPlanView from './planning/RcPlanView';
+import { gibTemplateApplicable } from '../../utils/export/gibAralik/download';
+import type { RcPlan } from '../../utils/planning/rcPlanStore';
 import ProjectCalendarSheet from './planning/ProjectCalendarSheet';
 import type { SprintChange } from '../../utils/planning/planBoard';
 import type { CalendarSettings } from './ModernTimeline';
@@ -71,13 +74,17 @@ interface Props {
     onUpdatePlanRules?: (rules: PlanRules) => void;
     /** Tahminli yeni kayıt ekranı Görevler'de açılsın diye ilk kip */
     initialMode?: Mode;
+    /** RC planı: plan Excel'i içe aktarımını projeye uygular */
+    onApplyRcImport?: (project: Project, label: string) => void;
+    /** RC planı: anlık görüntüleri kaydeder */
+    onSaveRcPlan?: (plan: RcPlan, label: string) => void;
 }
 
-export type Mode = 'plan' | 'record' | 'release' | 'simulate' | 'jira-sprints';
+export type Mode = 'plan' | 'record' | 'release' | 'simulate' | 'jira-sprints' | 'rc';
 
 const num = (v: number) => v.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
 
-const ModernPlanning: React.FC<Props> = ({ project, workspace, me, visibleProjectIds, canEdit, onAddTask, onViewTask, onOpenList, onOpenFilteredList, onTransferJiraSprint, onOpenLocalSprint, period, initialJiraPeriod, initialReleaseTasks, onSaveReleasePlan, onDeleteReleasePlan, onCommitReleasePlan, onOpenGoals, onImportJira, onLinkJira, onJiraUpdate, onOpenJiraSettings, onApplyJiraSync, onSetSprints, onUpdateCalendar, onUpdatePlanRules, initialMode }) => {
+const ModernPlanning: React.FC<Props> = ({ project, workspace, me, visibleProjectIds, canEdit, onAddTask, onViewTask, onOpenList, onOpenFilteredList, onTransferJiraSprint, onOpenLocalSprint, period, initialJiraPeriod, initialReleaseTasks, onSaveReleasePlan, onDeleteReleasePlan, onCommitReleasePlan, onOpenGoals, onImportJira, onLinkJira, onJiraUpdate, onOpenJiraSettings, onApplyJiraSync, onSetSprints, onUpdateCalendar, onUpdatePlanRules, initialMode, onApplyRcImport, onSaveRcPlan }) => {
     const [mode, setMode] = useState<Mode>(initialMode || 'plan');
     const [releaseTasks] = useState(initialReleaseTasks);
     const [jiraOpen, setJiraOpen] = useState(false);
@@ -123,6 +130,7 @@ const ModernPlanning: React.FC<Props> = ({ project, workspace, me, visibleProjec
                     )}
                     <SelectionStrip className="m-segmented" role="tablist" label="Planlama kipi" selection={mode}>
                         <button type="button" role="tab" className="m-segment" aria-selected={mode === 'plan'} onClick={() => setMode('plan')}>Plan</button>
+                        {gibTemplateApplicable(project) && <button type="button" role="tab" className="m-segment" aria-selected={mode === 'rc'} onClick={() => setMode('rc')}>RC planı</button>}
                         <button type="button" role="tab" className="m-segment" aria-selected={mode === 'release'} onClick={() => setMode('release')}>Sürüm sihirbazı</button>
                         <button type="button" role="tab" className="m-segment" aria-selected={mode === 'simulate'} onClick={() => setMode('simulate')}>Plan simülasyonu</button>
                         <button type="button" role="tab" className="m-segment" aria-selected={mode === 'jira-sprints'} onClick={() => setMode('jira-sprints')}>Jira sprintleri</button>
@@ -155,6 +163,8 @@ const ModernPlanning: React.FC<Props> = ({ project, workspace, me, visibleProjec
                 <ReleasePlanner key={project.id} project={project} me={me} history={history} people={people} leaves={leaves} visibleProjectIds={visibleProjectIds} canEdit={canEdit} blindEstimate={aiPolicyOf(workspace).blindEstimate} aiBlocked={aiBlocked} ml={ml}
                     initialPeriod={period} onViewTask={onViewTask} onOpenFilteredList={onOpenFilteredList}
                     onSavePlan={onSaveReleasePlan} onDeletePlan={onDeleteReleasePlan} onCommit={onCommitReleasePlan} onOpenGoals={onOpenGoals} onSendToJira={sendToJira} />
+            ) : mode === 'rc' ? (
+                <RcPlanView key={project.id} project={project} workspace={workspace} canEdit={canEdit} me={me} onViewTask={onViewTask} onApplyImport={canEdit ? onApplyRcImport : undefined} onSaveRcPlan={canEdit ? onSaveRcPlan : undefined} />
             ) : mode === 'jira-sprints' ? (
                 <JiraSprintPlan project={project} onTransfer={canEdit ? onTransferJiraSprint : undefined} onOpenLocalSprint={onOpenLocalSprint} />
             ) : (
