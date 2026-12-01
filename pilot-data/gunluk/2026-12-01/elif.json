@@ -1,0 +1,54 @@
+{
+  "persona": "elif", "kosu": "2026-12-01 Salı",
+  "yapilanlar": [
+    {"is": "Jira güncellemesi (jira_aktar önizleme + onay)", "araclar": ["jira_aktar"], "sonuc": "Önizleme: alınan 183, yeni 7, güncellenecek 168, değişmeyen 8. Olay dosyalarında pencerede yalnız 2 yeni ATL kaydı var (ATL-182 26 Kasım, ATL-183 27 Kasım); 7'ye 5 fark kalıyor ve nedeni araçtan okunamadı (aktarım penceresi 12 ay, olay dosyaları yalnız 26-30 Kasım). --onayla iki kez denendi, ikisinde de bulutta daha yeni sürüm hatası geldi; hiçbir şey yazılmadı."},
+    {"is": "H48 raporunun gerçek aşaması", "araclar": ["haftalik_rapor"], "sonuc": "aşama 'Bölüm sorumlusunda'; geçmiş: 2026-11-26 05:54 create + submit (Elif Yılmaz). Rapor gönderilmiş, bu yüzden değiştirmedim ve yeniden göndermedim. Önceki 'gönderilmedi' ifadem yanlıştı."},
+    {"is": "H48 plan maddelerinin gözden geçirilmesi", "araclar": ["haftalik_rapor", "gorev_ara"], "sonuc": "Araçtaki değerlendirme: 5 maddenin 3'ü slipped (Gizem kapsam toplantısı, Merve test ortamı taşıma, benim sapma özeti ve test senaryoları), 2'si partial (ATL-157 devri, plan kilidi). Gecikmeli görev sayısı gorev_ara'da 19; sağlık skoru 59, söz tutma %37. RAG zaten Riskli, 19/27 geciken görevle tutarlı; değiştirmedim."},
+    {"is": "Gelen kutusu, olay ve Confluence notlarının okunması", "araclar": ["risk_listesi", "beklentiler", "musteri_istekleri", "tahsis_ozeti", "proje_detayi"], "sonuc": "Plan kilidi beklentisi Ahmet tarafından 26 Kasım'da kapatılmış (Kasım aşımı yazılmayacak, Aralık 0,06 aşım tolere, ATL-157 Emre'ye devri onaylı). Müşteri isteği 'senaryo karşılaştırma' hâlâ New, 23 Kasım'dan beri 2 iş günü sınırı geçti. ATL-179 30 Kasım'da kapandı (5,5 sa / tahmin 6 sa)."},
+    {"is": "Müşteri isteği kararı (kabul, Emre Koç, termin 11 Aralık, 5 gün)", "araclar": ["oner_istek_karari", "oneriyi_uygula"], "sonuc": "Öneri hazırlandı (oneri-c5354a0c); onayda ve oneriyi_uygula ile tekrarda sürüm çakışması hatası. Uygulanamadı."},
+    {"is": "Teknik karar ve tahmin sapması notu (26 ve 30 Kasım notları)", "araclar": ["oner_not_ekle"], "sonuc": "Not önerisi hazırlandı, --onayla ile yazılamadı (aynı sürüm çakışması). Uygulanamadı."}
+  ],
+  "degisiklikler": [
+    {"arac": "jira_aktar", "ozet": "ATL Jira aktarımı (7 yeni, 168 güncellenecek)", "tetikleyici": "Her koşu ilk iş; olaylarda ATL-182 ve ATL-183 yeni", "gerekce": "Jira kayıtlarını uygulamayla eşitlemek", "uygulandi": false},
+    {"arac": "oner_istek_karari", "ozet": "Karar panosunda iki senaryonun karşılaştırılması: kabul, Emre Koç, 11 Aralık, 5 gün (tahmin)", "tetikleyici": "Müşteri isteği 23 Kasım'da kaydedildi; Ahmet 26 Kasım: Aralık'ta Emre ile 1-11 Aralık", "gerekce": "Emre'nin Aralık boşluğu 0,26 AA (yönetim kararı); müşteri 15 Aralık'ı bekliyor; 2 iş günü sınırı aşıldı", "uygulandi": false},
+    {"arac": "oner_not_ekle", "ozet": "26/30 Kasım kararları, ATL-133/160/147/158/175/174 tahmin sapması ve tahmin kuralı, sorumlu/tarihli aksiyonlar", "tetikleyici": "26 Kasım teknik karar kaydı, 30 Kasım haftalık koordinasyon notu", "gerekce": "Notlardaki karar ve aksiyonların günlüğe yazılması; geciken sapma özeti görevinin karşılanması", "uygulandi": false}
+  ],
+  "haftalik_rapor": [
+    {"proje": "ATL", "hafta": "2026-H48", "gonderildi": true, "duzeltmeler": [], "dayanaksiz_uyarisi": [], "py_puani": 6, "rag": "Riskli", "rag_gerekcesi": "Aşama Bölüm sorumlusunda; iade notu yok, bu yüzden yeniden göndermedim. Salı olduğu için H49 raporu yazılmadı."}
+  ],
+  "rapor_kararlari": [],
+  "bulgular": [
+    {"tur": "hata", "onem": "yuksek", "baslik": "Tüm ATL yazmaları 'bulutta daha yeni sürüm' hatasıyla reddediliyor (ikinci koşu üst üste)", "kanit": "npm run -s pilot -- arac elif jira_aktar '{\"proje\":\"ATL\"}' --onayla -> \"bulutta daha yeni bir sürüm var ... Hiçbir şey yazılmadı\"; oner_istek_karari, oner_not_ekle ve oneriyi_uygula (oneri-c5354a0c) için aynı hata", "beklenen": "Kendi projemde onaylı öneri yazılır; ya da çakışma durumunda sürümü yenileyip yeniden denemenin yolu olur", "gerceklesen": "Yeniden denemelerin hepsi aynı hatayla döndü; hata mesajı 'tekrar deneyebilirsiniz' diyor ama tekrar işe yaramıyor"},
+    {"tur": "eksik_ozellik", "onem": "orta", "baslik": "Jira atamasını (assignee) değiştiren araç yok", "kanit": "npm run -s pilot -- araclar elif -> oner_gorev_ekle/oner_gorev_durumu var, atama değiştirme yok; Ahmet 26 Kasım: 'ATL-157 devrini Jira atamasını sen yap'", "beklenen": "PY, onaylı bir devri uygulamada atamaya yansıtabilmeli", "gerceklesen": "ATL-157 gorev_ara'da hâlâ Onur Çelik görünüyor"},
+    {"tur": "tutarsizlik", "onem": "dusuk", "baslik": "Jira aktarımındaki 'yeni' sayısı olay dosyalarıyla uyuşmuyor", "kanit": "jira_aktar: \"yeni\": 7; olaylar 26-30 Kasım: yalnız ATL-182 ve ATL-183 yeni", "beklenen": "Fark açıklanabilir olmalı (önizlemede yeni kayıt listesi)", "gerceklesen": "5 kaydın hangileri olduğu önizlemede görünmüyor"}
+  ],
+  "yanitlar": [
+    {"kime": "selin", "mesaj_tarihi": "2026-11-26", "metin": "Selin Hanım, 26 Kasım'daki mesajınızı bugün yanıtlıyorum. Ahmet beklentiyi kapattı (26 Kasım): Kasım'da Onur 0,8 yazılmayacak, ben gerçekleşeni efektif kapasiteye göre gireceğim; Aralık'ta Onur 0,96/0,9 (0,06 aşım) tolere ediliyor, ek plan yazımı gerekmiyor. Senaryo karşılaştırma isteğini bu yüzden sizin 0,3 AA'nızla değil, Ahmet'in belirttiği gibi Aralık'ta Emre Koç ile (1-11 Aralık, 5 gün, tahmin) karşılıyorum. Sizden ek bir şey beklemiyorum; Emre'nin Aralık boşluğu 0,26 AA, bunu teyit ederseniz sevinirim."},
+    {"kime": "mert", "mesaj_tarihi": "2026-11-26", "metin": "Mert Bey, teşekkürler. H48 raporunun aşamasını araçtan okudum: 26 Kasım 05:54'te create + submit görünüyor, şu an Bölüm sorumlusunda; yeniden göndermeyeceğim. Selin onayı sonrası biçim denetimi sizde. Bugün yeni bir H45 adımım yok; H45 iade yolunu Ahmet'le takip ettiğinizi not ettim, ajandama Mert terminini 3 Aralık olarak ekledim."},
+    {"kime": "ahmet", "mesaj_tarihi": "2026-11-26", "metin": "Ahmet Bey, ATL-157 devri için elimde Jira atamasını değiştiren bir araç yok (uygulamada hâlâ Onur Çelik görünüyor); bulgu olarak yazdım. Jira'da Emre Koç'a atamayı yapabilecek biri varsa bilgi verirseniz uygulamada durumu teyit ederim; Onur 28 Kasım'da döndü, ATL-157 (High, termin 30 Kasım) hâlâ Yapılacak. Senaryo karşılaştırma: Aralık'ta Emre ile 1-11 Aralık, 5 gün (tahmin), kabul kararım uygulamaya yazılamadı (sürüm çakışması), yeniden deneyeceğim. Geciken görev sayısı bugün 19 (hedef 3); önceki 5 rakamı geçerli değil, toparlanma tarihini 3 Aralık'a çekemiyorum, bu hafta ölçülebilir adımlarla ilerleyeceğim."}
+  ],
+  "mesajlar": [
+    {"kime": "emre", "metin": "Emre, senaryo karşılaştırma isteği (Kurum A Strateji Dairesi) Aralık'ta sana atandı: 1-11 Aralık, 5 gün (tahmin), teslim 11 Aralık, müşteri 15 Aralık'ı bekliyor. 8 Aralık'a kadar açık hata önceliklendirmen de planda; ikisini birlikte sıralayalım."},
+    {"kime": "onur", "metin": "Onur, izinden döndüğün için ATL-157 (High, termin 30 Kasım, kaydetme sonrası liste yenilenmiyor) ve ATL-142/143/166/128 için yeni bitiş tarihi ver; 3 Aralık'a kadar bana yaz. ATL-157 Emre'ye devri onaylı ama Jira atamasını bugün yapamıyorum; kim yapacak netleşene kadar sende gözüküyor."}
+  ],
+  "ajanda": [
+    {"madde": "Selin: kilit açma ve Aralık onayı", "kime": "selin", "termin": "2026-11-27", "durum": "tamam"},
+    {"madde": "H48 raporunu gönder", "kime": "elif", "termin": "2026-11-27", "durum": "tamam"},
+    {"madde": "ATL-157 Jira devri Emre'ye (araç yok; Ahmet'ten yetkili kişi sor); ATL-179 kapandı (30 Kasım), devir gerekmedi", "kime": "elif", "termin": "2026-12-03", "durum": "ertelendi"},
+    {"madde": "Senaryo karşılaştırma isteği: kabul kararı uygulamaya yazılacak (oneri-c5354a0c yeniden denenecek), Emre atanacak, müşteriye dönüş 11 Aralık", "kime": "elif", "termin": "2026-12-02", "durum": "acik"},
+    {"madde": "H49 hedef 1: yazma çakışmasını çözüp Jira aktarımı + istek kararı + günlük notunu yaz (oneriyi_uygula başarı doğrulaması)", "kime": "elif", "termin": "2026-12-02", "durum": "acik"},
+    {"madde": "H49 hedef 2: kendi 2 geciken görevimi (test senaryoları, tahmin sapması özeti) kapat; geciken görev 19'dan 15'e", "kime": "elif", "termin": "2026-12-03", "durum": "acik"},
+    {"madde": "H49 hedef 3: açık v1.16 hatalarında eksik tahminleri tamamlat", "kime": "elif", "termin": "2026-12-03", "durum": "acik"},
+    {"madde": "H49 hedef 4: Onur'dan ATL-157/142/143/166/128 yeni bitiş tarihleri; ATL-157 kapanışı", "kime": "onur", "termin": "2026-12-03", "durum": "acik"},
+    {"madde": "H49 hedef 5: H49 raporunu Perşembe 3 Aralık'ta yaz ve gönder; H48 Bölüm sorumlusunda ise iade notuna bak", "kime": "elif", "termin": "2026-12-03", "durum": "acik"},
+    {"madde": "Hata önceliklendirmesi (açık 6 hata)", "kime": "emre", "termin": "2026-12-08", "durum": "acik"},
+    {"madde": "Müşteriyle kapsam netleştirme toplantısı; ATL-151 hata nedeni", "kime": "gizem", "termin": "2026-12-04", "durum": "ertelendi"},
+    {"madde": "Kabul testlerini yeni test ortamına taşı", "kime": "merve", "termin": "2026-12-03", "durum": "ertelendi"},
+    {"madde": "ATL-146 riskini kapat (doğrulama kaydı yoksa Cem'den iste)", "kime": "cem", "termin": "2026-12-03", "durum": "ertelendi"},
+    {"madde": "H45 iade: düzeltilmiş H45 yeniden gönder", "kime": "mert", "termin": "2026-12-03", "durum": "ertelendi"}
+  ],
+  "gercek_disi": [],
+  "demo_yoklamasi": [],
+  "arac_cagrisi": 18, "memnuniyet": 5,
+  "gunun_notu": "H48 raporu zaten Bölüm sorumlusunda olduğu için dokunmadım; ancak bu koşuda da bütün yazmalar sürüm çakışmasıyla reddedildi, bu yüzden istek kararı ve günlük notu uygulamaya yazılmadı."
+}
