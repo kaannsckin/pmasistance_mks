@@ -3,6 +3,15 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## v3.16.0
+
+**Zaman çizelgesi: kulvarlar ve filtreler (Jira "Base Swimlanes")**
+- Kulvar: kişi (assignee), ekip, epic, üst kayıt (story), kayıt türü, durum ya da etiket. Kulvarlar sprint sütunlarına bölünür, açılıp kapanır; sürükle-bırak her hücrede çalışır.
+- Filtreler: ekip, kişi, tür, durum, etiket (çoklu seçim), anahtar / ad / kişi araması ve "Yalnız açık işler". Filtre yalnız gösterimi daraltır; kapasite ve yük bütün görevlerle hesaplanır. Seçim proje başına bu tarayıcıda hatırlanır.
+
+**Yeni sürüm uyarısı**
+- Açık sekme yeni sürüm yayınlandığında "Yenile" uyarısı gösterir; eski sekme buluta eski biçimde kayıt yazmaz.
+
 ## v3.15.0
 
 **RC planı (Planlama › RC planı)**
@@ -10,9 +19,6 @@ buradan alır (`.github/workflows/exe.yml`).
 - Sekmeler: Özet (PoC skoru, takım doluluğu, iş sayısı ve kalan efor, RC takvimi), Haftalık takvim (kişi × hafta, yük/kapasite renkleri), Plan (takım → grup → iş, RC çubukları), Test (test haftası, sorumlusu, durumu), Kişi yükü, PoC (kalem bazında güncel karşılanma), Anlık görüntüler.
 - "Bu haftanın görüntüsünü al": haftalık takvimin o haftaki hâli PoC skoruyla saklanır, sonradan aynı biçimde açılır.
 - Durumlar canlıdır (Jira); plan saklanan haftalık yükten gelir. "Excel'e aktar" saklanan planla aynı dosyayı üretir.
-
-**Yeni sürüm uyarısı**
-- Açık sekme yayındaki sürümü (index.html ana betiği) beş dakikada bir ve sekmeye dönüldüğünde denetler; yeni sürüm yayınlandıysa "Yenile" uyarısı gösterir. Uzun süre açık kalan sekmenin eski kodla buluta eski biçimde kayıt yazması (ör. RC etiketinden türetilen sprint penceresi olmadan) önlenir.
 
 **Kapasite: paralel test ayrı test ekibinde**
 - Paralel testte test ayrı bir test ekibine (`planRules.testUnit`, ör. Destek) atanmışsa geliştiricinin sprint kapasitesinden test günleri düşülmez. 1 haftalık sprint + 5 gün paralel testte kapasite 0 çıkıyordu (Plan panosunda "107 / 0 gün").
