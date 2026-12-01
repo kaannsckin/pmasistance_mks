@@ -1,0 +1,60 @@
+{
+  "persona": "mert", "kosu": "2026-12-01 Salı (ISO 2026-H49)",
+  "yapilanlar": [
+    {"is": "H48 raporlarını okuma ve biçim denetimi (ATL, PSL, NHR, KLK)", "araclar": ["haftalik_rapor"], "sonuc": "Dördü de araçta 'PYB destekte'. ATL geçmiş: create+submit 26 Kasım 05:54, bs_approve Selin 1 Aralık 05:53; PSL/NHR bs_approve Selin 26 Kasım 05:59; KLK create+submit Can Erdem 26 Kasım. bicim_denetimi: ATL 5 uyarı (2 paragraf, 3 toplantı alanı), PSL 5 uyarı, NHR 3 uyarı, KLK 0; hiçbirinde hata yok. PY puanları: ATL 6, PSL 5, NHR 4, KLK 9."},
+    {"is": "Rapor kararları", "araclar": ["oner_rapor_karari"], "sonuc": "4 rapor onaylandı (ilk çağrıda öneri, --onayla ile uygulandı; 'uygulandi: true')."},
+    {"is": "H48 haftasını yayınlama", "araclar": ["oner_hafta_yayinla"], "sonuc": "'2026-H48 haftalık raporları yayınlandı' (onayli: 4). İlk denemede yazıldı, sürüm çakışması olmadı."},
+    {"is": "Maliyet ve tahsis kontrolü", "araclar": ["maliyet_raporu", "tahsis_ozeti"], "sonuc": "2026 plan 23.063.400 TL; Oca–Eki dönem planı 18.978.500, gerçekleşen 18.820.000, sapma -158.500 TL. Proje sapmaları: ATL -96.900, NHR -73.050, PSL +15.650, KLK -4.200. Plan AA toplamı 177,78; gerçekleşen AA 145,78 (Eki sonu). Kasım/Aralık gerçekleşen AA 0 girilmiş (Kasım henüz girilmedi). maliyetlenemeyen_kisi_sayisi 1 = rolsüz satır."},
+    {"is": "Worklog ↔ gerçekleşen AA", "araclar": ["jira_worklog", "tahsis_ozeti"], "sonuc": "Ekim worklog / Ekim gerçekleşen AA: ATL 657,5 sa / 5,40 (121,8 sa/AA), PSL 461,5 / 3,88 (118,9), NHR 466 / 3,87 (120,4), KLK 236 / 2,33 (101,3); ATL/PSL/NHR tutarlı (~120 sa/AA), KLK daha düşük sa/AA. Kasım worklog: ATL 608,5, PSL 475, NHR 539,5, KLK 200,5 sa; 120 sa/AA varsayımıyla (tahmin) ATL 5,07, PSL 3,96, NHR 4,50 (plan 3,95; +0,55 AA), KLK 1,67 (plan 1,9) AA. Kasım gerçekleşen AA girildiğinde karşılaştırılacak."},
+    {"is": "U340 rolsüz 0,4 AA satırı (kontrol #21)", "araclar": ["kapasite_talep", "tahsis_ozeti"], "sonuc": "Satır NHR tahsisinde Can Erdem (U340), plan 0,4 AA (Kasım 0,2 + Aralık 0,2), rol boş. Ayrıca Selin Kaya (U310) NHR 0,4 AA (Kasım 0,1 + Aralık 0,3) rolsüz. Rol girme aracı PYB destek rolünde yok (araç listesinde yalnız oner_rapor_karari ve oner_hafta_yayinla yazma aracı; 'oner_tahsis_rol' denendi: 'Bilinmeyen araç'); NHR planı Taslak, rol PY/Tahsis Tablosu'ndan girilmeli. Burak'a, Can'a ve Selin'e yazıldı."}
+  ],
+  "degisiklikler": [
+    {"arac": "oner_rapor_karari", "ozet": "ATL H48 onay", "tetikleyici": "Selin bs_approve 1 Aralık; PYB biçim aşaması", "gerekce": "0 hata, 5 uyarı (bilgilendirme)", "uygulandi": true},
+    {"arac": "oner_rapor_karari", "ozet": "PSL H48 onay", "tetikleyici": "Selin bs_approve 26 Kasım", "gerekce": "0 hata, 5 uyarı", "uygulandi": true},
+    {"arac": "oner_rapor_karari", "ozet": "NHR H48 onay", "tetikleyici": "Selin bs_approve 26 Kasım; Selin mesajı: NHR dışarıda kalmasın", "gerekce": "0 hata, 3 uyarı", "uygulandi": true},
+    {"arac": "oner_rapor_karari", "ozet": "KLK H48 onay", "tetikleyici": "KLK raporu PYB destekte (Can submit 26 Kasım)", "gerekce": "0 hata, 0 uyarı, PY puanı 9", "uygulandi": true},
+    {"arac": "oner_hafta_yayinla", "ozet": "2026-H48 haftası yayınlandı (4 onaylı)", "tetikleyici": "Salı yayın günü; 4 onaylı rapor", "gerekce": "Müdür yalnız yayınlanmış haftayı görür", "uygulandi": true}
+  ],
+  "haftalik_rapor": [
+    {"proje": "ATL", "hafta": "2026-H48", "gonderildi": true, "duzeltmeler": [], "dayanaksiz_uyarisi": [], "py_puani": 6, "rag": "belirtilmemiş", "rag_gerekcesi": "Araç çıktısında rag alanı yok; PY notu: Jira aktarımı ve karar yazımları sürüm çakışmasıyla yazılamadı, 3 kendi görevi gecikmede; plan değerlendirmesi 5 maddenin 3'ü slipped, 2'si partial"},
+    {"proje": "PSL", "hafta": "2026-H48", "gonderildi": true, "duzeltmeler": [], "dayanaksiz_uyarisi": [], "py_puani": 5, "rag": "belirtilmemiş", "rag_gerekcesi": "4 plan maddesinin 4'ü slipped; gecikmiş görev 8 (19 Kasım'da 9); SPI 0,92, CPI 0,92 (rapor metni)"},
+    {"proje": "NHR", "hafta": "2026-H48", "gonderildi": true, "duzeltmeler": [], "dayanaksiz_uyarisi": [], "py_puani": 4, "rag": "belirtilmemiş", "rag_gerekcesi": "5 plan maddesinin 5'i slipped; gecikmiş görev 19; SPI 0,85, CPI 0,86, VAC -927.871 TL (ek bütçe sınırı 930.000 TL'ye 2.129 TL kala)"},
+    {"proje": "KLK", "hafta": "2026-H48", "gonderildi": true, "duzeltmeler": [], "dayanaksiz_uyarisi": [], "py_puani": 9, "rag": "belirtilmemiş", "rag_gerekcesi": "3 plan maddesi done; biçim temiz"}
+  ],
+  "rapor_kararlari": [
+    {"proje": "ATL", "hafta": "2026-H48", "karar": "onay", "not": "5 biçim uyarısı (2 paragraf, 3 toplantı alanı) engelleyici değil; sonraki raporlarda toplantı alanları ayrı yazılsın.", "uygulandi": true},
+    {"proje": "PSL", "hafta": "2026-H48", "karar": "onay", "not": "0 hata, 5 uyarı.", "uygulandi": true},
+    {"proje": "NHR", "hafta": "2026-H48", "karar": "onay", "not": "0 hata, 3 uyarı.", "uygulandi": true},
+    {"proje": "KLK", "hafta": "2026-H48", "karar": "onay", "not": "0 hata, 0 uyarı.", "uygulandi": true},
+    {"proje": "H48 haftası", "hafta": "2026-H48", "karar": "yayin", "not": "4 onaylı rapor yayınlandı.", "uygulandi": true}
+  ],
+  "bulgular": [
+    {"tur": "eksik_ozellik", "onem": "orta", "baslik": "PYB destek rolünde tahsis satırına rol girme yolu yok (U340 rolsüz 0,4 AA)", "kanit": "npm run -s pilot -- arac mert oner_tahsis_rol {...} -> {\"hata\":\"Bilinmeyen araç: oner_tahsis_rol\"}; araclar mert listesinde tahsis yazma aracı yok; kapasite_talep: 'U340 Rol atanmamış planli_proje_aa 0.4'", "beklenen": "Rol atamasını görevli kullanıcı araçla yapabilsin ya da sahibine (PY) yönlendiren bir mesaj sunulsun", "gerceklesen": "Araç yok; satır NHR/Can Erdem 0,4 AA rolsüz kalıyor, maliyetlenemeyen_kisi_sayisi 1"},
+    {"tur": "tutarsizlik", "onem": "dusuk", "baslik": "H48 raporlarında RAG bilgisi haftalik_rapor çıktısında yok", "kanit": "haftalik_rapor ATL/PSL/NHR/KLK 2026-H48 çıktıları: alanlar py_puani, plan_degerlendirmesi, bicim_denetimi, gecmis; 'rag' alanı yok", "beklenen": "Rapor çıktısında RAG ve gerekçesi", "gerceklesen": "Yalnız proje_listesi/portfoy tarafında RAG"},
+    {"tur": "tutarsizlik", "onem": "dusuk", "baslik": "Kasım gerçekleşen AA 0 iken worklog ~1.823 sa (≈15,2 AA, tahmin)", "kanit": "tahsis_ozeti alan=actual: Kasım 0; jira_worklog 1-30 Kasım: ATL 608,5 + PSL 475 + NHR 539,5 + KLK 200,5 sa", "beklenen": "Kasım gerçekleşen AA ay kapanınca girilir", "gerceklesen": "Girilmemiş; sapma raporu Oca–Eki ile sınırlı"},
+    {"tur": "tutarsizlik", "onem": "orta", "baslik": "NHR Kasım worklog, planın üstünde (tahmin)", "kanit": "jira_worklog NHR Kasım 539,5 sa; Ekim 466 sa = 3,87 AA (120,4 sa/AA); Kasım plan 3,95 AA", "beklenen": "Worklog plana yakın", "gerceklesen": "≈4,50 AA (tahmin), ≈+0,55 AA; 19-20 Kasım fazla mesai raporda var"}
+  ],
+  "yanitlar": [
+    {"kime": "elif", "mesaj_tarihi": "2026-12-01", "metin": "Elif Hanım, ATL H48 Selin onayından (1 Aralık 05:53) sonra biçim denetimini yaptım: 0 hata, 5 uyarı (2 paragraf, 3 toplantı alanı); onayladım, H48 haftası dört raporla yayınlandı. ATL plan kilidi hâlâ Onaylı/Kilitli (tahsis_ozeti); H45 iade yolunu Ahmet'le takip ediyorum, termin 3 Aralık."},
+    {"kime": "burak", "mesaj_tarihi": "2026-12-01", "metin": "Burak Bey, PSL H48 (5 uyarı) ve NHR H48 (3 uyarı) onaylandı, H48 yayında. NHR plan kilidi talebi ve 45,57 AA teyidi için 3 Aralık terminini ajandama yazdım; PSL 2 gecikmiş görevin tarihlerini de o gün bekliyorum. NHR tahsisinde rolsüz iki satır var (ayrı mesajda)."},
+    {"kime": "selin", "mesaj_tarihi": "2026-12-01", "metin": "Selin Hanım, ATL/PSL/NHR/KLK H48 biçim denetiminden geçti (hata yok), H48 yayınlandı; NHR dışarıda kalmadı. U340 rolsüz 0,4 AA satırı NHR'de Can Erdem'e ait (Kasım 0,2 + Aralık 0,2); PYB destekte rol girme aracı yok, Burak'a ve Can'a rol girilmesi için yazdım. NHR'deki sizin 0,4 AA'nız (Kasım 0,1 + Aralık 0,3, U310) de rolsüz görünüyor, rolünüzü girmeniz gerek."},
+    {"kime": "ahmet", "mesaj_tarihi": "2026-12-01", "metin": "Ahmet Bey, H48 yayınlandı. U340 rolsüz 0,4 AA satırını bulup sahibine bildirdim: NHR, Can Erdem; rol girme aracım yok (oner_tahsis_rol: Bilinmeyen araç). H45 ATL/PSL ve NHR H46 için araç çözümü talebi 3 Aralık'ta açık."}
+  ],
+  "mesajlar": [
+    {"kime": "burak", "metin": "Burak Bey, NHR tahsisinde (plan Taslak) iki rolsüz satır var: Can Erdem U340 0,4 AA (Kasım 0,2 + Aralık 0,2) ve Selin Kaya U310 0,4 AA. kapasite_talep U340 'Rol atanmamış 0.4 AA'; Tahsis Tablosu'nda rol girilmesi gerekiyor (YILDIZ beklentisi, termin 4 Aralık). Can'ın rolü (Veri Bilimci mi?) sizden teyit. Ayrıca NHR Kasım worklog 539,5 sa (≈4,5 AA, tahmin) plan 3,95'in üstünde."},
+    {"kime": "can", "metin": "Can Bey, NHR tahsisinde adınıza 0,4 AA (Kasım 0,2, Aralık 0,2, U340) rolsüz yazılı; maliyet ve kapasite hesabı bu satırı eşleştiremiyor. Burak'la rolünüzü netleştirip girin; termin 3 Aralık. KLK H48 raporunuz onaylanıp yayınlandı, teşekkürler (PY puanı 9)."},
+    {"kime": "selin", "metin": "Selin Hanım, U310 rolsüz 0,4 AA satırınız NHR'de (Kasım 0,1 + Aralık 0,3); rol girişi gerekiyor. KLK H45 onaycı netleşmesi hâlâ açık, 3 Aralık'ta tekrar bakacağım."}
+  ],
+  "ajanda": [
+    {"madde": "H48 ATL/PSL/NHR/KLK biçim denetimi, onay ve H48 yayını", "kime": "mert", "termin": "2026-12-01", "durum": "tamam"},
+    {"madde": "Maliyet raporu ve worklog ↔ AA karşılaştırması (Kasım gerçekleşen AA girilince yeniden)", "kime": "mert", "termin": "2026-12-03", "durum": "acik"},
+    {"madde": "NHR U340 (Can Erdem) ve U310 (Selin) rolsüz 0,4 AA satırlarına rol girilmesi", "kime": "burak", "termin": "2026-12-03", "durum": "acik"},
+    {"madde": "H45 ATL/PSL iade yolu ve NHR H46 çıkmazı: yönetim çözümü", "kime": "ahmet", "termin": "2026-12-03", "durum": "acik"},
+    {"madde": "NHR plan kilidi talebi ve 45,57 AA teyidi; PSL 2 gecikmiş görev tarihi", "kime": "burak", "termin": "2026-12-03", "durum": "acik"},
+    {"madde": "KLK H45 onaycısı netleşmesi", "kime": "selin", "termin": "2026-12-03", "durum": "acik"},
+    {"madde": "H49 raporları (8 Aralık Salı) denetimi ve yayın", "kime": "mert", "termin": "2026-12-08", "durum": "acik"}
+  ],
+  "gercek_disi": [],
+  "demo_yoklamasi": [],
+  "arac_cagrisi": 30, "memnuniyet": 7, "gunun_notu": "H48 dört raporla ilk denemede yayınlandı; rolsüz 0,4 AA satırını bulup sahibine bildirdim ama rol girme aracım olmadığı için kapatamadım."
+}
