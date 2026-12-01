@@ -165,7 +165,13 @@ export interface BuildOptions {
 
 /** Uygulamadaki projeden şablon modeli */
 export const buildGibModel = (project: Project, opts: BuildOptions = {}): GibModel => {
-    const REFD = opts.reference || GIB_REFERENCE;
+    // RC planı (Excel'den aktarılan haftalık plan) varsa referans verinin yerine o kullanılır
+    const plan = project.rcPlan;
+    const REFD: GibReference = opts.reference || (plan ? {
+        ...GIB_REFERENCE, asOf: plan.importedAt, target: plan.target, poc: plan.poc,
+        tasks: plan.tasks as Record<string, TaskRef>,
+        roles: Object.fromEntries(plan.people.map(x => [x.name, [x.team, x.role]] as [string, [string, string]])),
+    } : GIB_REFERENCE);
     const today = ymd(opts.today || new Date());
 
     // ---- hafta takvimi (uygulamanın sprint takviminden) + final test haftası
@@ -181,7 +187,7 @@ export const buildGibModel = (project: Project, opts: BuildOptions = {}): GibMod
     const finalMon = addDays(lastMon, 7);
     // Final test haftasında resmî tatil (1 Ocak) → kapasite %80
     const holiday = [0, 1, 2, 3, 4].some(k => { const d = addDays(finalMon, k); return d.getMonth() === 0 && d.getDate() === 1; });
-    weeks.push({ code: 'TEST', label: 'Final test', mon: finalMon, fri: addDays(finalMon, 4), relFrom: null, relTo: null, testFrom: null, testTo: null, factor: holiday ? 0.8 : 1, note: '' });
+    weeks.push({ code: 'TEST', label: 'Final test', mon: finalMon, fri: addDays(finalMon, 4), relFrom: null, relTo: null, testFrom: null, testTo: null, factor: plan?.testWeekFactor ?? (holiday ? 0.8 : 1), note: '' });
     const W = weeks.map(w => w.code);
     const WI = new Map(W.map((w, i) => [w, i] as const));
     const MON = new Map(weeks.map(w => [w.code, w.mon] as const));
@@ -214,6 +220,8 @@ export const buildGibModel = (project: Project, opts: BuildOptions = {}): GibMod
         const rcFind = labels.has('rc1-bulgu'), backlog = labels.has('backlog'), mutabik = labels.has('mutabik-kapatildi');
         // Aralık planına ait olmayan, etiketsiz backlog kayıtları dışarıda
         if (!win && !rcFind && !backlog && !ref && (t.status === TaskStatus.Backlog || t.includeInSprints === false || !(t.version > 0))) continue;
+        // RC planı varsa: planda olmayan kayıt yalnız bir RC'ye atanmışsa (sonradan eklenen iş) görünür
+        if (plan && !ref && !win) continue;
         let rc: string;
         let startRc: string | null = null;
         if (rcFind) rc = 'RC1 bulgusu';
@@ -249,7 +257,7 @@ export const buildGibModel = (project: Project, opts: BuildOptions = {}): GibMod
         else if (effort && typeof t.progressPct === 'number') remaining = r2(effort * (1 - pct / 100));
         else if (typeof remH === 'number') remaining = r2(remH / 8);
         else remaining = effort ? r2(effort * (1 - pct / 100)) : null;
-        const team = teamOf(t, labels, ref);
+        const team = plan && ref?.team ? ref.team : teamOf(t, labels, ref);
         const notes: string[] = [];
         const flags: [string, string][] = [];
         if (t.notes && /EMS Board'dan eklendi/.test(t.notes)) notes.push(t.notes.split('\n')[0]);
@@ -282,7 +290,10 @@ export const buildGibModel = (project: Project, opts: BuildOptions = {}): GibMod
     const known = new Set(resList.map(r => r.name));
     const order = Object.keys(REFD.roles);
     const extraPeople = [...new Set(tasks.map(t => t.assignee).filter(a => a && !known.has(a)))];
-    const resources: GResource[] = [
+    const resources: GResource[] = plan ? [
+        ...plan.people.map(x => [x.name, x.team, x.role, x.weeklyDays, x.jiraUser || ''] as GResource),
+        ...[...new Set(tasks.map(t => t.assignee).filter(a => a && !plan.people.some(x => x.name === a)))].map(p => [p, tasks.find(t => t.assignee === p)?.team || 'Genel', '', 5, ''] as GResource),
+    ] : [
         ...resList.map(r => {
             const role = REFD.roles[r.name];
             const team = r.unit === 'Test' ? 'Destek' : r.unit || role?.[0] || 'Genel';
@@ -306,16 +317,59 @@ export const buildGibModel = (project: Project, opts: BuildOptions = {}): GibMod
         const days = workdaysInMonth(l.year, l.month) * l.aa;
         avail.set(`${name}|${wk}`, Math.max(0, r2(1 - days / 5)));
     }
+    if (plan) { avail.clear(); plan.people.forEach(x => Object.entries(x.availability || {}).forEach(([w, v]) => avail.set(`${x.name}|${w}`, v))); }
     const AV = (p: string, w: string) => avail.get(`${p}|${w}`) ?? 1;
     const factor = (w: string) => weeks[WI.get(w)!]?.factor ?? 1;
     const cap = (p: string, w: string) => (BASE.get(p) ?? 5) * factor(w) * AV(p, w);
     const destek = resources.filter(r => r[1] === 'Destek').map(r => r[0]);
     const TESTERS = destek.length ? destek : REFD.testFill;
 
-    // ---- test atamaları (RC n → RC n+1 haftası)
-    const TEST_EFF: Record<string, number> = { Hata: 0.25, İş: 0.5, CR: 0.5 };
     const tests: GTest[] = [];
     let load: GLoad[] = [];
+    let activities: GActivity[] = [];
+    const phaseNotes: [string, string, string][] = [];
+    const spamAlloc: Record<string, number> = {};
+    const sharedAlloc: Record<string, number> = {};
+    let sharedItems: GSharedItem[] = [];
+    let sharedTotal: GibModel['sharedTotal'] = null;
+    const testStatus = (t: GTask, tw: string) => {
+        const js = t.jiraStatus, twI = WI.get(tw)!;
+        return twI < curIdx ? (js === 'Closed' ? 'Tamamlandı (geçmiş)' : js === 'Testing' ? 'Testte' : 'Kapandı/çözüldü')
+            : twI === curIdx ? (js === 'Closed' ? 'Test geçti' : js === 'Testing' ? 'Testte' : t.done ? 'Test bekliyor' : 'Geliştirme sürüyor – testte doğrulanacak')
+            : 'Planlandı';
+    };
+    if (plan) {
+        // ---- saklanan plan: test atamaları, haftalık yük, aktiviteler olduğu gibi (durumlar canlı)
+        const byKeyT = new Map(tasks.map(t => [t.key, t] as const));
+        for (const x of plan.tests) {
+            const t = byKeyT.get(x.key);
+            if (!t || !WI.has(x.week)) continue;
+            t.testWeek = x.week; t.tester = x.tester; t.testEff = x.days;
+            tests.push({ week: x.week, rc: t.rc, key: t.key, summary: t.summary, type: t.type, team: t.team, dev: t.assignee, tester: x.tester, start: MON.get(x.week)!, end: addDays(MON.get(x.week)!, 4),
+                eff: x.days, jstatus: t.jiraStatus, bstatus: t.boardStatus, tstatus: testStatus(t, x.week), note: '' });
+        }
+        load = plan.loads.filter(l => WI.has(l.week)).map(l => ({ p: l.person, team: l.team || HOME.get(l.person) || 'Genel', w: l.week, kind: l.kind, key: l.ref, d: l.days }));
+        activities = load.filter(x => x.kind === 'Aktivite').map(x => ({ p: x.p, team: x.team, w: x.w, text: x.key, d: x.d, pct: x.d / ((BASE.get(x.p) ?? 5) * factor(x.w)) }));
+        load.forEach(x => {
+            if (x.key === 'GRUP: Spam') spamAlloc[x.w] = r2((spamAlloc[x.w] || 0) + x.d);
+            if (x.key === 'GRUP: Shared mailbox') sharedAlloc[x.w] = r2((sharedAlloc[x.w] || 0) + x.d);
+        });
+        const sh = REFD.phases.shared;
+        const shTasks = tasks.filter(t => t.group === (groupNames[sh.label] || sh.title) && t.assignee === sh.person && !t.done);
+        if (shTasks.length && Object.keys(sharedAlloc).length) {
+            sharedItems = [...shTasks].sort((a, b) => a.key.localeCompare(b.key)).map(t => {
+                const planned = t.remaining || 0;
+                const orig = REFD.sharedOriginal[t.key] ?? t.remaining;
+                return { key: t.key, summary: t.summary, rem: orig, plan: planned, drop: r2((orig || 0) - planned) };
+            });
+            const origTot = sharedItems.reduce((a, x) => a + (x.rem || 0), 0), shRem = shTasks.reduce((a, t) => a + (t.remaining || 0), 0);
+            sharedTotal = { rem: r2(origTot), plan: r2(shRem), drop: r2(origTot - shRem) };
+            phaseNotes.push(['Shared mailbox faz planı', sh.person, `${shTasks.length} iş · kalan ${shRem.toFixed(1)} g · haftalık plan: ${Object.entries(sharedAlloc).map(([w, d]) => `${w} ${d}`).join(' · ')} g`]);
+        }
+        if (Object.keys(spamAlloc).length) phaseNotes.push(['Spam grubu faz planı', REFD.phases.spam.person, `Haftalık plan: ${Object.entries(spamAlloc).map(([w, d]) => `${w} ${d}`).join(' · ')} g`]);
+    } else {
+    // ---- test atamaları (RC n → RC n+1 haftası)
+    const TEST_EFF: Record<string, number> = { Hata: 0.25, İş: 0.5, CR: 0.5 };
     const testerLoad = new Map<string, number>();
     const sorted = [...tasks].sort((a, b) => wi(a.rc) - wi(b.rc) || a.team.localeCompare(b.team, 'tr') || a.key.localeCompare(b.key));
     for (const t of sorted) {
@@ -329,9 +383,7 @@ export const buildGibModel = (project: Project, opts: BuildOptions = {}): GibMod
         t.testWeek = tw; t.tester = tester; t.testEff = te;
         const js = t.jiraStatus;
         const twI = WI.get(tw)!;
-        const tstat = twI < curIdx ? (js === 'Closed' ? 'Tamamlandı (geçmiş)' : js === 'Testing' ? 'Testte' : 'Kapandı/çözüldü')
-            : twI === curIdx ? (js === 'Closed' ? 'Test geçti' : js === 'Testing' ? 'Testte' : t.done ? 'Test bekliyor' : 'Geliştirme sürüyor – testte doğrulanacak')
-            : 'Planlandı';
+        const tstat = testStatus(t, tw);
         tests.push({ week: tw, rc: t.rc, key: t.key, summary: t.summary, type: t.type, team: t.team, dev: t.assignee, tester, start: MON.get(tw)!, end: addDays(MON.get(tw)!, 4),
             eff: te, jstatus: js, bstatus: t.boardStatus, tstatus: tstat, note: t.notes.filter(n => /RC\d testine/.test(n)).join('; ') });
         if (twI >= curIdx) load.push({ p: tester, team: HOME.get(tester) || 'Destek', w: tw, kind: 'Test', key: t.key, d: te });
@@ -346,11 +398,9 @@ export const buildGibModel = (project: Project, opts: BuildOptions = {}): GibMod
     }
 
     // ---- faz planları (generator_adjust.py)
-    const phaseNotes: [string, string, string][] = [];
     const sp = REFD.phases.spam;
     const spamTitle = groupNames[sp.label] || sp.title;
     const spamKeys = new Set(tasks.filter(t => t.group === spamTitle && t.assignee === sp.person && sp.rcs.includes(t.rc) && !t.done).map(t => t.key));
-    const spamAlloc: Record<string, number> = {};
     if (spamKeys.size) {
         const spamRem = tasks.filter(t => spamKeys.has(t.key)).reduce((s, t) => s + (t.remaining || 0), 0);
         load = load.filter(x => !(spamKeys.has(x.key) && x.kind === 'Geliştirme'));
@@ -370,9 +420,6 @@ export const buildGibModel = (project: Project, opts: BuildOptions = {}): GibMod
     const sh = REFD.phases.shared;
     const shTitle = groupNames[sh.label] || sh.title;
     const shKeys = new Set(tasks.filter(t => t.group === shTitle && t.assignee === sh.person && !t.done).map(t => t.key));
-    const sharedAlloc: Record<string, number> = {};
-    let sharedItems: GSharedItem[] = [];
-    let sharedTotal: GibModel['sharedTotal'] = null;
     if (shKeys.size) {
         const shTasks = tasks.filter(t => shKeys.has(t.key));
         const shRem = shTasks.reduce((s, t) => s + (t.remaining || 0), 0);
@@ -386,9 +433,9 @@ export const buildGibModel = (project: Project, opts: BuildOptions = {}): GibMod
         sharedAlloc[sh.testWeek] = r2(shRem - Object.values(sharedAlloc).reduce((a, b) => a + b, 0));
         Object.entries(sharedAlloc).forEach(([w, d]) => load.push({ p: sh.person, team: HOME.get(sh.person) || 'EMS', w, kind: w === sh.testWeek ? 'Test / eksik kapatma' : 'Geliştirme', key: 'GRUP: Shared mailbox', d }));
         sharedItems = [...shTasks].sort((a, b) => a.key.localeCompare(b.key)).map(t => {
-            const plan = t.remaining || 0;
+            const planned = t.remaining || 0;
             const orig = REFD.sharedOriginal[t.key] ?? t.remaining;
-            return { key: t.key, summary: t.summary, rem: orig, plan, drop: r2((orig || 0) - plan) };
+            return { key: t.key, summary: t.summary, rem: orig, plan: planned, drop: r2((orig || 0) - planned) };
         });
         const origTot = sharedItems.reduce((s, x) => s + (x.rem || 0), 0);
         sharedTotal = { rem: r2(origTot), plan: r2(shRem), drop: r2(origTot - shRem) };
@@ -423,7 +470,6 @@ export const buildGibModel = (project: Project, opts: BuildOptions = {}): GibMod
     // ---- kapasite tamamlama aktiviteleri (uygulamadaki "aktivite" görevleri)
     const L = new Map<string, number>();
     load.forEach(x => L.set(`${x.p}|${x.w}`, (L.get(`${x.p}|${x.w}`) || 0) + x.d));
-    const activities: GActivity[] = [];
     for (const a of activitiesSrc) {
         const p = a.resourceName;
         if (!p) continue;
@@ -440,6 +486,7 @@ export const buildGibModel = (project: Project, opts: BuildOptions = {}): GibMod
             load.push({ p, team, w, kind: 'Aktivite', key: text, d: g });
             L.set(`${p}|${w}`, (L.get(`${p}|${w}`) || 0) + g);
         }
+    }
     }
     load = load.map(x => ({ ...x, d: r3(x.d) }));
 
@@ -492,8 +539,9 @@ export const loadMatrix = (m: GibModel) => {
     return { load: (p: string, w: string) => L.get(`${p}|${w}`) || 0, cap, entries: L };
 };
 
-/** Güncel PoC skoru (İlerleme!C5 formülünün karşılığı) */
-export const currentPocScore = (m: GibModel, rules = { closed: 1, testing: 0.5, dev: 0.25, none: 0 }) => {
+/** PoC kalemi başına güncel karşılanma ve puan (PoC kalemleri sayfasının formülsüz karşılığı) */
+export interface PocRow { item: GPocItem; task?: GTask; coverage: number; score: number | null }
+export const pocRows = (m: GibModel, rules = { closed: 1, testing: 0.5, dev: 0.25, none: 0 }): PocRow[] => {
     const T = new Map(m.tasks.map(t => [t.key, t] as const));
     const cov = (t?: GTask) => {
         if (!t) return 0;
@@ -503,15 +551,19 @@ export const currentPocScore = (m: GibModel, rules = { closed: 1, testing: 0.5, 
         if (['İncelemede', 'Devam ediyor', 'Yeniden açıldı', 'Bloklandı', 'Süren'].map(s => s.toLowerCase()).includes(O.toLowerCase()) || P === 'in progress' || P === 'reopened' || t.rc === m.cur) return rules.dev;
         return rules.none;
     };
+    return m.poc.map(item => {
+        const task = item.keys.length ? T.get(item.keys[0]) : undefined;
+        const g = item.poc === 'Karşılandı' ? 1 : item.poc === 'Kısmen karşılandı' ? 0.5 : 0;
+        const evaluated = ['Karşılandı', 'Kısmen karşılandı', 'Karşılanmadı'].includes(item.poc);
+        const coverage = item.keys.length ? cov(task) : 0;
+        const score = item.excluded ? null : coverage > 0 ? Math.max(g, coverage) : evaluated ? g : null;
+        return { item, task, coverage, score };
+    });
+};
+
+/** Güncel PoC skoru (İlerleme!C5 formülünün karşılığı) */
+export const currentPocScore = (m: GibModel, rules = { closed: 1, testing: 0.5, dev: 0.25, none: 0 }) => {
     let s = 0, e = 0;
-    for (const it of m.poc) {
-        if (it.excluded) continue;
-        const g = it.poc === 'Karşılandı' ? 1 : it.poc === 'Kısmen karşılandı' ? 0.5 : 0;
-        const evaluated = ['Karşılandı', 'Kısmen karşılandı', 'Karşılanmadı'].includes(it.poc);
-        const c = it.keys.length ? cov(T.get(it.keys[0])) : 0;
-        const n = c > 0 ? Math.max(g, c) : evaluated ? g : null;
-        if (n === null) continue;
-        s += it.w * n; e += it.w;
-    }
+    for (const r of pocRows(m, rules)) { if (r.score === null) continue; s += r.item.w * r.score; e += r.item.w; }
     return e ? s / e : 0;
 };

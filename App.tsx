@@ -134,6 +134,7 @@ import ProjectBoard from './components/modern/ProjectBoard';
 import ModernProjectOverview from './components/modern/ModernProjectOverview';
 import ModernTaskList from './components/modern/ModernTaskList';
 import { downloadGibWorkbook, gibTemplateApplicable } from './utils/export/gibAralik/download';
+import type { RcPlan } from './utils/planning/rcPlanStore';
 import ModernAllocation from './components/modern/ModernAllocation';
 import ModernExecutive from './components/modern/ModernExecutive';
 import ModernRisks from './components/modern/ModernRisks';
@@ -2640,6 +2641,8 @@ const App: React.FC = () => {
           onApplyJiraSync={(issues, opts, addNew, label, pushed, settings) => handleApplyJiraSync(activeProject.id, issues, opts, addNew, label, pushed, settings)}
           onSetSprints={(changes: SprintChange[], label: string) => handleSetTaskSprints(activeProject.id, changes, label)}
           onUpdateCalendar={(c: CalendarSettings) => updateActiveProject(p => ({ ...p, settings: { ...p.settings, ...c } }))}
+          onApplyRcImport={(next: Project) => updateActiveProject(p => (p.id === next.id ? { ...next, updatedAt: new Date().toISOString() } : p))}
+          onSaveRcPlan={(plan: RcPlan) => updateActiveProject(p => ({ ...p, rcPlan: plan }))}
           onUpdatePlanRules={(planRules: PlanRules) => updateActiveProject(p => ({ ...p, settings: { ...p.settings, planRules } }))}
           initialMode={entry?.planningMode}
         />

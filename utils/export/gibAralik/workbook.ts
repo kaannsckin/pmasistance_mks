@@ -8,6 +8,7 @@
  */
 import ExcelJS from 'exceljs';
 import { GibModel, GTask, MONTHS, TEAMS, trDate } from './model';
+import { weeklyCalendar } from './calendar';
 
 type WS = ExcelJS.Worksheet;
 type Font = Partial<ExcelJS.Font>;
@@ -684,109 +685,28 @@ export const buildGibWorkbook = (m: GibModel): ExcelJS.Workbook => {
         r += 2;
         ws.views = [{ state: 'frozen', xSplit: 2, ySplit: 4, zoomScale: 90 }];
 
-        const T_ = new Map(tasks.map(t => [t.key, t] as const));
-        const SP = m.spamAlloc, SHA = m.sharedAlloc, SHT = m.sharedTotal;
-        const spamTitle = 'Spam ve zararlı yazılım', shTitle = 'Shared mailbox / klasör paylaşımı';
-        const spamKeys = new Set(tasks.filter(t => t.group === spamTitle && t.assignee === 'İlker BALTACI' && ['RC2', 'RC3', 'RC4', 'RC5'].includes(t.rc) && !t.done).map(t => t.key));
-        const shKeys = new Set(tasks.filter(t => t.group === shTitle && t.assignee === 'Berat DALSUNA' && !t.done).map(t => t.key));
-        const SHI = new Map(m.sharedItems.map(x => [x.key, x] as const));
-        type Sym = '✓' | '•' | '→' | '↪';
-        const byPerson = new Map<string, Map<string, [Sym, GTask][]>>();
-        const push = (p: string, w: string, x: [Sym, GTask]) => { if (!byPerson.has(p)) byPerson.set(p, new Map()); const mm = byPerson.get(p)!; mm.set(w, [...(mm.get(w) || []), x]); };
-        tasks.forEach(t => {
-            if (!WI.has(t.rc) || !t.assignee || spamKeys.has(t.key) || shKeys.has(t.key)) return;
-            if (t.done) { push(t.assignee, t.rc, ['✓', t]); return; }
-            let wsx = W.slice(WI.get(t.startRc || t.rc)!, WI.get(t.rc)! + 1);
-            if (WI.get(t.rc)! < curI) wsx = [t.rc, CUR];
-            wsx.forEach(w => push(t.assignee, w, [WI.get(w)! < WI.get(t.rc)! ? '→' : WI.get(w)! > WI.get(t.rc)! ? '↪' : '•', t]));
-        });
-        const testsBy = new Map<string, typeof tests>();
-        tests.forEach(x => testsBy.set(`${x.tester}|${x.week}`, [...(testsBy.get(`${x.tester}|${x.week}`) || []), x]));
-        const actsBy = new Map<string, typeof m.activities>();
-        m.activities.forEach(a => actsBy.set(`${a.p}|${a.w}`, [...(actsBy.get(`${a.p}|${a.w}`) || []), a]));
-        const gweeks = new Map<string, Set<string>>(), gcount = new Map<string, Set<string>>();
-        byPerson.forEach((wd, p) => wd.forEach((lst, w) => lst.forEach(([sym, t]) => {
-            if (!t.group || sym === '✓') return;
-            const k = `${p}|${t.group}`;
-            if (!gweeks.has(k)) { gweeks.set(k, new Set()); gcount.set(k, new Set()); }
-            gweeks.get(k)!.add(w); gcount.get(k)!.add(t.key);
-        })));
-        const tLine = (sym: Sym, t: GTask) => `${sym} ${t.key} ${t.summary.slice(0, 34)}${t.remaining && sym !== '✓' ? ` · ${t.remaining.toFixed(1)} g` : ''}${sym === '→' ? ` (→${t.rc})` : sym === '↪' ? ` (${t.rc}'den)` : ''}`;
-        type Sty = null | 'b' | 'red' | 'gray' | 'act';
         const STY: Record<string, Font> = { null: F({ size: 8 }), b: F({ size: 8, bold: true }), red: F({ size: 8, bold: true, color: 'C00000' }), gray: F({ size: 8, color: '808080' }), act: F({ size: 8, bold: true, color: '375623' }) };
-        const cellLines = (p: string, w: string) => {
-            const out: [string, Sty][] = [];
-            const capx = capOf(p, w), ld = L.get(`${p}|${w}`) || 0;
-            if (AV(p, w) === 0) out.push(['İZİN', 'red']);
-            else if (WI.get(w)! >= curI && ld) out.push([capx ? `Yük ${ld.toFixed(1)} / ${capx.toFixed(1)} g (%${Math.round(100 * ld / capx)})` : `Yük ${ld.toFixed(1)} g`, 'b']);
-            if (p === 'İlker BALTACI' && spamKeys.size) {
-                const sp = [...spamKeys].map(k => T_.get(k)!).sort((a, b) => a.key.localeCompare(b.key));
-                const first = W[Math.min(...sp.map(t => WI.get(t.startRc || t.rc)!))];
-                const last = sp.map(t => t.rc).sort((a, b) => WI.get(b)! - WI.get(a)!)[0];
-                if (w === first) { out.push([`■ ${spamTitle} — geliştirme başladı (${sp.length} iş, ${last}'e kadar)`, 'b']); sp.forEach(t => out.push([`• ${t.key} ${t.summary.slice(0, 36)}`, null])); }
-                else if (SP[w] !== undefined && WI.get(w)! === curI) out.push([`■ Spam geliştirmeleri ve PR incelemelerinin devamı (${sp.length} iş · ${SP[w].toFixed(1)} g)`, 'red']);
-                else if (SP[w] !== undefined) out.push([`■ Spam geliştirmelerinin test bulgularıyla tamamlanması (${sp.length} iş · ${SP[w].toFixed(1)} g)`, 'b']);
-            }
-            if (p === 'Berat DALSUNA' && shKeys.size) {
-                const shl = [...shKeys].map(k => T_.get(k)!).sort((a, b) => a.key.localeCompare(b.key));
-                const devws = Object.keys(SHA).filter(x => x !== 'RC6');
-                if (w === devws[0]) {
-                    out.push([`■ ${shTitle} — geliştirme (${devws[0]}–${devws[devws.length - 1]}) · ${(SHA[w] || 0).toFixed(1)} g`, 'b']);
-                    if (SHT) out.push([`İş gücü: mevcut ${SHT.rem.toFixed(1)} g → Aralık planı ${SHT.plan.toFixed(1)} g · düşen ${SHT.drop.toFixed(1)} g`, 'red']);
-                    shl.forEach(t => out.push([`• ${t.key} ${t.summary.slice(0, 30)} · ${(SHI.get(t.key)?.plan || 0).toFixed(1)} / ${(t.remaining || 0).toFixed(1)} g`, null]));
-                } else if (devws.includes(w)) out.push([`■ Shared mailbox — geliştirme devam (${shl.length} iş · ${(SHA[w] || 0).toFixed(1)} g)`, 'b']);
-                else if (SHA[w] !== undefined) {
-                    out.push([`■ Shared mailbox — test ve eksiklerin kapatılması (${shl.length} iş · ${SHA[w].toFixed(1)} g)`, 'b']);
-                    if (SHT) out.push([`Aralık toplamı ${SHT.plan.toFixed(1)} g / mevcut ${SHT.rem.toFixed(1)} g`, 'red']);
-                }
-            }
-            const items = byPerson.get(p)?.get(w) || [];
-            const groups = new Map<string, [Sym, GTask][]>();
-            items.forEach(x => { const g = x[1].group || ''; groups.set(g, [...(groups.get(g) || []), x]); });
-            [...groups.keys()].sort((a, b) => (a === '' ? 1 : 0) - (b === '' ? 1 : 0) || a.localeCompare(b, 'tr')).forEach(g => {
-                const lst = [...groups.get(g)!].sort((a, b) => '✓•→↪'.indexOf(a[0]) - '✓•→↪'.indexOf(b[0]) || a[1].key.localeCompare(b[1].key));
-                const open = lst.filter(x => x[0] !== '✓'), done = lst.filter(x => x[0] === '✓');
-                if (g) {
-                    const gw = [...(gweeks.get(`${p}|${g}`) || [])].sort((a, b) => WI.get(a)! - WI.get(b)!);
-                    const multi = gw.length > 1 && (gcount.get(`${p}|${g}`)?.size || 0) >= 2;
-                    if (open.length && multi && w !== gw[0]) out.push([`■ ${g} — ${w === gw[gw.length - 1] ? 'tamamlanma' : 'devam'} (${open.length} iş)`, 'b']);
-                    else if (open.length) { out.push([`■ ${g}`, 'b']); open.forEach(x => out.push([tLine(...x), null])); }
-                    if (done.length) { if (!open.length) out.push([`■ ${g}`, 'b']); done.forEach(x => out.push([tLine(...x), 'gray'])); }
-                } else lst.forEach(x => out.push([tLine(...x), x[0] === '✓' ? 'gray' : null]));
-            });
-            const tl = testsBy.get(`${p}|${w}`) || [];
-            if (tl.length) {
-                out.push([`▶ ${tl[0].rc} sürüm testleri: ${tl.length} iş · ${tl.reduce((s, x) => s + x.eff, 0).toFixed(1)} g`, 'b']);
-                out.push([`   ${tl.map(x => x.key.replace('MPS-', '')).join(', ')}`, null]);
-            }
-            (actsBy.get(`${p}|${w}`) || []).forEach(a => out.push([`◆ ${a.text} · ${a.d.toFixed(1)} g (%${Math.round(100 * a.pct)})`, 'act']));
-            return { out, ld, capx };
-        };
-        teamsUsed.forEach(team => {
-            const people = res.filter(p => p[1] === team && (byPerson.has(p[0]) || [...testsBy.keys()].some(k => k.startsWith(`${p[0]}|`)) || [...actsBy.keys()].some(k => k.startsWith(`${p[0]}|`)) || ['İlker BALTACI', 'Berat DALSUNA'].includes(p[0])));
-            if (!people.length) return;
+        for (const { team, rows } of weeklyCalendar(m).teams) {
             setV(ws, r, 1, teamLabel(team)).font = F({ bold: true });
             for (let col = 1; col <= 2 + W.length; col++) ws.getCell(r, col).fill = fill(teamColor(team)[1]);
             r++;
-            people.forEach(([name, , role]) => {
+            for (const row of rows) {
                 const a = setV(ws, r, 1, team); a.font = F(); a.alignment = { vertical: 'top' };
-                const b = setV(ws, r, 2, `${name}\n${role}`); b.font = F({ bold: true }); b.alignment = { wrapText: true, vertical: 'top' };
+                const b = setV(ws, r, 2, `${row.person}\n${row.role}`); b.font = F({ bold: true }); b.alignment = { wrapText: true, vertical: 'top' };
                 let maxl = 2;
-                W.forEach((w, i) => {
-                    const { out, ld, capx } = cellLines(name, w);
+                row.cells.forEach((cell, i) => {
                     const c = ws.getCell(r, 3 + i);
+                    const out = cell.lines;
                     if (out.length) c.value = { richText: out.map(([tx, st], k) => ({ text: tx + (k < out.length - 1 ? '\n' : ''), font: STY[String(st)] })) };
                     c.alignment = { wrapText: true, vertical: 'top' };
-                    if (WI.get(w)! < curI) c.fill = fill('F2F2F2');
-                    else if (AV(name, w) === 0) c.fill = fill('FFC7CE');
-                    else if (ld && capx) { const q = ld / capx; c.fill = fill(q > 1.5 ? 'FFC7CE' : q > 1.0001 ? 'FCE4D6' : q >= 0.95 ? 'FFF2CC' : 'E2EFDA'); }
-                    maxl = Math.max(maxl, out.reduce((s, [tx]) => s + 1 + Math.floor(tx.length / 62), 0));
+                    if (cell.fill) c.fill = fill(cell.fill);
+                    maxl = Math.max(maxl, out.reduce((acc, [tx]) => acc + 1 + Math.floor(tx.length / 62), 0));
                 });
                 ws.getRow(r).height = Math.min(409, 11 * maxl + 3);
                 for (let col = 1; col <= 2 + W.length; col++) ws.getCell(r, col).border = { bottom: { style: 'thin', color: argb('BFBFBF') }, right: { style: 'thin', color: argb('D9D9D9') } };
                 r++;
-            });
-        });
+            }
+        }
         r++;
         setV(ws, r, 2, 'Takvim dışı').font = F({ bold: true });
         setV(ws, r, 3, `RC1 test bulguları (RC bekliyor): ${tasks.filter(t => t.rc === 'RC1 bulgusu').map(t => t.key).join(', ')}`).font = F({ size: 8 });

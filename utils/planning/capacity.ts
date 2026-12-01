@@ -1,6 +1,6 @@
 import { Leave, Person, Project, Task, TaskStatus } from '../../types';
 import { SprintWindow } from '../taskToAllocation';
-import { sprintCalendar } from '../sprintCalendar';
+import { developerNetDays, sprintCalendar } from '../sprintCalendar';
 import { calculatePertFuzzyPert } from '../timeline';
 import { isWorkday as isTrWorkday } from './workdays';
 
@@ -55,7 +55,7 @@ export const capacityModel = (input: CapacityInput): CapacityFn => {
     const { project } = input;
     const cal = sprintCalendar(project.settings);
     const sprintDays = cal.weeks * 5;
-    const netFactor = sprintDays > 0 ? cal.netDays / sprintDays : 0;
+    const netFactor = sprintDays > 0 ? developerNetDays(project.settings) / sprintDays : 0;
     const target = Math.max(0.3, Math.min(1, input.targetLoad ?? 1));
     const from = input.fromDate ? dayStart(input.fromDate) : -Infinity;
     const participation = new Map<string, number>();

@@ -3,6 +3,17 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## v3.15.0
+
+**RC planı (Planlama › RC planı)**
+- Güncel plan Excel'i (GİB şablonu / final) "Excel'den içe aktar" ile uygulamaya alınır: fark önizlemesi (yeni görevler, sorumlu, efor, ilerleme, RC etiketi / sprint penceresi, faz grubu, yeni kişiler, katılım ve takım) gösterilir, onayla uygulanır. Haftalık yük (Excel "Yük"), test atamaları, kişi rol / kapasite / haftalık müsaitlik, görev bilgileri ve PoC kalemleri projede `rcPlan` olarak saklanır; içe aktarılan görevlere plan kilidi konur.
+- Sekmeler: Özet (PoC skoru, takım doluluğu, iş sayısı ve kalan efor, RC takvimi), Haftalık takvim (kişi × hafta, yük/kapasite renkleri), Plan (takım → grup → iş, RC çubukları), Test (test haftası, sorumlusu, durumu), Kişi yükü, PoC (kalem bazında güncel karşılanma), Anlık görüntüler.
+- "Bu haftanın görüntüsünü al": haftalık takvimin o haftaki hâli PoC skoruyla saklanır, sonradan aynı biçimde açılır.
+- Durumlar canlıdır (Jira); plan saklanan haftalık yükten gelir. "Excel'e aktar" saklanan planla aynı dosyayı üretir.
+
+**Kapasite: paralel test ayrı test ekibinde**
+- Paralel testte test ayrı bir test ekibine (`planRules.testUnit`, ör. Destek) atanmışsa geliştiricinin sprint kapasitesinden test günleri düşülmez. 1 haftalık sprint + 5 gün paralel testte kapasite 0 çıkıyordu (Plan panosunda "107 / 0 gün").
+
 ## v3.14.0
 
 **GİB şablonlu Excel dışa aktarımı**

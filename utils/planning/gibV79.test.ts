@@ -76,3 +76,19 @@ describe('GİB v79 + çalışma alanı v7 uygulamanın yükleyicisiyle', () => {
         expect(free.status).toBe(TaskStatus.ToDo);
     });
 });
+
+describe('GİB kapasite: paralel test ayrı test ekibinde', () => {
+    it('1 haftalık sprint + 5 gün paralel test + testUnit → geliştirici kapasitesi 0 değil', async () => {
+        const { capacityModel } = await import('./capacity');
+        const { buildSprintWindows } = await import('../taskToAllocation');
+        const { unitCapacities } = await import('../timelinePlan');
+        const p = load().projects[0];
+        const w = buildSprintWindows(p, 4)[3]; // RC4
+        const cap = capacityModel({ project: p })(w, 'Berat DALSUNA');
+        expect(cap.full).toBe(5);
+        expect(unitCapacities(p).get('EMS')).toBeGreaterThan(30);
+        // test ekibi tanımlı değilse eski davranış (test günleri düşülür)
+        const q = { ...p, settings: { ...p.settings, planRules: { ...p.settings.planRules!, testUnit: '' } } };
+        expect(capacityModel({ project: q })(w, 'Berat DALSUNA').full).toBe(0);
+    });
+});

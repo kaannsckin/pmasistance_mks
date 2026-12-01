@@ -1,5 +1,6 @@
 import type { JiraHistorySummary } from './utils/jiraHistory';
 import type { JiraPlanDiff, TaskPlanLock } from './utils/planning/planLock';
+import type { RcPlan } from './utils/planning/rcPlanStore';
 export enum TaskStatus {
   Backlog = 'Backlog',
   ToDo = 'ToDo',
@@ -1340,6 +1341,8 @@ export interface Project {
   poc?: ProjectPoc;
   /** FigJam tarzı panolar (fikir, planlama, retro, inceleme) */
   whiteboards?: Whiteboard[];
+  /** RC planı: Excel'den aktarılan haftalık yük, test atamaları, kişi kapasiteleri, PoC kalemleri ve haftalık takvim anlık görüntüleri */
+  rcPlan?: RcPlan;
   /** Testler sekmesi: kayıtlı Jira filtresinden kural tabanlı test panosu ve haftalık anlık görüntüler */
   testBoard?: ProjectTestBoard;
   risks?: Risk[];
