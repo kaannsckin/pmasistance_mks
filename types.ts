@@ -1,4 +1,5 @@
 import type { JiraHistorySummary } from './utils/jiraHistory';
+import type { JiraPlanDiff, TaskPlanLock } from './utils/planning/planLock';
 export enum TaskStatus {
   Backlog = 'Backlog',
   ToDo = 'ToDo',
@@ -111,6 +112,10 @@ export interface Task {
   components?: string[]; // Projenin bileşen listesinden (Jira "Component/s")
   resolution?: string; // Çözüm (Jira "Resolution"): Düzeltildi, Yapılmayacak, Tekrar …
   updatedAt?: string; // son değişiklik (Jira "Updated" ya da panoda taşıma) — "Son güncellenenler" filtresi
+  /** Alan bazlı plan kilidi: kilitli alanlar Jira eşitlemesinde ezilmez (bkz. utils/planning/planLock) */
+  planLock?: TaskPlanLock;
+  /** Kilitli alanlarda Jira'nın getirdiği farklı değerler ("Jira farkı") */
+  jiraPlanDiff?: JiraPlanDiff;
 }
 
 // ---------------------------------------------------------------- Proje panosu (Jira tarzı yapılandırma)

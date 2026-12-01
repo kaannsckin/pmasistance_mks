@@ -1,0 +1,158 @@
+﻿test_week,tested_rc,task_key,title,type,team,developer,tester,start_date,end_date,test_effort_days,jira_status,test_status
+RC2,RC1,MPS-6777,SMTP gönderimi,İş,Genel,Umur KAYALI,Ahmet Numan ŞEKER,2026-11-23,2026-11-27,0.5,Closed,Tamamlandı (geçmiş)
+RC2,RC1,MPS-6176,"Takvim Widget Çözünürlük Düşük İken Ekranda Gözüküyor, Çözünürlük Artınca Ekrandan Kayboluyor",Hata,İstemci,Vedat GÖKOĞLU,Vedat GÖKOĞLU,2026-11-23,2026-11-27,0.25,Resolved,Kapandı/çözüldü
+RC2,RC1,MPS-6216,Web İstemcisinde Hızlı Mesaj Geçişlerinde Önceki Mesaj İçeriklerinin Kısa Süreli Görüntülenmesi,Hata,İstemci,Vedat GÖKOĞLU,Vedat GÖKOĞLU,2026-11-23,2026-11-27,0.25,Resolved,Kapandı/çözüldü
+RC2,RC1,MPS-6624,Yönetim paneli çeviri düzeltmeleri,İş,İstemci,Ahmet Numan ŞEKER,Ahmet Numan ŞEKER,2026-11-23,2026-11-27,0.5,Closed,Tamamlandı (geçmiş)
+RC2,RC1,MPS-6636,İleti oluştururken yapıştırılan HTML içeriğinde betik çalışmasını engelleme,İş,İstemci,Ahmet Numan ŞEKER,Ahmet Numan ŞEKER,2026-11-23,2026-11-27,0.5,Closed,Tamamlandı (geçmiş)
+RC2,RC1,MPS-6670,Taşıma / kopyalama / çoklu seçim,İş,İstemci,Fatma AKARSU,Fatma AKARSU,2026-11-23,2026-11-27,0.5,Closed,Tamamlandı (geçmiş)
+RC2,RC1,MPS-6675,Ek önizleme,İş,İstemci,Fatma AKARSU,Fatma AKARSU,2026-11-23,2026-11-27,0.5,Closed,Tamamlandı (geçmiş)
+RC2,RC1,MPS-6678,İleti kaynağı,İş,İstemci,İlker DEMİR,Sakine Ayça ALPARSLAN,2026-11-23,2026-11-27,0.5,Closed,Tamamlandı (geçmiş)
+RC2,RC1,MPS-6699,GAL içeriği,İş,İstemci,Sakine Ayça ALPARSLAN,Sakine Ayça ALPARSLAN,2026-11-23,2026-11-27,0.5,Closed,Tamamlandı (geçmiş)
+RC2,RC1,MPS-6706,Yineleme,İş,İstemci,Vedat GÖKOĞLU,Vedat GÖKOĞLU,2026-11-23,2026-11-27,0.5,Testing,Testte
+RC2,RC1,MPS-6710,Tekil randevu,İş,İstemci,İlker DEMİR,Fatma AKARSU,2026-11-23,2026-11-27,0.5,Closed,Tamamlandı (geçmiş)
+RC2,RC1,MPS-6711,Özel etkinlikler,İş,İstemci,Sakine Ayça ALPARSLAN,Sakine Ayça ALPARSLAN,2026-11-23,2026-11-27,0.5,Closed,Tamamlandı (geçmiş)
+RC2,RC1,MPS-6713,Takvim yazdırma,İş,İstemci,Fatma AKARSU,Fatma AKARSU,2026-11-23,2026-11-27,0.5,Closed,Tamamlandı (geçmiş)
+RC2,RC1,MPS-6730,Hesap arama ve dışa aktarma,İş,İstemci,Vedat GÖKOĞLU,Vedat GÖKOĞLU,2026-11-23,2026-11-27,0.5,Closed,Tamamlandı (geçmiş)
+RC2,RC1,MPS-6861,Gönderen ve Domain Bazlı Spam Kurallarının Oluşturulması,İş,İstemci,Fatma AKARSU,Fatma AKARSU,2026-11-23,2026-11-27,0.5,Closed,Tamamlandı (geçmiş)
+RC2,RC1,SP-156,Takvim Paylaşımında Kullanıcı Önerilerinin Görüntülenmemesi,İş,İstemci,Vedat GÖKOĞLU,Vedat GÖKOĞLU,2026-11-23,2026-11-27,0.5,Closed,Tamamlandı (geçmiş)
+RC3,RC2,MPS-6586,Vekâlet yetkisiyle başka bir kullanıcı adına ileti gönderme,İş,EMS,Yasin KAYA,Ahmet Numan ŞEKER,2026-11-30,2026-12-04,0.5,Closed,Test geçti
+RC3,RC2,MPS-6608,Rol bazında sınırlandırılmış yönetici yetkilerinin yayınlanması,İş,EMS,Arda YASAN,Fatma AKARSU,2026-11-30,2026-12-04,0.5,In Progress,Geliştirme sürüyor – testte doğrulanacak
+RC3,RC2,MPS-6609,Hesap adı / adres değiştirme hatası,İş,EMS,Berat DALSUNA,Sakine Ayça ALPARSLAN,2026-11-30,2026-12-04,0.5,Closed,Test geçti
+RC3,RC2,MPS-6634,Yönetici işlem kaydı,İş,EMS,Berat DALSUNA,Vedat GÖKOĞLU,2026-11-30,2026-12-04,0.5,In Progress,Test bekliyor
+RC3,RC2,MPS-6660,Eski kimlik doğrulama yöntemlerinin devre dışı bırakılması,İş,EMS,Berat DALSUNA,Ahmet Numan ŞEKER,2026-11-30,2026-12-04,0.5,In Progress,Test bekliyor
+RC3,RC2,MPS-6760,Dosya türü engelleme,İş,EMS,Yasin KAYA,Fatma AKARSU,2026-11-30,2026-12-04,0.5,Resolved,Test bekliyor
+RC3,RC2,MPS-6787,Bağlayıcılar / akıllı ana makine (smart host),İş,EMS,Yasin KAYA,Sakine Ayça ALPARSLAN,2026-11-30,2026-12-04,0.5,Resolved,Test bekliyor
+RC3,RC2,MPS-6862,Posta kutusu rename yapıldıktan sonra teslim raporu gelmemektedir.,Hata,EMS,Yasin KAYA,Vedat GÖKOĞLU,2026-11-30,2026-12-04,0.25,,Test bekliyor
+RC3,RC2,MPS-6878,Teslim Edilemedi Mesajları Gelenler Klasörüne Düşüyor,Hata,EMS,Begüm SÖZEN,Vedat GÖKOĞLU,2026-11-30,2026-12-04,0.25,Closed,Test geçti
+RC3,RC2,MPS-6888,Posta kutusu adresi değiştirildiğinde eski adres ile login olunamamaktadır.,Hata,EMS,Berat DALSUNA,Ahmet Numan ŞEKER,2026-11-30,2026-12-04,0.25,Resolved,Test bekliyor
+RC3,RC2,MPS-6890,Mesajlaşma İlkeleri Kaydetme Sorunu,Hata,EMS,Vedat GÖKOĞLU,Fatma AKARSU,2026-11-30,2026-12-04,0.25,Resolved,Test bekliyor
+RC3,RC2,MPS-6895,otp doğrulamada tenat bulamıyor,Hata,EMS,Begüm SÖZEN,Sakine Ayça ALPARSLAN,2026-11-30,2026-12-04,0.25,Resolved,Test bekliyor
+RC3,RC2,MPS-6899,Sistem Restart Edilince Sunucu İzleme Ekranında ki Tanımlı Sunucu Kaydı Siliniyor,Hata,EMS,Yasin KAYA,Vedat GÖKOĞLU,2026-11-30,2026-12-04,0.25,Resolved,Test bekliyor
+RC3,RC2,MPS-6900,Relay IP Adresi Eklenemiyor,Hata,EMS,Vedat GÖKOĞLU,Ahmet Numan ŞEKER,2026-11-30,2026-12-04,0.25,Resolved,Test bekliyor
+RC3,RC2,MPS-6902,Periyodik Task Güncellemesi Hata Veriyor,Hata,EMS,Yasin KAYA,Fatma AKARSU,2026-11-30,2026-12-04,0.25,Resolved,Test bekliyor
+RC3,RC2,MPS-6666,AD/LDAP kimlik doğrulaması,İş,Genel,Murat SEÇKİN,Sakine Ayça ALPARSLAN,2026-11-30,2026-12-04,0.5,Resolved,Test bekliyor
+RC3,RC2,MPS-6117,Silinen Takvime Ait Davet Takvimde Kalıyor,Hata,İstemci,Vedat GÖKOĞLU,Vedat GÖKOĞLU,2026-11-30,2026-12-04,0.25,Resolved,Test bekliyor
+RC3,RC2,MPS-6362,Klasör İsmi Alanına Boşluk Girildiğinde Oluştur Butonunun Aktifleşmesi,Hata,İstemci,Fatma AKARSU,Fatma AKARSU,2026-11-30,2026-12-04,0.25,Closed,Test geçti
+RC3,RC2,MPS-6381,Metin Aramasında Her Tuş Hareketinde Gereksiz İstek Gönderilmesi,Hata,İstemci,Vedat GÖKOĞLU,Vedat GÖKOĞLU,2026-11-30,2026-12-04,0.25,Resolved,Test bekliyor
+RC3,RC2,MPS-6637,HTML iletileri güvenli görüntüleme ve uzak görselleri denetleme,İş,İstemci,Vedat GÖKOĞLU,Vedat GÖKOĞLU,2026-11-30,2026-12-04,0.5,Testing,Testte
+RC3,RC2,MPS-6671,Zengin metin ile ileti oluşturma,İş,İstemci,Vedat GÖKOĞLU,Vedat GÖKOĞLU,2026-11-30,2026-12-04,0.5,Testing,Testte
+RC3,RC2,MPS-6673,Zamanlanmış gönderim,İş,İstemci,Ahmet Numan ŞEKER,Ahmet Numan ŞEKER,2026-11-30,2026-12-04,0.5,Testing,Testte
+RC3,RC2,MPS-6674,İmzalar,İş,İstemci,Fatma AKARSU,Fatma AKARSU,2026-11-30,2026-12-04,0.5,Testing,Testte
+RC3,RC2,MPS-6676,Etiketler / kategoriler,İş,İstemci,Sakine Ayça ALPARSLAN,Sakine Ayça ALPARSLAN,2026-11-30,2026-12-04,0.5,Closed,Test geçti
+RC3,RC2,MPS-6677,Konuşma görünümü ve okuma bölmesi,İş,İstemci,İlker DEMİR,Ahmet Numan ŞEKER,2026-11-30,2026-12-04,0.5,Testing,Testte
+RC3,RC2,MPS-6680,Klavye kısayolları,İş,İstemci,İlker DEMİR,Fatma AKARSU,2026-11-30,2026-12-04,0.5,Testing,Testte
+RC3,RC2,MPS-6707,Toplantı iptali,İş,İstemci,Vedat GÖKOĞLU,Vedat GÖKOĞLU,2026-11-30,2026-12-04,0.5,Resolved,Test bekliyor
+RC3,RC2,MPS-6709,İletilen davet,İş,İstemci,Kadir KORKMAZ,Sakine Ayça ALPARSLAN,2026-11-30,2026-12-04,0.5,Resolved,Test bekliyor
+RC3,RC2,MPS-6714,Takvim araması,İş,İstemci,İlker DEMİR,Ahmet Numan ŞEKER,2026-11-30,2026-12-04,0.5,Testing,Testte
+RC3,RC2,MPS-6715,Kurum dışı katılımcı daveti,İş,İstemci,Vedat GÖKOĞLU,Vedat GÖKOĞLU,2026-11-30,2026-12-04,0.5,Testing,Testte
+RC3,RC2,MPS-6717,Saat dilimleri,İş,İstemci,Vedat GÖKOĞLU,Vedat GÖKOĞLU,2026-11-30,2026-12-04,0.5,Testing,Testte
+RC3,RC2,MPS-6718,Uygunluk (dolu/boş) bilgisi ve zamanlama yardımcısı,İş,İstemci,Sakine Ayça ALPARSLAN,Sakine Ayça ALPARSLAN,2026-11-30,2026-12-04,0.5,Closed,Test geçti
+RC3,RC2,MPS-6812,Free busy gosterim hatalarinin gideirlmesi,İş,İstemci,Vedat GÖKOĞLU,Vedat GÖKOĞLU,2026-11-30,2026-12-04,0.5,Resolved,Test bekliyor
+RC3,RC2,MPS-6870,SPC-GW 4.0 obfuscated başlamıyor,Hata,İstemci,Mücahit YILMAZ,Fatma AKARSU,2026-11-30,2026-12-04,0.25,Resolved,Test bekliyor
+RC3,RC2,MPS-6882,Ctrl+Z Özelliğinde Tutarsızlık Oluşuyor,Hata,İstemci,İlker DEMİR,Ahmet Numan ŞEKER,2026-11-30,2026-12-04,0.25,Resolved,Test bekliyor
+RC3,RC2,MPS-6883,Klavye Kısayollarında Çalışmayan Kısayollar,Hata,İstemci,İlker DEMİR,Fatma AKARSU,2026-11-30,2026-12-04,0.25,Resolved,Test bekliyor
+RC3,RC2,MPS-6886,"Zamanlanmış gönderimde ""Zamanlanmış Gönderimi İptal Et"" hata veriyor ve mesaj yanıtlanabiliyor",Hata,İstemci,İlker DEMİR,Ahmet Numan ŞEKER,2026-11-30,2026-12-04,0.25,Resolved,Test bekliyor
+RC3,RC2,MPS-6889,Metin Alanına Resim Yapıştırılınca Linkide Gözüküyor,Hata,İstemci,Fatma AKARSU,Fatma AKARSU,2026-11-30,2026-12-04,0.25,Testing,Testte
+RC3,RC2,MPS-6891,safirmailyonetim ortamında dil değişikliği yapıldığında 404 Not Found hatası alınmaktadır.,Hata,İstemci,Vedat GÖKOĞLU,Vedat GÖKOĞLU,2026-11-30,2026-12-04,0.25,Closed,Test geçti
+RC3,RC2,MPS-6897,Logolu HTML İmzası Oluşturmada Logo Gözükmüyor,Hata,İstemci,İlker DEMİR,Sakine Ayça ALPARSLAN,2026-11-30,2026-12-04,0.25,Resolved,Test bekliyor
+RC3,RC2,SP-152,Etkinlik Hatırlatıcı Bildirimlerinin Sıklığı,İş,İstemci,Vedat GÖKOĞLU,Vedat GÖKOĞLU,2026-11-30,2026-12-04,0.5,Closed,Test geçti
+RC4,RC3,MPS-6383,SMTP de uygulanan mesaj boyut kısıtının IMAP tarafında da uygulanması ve ortaklaştırılması,İş,EMS,Yasin KAYA,Sakine Ayça ALPARSLAN,2026-12-07,2026-12-11,0.364,,Planlandı
+RC4,RC3,MPS-6568,Yönetici girişlerinde zorunlu MFA ve IP kısıtı,İş,EMS,Berat DALSUNA,Ahmet Numan ŞEKER,2026-12-07,2026-12-11,0.341,In Progress,Planlandı
+RC4,RC3,MPS-6577,Kullanıcının kendi oturum açma kayıtlarını görebilmesi,İş,EMS,Berat DALSUNA,Fatma AKARSU,2026-12-07,2026-12-11,0.375,Open,Planlandı
+RC4,RC3,MPS-6612,Politikalar / hizmet sınıfı (COS),İş,EMS,Arda YASAN,Sakine Ayça ALPARSLAN,2026-12-07,2026-12-11,0.364,,Planlandı
+RC4,RC3,MPS-6631,Posta günlükleme (journaling),İş,EMS,Begüm SÖZEN,Ahmet Numan ŞEKER,2026-12-07,2026-12-11,0.341,Open,Planlandı
+RC4,RC3,MPS-6633,Posta kutusunu yönetici tarafından standart biçimde dışa aktarma,İş,EMS,Salih OKUR,Fatma AKARSU,2026-12-07,2026-12-11,0.375,In Progress,Planlandı
+RC4,RC3,MPS-6647,Kurum dışı iletilere yönetilebilir gönderen uyarısı ekleme,İş,EMS,Yasin KAYA,Sakine Ayça ALPARSLAN,2026-12-07,2026-12-11,0.364,In Progress,Planlandı
+RC4,RC3,MPS-6679,Takip ve hatırlatıcılar,İş,EMS,Begüm SÖZEN,Ahmet Numan ŞEKER,2026-12-07,2026-12-11,0.341,Devam Ediyor,Planlandı
+RC4,RC3,MPS-6681,Sunucu taraflı kurallar,İş,EMS,Begüm SÖZEN,Fatma AKARSU,2026-12-07,2026-12-11,0.375,Open,Planlandı
+RC4,RC3,MPS-6682,Kural sırası,İş,EMS,Begüm SÖZEN,Sakine Ayça ALPARSLAN,2026-12-07,2026-12-11,0.364,Open,Planlandı
+RC4,RC3,MPS-6683,Otomatik yanıt (izin bildirimi),İş,EMS,Arda YASAN,Ahmet Numan ŞEKER,2026-12-07,2026-12-11,0.341,Open,Planlandı
+RC4,RC3,MPS-6685,Yönetici tarafından yönlendirme ve otomatik yanıt ayarlama,İş,EMS,Arda YASAN,Sakine Ayça ALPARSLAN,2026-12-07,2026-12-11,0.364,Open,Planlandı
+RC4,RC3,MPS-6729,Toplu hesap oluşturma,İş,EMS,Salih OKUR,Fatma AKARSU,2026-12-07,2026-12-11,0.375,Devam Ediyor,Planlandı
+RC4,RC3,MPS-6735,Yönetici uyarıları,İş,EMS,Berat DALSUNA,Ahmet Numan ŞEKER,2026-12-07,2026-12-11,0.341,Open,Planlandı
+RC4,RC3,MPS-6746,Silinen öğe saklama,İş,EMS,Arda YASAN,Sakine Ayça ALPARSLAN,2026-12-07,2026-12-11,0.364,Open,Planlandı
+RC4,RC3,MPS-6747,Saklama politikaları,İş,EMS,Arda YASAN,Ahmet Numan ŞEKER,2026-12-07,2026-12-11,0.341,In Progress,Planlandı
+RC4,RC3,MPS-6748,Kullanıcı klasörü saklama süresi,İş,EMS,Arda YASAN,Fatma AKARSU,2026-12-07,2026-12-11,0.375,In Progress,Planlandı
+RC4,RC3,MPS-6749,Yasal saklama (legal hold),İş,EMS,Arda YASAN,Sakine Ayça ALPARSLAN,2026-12-07,2026-12-11,0.364,In Progress,Planlandı
+RC4,RC3,MPS-6791,Kullanıcı bazında protokol denetimi,İş,EMS,Yasin KAYA,Ahmet Numan ŞEKER,2026-12-07,2026-12-11,0.341,In Progress,Planlandı
+RC4,RC3,MPS-6892,Search Komutunun RFC 3501 Uyumluluğunun Sağlanması,İş,EMS,İlker BOZHÜYÜK,Fatma AKARSU,2026-12-07,2026-12-11,0.375,,Planlandı
+RC4,RC3,MPS-6583,Posta kutusu temizleme araçları,İş,İstemci,İlker DEMİR,Sakine Ayça ALPARSLAN,2026-12-07,2026-12-11,0.364,Open,Planlandı
+RC4,RC3,MPS-6589,Temel web posta işlemlerini klavye ve ekran okuyucuyla kullanabilme,İş,İstemci,İlker DEMİR,Ahmet Numan ŞEKER,2026-12-07,2026-12-11,0.341,In Progress,Planlandı
+RC4,RC3,MPS-6697,E-posta gönderilen kişiler,İş,İstemci,Mücahit YILMAZ,Sakine Ayça ALPARSLAN,2026-12-07,2026-12-11,0.364,In Progress,Planlandı
+RC4,RC3,MPS-6698,CalDAV / CardDAV,İş,İstemci,Mücahit YILMAZ,Fatma AKARSU,2026-12-07,2026-12-11,0.375,In Progress,Planlandı
+RC4,RC3,MPS-6712,Etkinliklerde ek dosya,İş,İstemci,Kadir KORKMAZ,Ahmet Numan ŞEKER,2026-12-07,2026-12-11,0.341,In Progress,Planlandı
+RC4,RC3,MPS-6721,Takvim vekili,İş,İstemci,Tulay AVAN,Sakine Ayça ALPARSLAN,2026-12-07,2026-12-11,0.364,In Progress,Planlandı
+RC4,RC3,MPS-6885,"""Geçici Parola"" Seçeneği ile Oluşturulan Posta Kutusuyla Sisteme Girişte Hata Veriyor",Hata,İstemci,Tulay AVAN,Fatma AKARSU,2026-12-07,2026-12-11,0.375,Open,Planlandı
+RC4,RC3,MPS-6898,Grup Oluşturmada Dizin Alt Ağacı Gözükmüyor,Hata,İstemci,Yasin KAYA,Ahmet Numan ŞEKER,2026-12-07,2026-12-11,0.341,Open,Planlandı
+RC4,RC3,MPS-6904,Eklentili posta gönderirken gelen hata,Hata,İstemci,Kadir KORKMAZ,Sakine Ayça ALPARSLAN,2026-12-07,2026-12-11,0.364,Open,Planlandı
+RC4,RC3,MPS-6905,Takvim Hesabı Olmayan kullanıcı eklendiğinde oturumun kapanması,Hata,İstemci,Mücahit YILMAZ,Ahmet Numan ŞEKER,2026-12-07,2026-12-11,0.341,Testing,Planlandı
+RC5,RC4,MPS-6619,Sertifika yönetimi,İş,EMS,Yasin KAYA,Sakine Ayça ALPARSLAN,2026-12-14,2026-12-18,0.667,Open,Planlandı
+RC5,RC4,MPS-6652,Kurum genelinde yasal alt bilgiyi tekrar etmeden iletilere ekleme,İş,EMS,Begüm SÖZEN,Ahmet Numan ŞEKER,2026-12-14,2026-12-18,0.625,Open,Planlandı
+RC5,RC4,MPS-6684,Kurum dışına otomatik iletme,İş,EMS,Begüm SÖZEN,Fatma AKARSU,2026-12-14,2026-12-18,0.6,Open,Planlandı
+RC5,RC4,MPS-6692,Dosya depolama,İş,EMS,Berat DALSUNA,Sakine Ayça ALPARSLAN,2026-12-14,2026-12-18,0.667,,Planlandı
+RC5,RC4,MPS-6736,Sistem durumu paneli,İş,EMS,Yasin KAYA,Ahmet Numan ŞEKER,2026-12-14,2026-12-18,0.625,Open,Planlandı
+RC5,RC4,MPS-6738,Otomasyon,İş,EMS,Salih OKUR,Fatma AKARSU,2026-12-14,2026-12-18,0.6,Open,Planlandı
+RC5,RC4,MPS-6741,Devre dışı bırakma ve silme,İş,EMS,Arda YASAN,Sakine Ayça ALPARSLAN,2026-12-14,2026-12-18,0.667,Open,Planlandı
+RC5,RC4,MPS-6743,Öğe geri yükleme,İş,EMS,Arda YASAN,Ahmet Numan ŞEKER,2026-12-14,2026-12-18,0.625,Open,Planlandı
+RC5,RC4,MPS-6775,İleti boyutu sınırları,İş,EMS,Yasin KAYA,Fatma AKARSU,2026-12-14,2026-12-18,0.6,Open,Planlandı
+RC5,RC4,MPS-6668,Etkin oturumlar,İş,İstemci,Yasin KAYA,Sakine Ayça ALPARSLAN,2026-12-14,2026-12-18,0.667,Open,Planlandı
+RC5,RC4,MPS-6693,Kişisel kişiler,İş,İstemci,Kadir KORKMAZ,Ahmet Numan ŞEKER,2026-12-14,2026-12-18,0.625,Open,Planlandı
+RC5,RC4,MPS-6694,Kişisel kişi grupları,İş,İstemci,Kadir KORKMAZ,Sakine Ayça ALPARSLAN,2026-12-14,2026-12-18,0.667,Open,Planlandı
+RC5,RC4,MPS-6695,İçe / dışa aktarma,İş,İstemci,Mücahit YILMAZ,Fatma AKARSU,2026-12-14,2026-12-18,0.6,Open,Planlandı
+RC5,RC4,MPS-6696,Yinelenen kayıtların yönetimi,İş,İstemci,Kadir KORKMAZ,Ahmet Numan ŞEKER,2026-12-14,2026-12-18,0.625,Reopened,Planlandı
+RC5,RC4,MPS-6700,GAL'den gizleme,İş,İstemci,Umur KAYALI,Sakine Ayça ALPARSLAN,2026-12-14,2026-12-18,0.667,Reopened,Planlandı
+RC5,RC4,MPS-6705,Büyük liste,İş,İstemci,Tulay AVAN,Ahmet Numan ŞEKER,2026-12-14,2026-12-18,0.625,Open,Planlandı
+RC5,RC4,MPS-6708,.ics içe / dışa aktarma,İş,İstemci,Vedat GÖKOĞLU,Fatma AKARSU,2026-12-14,2026-12-18,0.6,Resolved,Planlandı
+RC6,RC5,MPS-6613,Güvenlik nesnesi (security principal) olarak grup,İş,EMS,Begüm SÖZEN,Sakine Ayça ALPARSLAN,2026-12-21,2026-12-25,0.364,,Planlandı
+RC6,RC5,MPS-6644,İç alan adı kimlik sahteciliği,İş,EMS,İlker BALTACI,Ahmet Numan ŞEKER,2026-12-21,2026-12-25,0.341,İncelemede,Planlandı
+RC6,RC5,MPS-6648,Oltalama iletisini orijinaliyle birlikte güvenlik birimine bildirme,İş,EMS,İlker BALTACI,Fatma AKARSU,2026-12-21,2026-12-25,0.333,In Progress,Planlandı
+RC6,RC5,MPS-6650,Gönderim hız sınırları ve anomali tespiti,İş,EMS,İlker BALTACI,Sakine Ayça ALPARSLAN,2026-12-21,2026-12-25,0.364,Open,Planlandı
+RC6,RC5,MPS-6704,Self-servis üyelik,İş,EMS,Arda YASAN,Ahmet Numan ŞEKER,2026-12-21,2026-12-25,0.341,Devam Ediyor,Planlandı
+RC6,RC5,MPS-6733,Çoklu alan adı,İş,EMS,Yasin KAYA,Fatma AKARSU,2026-12-21,2026-12-25,0.333,Open,Planlandı
+RC6,RC5,MPS-6734,Alan adı varsayılanları,İş,EMS,Begüm SÖZEN,Sakine Ayça ALPARSLAN,2026-12-21,2026-12-25,0.364,,Planlandı
+RC6,RC5,MPS-6742,Posta kutusu geri yükleme,İş,EMS,Salih OKUR,Ahmet Numan ŞEKER,2026-12-21,2026-12-25,0.341,,Planlandı
+RC6,RC5,MPS-6744,Yedekleme görünürlüğü,İş,EMS,Arda YASAN,Fatma AKARSU,2026-12-21,2026-12-25,0.333,Open,Planlandı
+RC6,RC5,MPS-6753,İstenmeyen posta tespiti,İş,EMS,İlker BALTACI,Sakine Ayça ALPARSLAN,2026-12-21,2026-12-25,0.364,İncelemede,Planlandı
+RC6,RC5,MPS-6754,Çevrim dışı motor güncellemeleri,İş,EMS,İlker BALTACI,Ahmet Numan ŞEKER,2026-12-21,2026-12-25,0.341,İncelemede,Planlandı
+RC6,RC5,MPS-6755,Ayarlanabilir eşik değerleri,İş,EMS,İlker BALTACI,Sakine Ayça ALPARSLAN,2026-12-21,2026-12-25,0.364,In Progress,Planlandı
+RC6,RC5,MPS-6756,Kullanıcı geri bildiriminden öğrenme,İş,EMS,İlker BALTACI,Fatma AKARSU,2026-12-21,2026-12-25,0.333,İncelemede,Planlandı
+RC6,RC5,MPS-6757,İstenmeyen posta işlemleri,İş,EMS,İlker BALTACI,Ahmet Numan ŞEKER,2026-12-21,2026-12-25,0.341,İncelemede,Planlandı
+RC6,RC5,MPS-6758,İzin / engelleme listeleri,İş,EMS,İlker BALTACI,Sakine Ayça ALPARSLAN,2026-12-21,2026-12-25,0.364,Open,Planlandı
+RC6,RC5,MPS-6759,Karantina yönetimi,İş,EMS,İlker BALTACI,Ahmet Numan ŞEKER,2026-12-21,2026-12-25,0.341,In Progress,Planlandı
+RC6,RC5,MPS-6761,Gelen zararlı yazılım,İş,EMS,İlker BALTACI,Fatma AKARSU,2026-12-21,2026-12-25,0.333,İncelemede,Planlandı
+RC6,RC5,MPS-6762,Giden zararlı yazılım,İş,EMS,İlker BALTACI,Sakine Ayça ALPARSLAN,2026-12-21,2026-12-25,0.364,İncelemede,Planlandı
+RC6,RC5,MPS-6763,Şifreli arşivler,İş,EMS,İlker BALTACI,Ahmet Numan ŞEKER,2026-12-21,2026-12-25,0.341,In Progress,Planlandı
+RC6,RC5,MPS-6764,Giden istenmeyen posta / ele geçirilmiş hesap,İş,EMS,İlker BALTACI,Fatma AKARSU,2026-12-21,2026-12-25,0.333,In Progress,Planlandı
+RC6,RC5,MPS-6765,Teslim edilebilirlik puanı,İş,EMS,İlker BALTACI,Sakine Ayça ALPARSLAN,2026-12-21,2026-12-25,0.364,İncelemede,Planlandı
+RC6,RC5,MPS-6772,Görünen ad ile kimliğe bürünme,İş,EMS,İlker BALTACI,Ahmet Numan ŞEKER,2026-12-21,2026-12-25,0.341,In Progress,Planlandı
+RC6,RC5,MPS-6773,Benzer görünümlü alan adları,İş,EMS,İlker BALTACI,Sakine Ayça ALPARSLAN,2026-12-21,2026-12-25,0.364,In Progress,Planlandı
+RC6,RC5,MPS-6790,Mobil cihaz yönetimi,İş,EMS,İlker BOZHÜYÜK,Fatma AKARSU,2026-12-21,2026-12-25,0.333,Open,Planlandı
+RC6,RC5,MPS-6667,Dizin eşitlemesi (AD/LDAP),İş,Genel,Vedat GÖKOĞLU,Ahmet Numan ŞEKER,2026-12-21,2026-12-25,0.341,In Progress,Planlandı
+RC6,RC5,MPS-6789,Mobil tarayıcı,İş,Genel,Vedat GÖKOĞLU,Sakine Ayça ALPARSLAN,2026-12-21,2026-12-25,0.364,Open,Planlandı
+RC6,RC5,MPS-6590,Güncel kullanıcı ve yönetici kılavuzlarına erişim,İş,İstemci,Tulay AVAN,Fatma AKARSU,2026-12-21,2026-12-25,0.333,Open,Planlandı
+RC6,RC5,MPS-6594,Paylaşılan adres defteri,İş,İstemci,Tulay AVAN,Ahmet Numan ŞEKER,2026-12-21,2026-12-25,0.341,Open,Planlandı
+RC6,RC5,MPS-6625,Web posta ve giriş sayfasını alan adına göre özelleştirme,İş,İstemci,Tulay AVAN,Sakine Ayça ALPARSLAN,2026-12-21,2026-12-25,0.364,Open,Planlandı
+RC6,RC5,MPS-6716,Kurum dışından gelen davet,İş,İstemci,Vedat GÖKOĞLU,Ahmet Numan ŞEKER,2026-12-21,2026-12-25,0.341,Testing,Planlandı
+RC6,RC5,MPS-6720,Takvim paylaşımı,İş,İstemci,İlker DEMİR,Fatma AKARSU,2026-12-21,2026-12-25,0.333,Reopened,Planlandı
+TEST,RC6,MPS-6078,Tenant Bazlı Audit Log,İş,EMS,Berat DALSUNA,Sakine Ayça ALPARSLAN,2026-12-28,2027-01-01,0.4,,Planlandı
+TEST,RC6,MPS-6570,Güvenlik anahtarı veya geçiş anahtarıyla oturum açma,İş,EMS,Vedat GÖKOĞLU,Ahmet Numan ŞEKER,2026-12-28,2027-01-01,0.375,Open,Planlandı
+TEST,RC6,MPS-6615,Sunucular arası posta kutusu taşıma,İş,EMS,Salih OKUR,Fatma AKARSU,2026-12-28,2027-01-01,0.4,Open,Planlandı
+TEST,RC6,MPS-6617,Alan adı takma adlarını kullanma ve catch-all davranışını yönetme,İş,EMS,İlker BALTACI,Sakine Ayça ALPARSLAN,2026-12-28,2027-01-01,0.4,Open,Planlandı
+TEST,RC6,MPS-6632,E-keşif araması,İş,EMS,Arda YASAN,Ahmet Numan ŞEKER,2026-12-28,2027-01-01,0.375,,Planlandı
+TEST,RC6,MPS-6661,İstemciler için modern kimlik doğrulama,İş,EMS,İlker BOZHÜYÜK,Fatma AKARSU,2026-12-28,2027-01-01,0.4,,Planlandı
+TEST,RC6,MPS-6686,Web postada ortak posta kutusu,İş,EMS,Berat DALSUNA,Sakine Ayça ALPARSLAN,2026-12-28,2027-01-01,0.4,,Planlandı
+TEST,RC6,MPS-6687,Ortak posta kutusu,İş,EMS,Berat DALSUNA,Ahmet Numan ŞEKER,2026-12-28,2027-01-01,0.375,,Planlandı
+TEST,RC6,MPS-6688,Klasör paylaşımı,İş,EMS,Berat DALSUNA,Fatma AKARSU,2026-12-28,2027-01-01,0.4,,Planlandı
+TEST,RC6,MPS-6689,IMAP istemcilerinde paylaşılan klasörler,İş,EMS,Berat DALSUNA,Sakine Ayça ALPARSLAN,2026-12-28,2027-01-01,0.4,,Planlandı
+TEST,RC6,MPS-6690,Genel / ekip klasörleri,İş,EMS,Berat DALSUNA,Ahmet Numan ŞEKER,2026-12-28,2027-01-01,0.375,,Planlandı
+TEST,RC6,MPS-6731,Kurumdan ayrılan personel işlemleri,İş,EMS,Berat DALSUNA,Sakine Ayça ALPARSLAN,2026-12-28,2027-01-01,0.4,Open,Planlandı
+TEST,RC6,MPS-6732,Yönetici tarafından posta kutusuna erişim,İş,EMS,Begüm SÖZEN,Fatma AKARSU,2026-12-28,2027-01-01,0.4,Open,Planlandı
+TEST,RC6,MPS-6745,Silme ve kurtarma,İş,EMS,Arda YASAN,Ahmet Numan ŞEKER,2026-12-28,2027-01-01,0.375,Open,Planlandı
+TEST,RC6,MPS-6751,Posta kutusu denetimi,İş,EMS,Berat DALSUNA,Sakine Ayça ALPARSLAN,2026-12-28,2027-01-01,0.4,,Planlandı
+TEST,RC6,MPS-6766,Trafik raporları,İş,EMS,İlker BALTACI,Ahmet Numan ŞEKER,2026-12-28,2027-01-01,0.375,Open,Planlandı
+TEST,RC6,MPS-6768,SPF (RFC 7208),İş,EMS,İlker BOZHÜYÜK,Fatma AKARSU,2026-12-28,2027-01-01,0.4,Open,Planlandı
+TEST,RC6,MPS-6769,DKIM (RFC 6376),İş,EMS,İlker BOZHÜYÜK,Sakine Ayça ALPARSLAN,2026-12-28,2027-01-01,0.4,Open,Planlandı
+TEST,RC6,MPS-6770,DMARC (RFC 7489),İş,EMS,İlker BOZHÜYÜK,Ahmet Numan ŞEKER,2026-12-28,2027-01-01,0.375,Open,Planlandı
+TEST,RC6,MPS-6771,ARC (RFC 8617),İş,EMS,İlker BOZHÜYÜK,Fatma AKARSU,2026-12-28,2027-01-01,0.4,Open,Planlandı
+TEST,RC6,MPS-6782,Alan adları arası gönderim,İş,Genel,Umur KAYALI,Sakine Ayça ALPARSLAN,2026-12-28,2027-01-01,0.4,Open,Planlandı
+TEST,RC6,MPS-6783,Alan adları arası alım,İş,Genel,Umur KAYALI,Ahmet Numan ŞEKER,2026-12-28,2027-01-01,0.375,Open,Planlandı

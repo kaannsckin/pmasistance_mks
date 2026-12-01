@@ -15,6 +15,8 @@ import { secondsToHours } from '../timeTracking';
  * etiket / kayıtlı filtre) açık kayıtlar çekilir. Tüm Jira taranmaz.
  */
 
+import { applyPlanLocks } from './planLock';
+
 export const ISSUE_KEY_RE = /^[A-Za-z][A-Za-z0-9_]{1,19}-\d{1,9}$/;
 export const AUTO_SYNC_OPTIONS = [0, 5, 15, 30, 60] as const;
 /** Kaynaktan en çok bu kadar sayfa (×100 kayıt) alınır */
@@ -112,6 +114,8 @@ export interface JiraSyncApply {
     conflicts?: number;
     /** Çakışma görülen kayıtlar (anahtar: alanlar) */
     conflictKeys?: string[];
+    /** Plan kilidi nedeniyle uygulanmayan Jira değerleri (anahtar: alanlar) — "Jira farkı" */
+    planDiffKeys?: string[];
 }
 
 /**
@@ -124,8 +128,9 @@ export const applyJiraSync = (tasks: Task[], issues: JiraIssueRecord[], opts: Ji
     const r = mergeJiraIssues(tasks, used, opts, takenIds);
     const beforeById = new Map(tasks.map(t => [t.id, t]));
     if (!hasFieldPolicy(settings)) {
-        const closed = r.tasks.filter(t => t.status === TaskStatus.Done && beforeById.has(t.id) && beforeById.get(t.id)!.status !== TaskStatus.Done).length;
-        return { ...r, closed };
+        const locked = applyPlanLocks(tasks, r.tasks);
+        const closed = locked.tasks.filter(t => t.status === TaskStatus.Done && beforeById.has(t.id) && beforeById.get(t.id)!.status !== TaskStatus.Done).length;
+        return { ...r, tasks: locked.tasks, closed, ...(locked.diffKeys.length ? { planDiffKeys: locked.diffKeys } : {}) };
     }
     const issueOf = new Map(used.map(i => [keyOf(i.key), i]));
     let updated = 0, unchanged = 0, closed = 0, conflicts = 0;
@@ -142,15 +147,17 @@ export const applyJiraSync = (tasks: Task[], issues: JiraIssueRecord[], opts: Ji
         if (p.task.status === TaskStatus.Done && before.status !== TaskStatus.Done) closed++;
         return p.task;
     });
-    return { tasks: out, added: r.added, updated, unchanged, closed, conflicts, conflictKeys };
+    const locked = applyPlanLocks(tasks, out);
+    return { tasks: locked.tasks, added: r.added, updated, unchanged, closed, conflicts, conflictKeys, ...(locked.diffKeys.length ? { planDiffKeys: locked.diffKeys } : {}) };
 };
 
-export const syncSummary = (r: Pick<JiraSyncApply, 'added' | 'updated' | 'unchanged' | 'closed' | 'conflicts'>, f: Pick<JiraSyncFetch, 'missing' | 'truncated'>, extra: { pushed?: number; pushErrors?: number; people?: number } = {}): string => {
+export const syncSummary = (r: Pick<JiraSyncApply, 'added' | 'updated' | 'unchanged' | 'closed' | 'conflicts'> & { planDiffKeys?: string[] }, f: Pick<JiraSyncFetch, 'missing' | 'truncated'>, extra: { pushed?: number; pushErrors?: number; people?: number } = {}): string => {
     const parts = [
         r.updated ? `${r.updated} kayıt güncellendi` : '',
         extra.pushed ? `${extra.pushed} kayıt Jira'ya yazıldı` : '',
         extra.pushErrors ? `${extra.pushErrors} kayıt Jira'ya yazılamadı` : '',
         r.conflicts ? `${r.conflicts} alanda çakışma (Jira esas alındı)` : '',
+        r.planDiffKeys?.length ? `${r.planDiffKeys.length} kayıtta Jira farkı (plan kilidi korundu)` : '',
         extra.people ? `${extra.people} kişi ekibe eklendi` : '',
         r.closed ? `${r.closed} kayıt Jira'da kapanmış` : '',
         r.added ? `${r.added} yeni kayıt eklendi` : '',
