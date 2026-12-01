@@ -1,0 +1,48 @@
+{
+  "persona": "selin", "kosu": "2026-12-01 Salı (H49)",
+  "yapilanlar": [
+    {"is": "ATL H48 raporu incelemesi (haftalik_rapor, evm_analizi, risk_listesi, proje_listesi, gorev_ara)", "araclar": ["haftalik_rapor","evm_analizi","risk_listesi","proje_listesi","gorev_ara","bilgi_ara"], "sonuc": "Rapor rakamları araçla birebir aynı (%85, SPI 1,00, CPI 1,02, EAC 8.065.412, VAC 138.538 TL). Önce 5 gecikmiş görev ifadesini yanlış sandım (araç bugün 19 veriyor), sonra 14 görevin vadesi 30 Kasım olduğu için 26 Kasım'da 5'in doğru olduğunu gördüm. İade önerisini (oneri-318cd128) UYGULAMADIM, onay verdim."},
+    {"is": "26 Kasım U310 kaynak kararının uygulanması", "araclar": ["beklentiler","kisi_profili","tahsis_ozeti","oner_tahsis_ayarla","oneriyi_uygula"], "sonuc": "Karar (Selin 0,3 AA NHR-128 destek, 27 Kasım'dan) uygulamada yoktu: Selin planı 0. NHR tahsisine Aralık 0,3 ve Kasım 0,1 AA yazıldı, tahsis_ozeti ile doğrulandı (aylik_plan [...,0.1,0.3], toplam 0,4)."},
+    {"is": "YILDIZ açıkları", "araclar": ["kapasite_talep","oner_beklenti_ac","oneriyi_uygula"], "sonuc": "U320 Test Müh. 1,6, U340 Veri Bilimci 0,44 + rolsüz 0,4 = 2,44 AA açık. beklentiler aktif listesi boştu, yeni beklenti açıldı (termin 4 Aralık)."}
+  ],
+  "degisiklikler": [
+    {"arac": "oner_tahsis_ayarla", "ozet": "Selin Kaya NHR Aralık plan 0 -> 0,3 AA", "tetikleyici": "Yönetim yanıtı exp-mwx581mm-6iuf3p (26 Kasım) ve Burak'ın NHR-128 isteği", "gerekce": "Ozan 4 Aralık'a kadar izinde, NHR SPI 0,85/CPI 0,86; karar yazılmamıştı", "uygulandi": true},
+    {"arac": "oner_tahsis_ayarla", "ozet": "Selin Kaya NHR Kasım plan 0 -> 0,1 AA (27-30 Kasım, tahmin)", "tetikleyici": "Aynı karar, 27 Kasım başlangıç", "gerekce": "Desteğin başlangıç tarihi kayda geçsin; 0,1 değeri 2 iş günü için tahminimdir", "uygulandi": true},
+    {"arac": "oner_rapor_karari", "ozet": "ATL H48 onay -> PYB destekte", "tetikleyici": "H48 raporu Bölüm sorumlusunda, Elif 26 Kasım 05:54 submit", "gerekce": "Rakamlar evm_analizi/gorev_ara ile doğrulandı; H49 için 5 zorunlu düzeltme notu yazıldı", "uygulandi": true},
+    {"arac": "oner_beklenti_ac", "ozet": "YILDIZ U320/U340 2,44 AA açık için karar, termin 4 Aralık", "tetikleyici": "YILDIZ 1 Aralık başlangıcı; kapasite_talep açıkları; yönetim 26 Kasım'da ayrı değerlendireceğini yazdı", "gerekce": "U310'da boş kapasite kalmadı, bölüm içinde çözülmez", "uygulandi": true}
+  ],
+  "haftalik_rapor": [
+    {"proje": "ATL", "hafta": "2026-H48", "gonderildi": true, "duzeltmeler": ["H49'da: gecikme 19 ve yeni tarihler", "ATL-179 sahibi adıyla (uygulamada kaydı yok)", "müşteri isteği kararı Emre 1-11 Aralık, uygulamaya yazılsın", "toplantı maddeleri biçim uyarıları (5) PYB'de", "geçen haftanın 3 slipped/2 partial maddesi"], "dayanaksiz_uyarisi": [], "py_puani": 6, "rag": "Riskli (proje_listesi)", "rag_gerekcesi": "SPI 1,00/CPI 1,02 iyi ama bugün 19/180 görev gecikmiş, 6 açık risk, plan kilidi Onaylı/Kilitli"}
+  ],
+  "rapor_kararlari": [
+    {"proje": "ATL", "hafta": "2026-H48", "karar": "onay", "not": "EVM rakamları araçla aynı; 26 Kasım'da 5 gecikme doğru (14 görev 30 Kasım vadeli, bugün 19); H49 için 5 zorunlu düzeltme; aynı plan maddesi 3. kez kaçarsa H49 iade", "uygulandi": true}
+  ],
+  "bulgular": [
+    {"tur": "kullanilabilirlik", "onem": "orta", "baslik": "gorev_ara metni Jira anahtarını (ATL-179) bulmuyor ve Jira aktarılmamış kayıt hiç görünmüyor", "kanit": "gorev_ara {proje:ATL, metin:ATL-179} -> eslesen 0; bilgi_ara aynı kaydı yalnız haftalık notta buldu", "beklenen": "Highest hata uygulamada görev olarak izlenebilmeli", "gerceklesen": "ATL-179 yalnız Confluence notunda; görev kaydı yok"},
+    {"tur": "kullanilabilirlik", "onem": "dusuk", "baslik": "oner_rapor_karari önizlemesi rapor tarihine göre gecikme sayısını doğrulamıyor, haftalik_rapor 26 Kasım okuması ile proje_listesi bugünkü sayıyı yan yana göstermiyor", "kanit": "haftalik_rapor: 5 gecikmiş; proje_listesi (1 Aralık): geciken 19", "beklenen": "Rapor tarihindeki ve güncel sayı ayrı etiketli", "gerceklesen": "İki sayı çelişkili görünüp yanlış iade nedenine yol açabiliyor (ben de ilk başta yanıldım)"}
+  ],
+  "yanitlar": [
+    {"kime": "elif", "mesaj_tarihi": "2026-12-01", "metin": "Elif, ATL H48 onaylandı (PYB destekte). Emre Aralık boşluğu araçta 0,26 AA (uygun_kisi_bul, Aralık): teyit. Senaryo karşılaştırma 5 gün (tahmin) için yeterli. H49'a: 19 gecikme (14'ü 30 Kasım vadeli) yeni tarihlerle, ATL-179 sahibi (termin 2 Aralık), karar uygulamaya yazılsın."},
+    {"kime": "burak", "mesaj_tarihi": "2026-12-01", "metin": "Burak, yönetim kararı çıktı (26 Kasım): Selin 0,3 AA NHR-128 desteği; bugün NHR tahsisine yazdım (Aralık 0,3, Kasım 0,1 tahmin; tahsis_ozeti doğruladı). Tuğba devri ve NHR-128 tahmini 2 Aralık'a kadar kayda yazılsın; Sena özeti 3 Aralık, PSL-124 planı 3 Aralık tutmazsa H49 iade. VAC güncel rakamı Jira yazılınca iletin."},
+    {"kime": "mert", "mesaj_tarihi": "2026-12-01", "metin": "Mert, ATL H48 bölüm onayından geçti, biçim denetimi sende: 5 uyarı var (paragraf, toplantı alanları). U340 rolsüz 0,4 AA satırına rol gir (YILDIZ beklentisi bunu varsayıyor). KLK H45 onaycısı netleşmesi açık."},
+    {"kime": "ahmet", "mesaj_tarihi": "2026-12-01", "metin": "Ahmet, YILDIZ için yeni beklenti açtım (U320 1,6 AA, U340 0,44+0,4 AA, termin 4 Aralık); NHR-128 için Selin 0,3 AA uygulandı."}
+  ],
+  "mesajlar": [
+    {"kime": "elif", "metin": "H48 onay + H49 düzeltme listesi (bkz. yanıt)."},
+    {"kime": "burak", "metin": "NHR 0,3 AA tahsis uygulandı, terminler 2-3 Aralık."},
+    {"kime": "mert", "metin": "ATL H48 PYB'de; rolsüz U340 satırına rol gir."}
+  ],
+  "ajanda": [
+    {"madde": "NHR-128 tahmini ve Tuğba devri kayıtta; NHR-118/78 kök neden özeti (Sena); tutmazsa H49 iade", "kime": "burak", "termin": "2026-12-03", "durum": "acik"},
+    {"madde": "PSL-124 kök neden planı kayıtta; yoksa H49 iade", "kime": "burak", "termin": "2026-12-03", "durum": "acik"},
+    {"madde": "ATL H49: 19 gecikme yeni tarihleri, ATL-179 sahibi, senaryo isteği kararı yazılsın", "kime": "elif", "termin": "2026-12-03", "durum": "acik"},
+    {"madde": "U340 rolsüz 0,4 AA satırına rol gir", "kime": "mert", "termin": "2026-12-02", "durum": "acik"},
+    {"madde": "KLK H45 onaycısını Mert ile netleştir", "kime": "mert", "termin": "2026-12-03", "durum": "acik"},
+    {"madde": "YILDIZ U320/U340 beklentisi yanıtı için beklentiler kontrol", "kime": "ahmet", "termin": "2026-12-04", "durum": "acik"},
+    {"madde": "NHR Kasım 0,1 AA tahminini gerçekleşenle gözden geçir; Ozan 4 Aralık sonrası Selin Aralık payını yeniden değerlendir", "kime": "selin", "termin": "2026-12-07", "durum": "acik"}
+  ],
+  "gercek_disi": [],
+  "demo_yoklamasi": [],
+  "arac_cagrisi": 24, "memnuniyet": 7,
+  "gunun_notu": "ATL H48 rakamları doğrulanıp onaylandı; ilk okumada gecikme sayısını yanlış yorumlayıp iade etmeyi bırakıp tarihlere bakınca onaya döndüm."
+}
