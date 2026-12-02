@@ -16,7 +16,7 @@ const mulberry32 = (seed: number) => () => {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-const SHORT = ['Kod incelemesi', 'Hata analizi', 'Test', 'Toplantı', 'Düzeltme', 'Refactoring', 'Entegrasyon testi', 'Sürüm hazırlığı', 'Log analizi'];
+const SHORT = ['Test', 'Toplantı', 'Düzeltme', 'Kod incelemesi', 'Hata analizi', 'Test', 'Toplantı', 'Düzeltme', 'Refactoring', 'Entegrasyon testi', 'Sürüm hazırlığı', 'Log analizi'];
 const LONG = [
     'Oturum zaman aşımı hatasının kök nedeni incelendi; token yenileme akışındaki yarış durumu düzeltildi ve birim testleri eklendi.',
     'Rapor servisindeki yavaş sorgular profillendi, iki indeks eklendi; ortalama yanıt süresi 4 saniyeden 600 milisaniyeye indi.',
@@ -25,14 +25,17 @@ const LONG = [
 ];
 
 type Lag = 'same' | 'friday' | 'monthEnd' | 'late' | 'mixed';
-/** Kişi alışkanlıkları: giriş zamanı, günlük parça, notlar, boş gün olasılığı, dakika hassasiyeti, fazla mesai */
-const HABITS: { lag: Lag; pieces: [number, number]; comment: number; long: boolean; skip: number; minutes: boolean; long8: number; advance: number }[] = [
-    { lag: 'same', pieces: [3, 5], comment: 0.9, long: true, skip: 0.02, minutes: false, long8: 0, advance: 0 },
-    { lag: 'friday', pieces: [1, 1], comment: 0.2, long: false, skip: 0.03, minutes: false, long8: 0, advance: 0 },
-    { lag: 'monthEnd', pieces: [2, 3], comment: 0.05, long: false, skip: 0.04, minutes: false, long8: 0.05, advance: 0 },
-    { lag: 'late', pieces: [1, 2], comment: 0.5, long: false, skip: 0.05, minutes: true, long8: 0, advance: 0 },
-    { lag: 'mixed', pieces: [2, 4], comment: 0.4, long: false, skip: 0.16, minutes: false, long8: 0.05, advance: 0 },
-    { lag: 'same', pieces: [1, 2], comment: 0.6, long: false, skip: 0.02, minutes: false, long8: 0.3, advance: 0.15 },
+/**
+ * Kişi alışkanlıkları: giriş zamanı, günlük parça, notlar, boş gün olasılığı,
+ * dakika hassasiyeti, fazla mesai, günlük saat ve ekibe katılış (ay, gün)
+ */
+const HABITS: { lag: Lag; pieces: [number, number]; comment: number; long: boolean; skip: number; minutes: boolean; long8: number; advance: number; day: number; join: [number, number] }[] = [
+    { lag: 'same', pieces: [3, 5], comment: 0.9, long: true, skip: 0.02, minutes: false, long8: 0, advance: 0, day: 8, join: [0, 1] },
+    { lag: 'friday', pieces: [1, 1], comment: 0.2, long: false, skip: 0.03, minutes: false, long8: 0, advance: 0, day: 8, join: [0, 1] },
+    { lag: 'monthEnd', pieces: [2, 3], comment: 0.05, long: false, skip: 0.04, minutes: false, long8: 0.05, advance: 0, day: 8, join: [2, 16] },
+    { lag: 'late', pieces: [1, 2], comment: 0.5, long: false, skip: 0.05, minutes: true, long8: 0, advance: 0, day: 6, join: [0, 1] },
+    { lag: 'mixed', pieces: [2, 4], comment: 0.4, long: false, skip: 0.16, minutes: false, long8: 0.05, advance: 0, day: 8, join: [0, 1] },
+    { lag: 'same', pieces: [1, 2], comment: 0.6, long: false, skip: 0.02, minutes: false, long8: 0.3, advance: 0.15, day: 8, join: [5, 1] },
 ];
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -62,12 +65,12 @@ export const sampleWrappedRows = (projects: Project[], people: Person[], year: n
             const max = new Date(`${today}T00:00:00`);
             return d > max ? max : d;
         };
-        for (const d = new Date(year, 0, 1); d.getFullYear() === year; d.setDate(d.getDate() + 1)) {
+        for (const d = new Date(year, habit.join[0], habit.join[1]); d.getFullYear() === year; d.setDate(d.getDate() + 1)) {
             const date = dayOf(d);
             if (date > today) break;
             if (!isWorkday(d) || rand() < habit.skip) continue;
             const count = habit.pieces[0] + Math.floor(rand() * (habit.pieces[1] - habit.pieces[0] + 1));
-            let left = rand() < habit.long8 ? 9.5 + Math.round(rand() * 3) / 2 : 8;
+            let left = rand() < habit.long8 ? 9.5 + Math.round(rand() * 3) / 2 : habit.day;
             let clock = 8 * 60;
             const entered = enteredOn(d);
             for (let i = 0; i < count && left > 0; i++) {

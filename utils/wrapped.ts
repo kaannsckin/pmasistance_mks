@@ -1,5 +1,5 @@
 import { Person } from '../types';
-import { isWorkday, trHolidays } from './planning/workdays';
+import { isHalfDay, isWorkday, trHolidays } from './planning/workdays';
 import { matchWorklogPerson } from './workforce';
 
 /**
@@ -105,7 +105,41 @@ export interface WrappedSummary {
     /** Kayıtların ne zaman girildiği (created / updated varsa) */
     timing?: WrappedTiming;
     silence: WrappedSilence;
+    /** Kapasite kullanımı (Jira saati / kapasite), ocaktan ya da katılımdan bu yana */
+    utilization?: WrappedUtilization;
+    /** Ekibe yıl içinde sonradan katıldıysa */
+    newcomer?: WrappedNewcomer;
+    /** Eşiği geçen herkesin alabildiği ödüller (persona ayırt eder, ödül paylaşılır) */
+    awards: WrappedAward[];
 }
+
+export interface WrappedUtilization {
+    from: string;
+    /** Ağırlıklı ortalama: toplam saat / toplam kapasite */
+    ratio: number;
+    months: { month: number; hours: number; capacity: number; ratio: number }[];
+    /** %80'i geçen ay sayısı */
+    aboveMonths: number;
+}
+
+export interface WrappedNewcomer {
+    joined: string;
+    months: number;
+    hours: number;
+    issues: number;
+    /** Katılımdan bu yana iş günü başına saat */
+    perWorkday: number;
+    /** Bu orana göre ekipteki sıra (yalnız ilk yarıdaysa) */
+    topPercent?: number;
+}
+
+export type WrappedAwardId = 'dinamo' | 'rookie' | 'attendance' | 'marathon';
+export interface WrappedAward { id: WrappedAwardId; title: string; emoji: string; reason: string }
+
+/** Dinamo eşiği (kapasite kullanımı) */
+export const DINAMO_RATIO = 0.8;
+/** Ekibin ilk kaydından bu kadar gün sonra başlayan "sonradan katılan" sayılır */
+const NEWCOMER_DAYS = 45;
 
 /** Kayıt girme stili */
 export interface WrappedHabits {
@@ -123,6 +157,10 @@ export interface WrappedHabits {
     tasksPerDay: number;
     commentRate: number;
     avgCommentLength: number;
+    /** Notsuz ya da üç kelimeden kısa notlu kayıtların payı */
+    terseShare: number;
+    /** Notlu kayıtlarda ortalama kelime */
+    avgCommentWords: number;
     longestComment?: { text: string; issueKey: string; date: string };
 }
 
@@ -295,7 +333,37 @@ interface Options {
     personKey?: string;
     /** Sessiz günler için dönem sonu (YYYY-AA-GG); yoksa son kayıt günü */
     today?: string;
+    /** Kişinin o günkü kapasitesi (saat; AA, izin, yarım gün); yoksa iş günü 8 saat */
+    capacity?: (day: string) => number;
 }
+
+/** Varsayılan günlük kapasite: iş günü 8, arife 4 saat */
+export const defaultCapacity = (day: string): number => {
+    const d = parseDay(day);
+    return isWorkday(d) ? (isHalfDay(d) ? 4 : 8) : 0;
+};
+
+const workdaysBetween = (from: string, to: string) => {
+    let n = 0;
+    for (const d = parseDay(from); toDay(d) <= to; d.setDate(d.getDate() + 1)) if (isWorkday(d)) n++;
+    return n;
+};
+
+/** Dönemdeki aylık kapasite kullanımı */
+export const analyzeUtilization = (rows: WrappedRow[], from: string, to: string, capacity: (day: string) => number = defaultCapacity): WrappedUtilization | undefined => {
+    if (!from || to < from) return undefined;
+    const months = new Map<number, { hours: number; capacity: number }>();
+    for (const d = parseDay(from); toDay(d) <= to; d.setDate(d.getDate() + 1)) {
+        const m = months.get(d.getMonth()) || { hours: 0, capacity: 0 };
+        m.capacity += capacity(toDay(d));
+        months.set(d.getMonth(), m);
+    }
+    rows.forEach(r => { const m = months.get(parseDay(r.date).getMonth()); if (m && r.date >= from && r.date <= to) m.hours += r.hours; });
+    const list = [...months].filter(([, m]) => m.capacity > 0).map(([month, m]) => ({ month, ...m, ratio: m.hours / m.capacity }));
+    const capacityTotal = list.reduce((n, m) => n + m.capacity, 0);
+    if (capacityTotal < 8 * 20) return undefined; // bir aydan kısa dönem anlamlı değil
+    return { from, ratio: list.reduce((n, m) => n + m.hours, 0) / capacityTotal, months: list, aboveMonths: list.filter(m => m.ratio >= DINAMO_RATIO).length };
+};
 
 const dayFormats = new Map<string, Intl.DateTimeFormat>();
 const localDay = (iso: string, timeZone: string): string | undefined => {
@@ -318,6 +386,9 @@ const median = (values: number[]) => {
 const weekdayOf = (day: string) => (parseDay(day).getDay() + 6) % 7;
 const fmt1 = (n: number) => n.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
 
+/** Bundan az kelimeli not "kısa" sayılır */
+export const TERSE_WORDS = 3;
+
 /** Kayıt girme stili: parça sayısı, gün toplamları, yuvarlama, notlar */
 export const analyzeHabits = (rows: WrappedRow[]): WrappedHabits => {
     const days = new Map<string, { hours: number; entries: number; issues: Set<string> }>();
@@ -331,6 +402,7 @@ export const analyzeHabits = (rows: WrappedRow[]): WrappedHabits => {
     const all = [...days.values()];
     const workdayTotals = [...days].filter(([day]) => isWorkday(parseDay(day))).map(([, d]) => d.hours);
     const commented = rows.filter(r => r.comment?.trim());
+    const words = (text: string) => text.trim().split(/\s+/).filter(w => /\p{L}/u.test(w) && !/^[a-z]+-\d+$/i.test(w)).length; // Jira anahtarı kelime değil
     const longest = commented.reduce<WrappedRow | undefined>((best, r) => (!best || r.comment!.trim().length > best.comment!.trim().length ? r : best), undefined);
     const text = longest?.comment?.trim().replace(/\s+/g, ' ');
     return {
@@ -343,6 +415,8 @@ export const analyzeHabits = (rows: WrappedRow[]): WrappedHabits => {
         tasksPerDay: all.reduce((n, d) => n + d.issues.size, 0) / (all.length || 1),
         commentRate: commented.length / (rows.length || 1),
         avgCommentLength: commented.reduce((n, r) => n + r.comment!.trim().length, 0) / (commented.length || 1),
+        terseShare: rows.filter(r => words(r.comment || '') < TERSE_WORDS).length / (rows.length || 1),
+        avgCommentWords: commented.reduce((n, r) => n + words(r.comment!), 0) / (commented.length || 1),
         longestComment: longest && text ? { text: text.length > 160 ? `${text.slice(0, 157)}…` : text, issueKey: longest.issueKey.toUpperCase(), date: longest.date } : undefined,
     };
 };
@@ -435,7 +509,7 @@ const traitCandidates = (t: TraitInput): TraitCandidate[] => {
     add('extraMile', h.longDayShare, 0.1, `Günlerinin ${pct(h.longDayShare)} kadarında 9 saati aştın.`);
     add('precise', h.minuteShare, 0.25, `Kayıtlarının ${pct(h.minuteShare)} kadarı yarım saate yuvarlanmamış; dakikası dakikasına.`);
     if (h.commentRate >= 0.5) add('novelist', h.avgCommentLength, 60, `Notların ortalama ${Math.round(h.avgCommentLength)} karakter. Jira'nın gizli yazarı.`);
-    add('silent', 1 - h.commentRate, 0.7, `Kayıtlarının ${pct(1 - h.commentRate)} kadarı notsuz. Bırak kod konuşsun.`);
+    add('silent', h.terseShare, 0.7, `Kayıtlarının ${pct(h.terseShare)} kadarı notsuz ya da ${TERSE_WORDS} kelimeden kısa. Az söz, çok iş.`);
     if (t.silence.workdays >= 20) add('ghost', t.silence.missingWorkdays / t.silence.workdays, 0.1, `${t.silence.missingWorkdays} iş günü Jira'ya hiç uğramadın. İzin mi, gizli görev mi?`);
     add('multitask', h.tasksPerDay, 2.5, `Günde ortalama ${fmt1(h.tasksPerDay)} farklı görev arasında mekik dokudun.`);
     if (t.clocked >= 5) {
@@ -675,6 +749,45 @@ export const computeWrapped = (input: WrappedRow[], opts: Options): WrappedSumma
 
     // Persona: ekip verildiyse ekibe göre en belirgin özellik, yoksa eşiği en çok aşan
     const { input: traits } = traitInput(rows, opts);
+
+    // Sonradan katılan: ekibin ilk kaydından NEWCOMER_DAYS gün sonra başladıysa
+    const yearStart = `${opts.year}-01-01`;
+    const periodEnd = opts.today && opts.today > rows[rows.length - 1].date ? opts.today : rows[rows.length - 1].date;
+    const yearRows = (opts.allRows || rows).filter(r => r.date.startsWith(`${opts.year}-`) && r.hours > 0);
+    const teamStart = yearRows.reduce((min, r) => (r.date < min ? r.date : min), rows[0].date);
+    const joined = rows[0].date;
+    let newcomer: WrappedNewcomer | undefined;
+    if (dayDiff(teamStart < yearStart ? yearStart : teamStart, joined) >= NEWCOMER_DAYS) {
+        const perWorkday = totalHours / Math.max(1, workdaysBetween(joined, periodEnd));
+        let rate: number | undefined;
+        if (opts.allRows && opts.personKey) {
+            const firsts = new Map<string, { first: string; hours: number }>();
+            yearRows.forEach(r => {
+                const k = wrappedPersonKey(r), p = firsts.get(k) || { first: r.date, hours: 0 };
+                p.hours += r.hours;
+                if (r.date < p.first) p.first = r.date;
+                firsts.set(k, p);
+            });
+            if (firsts.size >= 3) {
+                const rates = [...firsts.values()].map(p => p.hours / Math.max(1, workdaysBetween(p.first, periodEnd)));
+                const percent = Math.max(1, Math.ceil((rates.filter(x => x > perWorkday).length + 1) / rates.length * 100));
+                if (percent <= 50) rate = percent;
+            }
+        }
+        newcomer = { joined, months: Math.max(1, Math.round(dayDiff(joined, periodEnd) / 30.4)), hours: totalHours, issues: issues.size, perWorkday, topPercent: rate };
+    }
+    const utilization = analyzeUtilization(rows, newcomer ? joined : yearStart, periodEnd, opts.capacity);
+
+    const awards: WrappedAward[] = [];
+    const since = newcomer ? 'Katıldığından bu yana' : 'Ocaktan bu yana';
+    if (utilization && utilization.ratio >= DINAMO_RATIO && utilization.months.length >= 2)
+        awards.push({ id: 'dinamo', title: 'Dinamo', emoji: '⚡', reason: `${since} kapasitenin ortalama ${pct(utilization.ratio)} kadarını işe döktün; ${utilization.aboveMonths} ay %${Math.round(DINAMO_RATIO * 100)}'in üstünde.` });
+    if (newcomer)
+        awards.push({ id: 'rookie', title: 'Hızlı Başlangıç', emoji: '🌱', reason: `${MONTHS_TR[parseDay(joined).getMonth()]} ayında katıldın; ${newcomer.months} ayda ${Math.round(totalHours).toLocaleString('tr-TR')} saat ve ${issues.size} görev.` });
+    if (traits.silence.workdays >= 40 && traits.silence.missingWorkdays === 0)
+        awards.push({ id: 'attendance', title: 'Kusursuz Yoklama', emoji: '✅', reason: `${traits.silence.workdays} iş gününün hepsinde Jira'da izin var.` });
+    if (streak.days >= 60)
+        awards.push({ id: 'marathon', title: 'Maratoncu', emoji: '🏃', reason: `${streak.days} iş günü üst üste kayıt girdin.` });
     const team = opts.allRows && opts.personKey ? assignPersonas(opts.allRows, opts).get(opts.personKey) : undefined;
     const { persona: chosen, badges } = team || soloPersona(traitCandidates(traits), byDay.size);
 
@@ -716,5 +829,8 @@ export const computeWrapped = (input: WrappedRow[], opts: Options): WrappedSumma
         habits: traits.habits,
         timing: traits.timing,
         silence: traits.silence,
+        utilization,
+        newcomer,
+        awards,
     };
 };

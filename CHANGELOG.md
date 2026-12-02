@@ -10,6 +10,10 @@ buradan alır (`.github/workflows/exe.yml`).
 - Yeni personalar: Canlı Yayın (aynı gün giriş), Arkeolog (günler sonra giriş), Cuma Toplayıcısı (haftayı Cuma toplu girme), Ay Sonu Koşucusu, Kâhin (işten önce giriş), Titiz Kâtip (günde çok parça), Tek Kalem Ustası (günü tek kayıtla kapatma), İsviçre Saati (tam 8,0 saat), Fazla Mesai Kahramanı, Dakika Avcısı (yuvarlanmamış süreler), Romancı (uzun notlar), Sessiz Sinema (notsuz kayıt), Gizemli Kayıp (kayıtsız iş günleri), Çok Kulvarlı (günde çok görev). "Şafak Sökücü" artık 08:00'den önce başlayan kayıtlara bakar; "Maratoncu" kaldırıldı.
 - Yeni slaytlar: Kayıt stilin (parça/gün, tam 8 saat, dakika hassasiyeti), Ne zaman yazıyorsun? (aynı gün oranı, ortalama gecikme, favori giriş günü, tek seferde en çok kayıt, en eski kazı), Sessiz günler (kayıtsız iş günü, en uzun sessizlik), Not defterin (not oranı, ortalama uzunluk, en uzun not). Saat dağılımı slaytı yalnız saatler gerçekten dağınıksa gösterilir.
 - Jira worklog'unun girildiği an (`created`) sunucudan geçirilir ve görevdeki worklog özetinde saklanır; yoksa son düzenleme (`updated`) kullanılır.
+- Sessiz Sinema: notsuz kayıtların yanında üç kelimeden kısa notlar da sayılır (Jira anahtarı kelime sayılmaz); Not defterin slaytı notlu kayıtlarda ortalama kelimeyi gösterir.
+- **Yılın ödülleri** (persona gibi tek kişiye değil, eşiği geçen herkese): ⚡ Dinamo (ocaktan ya da katılımdan bu yana kapasite kullanımı ortalama %80 ve üstü; kapasite zaman çizelgesiyle aynı: AA, izinler, arife yarım günleri), 🌱 Hızlı Başlangıç (ekibin ilk kaydından en az 45 gün sonra başlayan), ✅ Kusursuz Yoklama (kayıtsız iş günü yok), 🏃 Maratoncu (60+ iş günü kesintisiz). Ödüller özet kartında, kişi listesinde ve hikâyede "Yılın ödülleri" slaytında.
+- Sonradan katılana "Hoş geldin — Kısa sürede çok şey başardın" slaytı: katıldığı ay, o günden beri saat ve görev, iş günü başına saat ve buna göre ekipteki sıra (toplam saat sıralaması yeni gelene haksızlık eder).
+- Doluluk slaytı: aylık kapasite kullanımı, %80 çizgisiyle.
 - Klasik arayüzün üst menüsüne Wrapped sekmesi eklendi.
 
 ## v3.16.0
