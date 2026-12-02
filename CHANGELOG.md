@@ -11,6 +11,7 @@ buradan alır (`.github/workflows/exe.yml`).
 - Proje yöneticisi "Kimin yılına bakalım?" listesinden projelerinin kayıtlarında görünen herkesi seçer; diğer kullanıcılar yalnız kendi yılını görür (görünürlük zaman çizelgesiyle aynı). Yıl ve proje seçilebilir.
 - Veri yıl boyunca ay ay çekilir (500 kayıt sınırına takılan dönem ikiye bölünür); Jira yoksa görevlerde saklanan worklog'lar kullanılır. Kayıt yoksa "Örnek veriyle önizle" kaydedilmeyen örnek veriyle ekranı gösterir.
 - Görev kodları `TaskKeyButton` ile ayrıntıyı açar; projede karşılığı olmayan anahtarlar Jira bağlantısıdır.
+- Görsel dil poster tarzı: düz ve doygun zeminler (mor, mavi, turuncu, neon yeşil, pembe, turkuaz, sarı, kırmızı, siyah), açık zeminlerde koyu yazı, her slaytta farklı yerleşen büyük geometrik şekiller (daire, halka, leke, hap, şerit, dalga, nokta deseni) ve kumlu doku; şekiller slayt değişince yeniden girer, hareket azaltma tercihinde durağandır.
 
 ## v3.15.0
 

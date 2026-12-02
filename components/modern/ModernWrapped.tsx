@@ -74,6 +74,27 @@ const Bars: React.FC<{ values: number[]; labels: string[]; highlight: number; la
     );
 };
 
+/** Poster şekilleri: tür, konum/boyut (yüzde) ve dönüş açısı */
+type Shape = { kind: 'circle' | 'dot' | 'ring' | 'blob' | 'pill' | 'pill-alt' | 'stripes' | 'dots' | 'wave'; style: React.CSSProperties; r?: number };
+const DECO: Record<'hero' | number, Shape[]> = {
+    0: [{ kind: 'circle', style: { top: '-16%', right: '-28%', width: '78%' } }, { kind: 'ring', style: { bottom: '-12%', left: '-18%', width: '56%' } }, { kind: 'dots', style: { bottom: '14%', right: '6%', width: '30%' } }],
+    1: [{ kind: 'blob', style: { top: '-14%', left: '-24%', width: '66%' }, r: 20 }, { kind: 'stripes', style: { bottom: '6%', right: '-12%', width: '72%', height: '9%' }, r: -14 }, { kind: 'dot', style: { top: '12%', right: '10%', width: '13%' } }],
+    2: [{ kind: 'pill', style: { top: '5%', right: '-38%', width: '100%', height: '13%' }, r: -24 }, { kind: 'pill-alt', style: { bottom: '8%', left: '-42%', width: '100%', height: '13%' }, r: -24 }, { kind: 'wave', style: { bottom: '26%', right: '-4%', width: '46%' } }],
+    3: [{ kind: 'ring', style: { top: '-10%', right: '-16%', width: '62%' } }, { kind: 'blob', style: { bottom: '-22%', right: '-18%', width: '64%' }, r: 140 }, { kind: 'dots', style: { top: '9%', left: '5%', width: '32%' } }],
+    4: [{ kind: 'circle', style: { bottom: '-30%', left: '-20%', width: '95%' } }, { kind: 'wave', style: { top: '11%', left: '6%', width: '52%' } }, { kind: 'dot', style: { top: '8%', right: '-6%', width: '30%' } }],
+    hero: [{ kind: 'circle', style: { top: '-55%', right: '-6%', width: '34%' } }, { kind: 'ring', style: { bottom: '-48%', right: '28%', width: '20%' } }, { kind: 'stripes', style: { top: '-8%', left: '46%', width: '18%', height: '40%' }, r: 0 }],
+};
+const WAVE = <svg viewBox="0 0 100 24" aria-hidden="true"><path d="M2 12 Q 14.5 -2 27 12 T 52 12 T 77 12 T 98 12" fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round" /></svg>;
+const WrappedDeco: React.FC<{ variant: keyof typeof DECO }> = ({ variant }) => (
+    <div className="wr-deco" aria-hidden="true">
+        {DECO[variant].map((shape, i) => (
+            <span key={i} className={`wr-shape s-${shape.kind === 'pill-alt' ? 'pill is-alt' : shape.kind}`} style={{ ...shape.style, ['--r' as string]: `${shape.r || 0}deg` }}>
+                {shape.kind === 'wave' && WAVE}
+            </span>
+        ))}
+    </div>
+);
+
 interface Slide { id: string; theme: number; body: React.ReactNode }
 
 const buildSlides = (s: WrappedSummary, name: string, firstName: string, tasks: Map<string, WrappedTaskInfo>, open: (info: WrappedTaskInfo) => void): Slide[] => {
@@ -270,6 +291,7 @@ const WrappedStory: React.FC<{ slides: Slide[]; name: string; onClose: () => voi
         <div className="wr-overlay fixed inset-0 z-[85] flex items-center justify-center" onClick={onClose}>
             <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-roledescription="hikâye" aria-label={`${name} · Wrapped`}
                 className={`wr-story wr-theme-${slide.theme}`} onClick={e => e.stopPropagation()}>
+                <WrappedDeco key={slide.id} variant={index % 5} />
                 <div className="wr-progress" aria-hidden="true">
                     {slides.map((s, i) => <span key={s.id} className={i < index ? 'is-done' : i === index ? `is-now ${running ? 'is-running' : ''}` : ''}><i style={i === index ? { animationDuration: `${SLIDE_MS}ms` } : undefined} key={`${i}-${index}`} /></span>)}
                 </div>
@@ -285,7 +307,7 @@ const WrappedStory: React.FC<{ slides: Slide[]; name: string; onClose: () => voi
                 </div>
                 <div className="wr-nav">
                     <button type="button" className="wr-icon" aria-label="Önceki" disabled={index === 0} onClick={() => go(index - 1)}><Icon name="chevronLeft" size={22} /></button>
-                    <span className="m-tabular text-[13px] opacity-80">{index + 1} / {slides.length}</span>
+                    <span className="wr-count m-tabular">{index + 1} / {slides.length}</span>
                     {index < last
                         ? <button type="button" className="wr-icon" aria-label="Sonraki" onClick={() => go(index + 1)}><Icon name="chevronRight" size={22} /></button>
                         : <button type="button" className="wr-icon" aria-label="Baştan oynat" onClick={() => go(0)}><Icon name="refresh" size={18} /></button>}
@@ -430,6 +452,7 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
 
                     {summary && current && <>
                         <section className={`wr-hero wr-theme-${theme}`} aria-label={`${current.name} ${summary.year} özeti`}>
+                            <WrappedDeco variant="hero" />
                             <div className="flex flex-col gap-2 min-w-0">
                                 <span className="wr-kicker">{summary.year} Wrapped · {current.name}</span>
                                 <h2 className="wr-display !m-0"><span aria-hidden="true">{summary.persona.emoji}</span> {summary.persona.title}</h2>
