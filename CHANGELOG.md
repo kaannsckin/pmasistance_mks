@@ -3,6 +3,16 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## v3.16.0
+
+**Wrapped: Jira çalışma kayıtlarından yıl özeti**
+- Sol menüde yeni **Wrapped** ekranı (komut paletinde "Wrapped", asistanda `wrapped` ekranı): kişinin yıl boyunca Jira'ya girdiği worklog'lardan Spotify Wrapped tarzı özet ve tam ekran hikâye (dokun / ok tuşlarıyla geç, duraklat, Esc ile kapat; hareket azaltma tercihine uyar).
+- Hikâyede: toplam saat ve eğlenceli karşılıkları, farklı görev sayısı ve "tek seferlik hit"ler, yılın bir numaralı görevi ve ilk 5, tür ve bileşen dağılımı, aylık ritim ve favori gün, yılın en dolu günü, saat dağılımı (en erken / en geç kayıt), kesintisiz iş günü serisi, en uzun soluklu görev, hafta sonu ve resmî tatil mesaisi, çalışma notlarından "yılın kelimesi", en sık düet yapılan kişi, en çok emek verilen görevler ("en büyük hayran"), ekipteki sıra (yalnız ilk yarıdaysa), tek kayıtta en uzun seans, yılın ilk ve son kaydı, persona (Gece Yarısı Mimarı, Şafak Sökücü, Bug Avcısı, Odak Ustası, Çok Yönlü Gezgin, Maratoncu, Hafta Sonu Kahramanı, İstikrar Abidesi) ve paylaşılabilir özet kartı; "Özeti kopyala" metin olarak panoya alır.
+- Proje yöneticisi "Kimin yılına bakalım?" listesinden projelerinin kayıtlarında görünen herkesi seçer; diğer kullanıcılar yalnız kendi yılını görür (görünürlük zaman çizelgesiyle aynı). Yıl ve proje seçilebilir.
+- Veri yıl boyunca ay ay çekilir (500 kayıt sınırına takılan dönem ikiye bölünür); Jira yoksa görevlerde saklanan worklog'lar kullanılır. Kayıt yoksa "Örnek veriyle önizle" kaydedilmeyen örnek veriyle ekranı gösterir.
+- Görev kodları `TaskKeyButton` ile ayrıntıyı açar; projede karşılığı olmayan anahtarlar Jira bağlantısıdır.
+- Görsel dil poster tarzı: düz ve doygun zeminler (mor, mavi, turuncu, neon yeşil, pembe, turkuaz, sarı, kırmızı, siyah), açık zeminlerde koyu yazı, her slaytta farklı yerleşen büyük geometrik şekiller (daire, halka, leke, hap, şerit, dalga, nokta deseni) ve kumlu doku; şekiller slayt değişince yeniden girer, hareket azaltma tercihinde durağandır.
+
 ## v3.15.0
 
 **RC planı (Planlama › RC planı)**

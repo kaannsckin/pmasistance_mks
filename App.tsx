@@ -159,6 +159,7 @@ import ModernAdmin from './components/modern/ModernAdmin';
 import ProfileSwitcherSheet from './components/modern/ProfileSwitcherSheet';
 import { addProfile, initialsOf, removeProfile } from './utils/profiles';
 import ModernMeetings from './components/modern/ModernMeetings';
+import ModernWrapped from './components/modern/ModernWrapped';
 import ModernNotes from './components/modern/ModernNotes';
 import ModernCalendar from './components/modern/ModernCalendar';
 import ModernDataPool from './components/modern/ModernDataPool';
@@ -2337,6 +2338,26 @@ const App: React.FC = () => {
       return isModern ? page : <div className={`${modernScope} rounded-3xl p-4 sm:p-6`}>{page}</div>;
     }
 
+    // Wrapped: Jira worklog'larından kişinin yıl özeti (aktif proje gerektirmez)
+    if (currentView === View.Wrapped) {
+      const page = (
+        <ModernWrapped
+          projects={visibleProjects.map(project => scopedWorklogProject(project, canEditProjectContent(workspace, identity, project.id),
+            workspace.people.find(person => person.id === identity.personId)))}
+          people={workspace.people}
+          identity={identity}
+          onOpenTask={(projectId: string, taskId: string) => {
+            const task = workspace.projects.find(p => p.id === projectId)?.tasks.find(t => t.id === taskId);
+            if (!task) return;
+            if (workspace.activeProjectId !== projectId) updateWorkspace(ws => ({ ...ws, activeProjectId: projectId }));
+            setViewingTask(task);
+            setIsDetailModalOpen(true);
+          }}
+        />
+      );
+      return isModern ? page : <div className={`${modernScope} rounded-3xl p-4 sm:p-6`}>{page}</div>;
+    }
+
     // Çalışma alanı seviyesi ekranlar (aktif proje gerektirmez)
     if (currentView === View.DataPool && isModern) {
       return (
@@ -3128,7 +3149,7 @@ const App: React.FC = () => {
   const showsExecutive = currentView === View.Executive || currentView === View.Admin || notesBlocked;
   const usesModernScreen = inProjectView
     ? MODERN_PROJECT_VIEWS.includes(currentView)
-    : showsExecutive || currentView === View.Allocations || currentView === View.RiskReport || currentView === View.Expectations || currentView === View.WeeklyReport || currentView === View.Meetings || currentView === View.Calendar || currentView === View.DataPool || ((currentView === View.Portfolio || !activeProject) && ![View.DataPool, View.Calendar].includes(currentView));
+    : showsExecutive || currentView === View.Allocations || currentView === View.RiskReport || currentView === View.Expectations || currentView === View.WeeklyReport || currentView === View.Meetings || currentView === View.Wrapped || currentView === View.Calendar || currentView === View.DataPool || ((currentView === View.Portfolio || !activeProject) && ![View.DataPool, View.Calendar].includes(currentView));
 
   // Komut paleti öğeleri (ekranlar + aksiyonlar + kapsamdaki projeler + kişiler)
   const commandItems = useMemo<CommandItem[]>(() => {
@@ -3148,6 +3169,7 @@ const App: React.FC = () => {
     items.push({ id: 'v-expect', group: 'Ekranlar', label: 'Yönetimden beklentiler', icon: 'fa-flag', keywords: 'beklenti yonetim karar onay talep eskalasyon', run: go(View.Expectations) });
     items.push({ id: 'v-weekly', group: 'Ekranlar', label: 'Haftalık rapor', icon: 'fa-file-lines', keywords: 'haftalik rapor gelisme plan mudur bolum onay yayin', run: go(View.WeeklyReport) });
     items.push({ id: 'v-meetings', group: 'Ekranlar', label: 'Müşteri görüşmeleri', icon: 'fa-handshake', keywords: 'musteri gorusme toplanti demo onay plan', run: go(View.Meetings) });
+    items.push({ id: 'v-wrapped', group: 'Ekranlar', label: 'Wrapped (yıl özeti)', icon: 'fa-gift', keywords: 'wrapped yil ozeti worklog jira en cok calistigim gorev persona', run: go(View.Wrapped) });
     items.push({ id: 'v-pool', group: 'Ekranlar', label: 'Veri Havuzu', icon: 'fa-database', keywords: 'personel bolum rol unvan havuz', run: go(View.DataPool) });
     if (canExecutive) items.push({ id: 'v-exec', group: 'Ekranlar', label: 'Yönetim (EVM · riskler · baseline)', icon: 'fa-gauge-high', keywords: 'yonetim evm butce risk', run: go(View.Executive) });
     if (canAdmin) items.push({ id: 'v-admin', group: 'Ekranlar', label: 'Yönetici konsolu: yetkiler, görünüm, rapor akışı, puanlama', icon: 'fa-user-lock', keywords: 'admin yetki rol izin profil kullanici gorunum filtre siralama akis puan', run: go(View.Admin) });
