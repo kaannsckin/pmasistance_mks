@@ -10,7 +10,7 @@ import { sectionOfView } from '../viewConfig';
  */
 
 export type ScreenKey =
-    | 'portfoy' | 'tahsis' | 'takvim' | 'risk_raporu' | 'beklentiler' | 'haftalik_rapor' | 'gorusmeler' | 'veri_havuzu'
+    | 'portfoy' | 'tahsis' | 'takvim' | 'risk_raporu' | 'beklentiler' | 'haftalik_rapor' | 'gorusmeler' | 'veri_havuzu' | 'wrapped'
     | 'yonetim' | 'yonetici_konsolu'
     | 'dashboard' | 'genel_bakis' | 'pano' | 'zaman_cizelgesi' | 'gorevler' | 'planlama' | 'riskler' | 'ekip' | 'hedefler'
     | 'istekler' | 'gunluk' | 'asistan';
@@ -35,6 +35,7 @@ export const SCREENS: Record<ScreenKey, ScreenDef> = {
     haftalik_rapor: { label: 'Haftalık rapor', modern: View.WeeklyReport, classic: View.WeeklyReport },
     gorusmeler: { label: 'Müşteri görüşmeleri', modern: View.Meetings, classic: View.Meetings },
     veri_havuzu: { label: 'Veri Havuzu', modern: View.DataPool, classic: View.DataPool },
+    wrapped: { label: 'Wrapped (Jira çalışma kayıtlarından yıl özeti)', modern: View.Wrapped },
     yonetim: { label: 'Yönetim (EVM, sağlık, baseline)', modern: View.Executive, classic: View.Executive },
     yonetici_konsolu: { label: 'Yönetici konsolu', modern: View.Admin, classic: View.Admin },
     dashboard: { label: 'Proje dashboard\'u', project: true, modern: View.Dashboard, classic: View.Roadmap },

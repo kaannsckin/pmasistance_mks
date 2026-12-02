@@ -698,6 +698,7 @@ export enum View {
   Dashboard, // Proje dashboard'u: kişiselleştirilebilir bileşenler (modern arayüzde projenin ilk ekranı)
   Whiteboard, // Proje whiteboard'u: FigJam tarzı serbest çalışma alanı (modern arayüz)
   Tests, // Testler: kayıtlı Jira filtresinden kural tabanlı test panosu, haftalık görüntü ve rapor (modern arayüz)
+  Wrapped, // Wrapped: kişinin Jira worklog'larından yıl özeti (Spotify Wrapped tarzı hikâye)
 }
 
 export interface UnitLoad {
