@@ -5,7 +5,7 @@ import { jiraLocalDay } from '../../utils/jiraHistory';
 import { getWorklogTimeZone } from '../../utils/workforce';
 import { ISSUE_TYPE_LABELS } from '../../utils/planning/lifecycle';
 import {
-    computeWrapped, funEquivalents, yearDative, MONTHS_TR, WEEKDAYS_TR, WrappedIssue, WrappedPersonaId, WrappedPersonOption, wrappedPeople, wrappedPersonKey,
+    assignPersonas, computeWrapped, funEquivalents, yearDative, MONTHS_TR, WEEKDAYS_TR, WrappedIssue, WrappedPersonaId, WrappedPersonOption, wrappedPeople, wrappedPersonKey,
     WrappedRow, WrappedSummary, WrappedTaskInfo,
 } from '../../utils/wrapped';
 import { sampleWrappedRows } from '../../utils/wrappedSample';
@@ -33,7 +33,18 @@ const fmtNum = (n: number, digits = 0) => n.toLocaleString('tr-TR', { maximumFra
 const fmtH = (n: number) => `${fmtNum(n, n < 10 ? 1 : 0)} saat`;
 const fmtDay = (day: string, weekday = false) => new Date(`${day}T00:00:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', ...(weekday ? { weekday: 'long' } : {}) });
 
-const PERSONA_THEME: Record<WrappedPersonaId, number> = { night: 1, early: 2, bug: 3, focus: 4, explorer: 5, marathon: 6, weekend: 7, steady: 8 };
+const PERSONA_THEME: Record<WrappedPersonaId, number> = {
+    live: 3, archaeologist: 7, fridayBatch: 2, monthEnd: 4, oracle: 0, meticulous: 5, oneStroke: 6, clockwork: 8, extraMile: 2, precise: 1,
+    novelist: 4, silent: 8, ghost: 0, multitask: 5, night: 1, early: 6, bug: 3, focus: 4, explorer: 5, weekend: 7, steady: 1,
+};
+const fmt1 = (n: number) => fmtNum(n, 1);
+const pctOf = (n: number) => `%${fmtNum(n * 100)}`;
+/** Saat dağılımı anlatmaya değer mi (herkes 08–17 arası giriyorsa değil) */
+const clockMeaningful = (s: WrappedSummary) => {
+    if (!s.byHour.length || s.peakHour === undefined) return false;
+    const total = s.byHour.reduce((a, b) => a + b, 0) || 1;
+    return s.nightShare + s.earlyShare >= 0.05 || s.byHour[s.peakHour] / total < 0.35;
+};
 
 /** Sayıyı sıfırdan sayarak gösterir (hareket azaltma tercihinde doğrudan) */
 const CountUp: React.FC<{ value: number; digits?: number; duration?: number }> = ({ value, digits = 0, duration = 1200 }) => {
@@ -159,7 +170,7 @@ const buildSlides = (s: WrappedSummary, name: string, firstName: string, tasks: 
         <h2 className="wr-display">{fmtDay(s.peakDay.date, true)}</h2>
         <p className="wr-lead">Yılın en dolu günü: <b>{fmtH(s.peakDay.hours)}</b>, {fmtNum(s.peakDay.issues)} farklı görev. Umarız akşamında güzel bir yemek vardı.</p>
     </> });
-    if (s.byHour.length && s.peakHour !== undefined) slides.push({ id: 'clock', theme: 1, body: <>
+    if (clockMeaningful(s) && s.peakHour !== undefined) slides.push({ id: 'clock', theme: 1, body: <>
         <p className="wr-kicker">Biyolojik saatin</p>
         <h2 className="wr-title">Kayıtların en çok {String(s.peakHour).padStart(2, '0')}:00 sularında başlıyor.</h2>
         <Bars values={s.byHour} labels={s.byHour.map((_, h) => (h % 6 === 0 ? String(h).padStart(2, '0') : ''))} highlight={s.peakHour} label={`Saate göre kayıt sayısı; en yoğun saat ${s.peakHour}`} />
@@ -167,6 +178,63 @@ const buildSlides = (s: WrappedSummary, name: string, firstName: string, tasks: 
             {s.earliest && <>En erken: <b>{s.earliest.time}</b> ({fmtDay(s.earliest.date)}). </>}
             {s.latest && <>En geç: <b>{s.latest.time}</b> ({fmtDay(s.latest.date)}).</>}
         </p>
+    </> });
+    const h = s.habits;
+    slides.push({ id: 'style', theme: 6, body: <>
+        <p className="wr-kicker">Kayıt stilin</p>
+        <p className="wr-huge"><CountUp value={h.piecesPerDay} digits={1} /></p>
+        <p className="wr-title">parça / gün</p>
+        <p className="wr-lead">
+            {h.singleEntryDayShare >= 0.6 ? <>Günlerinin <b>{pctOf(h.singleEntryDayShare)}</b> kadarını tek kayıtla kapattın: bir gün, bir kalem.</>
+                : h.piecesPerDay >= 2.5 ? <>Günü küçük parçalara bölüyorsun; kayıt başına ortalama <b>{fmtH(h.avgEntryHours)}</b>.</>
+                : <>Kayıt başına ortalama <b>{fmtH(h.avgEntryHours)}</b>, günde {fmt1(h.tasksPerDay)} farklı görev.</>}
+        </p>
+        <ul className="wr-list">
+            <li>İş günlerinin {pctOf(h.exactDayShare)} kadarı tam 8,0 saat</li>
+            {h.minuteShare >= 0.05 ? <li>Kayıtlarının {pctOf(h.minuteShare)} kadarı dakika hassasiyetinde</li> : <li>Kayıtların hep yarım saatlik dilimlerde</li>}
+            {h.longDayShare > 0 && <li>Günlerinin {pctOf(h.longDayShare)} kadarında 9 saati aştın</li>}
+        </ul>
+    </> });
+    const t = s.timing;
+    if (t) slides.push({ id: 'timing', theme: 5, body: <>
+        <p className="wr-kicker">Ne zaman yazıyorsun?</p>
+        <p className="wr-huge">{pctOf(t.sameDayShare)}</p>
+        <p className="wr-title">kaydı işi yaptığın gün girdin.</p>
+        <p className="wr-lead">
+            {t.medianLagDays >= 1 ? <>Genelde <b>{fmt1(t.medianLagDays)} gün</b> sonra yazıyorsun. </> : <>Çoğunlukla sıcağı sıcağına. </>}
+            Kayıtlarının <b>{pctOf(t.favoriteEntryWeekdayShare)}</b> kadarını {WEEKDAYS_TR[t.favoriteEntryWeekday]} günleri girdin.
+        </p>
+        <ul className="wr-list">
+            {t.bulkRecord.count >= 3 && <li>Rekor: {fmtDay(t.bulkRecord.day)} günü tek seferde {fmtNum(t.bulkRecord.count)} kayıt</li>}
+            {t.maxLag && <li>En eski kazı: {fmtDay(t.maxLag.date)} tarihli işi {fmtNum(t.maxLag.days)} gün sonra yazdın</li>}
+            {t.advanceShare > 0 && <li>{pctOf(t.advanceShare)} kaydı iş yapılmadan önce girdin</li>}
+        </ul>
+        {t.source === 'updated' && <p className="wr-lead text-[13px]">Girildiği an Jira'dan gelmeyen kayıtlarda son düzenleme zamanı kullanıldı.</p>}
+    </> });
+    const sil = s.silence;
+    if (sil.workdays >= 20) slides.push({ id: 'silence', theme: 8, body: sil.missingWorkdays ? <>
+        <p className="wr-kicker">Sessiz günler</p>
+        <p className="wr-huge"><CountUp value={sil.missingWorkdays} /></p>
+        <p className="wr-title">iş günü Jira'ya hiç uğramadın.</p>
+        <p className="wr-lead">{fmtNum(sil.workdays)} iş gününün {pctOf(sil.missingWorkdays / sil.workdays)} kadarı.
+            {sil.longestGap && sil.longestGap.days > 1 && <> En uzun sessizlik <b>{fmtNum(sil.longestGap.days)} iş günü</b> ({fmtDay(sil.longestGap.start)} – {fmtDay(sil.longestGap.end)}).</>} İzin miydi, gizli görev mi?</p>
+    </> : <>
+        <p className="wr-kicker">Sessiz günler</p>
+        <p className="wr-huge">0</p>
+        <p className="wr-title">iş günü boş kaldı.</p>
+        <p className="wr-lead">{fmtNum(sil.workdays)} iş gününün hepsinde Jira'da izin var. Kusursuz yoklama.</p>
+    </> });
+    slides.push({ id: 'notes', theme: 3, body: h.commentRate < 0.1 ? <>
+        <p className="wr-kicker">Not defterin</p>
+        <p className="wr-huge">{pctOf(1 - h.commentRate)}</p>
+        <p className="wr-title">kaydın notsuz.</p>
+        <p className="wr-lead">Açıklama mı? Kod zaten anlatıyor.</p>
+    </> : <>
+        <p className="wr-kicker">Not defterin</p>
+        <p className="wr-huge">{pctOf(h.commentRate)}</p>
+        <p className="wr-title">kaydına not düştün.</p>
+        <p className="wr-lead">Notların ortalama <b>{fmtNum(h.avgCommentLength)} karakter</b>.{h.longestComment && <> En uzunu:</>}</p>
+        {h.longestComment && <blockquote className="wr-quote">“{h.longestComment.text}”<span>{h.longestComment.issueKey} · {fmtDay(h.longestComment.date)}</span></blockquote>}
     </> });
     if (s.longestStreak.days >= 3) slides.push({ id: 'streak', theme: 2, body: <>
         <p className="wr-kicker">Seri</p>
@@ -357,10 +425,14 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
     const options = useMemo(() => wrappedPeople(rows, people), [rows, people]);
     const mine = options.find(o => o.person?.id === identity.personId);
     const current: WrappedPersonOption | undefined = options.find(o => o.key === picked) || mine || options[0];
-    const personas = useMemo(() => new Map(options.map(o => [o.key, computeWrapped(rows.filter(r => wrappedPersonKey(r) === o.key), { year, timeZone: zone, tasks })?.persona])),
-        [options, rows, year, zone, tasks]);
-    const summary = useMemo(() => current && computeWrapped(rows.filter(r => wrappedPersonKey(r) === current.key), { year, timeZone: zone, tasks, allRows: rows, personKey: current.key }),
-        [current, rows, year, zone, tasks]);
+    // Sessiz günler bugüne (geçmiş yıllarda yıl sonuna) kadar sayılır
+    const periodEnd = year === thisYear ? today : `${year}-12-31`;
+    const personas = useMemo(() => {
+        const team = assignPersonas(rows, { year, timeZone: zone, tasks, today: periodEnd });
+        return new Map(options.map(o => [o.key, team.get(o.key)?.persona]));
+    }, [options, rows, year, zone, tasks, periodEnd]);
+    const summary = useMemo(() => current && computeWrapped(rows.filter(r => wrappedPersonKey(r) === current.key), { year, timeZone: zone, tasks, allRows: rows, personKey: current.key, today: periodEnd }),
+        [current, rows, year, zone, tasks, periodEnd]);
     const team = useMemo(() => (options.length > 1 ? computeWrapped(rows, { year, timeZone: zone, tasks }) : null), [options.length, rows, year, zone, tasks]);
 
     const firstName = current?.person?.firstName || current?.name.split(' ')[0] || '';
@@ -471,7 +543,10 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
                             <Stat label="En yoğun ay" value={MONTHS_TR[summary.peakMonth]} hint={`Favori gün: ${WEEKDAYS_TR[summary.favoriteWeekday]}`} />
                             <Stat label="En uzun seri" value={`${fmtNum(summary.longestStreak.days)} gün`} hint={summary.longestStreak.days ? `${fmtDay(summary.longestStreak.start)} – ${fmtDay(summary.longestStreak.end)}` : undefined} />
                             <Stat label="En dolu gün" value={fmtDay(summary.peakDay.date)} hint={`${fmtH(summary.peakDay.hours)} · ${summary.peakDay.issues} görev`} />
-                            {summary.peakHour !== undefined && <Stat label="Biyolojik saat" value={`${String(summary.peakHour).padStart(2, '0')}:00`} hint={summary.latest ? `En geç ${summary.latest.time}` : undefined} />}
+                            <Stat label="Kayıt stili" value={`${fmt1(summary.habits.piecesPerDay)} parça/gün`} hint={`Kayıt başına ${fmtH(summary.habits.avgEntryHours)}`} />
+                            {summary.timing && <Stat label="Aynı gün giriş" value={pctOf(summary.timing.sameDayShare)} hint={summary.timing.medianLagDays >= 1 ? `Genelde ${fmt1(summary.timing.medianLagDays)} gün sonra` : `Favori giriş günü: ${WEEKDAYS_TR[summary.timing.favoriteEntryWeekday]}`} />}
+                            {summary.silence.workdays >= 20 && <Stat label="Sessiz iş günü" value={fmtNum(summary.silence.missingWorkdays)} hint={summary.silence.longestGap && summary.silence.longestGap.days > 1 ? `En uzunu ${summary.silence.longestGap.days} iş günü` : 'Kayıtsız iş günü'} />}
+                            {clockMeaningful(summary) && <Stat label="Biyolojik saat" value={`${String(summary.peakHour).padStart(2, '0')}:00`} hint={summary.latest ? `En geç ${summary.latest.time}` : undefined} />}
                             {summary.words[0] && <Stat label="Yılın kelimesi" value={`“${summary.words[0].word}”`} hint={`${summary.words[0].count} kez`} />}
                             {summary.duet && <Stat label="En sık düet" value={<span className="text-[19px]">{summary.duet.name}</span>} hint={`${summary.duet.sharedIssues} ortak görev`} />}
                             {summary.topFan && <Stat label="En büyük hayran" value={`${summary.topFan.count} görev`} hint="En çok emeği verdiği görevler" />}

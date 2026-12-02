@@ -3,6 +3,15 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## v3.17.0
+
+**Wrapped: ekibe göre ayırt edici personalar**
+- Persona artık sabit eşiklerle değil ekibe göre seçilir: her özellikte kişinin ekipteki yüzdelik sırası puandır, herkesin ortak özelliği (ör. hep 08–17 arası, her iş günü kayıt) kimseyi ayırt etmez. Mümkün olduğunca herkes farklı persona alır; ekipte en uç olana "Ekipte bu konuda bir numara sensin." eklenir. Üç kişiden küçük ekipte eşiği en çok aşan özellik seçilir.
+- Yeni personalar: Canlı Yayın (aynı gün giriş), Arkeolog (günler sonra giriş), Cuma Toplayıcısı (haftayı Cuma toplu girme), Ay Sonu Koşucusu, Kâhin (işten önce giriş), Titiz Kâtip (günde çok parça), Tek Kalem Ustası (günü tek kayıtla kapatma), İsviçre Saati (tam 8,0 saat), Fazla Mesai Kahramanı, Dakika Avcısı (yuvarlanmamış süreler), Romancı (uzun notlar), Sessiz Sinema (notsuz kayıt), Gizemli Kayıp (kayıtsız iş günleri), Çok Kulvarlı (günde çok görev). "Şafak Sökücü" artık 08:00'den önce başlayan kayıtlara bakar; "Maratoncu" kaldırıldı.
+- Yeni slaytlar: Kayıt stilin (parça/gün, tam 8 saat, dakika hassasiyeti), Ne zaman yazıyorsun? (aynı gün oranı, ortalama gecikme, favori giriş günü, tek seferde en çok kayıt, en eski kazı), Sessiz günler (kayıtsız iş günü, en uzun sessizlik), Not defterin (not oranı, ortalama uzunluk, en uzun not). Saat dağılımı slaytı yalnız saatler gerçekten dağınıksa gösterilir.
+- Jira worklog'unun girildiği an (`created`) sunucudan geçirilir ve görevdeki worklog özetinde saklanır; yoksa son düzenleme (`updated`) kullanılır.
+- Klasik arayüzün üst menüsüne Wrapped sekmesi eklendi.
+
 ## v3.16.0
 
 **Wrapped: Jira çalışma kayıtlarından yıl özeti**

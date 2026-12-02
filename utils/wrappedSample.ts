@@ -5,7 +5,8 @@ import { WrappedRow } from './wrapped';
 /**
  * Wrapped önizlemesi için örnek worklog'lar (Jira bağlı değilken ya da yılın
  * kaydı yokken). Tohumlu, her çağrıda aynı sonucu verir; ekranda "örnek veri"
- * olarak işaretlenir, hiçbir yere kaydedilmez.
+ * olarak işaretlenir, hiçbir yere kaydedilmez. Gerçek ekiplere benzer: herkes
+ * hafta içi 08–17 arası çalışır; farklılık kaydı girme alışkanlığındadır.
  */
 
 const mulberry32 = (seed: number) => () => {
@@ -15,23 +16,27 @@ const mulberry32 = (seed: number) => () => {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-const COMMENTS = [
-    'Kod incelemesi ve düzeltme', 'Test senaryoları yazıldı', 'Müşteri toplantısı', 'Hata analizi', 'Performans iyileştirme',
-    'Düzeltme ve birim testi', 'Analiz dokümanı güncellendi', 'Kod incelemesi', 'Entegrasyon testi', 'Hata düzeltme', 'Sürüm hazırlığı',
-    'Refactoring', 'Toplantı ve planlama', 'Log analizi', 'Veritabanı göçü',
+const SHORT = ['Kod incelemesi', 'Hata analizi', 'Test', 'Toplantı', 'Düzeltme', 'Refactoring', 'Entegrasyon testi', 'Sürüm hazırlığı', 'Log analizi'];
+const LONG = [
+    'Oturum zaman aşımı hatasının kök nedeni incelendi; token yenileme akışındaki yarış durumu düzeltildi ve birim testleri eklendi.',
+    'Rapor servisindeki yavaş sorgular profillendi, iki indeks eklendi; ortalama yanıt süresi 4 saniyeden 600 milisaniyeye indi.',
+    'Müşteri toplantısında yetki matrisi gereksinimleri netleştirildi, açık sorular analiz dokümanına işlendi.',
+    'Kod incelemesi yapıldı: hata yönetimi, loglama ve isimlendirme için yorumlar bırakıldı, düzeltmeler doğrulandı.',
 ];
 
-/** Kişi alışkanlıkları: başlangıç saati aralığı, hafta sonu olasılığı, odak */
-const HABITS = [
-    { from: 20, to: 23, weekend: 0.12, focus: 0.35 }, // gece kuşu
-    { from: 6, to: 8, weekend: 0.02, focus: 0.2 }, // erkenci
-    { from: 9, to: 17, weekend: 0.01, focus: 0.6 }, // tek göreve odaklı
-    { from: 9, to: 18, weekend: 0.08, focus: 0.05 }, // gezgin
-    { from: 8, to: 17, weekend: 0, focus: 0.25 },
-    { from: 10, to: 19, weekend: 0.03, focus: 0.3 },
+type Lag = 'same' | 'friday' | 'monthEnd' | 'late' | 'mixed';
+/** Kişi alışkanlıkları: giriş zamanı, günlük parça, notlar, boş gün olasılığı, dakika hassasiyeti, fazla mesai */
+const HABITS: { lag: Lag; pieces: [number, number]; comment: number; long: boolean; skip: number; minutes: boolean; long8: number; advance: number }[] = [
+    { lag: 'same', pieces: [3, 5], comment: 0.9, long: true, skip: 0.02, minutes: false, long8: 0, advance: 0 },
+    { lag: 'friday', pieces: [1, 1], comment: 0.2, long: false, skip: 0.03, minutes: false, long8: 0, advance: 0 },
+    { lag: 'monthEnd', pieces: [2, 3], comment: 0.05, long: false, skip: 0.04, minutes: false, long8: 0.05, advance: 0 },
+    { lag: 'late', pieces: [1, 2], comment: 0.5, long: false, skip: 0.05, minutes: true, long8: 0, advance: 0 },
+    { lag: 'mixed', pieces: [2, 4], comment: 0.4, long: false, skip: 0.16, minutes: false, long8: 0.05, advance: 0 },
+    { lag: 'same', pieces: [1, 2], comment: 0.6, long: false, skip: 0.02, minutes: false, long8: 0.3, advance: 0.15 },
 ];
 
 const pad = (n: number) => String(n).padStart(2, '0');
+const dayOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 export const sampleWrappedRows = (projects: Project[], people: Person[], year: number, today: string): WrappedRow[] => {
     const rand = mulberry32(year * 7919);
@@ -45,22 +50,39 @@ export const sampleWrappedRows = (projects: Project[], people: Person[], year: n
         const author = `${person.firstName} ${person.lastName}`.trim();
         const email = person.email?.trim().toLowerCase() || `ornek${index}@ornek`;
         const favourite = issues[(index * 7) % issues.length];
-        const pool = Array.from({ length: habit.focus < 0.1 ? 45 : 14 }, () => pick(issues));
+        const pool = Array.from({ length: 8 + index * 4 }, () => pick(issues));
+        /** Kaydın girildiği gün (bugünü geçmez) */
+        const enteredOn = (date: Date): Date => {
+            const d = new Date(date);
+            const mode = habit.lag === 'mixed' ? pick<Lag>(['same', 'same', 'friday', 'late']) : habit.lag;
+            if (habit.advance && rand() < habit.advance) d.setDate(d.getDate() - 1);
+            else if (mode === 'friday') d.setDate(d.getDate() + (5 - ((d.getDay() + 6) % 7) - 1));
+            else if (mode === 'monthEnd') d.setMonth(d.getMonth() + 1, 0);
+            else if (mode === 'late') d.setDate(d.getDate() + 3 + Math.floor(rand() * 20));
+            const max = new Date(`${today}T00:00:00`);
+            return d > max ? max : d;
+        };
         for (const d = new Date(year, 0, 1); d.getFullYear() === year; d.setDate(d.getDate() + 1)) {
-            const date = `${year}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+            const date = dayOf(d);
             if (date > today) break;
-            if (!isWorkday(d) ? rand() > habit.weekend : rand() < 0.07) continue; // izin, hasta, toplantı günü
-            const count = 1 + Math.floor(rand() * 3);
-            let left = isWorkday(d) ? 6 + Math.round(rand() * 4) / 2 : 2 + Math.round(rand() * 4) / 2;
+            if (!isWorkday(d) || rand() < habit.skip) continue;
+            const count = habit.pieces[0] + Math.floor(rand() * (habit.pieces[1] - habit.pieces[0] + 1));
+            let left = rand() < habit.long8 ? 9.5 + Math.round(rand() * 3) / 2 : 8;
+            let clock = 8 * 60;
+            const entered = enteredOn(d);
             for (let i = 0; i < count && left > 0; i++) {
-                const hours = i === count - 1 ? left : Math.max(0.5, Math.round(rand() * left * 2) / 2);
+                let hours = i === count - 1 ? left : Math.max(0.5, Math.round(rand() * (left / (count - i)) * 2 * 2) / 2);
+                if (habit.minutes && i < count - 1) hours = Math.max(0.25, Math.round(hours * 60 - 7 + rand() * 14) / 60);
+                hours = Math.min(hours, left);
                 left -= hours;
-                const issue = rand() < habit.focus ? favourite : pick(pool);
-                const hour = habit.from + Math.floor(rand() * (habit.to - habit.from + 1));
+                const issue = rand() < 0.35 ? favourite : pick(pool);
+                const comment = rand() < habit.comment ? (habit.long ? pick(LONG) : pick(SHORT)) : undefined;
                 rows.push({
-                    issueKey: issue.key, summary: issue.summary, projectId: issue.projectId, author, authorEmail: email, date,
-                    started: `${date}T${pad(hour)}:${pad(Math.floor(rand() * 4) * 15)}:00.000+03:00`, hours, comment: rand() < 0.6 ? pick(COMMENTS) : undefined,
+                    issueKey: issue.key, summary: issue.summary, projectId: issue.projectId, author, authorEmail: email, date, hours, comment,
+                    started: `${date}T${pad(Math.floor(clock / 60))}:${pad(clock % 60)}:00.000+03:00`,
+                    created: `${dayOf(entered)}T${pad(16 + Math.floor(rand() * 2))}:${pad(Math.floor(rand() * 60))}:00.000+03:00`,
                 });
+                clock += Math.round(hours * 60);
             }
         }
     });

@@ -101,6 +101,8 @@ const deliverReport = async (env: Env, status: IntegrationStatus, ch: ReportChan
 export interface JiraWorklog {
     id?: string;
     started?: string;
+    /** Kaydın Jira'ya girildiği an (ISO); geç / toplu giriş ölçümü için */
+    created?: string;
     updated?: string;
     accountId?: string;
     date: string;
@@ -127,7 +129,7 @@ const jiraAuth = (env: Env): string => {
     return `Basic ${Buffer.from(raw).toString('base64')}`;
 };
 
-type JiraWorklogRaw = { id?: string; issueId?: string; started?: string; updated?: string; timeSpentSeconds?: number; comment?: unknown; author?: { displayName?: string; name?: string; emailAddress?: string; accountId?: string; key?: string } };
+type JiraWorklogRaw = { id?: string; issueId?: string; started?: string; created?: string; updated?: string; timeSpentSeconds?: number; comment?: unknown; author?: { displayName?: string; name?: string; emailAddress?: string; accountId?: string; key?: string } };
 type JiraIssueRaw = { key: string; fields?: { summary?: string; worklog?: { total?: number; maxResults?: number; worklogs?: JiraWorklogRaw[] } } };
 
 const commentText = (c: unknown): string | undefined => {
@@ -216,9 +218,11 @@ const worklogEntry = (issueKey: string, summary: string, w: JiraWorklogRaw, date
     const email = clean(w.author?.emailAddress);
     const started = w.started && Number.isFinite(Date.parse(w.started)) ? w.started.replace(/([+-]\d{2})(\d{2})$/, '$1:$2') : undefined;
     const updated = isoOf(w.updated) || undefined;
+    const created = isoOf(w.created);
     return {
         id: w.id === undefined ? undefined : String(w.id),
         started,
+        ...(created ? { created } : {}),
         updated,
         accountId: w.author?.accountId || w.author?.key,
         date, author: w.author?.displayName || w.author?.name || '', ...(email ? { authorEmail: email.toLowerCase() } : {}),
