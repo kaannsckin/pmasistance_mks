@@ -3,6 +3,22 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## v3.19.0
+
+**Wrapped: bağlantıyla paylaş**
+- "Bağlantıyla paylaş" düğmesi, yalnız Wrapped kartını gösteren bir bağlantı üretir (Kopyala, Paylaş, Önizle). Bağlantıyı açan kişi kartı animasyonu ve kısa tonuyla oynatır; sayfa uygulamadan ayrı derlenir, uygulamanın kodu yüklenmez, uygulamaya giden bağlantı ya da düğme yoktur, giriş istenmez.
+- Kartın bilgileri bağlantının `#` kısmındadır: sunucuya ya da veritabanına kaydedilmez, sunucu günlüklerine de düşmez. Bağlantı yalnız paylaşılan kişide olur, ama iletilebilir ve geri alınamaz.
+- Yılın görevleri (kod ve ad) varsayılan olarak bağlantıya yazılmaz; isteyen kutuyu işaretleyerek ekler. Görevler gizliyken görev kodu geçen espri de çıkarılır. Şarkı dosyası paylaşılmaz.
+- Exe'den üretilen bağlantı yayındaki siteyi (pmasistance-mks.vercel.app) açar; kök `VITE_SHARE_BASE_URL` ile değiştirilebilir.
+
+**Wrapped: şarkı kendiliğinden çalar, süreyi yönetici ayarlar**
+- Şarkı slaytı açılınca şarkı kendiliğinden çalar; slayt şarkı bitene dek ekranda kalır. Kullanıcıya "Çal" düğmesi, başlangıç ya da süre ayarı gösterilmez.
+- Yönetici konsolu › Wrapped şarkıları: her şarkının kaçıncı saniyeden başlayacağı ve kaç saniye (3–30) çalacağı ayarlanır; "Dinle" slayttaki gibi çalar. Tarayıcıdan ses yükleme kaldırıldı; sesler yalnız exe'nin `planasistan-sesler` klasöründen gelir.
+
+**Wrapped: video her zaman sesli iner**
+- Chrome'da video kaydının boş çıkıp inmemesi düzeltildi (ses izi örnek taşımadan WebM kaydına veri yazılmıyordu).
+- Video hazır olunca önizleme penceresi açılır: oynat, "İndir" ya da (destekleyen cihazda) "Paylaş". Video şarkıyla birlikte kaydedilir; tarayıcı sesli kaydı başlatamazsa sessiz video üretilmez, nedeni ekranda yazar.
+
 ## v3.18.1
 
 **Wrapped: şarkılar ses klasöründen, yönetici kişilere atar**
