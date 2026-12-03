@@ -25,7 +25,8 @@ describe('Wrapped: yılın şarkısı ve görev esprileri', () => {
         const jokes = taskJokes(s);
         expect(jokes.length).toBeGreaterThan(0);
         expect(jokes.length).toBeLessThanOrEqual(4);
-        expect(jokes[0]).toMatch(/^MPS-30 seni ailenden çok gördü/);
+        expect(jokes.some(j => /ailen/i.test(j))).toBe(false);
+        expect(jokes).toContain('Günlerin çoğu tam 8,0 saat: saat mi tutuyorsun, metronom mu?');
         expect(jokes.every(j => j.length < 110)).toBe(true);
     });
     it('sesler birkaç saniyeyi geçmez', () => {

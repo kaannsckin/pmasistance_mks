@@ -61,8 +61,6 @@ const fmt = (n: number) => Math.round(n).toLocaleString('tr-TR');
 /** Görevlerle ilgili kısa espriler (en fazla dört satır) */
 export const taskJokes = (s: WrappedSummary): string[] => {
     const out: string[] = [];
-    const top = s.topIssues[0];
-    if (top && top.share >= 0.15) out.push(`${top.key} seni ailenden çok gördü: yılının %${fmt(top.share * 100)} kadarı.`);
     if (s.oneHitWonders >= 3) out.push(`${fmt(s.oneHitWonders)} göreve bir kez uğradın: "Ben bakarım" dedin, baktın, gittin.`);
     if (s.loyal && s.loyal.months >= 3) out.push(`${s.loyal.key} ile ${fmt(s.loyal.months)} aydır birliktesiniz; artık resmi bir ilişki.`);
     if (hits(textsOf(s), /spam/i)) out.push('Spam filtresi seni de az kalsın filtreliyordu.');
