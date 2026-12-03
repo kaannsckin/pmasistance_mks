@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Leave, Person, Project, WrappedSongsConfig } from '../../types';
+import { Leave, Person, Project, WrappedSlidesConfig, WrappedSongsConfig } from '../../types';
 import { effectiveCapacity } from '../../utils/availability';
 import { isIsoDay, parseIsoDay } from '../../utils/calendarRange';
 import { isHalfDay, isWorkday } from '../../utils/planning/workdays';
@@ -14,6 +14,7 @@ import {
 } from '../../utils/wrapped';
 import { taskJokes, YearSong } from '../../utils/wrappedFun';
 import { songForPerson } from '../../utils/wrappedSongs';
+import { arrangeSlides, CUSTOM_PREFIX, fillTemplate, slideVars } from '../../utils/wrappedSlides';
 import { downloadShareCard, recordShareVideo, SHARE_THEMES, shareCardContent, videoSupported } from '../../utils/wrappedShareCard';
 import { getSongSound, playSong, stopSong } from '../../utils/wrappedSounds';
 import { requestTabCapture, startStoryRecording, storyCaptureSupported, StoryRecorder } from '../../utils/wrappedStoryVideo';
@@ -41,6 +42,8 @@ interface Props {
     leaves: Leave[];
     /** Yöneticinin şarkıları ve kişi atamaları */
     wrappedSongs?: WrappedSongsConfig;
+    /** Yönetici konsolundaki slayt düzeni (gizlenen / sıralanan / eklenen slaytlar) */
+    wrappedSlides?: WrappedSlidesConfig;
 }
 
 /**
@@ -539,7 +542,7 @@ const Stat: React.FC<{ label: string; value: React.ReactNode; hint?: React.React
     </div>
 );
 
-const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask, leaves, wrappedSongs }) => {
+const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask, leaves, wrappedSongs, wrappedSlides }) => {
     const zone = getWorklogTimeZone();
     const today = jiraLocalDay(Date.now(), zone)!;
     const thisYear = Number(today.slice(0, 4));
@@ -592,7 +595,19 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
     const firstName = current?.person?.firstName || current?.name.split(' ')[0] || '';
     const openInfo = (info: WrappedTaskInfo) => { setStory(false); onOpenTask(info.projectId, info.taskId); };
     const song = useMemo(() => (summary ? songForPerson(summary, wrappedSongs, current?.person?.id) : undefined), [summary, wrappedSongs, current]);
-    const slides = useMemo(() => (summary && current && song ? buildSlides(summary, current.name, firstName, tasks, openInfo, song) : []), [summary, current, firstName, tasks, song]); // eslint-disable-line react-hooks/exhaustive-deps
+    const slides = useMemo(() => {
+        if (!summary || !current || !song) return [];
+        const vars = slideVars(summary, current.name, firstName);
+        return arrangeSlides(buildSlides(summary, current.name, firstName, tasks, openInfo, song), wrappedSlides, (c): Slide => ({
+            id: CUSTOM_PREFIX + c.id, theme: c.theme,
+            body: <>
+                {c.kicker && <p className="wr-kicker">{fillTemplate(c.kicker, vars)}</p>}
+                {c.emoji && <p className="wr-emoji" aria-hidden="true">{c.emoji}</p>}
+                <h2 className="wr-display">{fillTemplate(c.title, vars)}</h2>
+                {c.text && <p className="wr-lead">{fillTemplate(c.text, vars)}</p>}
+            </>,
+        }));
+    }, [summary, current, firstName, tasks, song, wrappedSlides]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const [videoProgress, setVideoProgress] = useState<number>();
     const [video, setVideo] = useState<{ url: string; file: File; withAudio: boolean }>();

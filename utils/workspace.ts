@@ -3,7 +3,7 @@ import { alignRcVersions } from './planning/rcPlan';
 import { migrateRolePermissions, PERMISSIONS_REV } from './permissions';
 import { migrateReleaseVersions } from './projectLists';
 
-export const APP_VERSION = '3.20.0';
+export const APP_VERSION = '3.21.0';
 export const WORKSPACE_SCHEMA_VERSION = 3; // 3: veri havuzu + tahsis + plan kilidi
 
 /** v2 çalışma alanı anahtarı */

@@ -1531,6 +1531,7 @@ export interface WorkspaceData {
   viewConfig?: ViewConfig; // Admin'in rol bazlı görünüm, filtre ve sıralama ayarları
   aiPolicy?: AiPolicy; // Admin'in yapay zekâ politikası
   wrappedSongs?: WrappedSongsConfig; // Admin'in Wrapped şarkı listesi ve kişi atamaları (ses dosyası değil, yalnız adı)
+  wrappedSlides?: WrappedSlidesConfig; // Admin'in Wrapped slayt düzeni: gizlenen / sıralanan hazır slaytlar ve eklenen slaytlar
   estimateLog?: EstimateLogEntry[]; // Kayıt tahmini öneri günlüğü (en yeni sonda)
   reportAiLog?: ReportAiLogEntry[]; // Haftalık rapor AI öneri günlüğü (en yeni sonda; metin yok)
   reportGoldenSet?: ReportGoldenItem[]; // Rapor taslağı değerlendirmesi için seçilmiş onaylı raporlar
@@ -2095,6 +2096,23 @@ export interface WrappedSongDef {
   emoji?: string;
   /** Slaytta şarkının altındaki tek satır */
   line?: string;
+}
+
+/** Yöneticinin eklediği Wrapped slaytı (düz metin; `{alan}` yer tutucuları kişinin verisiyle dolar) */
+export interface WrappedCustomSlide {
+  id: string;
+  kicker?: string;
+  title: string;
+  text?: string;
+  emoji?: string;
+  /** Renk teması (wr-theme-0 … 8) */
+  theme: number;
+}
+/** Wrapped slayt düzeni: kimlikler hazır slayt adları (intro, hours …) ya da `custom:<id>` */
+export interface WrappedSlidesConfig {
+  hidden: string[];
+  order: string[];
+  custom: WrappedCustomSlide[];
 }
 
 export interface WrappedSongsConfig {
