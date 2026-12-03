@@ -2090,6 +2090,8 @@ export interface WrappedSongDef {
   file: string;
   /** Kaçıncı saniyeden çalınacağı */
   start?: number;
+  /** Kaç saniye çalınacağı (3–30; yoksa 12) */
+  duration?: number;
   emoji?: string;
   /** Slaytta şarkının altındaki tek satır */
   line?: string;

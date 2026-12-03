@@ -1,11 +1,11 @@
 {
   "name": "planasistan",
   "private": true,
-  "version": "3.18.1",
+  "version": "3.19.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build -c vite.share.config.ts",
     "preview": "vite preview",
     "test": "vitest run",
     "build:mcp": "vite build -c vite.mcp.config.ts",

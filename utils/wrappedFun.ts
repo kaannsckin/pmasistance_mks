@@ -3,8 +3,8 @@
  * Hesap Wrapped özetinden yapılır; uzun analiz yok, tek satırlık şakalar.
  *
  * Varsayılan sesler tarayıcıda (Web Audio) üretilen kısa tonlardır (kapı zili "ding-dong",
- * zil tınısı, klavye tıkırtısı …). Kullanıcı kendi ses dosyasını yükleyebilir (`wrappedSounds`);
- * dosyalar depoya konmaz, yalnız kullanıcının tarayıcısında saklanır.
+ * zil tınısı, klavye tıkırtısı …). exe'de sesler yanındaki `planasistan-sesler`
+ * klasöründen çalar (`wrappedSounds`); dosyalar depoya konmaz.
  */
 import type { WrappedSummary } from './wrapped';
 
@@ -25,6 +25,8 @@ export interface YearSong {
     file?: string;
     /** Yöneticinin belirlediği başlangıç saniyesi */
     start?: number;
+    /** Yöneticinin belirlediği çalma süresi (sn) */
+    duration?: number;
     /** Yönetici atadı (kişi sesi / başlangıcı değiştirmez) */
     managed?: boolean;
 }

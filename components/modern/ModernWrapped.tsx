@@ -14,9 +14,10 @@ import {
 } from '../../utils/wrapped';
 import { taskJokes, YearSong } from '../../utils/wrappedFun';
 import { songForPerson } from '../../utils/wrappedSongs';
-import { downloadShareCard, downloadShareVideo, SHARE_THEMES, shareCardContent, videoSupported } from '../../utils/wrappedShareCard';
-import { CustomSound, getSongSound, playSong, removeCustomSound, saveCustomSound, setCustomSoundStart } from '../../utils/wrappedSounds';
+import { downloadShareCard, recordShareVideo, SHARE_THEMES, shareCardContent, videoSupported } from '../../utils/wrappedShareCard';
+import { CLIP_SECONDS, getSongSound, isLocalApp, playSong, stopSong } from '../../utils/wrappedSounds';
 import { sampleWrappedRows } from '../../utils/wrappedSample';
+import { buildShareLink, sharePayloadFor } from '../../utils/wrappedShareLink';
 import { Icon } from './icons';
 import JiraKeyLink from './JiraKeyLink';
 import TaskKeyButton from './TaskKeyButton';
@@ -42,48 +43,18 @@ interface Props {
 }
 
 /**
- * "Çal" düğmesi ve kendi sesini yükleme. Ses dosyası yalnız bu tarayıcıda saklanır (IndexedDB);
- * aynı şarkıyı alan herkes için (ör. "Bak Postacı Geliyor") bu tarayıcıda o ses çalar.
- * Hikâye slaytının dokunma/kaydırma olaylarına karışmasın diye olaylar burada durdurulur.
+ * Şarkı slaytı açılınca şarkı kendiliğinden çalar, slayttan çıkınca durur. Çal / başlangıç / süre
+ * düğmesi yok: şarkıyı, başlangıcını ve süresini yönetici belirler (Yönetici konsolu › Wrapped şarkıları).
  */
-const SongControls: React.FC<{ song: YearSong }> = ({ song }) => {
-    const songId = song.id;
-    const [custom, setCustom] = useState<CustomSound>();
-    const [error, setError] = useState('');
-    const fileRef = useRef<HTMLInputElement>(null);
-    const reload = () => getSongSound(song).then(setCustom);
-    useEffect(() => { let alive = true; void getSongSound(song).then(c => { if (alive) setCustom(c); }); return () => { alive = false; }; }, [songId, song.file, song.start]); // eslint-disable-line react-hooks/exhaustive-deps
-    const stop = (e: React.SyntheticEvent) => e.stopPropagation();
-    const upload = async (file?: File) => {
-        if (!file) return;
-        setError('');
-        try { await saveCustomSound(songId, file, custom?.source === 'browser' ? custom.start : 0); await reload(); } catch (e) { setError(e instanceof Error ? e.message : 'Ses kaydedilemedi.'); }
-    };
-    // Yöneticinin atadığı şarkıda ses klasördeki dosyadan gelir; kişi yalnız çalar
-    const fromAdmin = song.managed && custom?.source === 'folder';
-    return (
-        <div className="flex flex-wrap items-center gap-2" onClick={stop} onPointerDown={stop} onPointerUp={stop} onKeyDown={stop}>
-            <button type="button" className="wr-play" onClick={() => void playSong(song)}><Icon name="play" size={18} /> Çal</button>
-            {!fromAdmin && <>
-                <button type="button" className="wr-ghost" onClick={() => fileRef.current?.click()} title="Bu şarkı için kendi ses dosyanı yükle (yalnız bu tarayıcıda saklanır)">
-                    <Icon name="upload" size={16} /> {custom?.source === 'browser' ? 'Sesi değiştir' : 'Kendi sesini ekle'}
-                </button>
-                <input ref={fileRef} type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" hidden onChange={e => { void upload(e.target.files?.[0]); e.target.value = ''; }} />
-            </>}
-            {custom && !fromAdmin && <>
-                <label className="wr-ghost !px-3 gap-1.5" title="Parçanın kaçıncı saniyesinden çalsın">
-                    Başlangıç
-                    <input type="number" min={0} step={1} className="w-14 bg-transparent text-right font-extrabold outline-none" value={custom.start}
-                        onChange={e => { const v = Math.max(0, Number(e.target.value) || 0); setCustom({ ...custom, start: v }); void setCustomSoundStart(songId, v); }} aria-label="Başlangıç saniyesi" />
-                    sn
-                </label>
-                {custom.source === 'browser' && <button type="button" className="wr-ghost !px-3" onClick={() => { void removeCustomSound(songId).then(reload); }} title={`${custom.name} — kaldır`}>Kaldır</button>}
-            </>}
-            {custom && <span className="w-full text-[13px] opacity-80 truncate">🎵 {fromAdmin ? `${song.file} · yöneticinin seçimi` : custom.source === 'folder' ? `${custom.name} (exe'nin ses klasörü)` : custom.name}</span>}
-            {song.managed && !custom && <span className="w-full text-[13px] opacity-80">🎵 {song.file} bu bilgisayarın ses klasöründe yok; kısa bir ton çalar.</span>}
-            {error && <span className="w-full text-[13px] font-bold" role="alert">{error}</span>}
-        </div>
-    );
+const SongAutoPlay: React.FC<{ song: YearSong }> = ({ song }) => {
+    const [missing, setMissing] = useState(false);
+    useEffect(() => {
+        let alive = true;
+        void playSong(song);
+        if (song.managed) void getSongSound(song).then(c => { if (alive) setMissing(!c); });
+        return () => { alive = false; stopSong(); };
+    }, [song.id, song.file, song.start, song.duration]); // eslint-disable-line react-hooks/exhaustive-deps
+    return missing ? <p className="text-[13px] opacity-80 m-0">🎵 {song.file} bu bilgisayarın ses klasöründe yok; kısa bir ton çaldı.</p> : null;
 };
 
 const fmtNum = (n: number, digits = 0) => n.toLocaleString('tr-TR', { maximumFractionDigits: digits });
@@ -168,7 +139,7 @@ const WrappedDeco: React.FC<{ variant: keyof typeof DECO }> = ({ variant }) => (
     </div>
 );
 
-interface Slide { id: string; theme: number; body: React.ReactNode }
+interface Slide { id: string; theme: number; body: React.ReactNode; /** slaytın süresi (varsayılan SLIDE_MS) */ ms?: number }
 
 const buildSlides = (s: WrappedSummary, name: string, firstName: string, tasks: Map<string, WrappedTaskInfo>, open: (info: WrappedTaskInfo) => void, song: YearSong): Slide[] => {
     const slides: Slide[] = [];
@@ -224,13 +195,13 @@ const buildSlides = (s: WrappedSummary, name: string, firstName: string, tasks: 
             ))}
         </ol>
     </> });
-    slides.push({ id: 'song', theme: 8, body: <>
+    slides.push({ id: 'song', theme: 8, ms: song.managed ? Math.max(SLIDE_MS, (song.duration || CLIP_SECONDS) * 1000 + 500) : isLocalApp() ? CLIP_SECONDS * 1000 + 500 : SLIDE_MS, body: <>
         <p className="wr-kicker">Yılın en çok çalan şarkısı</p>
         <p className="wr-emoji" aria-hidden="true">{song.emoji}</p>
         <h2 className="wr-display">{song.title}</h2>
         <p className="wr-title">{song.artist}</p>
         <p className="wr-lead"><b>{fmtNum(song.plays)} kez</b> çalındı. {song.line}</p>
-        <SongControls song={song} />
+        <SongAutoPlay song={song} />
     </> });
     if (s.genres.length && s.genres[0].name !== 'Diğer') slides.push({ id: 'genres', theme: 5, body: <>
         <p className="wr-kicker">En çok dinlediğin türler</p>
@@ -463,8 +434,6 @@ const WrappedStory: React.FC<{ slides: Slide[]; name: string; onClose: () => voi
     }, []);
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
-            // Slayttaki alanlara (ör. şarkının başlangıç saniyesi) yazarken ok tuşları slayt değiştirmesin
-            if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select')) { if (e.key === 'Escape') onClose(); return; }
             if (e.key === 'Escape') onClose();
             else if (e.key === 'ArrowRight') setIndex(i => Math.min(last, i + 1));
             else if (e.key === 'ArrowLeft') setIndex(i => Math.max(0, i - 1));
@@ -476,9 +445,11 @@ const WrappedStory: React.FC<{ slides: Slide[]; name: string; onClose: () => voi
     const running = !paused && !held && index < last;
     useEffect(() => {
         if (!running) return;
-        const t = window.setTimeout(() => setIndex(i => Math.min(last, i + 1)), SLIDE_MS);
+        const t = window.setTimeout(() => setIndex(i => Math.min(last, i + 1)), slides[index]?.ms || SLIDE_MS);
         return () => window.clearTimeout(t);
-    }, [running, index, last]);
+    }, [running, index, last, slides]);
+    // Hikâye kapanınca çalan şarkı da durur
+    useEffect(() => () => stopSong(), []);
 
     const slide = slides[index];
     const onTap = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -492,7 +463,7 @@ const WrappedStory: React.FC<{ slides: Slide[]; name: string; onClose: () => voi
                 className={`wr-story wr-theme-${slide.theme}`} onClick={e => e.stopPropagation()}>
                 <WrappedDeco key={slide.id} variant={index % 5} />
                 <div className="wr-progress" aria-hidden="true">
-                    {slides.map((s, i) => <span key={s.id} className={i < index ? 'is-done' : i === index ? `is-now ${running ? 'is-running' : ''}` : ''}><i style={i === index ? { animationDuration: `${SLIDE_MS}ms` } : undefined} key={`${i}-${index}`} /></span>)}
+                    {slides.map((s, i) => <span key={s.id} className={i < index ? 'is-done' : i === index ? `is-now ${running ? 'is-running' : ''}` : ''}><i style={i === index ? { animationDuration: `${s.ms || SLIDE_MS}ms` } : undefined} key={`${i}-${index}`} /></span>)}
                 </div>
                 <div className="wr-top-bar">
                     <span className="wr-who">{name}</span>
@@ -501,7 +472,7 @@ const WrappedStory: React.FC<{ slides: Slide[]; name: string; onClose: () => voi
                         <button type="button" className="wr-icon" aria-label="Kapat" onClick={onClose}><Icon name="x" size={20} /></button>
                     </span>
                 </div>
-                <div className="wr-stage" onFocusCapture={e => { if (e.target !== e.currentTarget && (e.target as HTMLElement).closest('.wr-slide button, .wr-slide input')) setPaused(true); }} onClick={onTap} onPointerDown={() => setHeld(true)} onPointerUp={() => setHeld(false)} onPointerLeave={() => setHeld(false)}>
+                <div className="wr-stage" onClick={onTap} onPointerDown={() => setHeld(true)} onPointerUp={() => setHeld(false)} onPointerLeave={() => setHeld(false)}>
                     <div key={slide.id} className="wr-slide" aria-live="polite">{slide.body}</div>
                 </div>
                 <div className="wr-nav">
@@ -580,18 +551,53 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
     const slides = useMemo(() => (summary && current && song ? buildSlides(summary, current.name, firstName, tasks, openInfo, song) : []), [summary, current, firstName, tasks, song]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const [videoProgress, setVideoProgress] = useState<number>();
+    const [video, setVideo] = useState<{ url: string; file: File; withAudio: boolean }>();
+    const [videoError, setVideoError] = useState('');
+    useEffect(() => () => { if (video) URL.revokeObjectURL(video.url); }, [video]);
     const exportVideo = async () => {
-        if (!summary || !current || videoProgress !== undefined) return;
+        if (!summary || !current || !song || videoProgress !== undefined) return;
         const theme = SHARE_THEMES[PERSONA_THEME[summary.persona.id]] || SHARE_THEMES[0];
         const base = `Wrapped-${summary.year}-${current.name.replace(/[^\p{L}\p{N}]+/gu, '-')}`;
         const content = shareCardContent(summary, current.name, song);
+        setVideoError('');
         try {
-            if (!videoSupported()) { await downloadShareCard(content, theme, `${base}.png`); return; }
-            if (!song) return;
+            if (!videoSupported()) { await downloadShareCard(content, theme, `${base}.png`); setVideoError('Bu tarayıcı video kaydedemiyor; kartın görseli (PNG) indirildi. Video için Chrome ya da Edge kullanın.'); return; }
+            stopSong();
             setVideoProgress(0);
-            await downloadShareVideo(content, theme, { sound: song.sound, custom: await getSongSound(song) }, base, setVideoProgress);
-        } catch (e) { console.warn('Wrapped videosu üretilemedi', e); }
-        finally { setVideoProgress(undefined); }
+            const { blob, ext, withAudio } = await recordShareVideo(content, theme, { sound: song.sound, custom: await getSongSound(song) }, setVideoProgress);
+            const file = new File([blob], `${base}.${ext}`, { type: blob.type });
+            setVideo({ url: URL.createObjectURL(blob), file, withAudio });
+        } catch (e) {
+            console.warn('Wrapped videosu üretilemedi', e);
+            setVideoError(`Video üretilemedi: ${e instanceof Error ? e.message : String(e)}`);
+        } finally { setVideoProgress(undefined); }
+    };
+    const shareVideo = async () => {
+        if (!video) return;
+        try { await navigator.share({ files: [video.file], title: video.file.name }); } catch { /* vazgeçildi */ }
+    };
+    const canShare = !!video && typeof navigator !== 'undefined' && !!navigator.canShare?.({ files: [video.file] });
+    // Bağlantıyla paylaşım: içerik bağlantının içinde; açan kişi yalnız kartı görür, uygulamaya geçemez
+    const [shareOpen, setShareOpen] = useState(false);
+    const [shareTasks, setShareTasks] = useState(false);
+    const [shareLink, setShareLink] = useState('');
+    const [linkCopied, setLinkCopied] = useState(false);
+    useEffect(() => {
+        if (!shareOpen || !summary || !current || !song) return;
+        let alive = true;
+        setShareLink('');
+        void buildShareLink(sharePayloadFor(shareCardContent(summary, current.name, song), PERSONA_THEME[summary.persona.id] || 0, song.sound, shareTasks))
+            .then(l => { if (alive) setShareLink(l); }).catch(() => { if (alive) setShareLink(''); });
+        return () => { alive = false; };
+    }, [shareOpen, shareTasks, summary, current, song]);
+    const copyLink = async () => {
+        if (!shareLink) return;
+        try { await navigator.clipboard.writeText(shareLink); setLinkCopied(true); window.setTimeout(() => setLinkCopied(false), 2000); } catch { /* pano izni yok: alan seçili kalır */ }
+    };
+    const canShareLink = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+    const shareViaSystem = async () => {
+        if (!shareLink || !summary) return;
+        try { await navigator.share({ title: `${summary.year} Wrapped`, url: shareLink }); } catch { /* vazgeçildi */ }
     };
     const copySummary = async () => {
         if (!summary || !current) return;
@@ -688,11 +694,15 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
                                 <div className="flex flex-wrap gap-2 mt-2">
                                     <button type="button" className="wr-play" onClick={() => setStory(true)}><Icon name="play" size={18} /> Hikâyeyi oynat</button>
                                     <button type="button" className="wr-ghost" onClick={() => void copySummary()}><Icon name="copy" size={16} /> {copied ? 'Kopyalandı' : 'Özeti kopyala'}</button>
+                                    <button type="button" className="wr-ghost" onClick={() => setShareOpen(true)} title="Yalnız kartı gösteren bağlantı; açan kişi uygulamaya giremez">
+                                        <Icon name="send" size={16} /> Bağlantıyla paylaş
+                                    </button>
                                     <button type="button" className="wr-ghost" onClick={() => void exportVideo()} disabled={videoProgress !== undefined} aria-busy={videoProgress !== undefined}
                                         title="Paylaşılabilir dikey hikâye videosu (1080×1920, ~12 sn, yılın şarkısıyla)">
                                         <Icon name="download" size={16} /> {videoProgress !== undefined ? `Video hazırlanıyor… %${Math.round(videoProgress * 100)}` : 'Video olarak indir'}
                                     </button>
                                 </div>
+                                {videoError && <p role="alert" className="wr-lead !m-0 !text-[14px] font-bold">{videoError}</p>}
                             </div>
                             <div className="wr-hero-num" aria-hidden="true"><CountUp value={Math.round(summary.totalHours)} /><small>saat</small></div>
                         </section>
@@ -735,6 +745,44 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
             )}
 
             {story && summary && current && <WrappedStory slides={slides} name={current.name} onClose={() => setStory(false)} />}
+            {shareOpen && summary && (
+                <div className="fixed inset-0 z-[86] flex items-center justify-center p-4 bg-black/60" role="dialog" aria-modal="true" aria-labelledby="wr-share-title" onClick={() => setShareOpen(false)}>
+                    <div className="m-surface m-pop rounded-2xl p-5 flex flex-col gap-3 max-w-[480px] w-full" onClick={e => e.stopPropagation()}>
+                        <div className="flex items-center justify-between gap-2">
+                            <h2 id="wr-share-title" className="m-0 text-[17px] font-semibold m-text">Bağlantıyla paylaş</h2>
+                            <button type="button" className="m-btn m-btn-plain !min-h-[36px]" aria-label="Kapat" onClick={() => setShareOpen(false)}><Icon name="x" size={18} /></button>
+                        </div>
+                        <p className="m-0 text-[14px] m-text-2">Bağlantıyı açan kişi yalnız {summary.year} Wrapped kartını (animasyon ve kısa tonla) görür. Sayfadan uygulamaya geçilemez, giriş istenmez; Jira'daki ya da projedeki başka hiçbir bilgiye erişilemez.</p>
+                        <label className="flex items-start gap-2 text-[14px] m-text cursor-pointer">
+                            <input type="checkbox" className="mt-1" checked={shareTasks} onChange={e => setShareTasks(e.target.checked)} />
+                            <span>Yılın görevlerini (kod ve ad) de göster<span className="block text-[13px] m-text-3">Kapalıyken görev kodları ve adları bağlantıya hiç yazılmaz.</span></span>
+                        </label>
+                        <input className="m-input w-full text-[13px]" readOnly value={shareLink || 'Bağlantı hazırlanıyor…'} aria-label="Paylaşım bağlantısı" onFocus={e => e.currentTarget.select()} />
+                        <p className="m-0 text-[12px] m-text-3">Kartın bilgileri bağlantının içindedir; sunucuya kaydedilmez. Bağlantıyı kimle paylaşırsanız yalnız o görür, ama bağlantı iletilebilir ve geri alınamaz. Şarkı dosyası paylaşılmaz.</p>
+                        <div className="flex flex-wrap gap-2 justify-end">
+                            <a className={`m-btn m-btn-gray ${shareLink ? '' : 'pointer-events-none opacity-50'}`} href={shareLink || undefined} target="_blank" rel="noopener noreferrer"><Icon name="eye" size={16} />Önizle</a>
+                            {canShareLink && <button type="button" className="m-btn m-btn-gray" disabled={!shareLink} onClick={() => void shareViaSystem()}><Icon name="send" size={16} />Paylaş</button>}
+                            <button type="button" className="m-btn m-btn-primary" disabled={!shareLink} onClick={() => void copyLink()}><Icon name="copy" size={16} />{linkCopied ? 'Kopyalandı' : 'Bağlantıyı kopyala'}</button>
+                        </div>
+                    </div>
+                </div>
+            )}
+            {video && (
+                <div className="fixed inset-0 z-[86] flex items-center justify-center p-4 bg-black/60" role="dialog" aria-modal="true" aria-label="Wrapped videosu" onClick={() => setVideo(undefined)}>
+                    <div className="m-surface m-pop rounded-2xl p-4 flex flex-col gap-3 max-w-[420px] w-full" onClick={e => e.stopPropagation()}>
+                        <div className="flex items-center justify-between gap-2">
+                            <h2 className="m-0 text-[17px] font-semibold m-text">Video hazır</h2>
+                            <button type="button" className="m-btn m-btn-plain !min-h-[36px]" aria-label="Kapat" onClick={() => setVideo(undefined)}><Icon name="x" size={18} /></button>
+                        </div>
+                        <video src={video.url} controls autoPlay playsInline className="w-full rounded-xl bg-black" style={{ maxHeight: '60vh' }} />
+                        <p className="m-0 text-[13px] m-text-3">{video.file.name} · {Math.round(video.file.size / 1024)} KB</p>
+                        <div className="flex flex-wrap gap-2 justify-end">
+                            {canShare && <button type="button" className="m-btn m-btn-gray" onClick={() => void shareVideo()}><Icon name="send" size={16} />Paylaş</button>}
+                            <a className="m-btn m-btn-primary" href={video.url} download={video.file.name}><Icon name="download" size={16} />İndir</a>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

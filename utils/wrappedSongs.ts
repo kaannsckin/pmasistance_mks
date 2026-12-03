@@ -7,6 +7,9 @@ import type { WrappedSongDef, WrappedSongsConfig } from '../types';
 import type { WrappedSummary } from './wrapped';
 import { YearSong, yearSong } from './wrappedFun';
 
+/** Çalma süresi: varsayılan, en az, en çok (sn) */
+export const SONG_SECONDS = 12, MIN_SONG_SECONDS = 3, MAX_SONG_SECONDS = 30;
+
 export const EMPTY_WRAPPED_SONGS: WrappedSongsConfig = { songs: [], assignments: {} };
 
 const AUDIO_EXT = /\.(mp3|m4a|aac|ogg|oga|wav|webm)$/i;
@@ -34,6 +37,7 @@ export const cleanWrappedSongs = (cfg: Partial<WrappedSongsConfig> | undefined):
             ...(s.artist?.trim() ? { artist: s.artist.trim().slice(0, 80) } : {}),
             file: s.file,
             ...(s.start && s.start > 0 ? { start: Math.min(3600, Math.round(s.start)) } : {}),
+            ...(s.duration && s.duration > 0 && Math.round(s.duration) !== SONG_SECONDS ? { duration: Math.min(MAX_SONG_SECONDS, Math.max(MIN_SONG_SECONDS, Math.round(s.duration))) } : {}),
             ...(s.emoji?.trim() ? { emoji: s.emoji.trim().slice(0, 4) } : {}),
             ...(s.line?.trim() ? { line: s.line.trim().slice(0, 120) } : {}),
         }))
@@ -87,6 +91,7 @@ export const songForPerson = (s: WrappedSummary, cfg: WrappedSongsConfig | undef
         sound: auto.sound,
         file: def.file,
         start: def.start || 0,
+        duration: def.duration || SONG_SECONDS,
         managed: true,
     };
 };
