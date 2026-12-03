@@ -1658,6 +1658,8 @@ export interface JiraWorklogDetail {
   email?: string;
   accountId?: string;
   started?: string;
+  /** Kaydın Jira'ya girildiği an (ISO) */
+  created?: string;
   date: string;
   hours: number;
   comment?: string;

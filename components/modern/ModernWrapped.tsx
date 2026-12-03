@@ -1,11 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Person, Project } from '../../types';
+import { Leave, Person, Project } from '../../types';
+import { effectiveCapacity } from '../../utils/availability';
+import { isIsoDay, parseIsoDay } from '../../utils/calendarRange';
+import { isHalfDay, isWorkday } from '../../utils/planning/workdays';
+import { HOURS_PER_DAY } from '../../utils/workforce';
 import { Identity } from '../../utils/rbac';
 import { jiraLocalDay } from '../../utils/jiraHistory';
 import { getWorklogTimeZone } from '../../utils/workforce';
 import { ISSUE_TYPE_LABELS } from '../../utils/planning/lifecycle';
 import {
-    computeWrapped, funEquivalents, yearDative, MONTHS_TR, WEEKDAYS_TR, WrappedIssue, WrappedPersonaId, WrappedPersonOption, wrappedPeople, wrappedPersonKey,
+    assignPersonas, computeWrapped, DINAMO_RATIO, funEquivalents, TERSE_WORDS, yearDative, MONTHS_TR, WEEKDAYS_TR, WrappedIssue, WrappedPersonaId, WrappedPersonOption, wrappedPeople, wrappedPersonKey,
     WrappedRow, WrappedSummary, WrappedTaskInfo,
 } from '../../utils/wrapped';
 import { sampleWrappedRows } from '../../utils/wrappedSample';
@@ -27,13 +31,27 @@ interface Props {
     people: Person[];
     identity: Identity;
     onOpenTask: (projectId: string, taskId: string) => void;
+    /** Kapasite (doluluk, Dinamo) için izinler */
+    leaves: Leave[];
 }
 
 const fmtNum = (n: number, digits = 0) => n.toLocaleString('tr-TR', { maximumFractionDigits: digits });
 const fmtH = (n: number) => `${fmtNum(n, n < 10 ? 1 : 0)} saat`;
 const fmtDay = (day: string, weekday = false) => new Date(`${day}T00:00:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', ...(weekday ? { weekday: 'long' } : {}) });
 
-const PERSONA_THEME: Record<WrappedPersonaId, number> = { night: 1, early: 2, bug: 3, focus: 4, explorer: 5, marathon: 6, weekend: 7, steady: 8 };
+const PERSONA_THEME: Record<WrappedPersonaId, number> = {
+    firefighter: 7, collector: 5, crisis: 7, unsung: 3, live: 3, archaeologist: 7, fridayBatch: 2, monthEnd: 4, oracle: 0, meticulous: 5, oneStroke: 6, clockwork: 8, extraMile: 2, precise: 1,
+    novelist: 4, silent: 8, ghost: 0, multitask: 5, night: 1, early: 6, bug: 3, focus: 4, explorer: 5, weekend: 7, steady: 1,
+};
+const fmt1 = (n: number) => fmtNum(n, 1);
+const PRIORITY_LABELS = { Blocker: 'Blocker', High: 'Yüksek', Medium: 'Orta', Low: 'Düşük' } as const;
+const pctOf = (n: number) => `%${fmtNum(n * 100)}`;
+/** Saat dağılımı anlatmaya değer mi (herkes 08–17 arası giriyorsa değil) */
+const clockMeaningful = (s: WrappedSummary) => {
+    if (!s.byHour.length || s.peakHour === undefined) return false;
+    const total = s.byHour.reduce((a, b) => a + b, 0) || 1;
+    return s.nightShare + s.earlyShare >= 0.05 || s.byHour[s.peakHour] / total < 0.35;
+};
 
 /** Sayıyı sıfırdan sayarak gösterir (hareket azaltma tercihinde doğrudan) */
 const CountUp: React.FC<{ value: number; digits?: number; duration?: number }> = ({ value, digits = 0, duration = 1200 }) => {
@@ -60,13 +78,17 @@ const IssueKey: React.FC<{ issueKey: string; title: string; tasks: Map<string, W
     return <JiraKeyLink issueKey={issueKey} title={title} className={`font-semibold text-[13px] ${light ? 'wr-key-link' : ''}`} />;
 };
 
-const Bars: React.FC<{ values: number[]; labels: string[]; highlight: number; label: string }> = ({ values, labels, highlight, label }) => {
-    const max = Math.max(...values, 1);
+/** Grafik: 150 px yükseklik, altta 16 px etiket */
+const BAR_AREA = 134, BAR_LABEL = 16;
+const Bars: React.FC<{ values: number[]; labels: string[]; highlight: number | ((v: number, i: number) => boolean); label: string; max?: number; line?: number }> = ({ values, labels, highlight, label, max: fixedMax, line }) => {
+    const max = fixedMax ?? Math.max(...values, 1);
+    const peak = (v: number, i: number) => (typeof highlight === 'function' ? highlight(v, i) : i === highlight);
     return (
         <div className="wr-bars" role="img" aria-label={label}>
+            {line !== undefined && <div className="wr-bars-line" style={{ bottom: `${BAR_LABEL + (line / max) * BAR_AREA}px` }} aria-hidden="true" />}
             {values.map((v, i) => (
                 <div key={i} className="wr-bar-col">
-                    <div className={`wr-bar ${i === highlight ? 'is-peak' : ''}`} style={{ height: `${Math.max(4, v / max * 100)}%` }} />
+                    <div className={`wr-bar ${peak(v, i) ? 'is-peak' : ''}`} style={{ height: `${Math.max(4, (Math.min(v, max) / max) * BAR_AREA)}px` }} />
                     <span>{labels[i]}</span>
                 </div>
             ))}
@@ -79,7 +101,7 @@ type Shape = { kind: 'circle' | 'dot' | 'ring' | 'blob' | 'pill' | 'pill-alt' | 
 const DECO: Record<'hero' | number, Shape[]> = {
     0: [{ kind: 'circle', style: { top: '-16%', right: '-28%', width: '78%' } }, { kind: 'ring', style: { bottom: '-12%', left: '-18%', width: '56%' } }, { kind: 'dots', style: { bottom: '14%', right: '6%', width: '30%' } }],
     1: [{ kind: 'blob', style: { top: '-14%', left: '-24%', width: '66%' }, r: 20 }, { kind: 'stripes', style: { bottom: '6%', right: '-12%', width: '72%', height: '9%' }, r: -14 }, { kind: 'dot', style: { top: '12%', right: '10%', width: '13%' } }],
-    2: [{ kind: 'pill', style: { top: '5%', right: '-38%', width: '100%', height: '13%' }, r: -24 }, { kind: 'pill-alt', style: { bottom: '8%', left: '-42%', width: '100%', height: '13%' }, r: -24 }, { kind: 'wave', style: { bottom: '26%', right: '-4%', width: '46%' } }],
+    2: [{ kind: 'pill', style: { top: '5%', right: '-38%', width: '100%', height: '13%' }, r: -24 }, { kind: 'pill-alt', style: { bottom: '4%', left: '-46%', width: '100%', height: '12%' }, r: -24 }, { kind: 'wave', style: { bottom: '13%', right: '-12%', width: '42%' } }],
     3: [{ kind: 'ring', style: { top: '-10%', right: '-16%', width: '62%' } }, { kind: 'blob', style: { bottom: '-22%', right: '-18%', width: '64%' }, r: 140 }, { kind: 'dots', style: { top: '9%', left: '5%', width: '32%' } }],
     4: [{ kind: 'circle', style: { bottom: '-30%', left: '-20%', width: '95%' } }, { kind: 'wave', style: { top: '11%', left: '6%', width: '52%' } }, { kind: 'dot', style: { top: '8%', right: '-6%', width: '30%' } }],
     hero: [{ kind: 'circle', style: { top: '-55%', right: '-6%', width: '34%' } }, { kind: 'ring', style: { bottom: '-48%', right: '28%', width: '20%' } }, { kind: 'stripes', style: { top: '-8%', left: '46%', width: '18%', height: '40%' }, r: 0 }],
@@ -105,6 +127,17 @@ const buildSlides = (s: WrappedSummary, name: string, firstName: string, tasks: 
         <p className="wr-kicker">{s.year} Wrapped</p>
         <h2 className="wr-display">{firstName},<br />{s.year} senin yılındı.</h2>
         <p className="wr-lead">{fmtNum(s.entries)} çalışma kaydının içinden en iyi anları seçtik. Hazır mısın?</p>
+    </> });
+    const nc = s.newcomer;
+    if (nc) slides.push({ id: 'welcome', theme: 3, body: <>
+        <p className="wr-kicker">Hoş geldin 🌱</p>
+        <h2 className="wr-display">Kısa sürede çok şey başardın.</h2>
+        <p className="wr-lead">{MONTHS_TR[new Date(`${nc.joined}T00:00:00`).getMonth()]} ayında aramıza katıldın. O günden beri:</p>
+        <ul className="wr-list">
+            <li>{fmtH(nc.hours)} emek</li>
+            <li>{fmtNum(nc.issues)} farklı görev</li>
+            <li>İş günü başına {fmt1(nc.perWorkday)} saat{nc.topPercent ? ` · ekipte ilk %${nc.topPercent}` : ''}</li>
+        </ul>
     </> });
     slides.push({ id: 'hours', theme: 1, body: <>
         <p className="wr-kicker">Bu yıl Jira'ya tam</p>
@@ -148,18 +181,56 @@ const buildSlides = (s: WrappedSummary, name: string, firstName: string, tasks: 
         ))}</div>
         {s.components.length > 0 && <p className="wr-lead">En sık çaldığın bileşenler: {s.components.map(c => c.name).join(', ')}.</p>}
     </> });
+    if (s.labels.length) slides.push({ id: 'labels', theme: 4, body: <>
+        <p className="wr-kicker">Etiketlerin</p>
+        <p className={`wr-word ${s.labels[0].name.length > 14 ? 'is-xlong' : s.labels[0].name.length > 8 ? 'is-long' : ''}`}>#{s.labels[0].name}</p>
+        <p className="wr-title">yılın etiketi oldu.</p>
+        <div className="wr-genres">{s.labels.map(l => (
+            <div key={l.name} className="wr-genre"><span className="truncate" title={l.name}>{l.name}</span><div className="wr-meter"><div style={{ width: `${l.share * 100}%` }} /></div><b>{pctOf(l.share)}</b></div>
+        ))}</div>
+        <p className="wr-lead">{fmtNum(s.distinctLabels)} farklı etikete dokundun.
+            {s.labelChampion[0] && <> «<b>{s.labelChampion[0].name}</b>» etiketinde ekipte en çok emeği sen verdin ({fmtH(s.labelChampion[0].hours)}; ikinci sıradaki {fmtH(s.labelChampion[0].runnerUp)}).</>}</p>
+    </> });
+    if (s.priorities.length) {
+        const blocker = s.priorities[0];
+        slides.push({ id: 'priority', theme: s.highShare >= 0.4 ? 7 : 5, body: <>
+            <p className="wr-kicker">Öncelik karnesi</p>
+            <p className="wr-huge">{pctOf(s.highShare)}</p>
+            <p className="wr-title">zamanın Blocker ve High işlerde geçti.</p>
+            <div className="wr-genres">{s.priorities.map(pr => (
+                <div key={pr.name} className="wr-genre"><span>{PRIORITY_LABELS[pr.name]}</span><div className="wr-meter"><div style={{ width: `${pr.share * 100}%` }} /></div><b>{pctOf(pr.share)}</b></div>
+            ))}</div>
+            <p className="wr-lead">{blocker.issues ? <>{fmtNum(blocker.issues)} blocker kaydına el attın; toplam {fmtH(blocker.hours)}. Engel kaldırmak senin işin.</> : <>Bu yıl hiç blocker'a dokunmadın. Ya şanslıydın ya da yangını çıkmadan söndürdün.</>}</p>
+        </> });
+    }
     slides.push({ id: 'months', theme: 6, body: <>
         <p className="wr-kicker">Yılın ritmi</p>
         <h2 className="wr-title">En yoğun ayın {MONTHS_TR[s.peakMonth]} oldu.</h2>
         <Bars values={s.byMonth} labels={MONTHS_TR.map(m => m.slice(0, 3))} highlight={s.peakMonth} label={`Aylara göre saat; en yoğun ay ${MONTHS_TR[s.peakMonth]}`} />
         <p className="wr-lead">{MONTHS_TR[s.peakMonth]} ayında {fmtH(s.byMonth[s.peakMonth])}. Favori günün ise <b>{WEEKDAYS_TR[s.favoriteWeekday]}</b>.</p>
     </> });
+    const u = s.utilization;
+    if (u) {
+        const dinamo = s.awards.some(a => a.id === 'dinamo');
+        const max = Math.max(1, ...u.months.map(m => m.ratio));
+        slides.push({ id: 'capacity', theme: dinamo ? 7 : 1, body: <>
+            <p className="wr-kicker">{s.newcomer ? 'Katıldığından bu yana' : 'Ocaktan bu yana'} doluluk</p>
+            <p className="wr-huge">{pctOf(u.ratio)}</p>
+            <p className="wr-title">{dinamo ? 'Dinamo! ⚡ Kapasiteni sonuna kadar kullandın.' : 'kapasiten Jira\'ya işlendi.'}</p>
+            <Bars values={u.months.map(m => m.ratio)} labels={u.months.map(m => MONTHS_TR[m.month].slice(0, 3))} highlight={v => v >= DINAMO_RATIO} max={max} line={DINAMO_RATIO}
+                label={`Aylık doluluk; ${u.aboveMonths} ay yüzde ${Math.round(DINAMO_RATIO * 100)} üstünde`} />
+            <p className="wr-lead">{u.aboveMonths
+                ? <>{u.months.length} ayın <b>{u.aboveMonths}</b> tanesinde %{Math.round(DINAMO_RATIO * 100)} çizgisinin üstündeydin.</>
+                : (() => { const best = u.months.reduce((a, b) => (b.ratio > a.ratio ? b : a)); return <>En dolu ayın <b>{MONTHS_TR[best.month]}</b> ({pctOf(best.ratio)}).</>; })()}
+                {' '}Kapasite: AA, izinler ve arife yarım günleri.</p>
+        </> });
+    }
     slides.push({ id: 'peakday', theme: 7, body: <>
         <p className="wr-kicker">O gün neler oluyordu?</p>
         <h2 className="wr-display">{fmtDay(s.peakDay.date, true)}</h2>
         <p className="wr-lead">Yılın en dolu günü: <b>{fmtH(s.peakDay.hours)}</b>, {fmtNum(s.peakDay.issues)} farklı görev. Umarız akşamında güzel bir yemek vardı.</p>
     </> });
-    if (s.byHour.length && s.peakHour !== undefined) slides.push({ id: 'clock', theme: 1, body: <>
+    if (clockMeaningful(s) && s.peakHour !== undefined) slides.push({ id: 'clock', theme: 1, body: <>
         <p className="wr-kicker">Biyolojik saatin</p>
         <h2 className="wr-title">Kayıtların en çok {String(s.peakHour).padStart(2, '0')}:00 sularında başlıyor.</h2>
         <Bars values={s.byHour} labels={s.byHour.map((_, h) => (h % 6 === 0 ? String(h).padStart(2, '0') : ''))} highlight={s.peakHour} label={`Saate göre kayıt sayısı; en yoğun saat ${s.peakHour}`} />
@@ -167,6 +238,63 @@ const buildSlides = (s: WrappedSummary, name: string, firstName: string, tasks: 
             {s.earliest && <>En erken: <b>{s.earliest.time}</b> ({fmtDay(s.earliest.date)}). </>}
             {s.latest && <>En geç: <b>{s.latest.time}</b> ({fmtDay(s.latest.date)}).</>}
         </p>
+    </> });
+    const h = s.habits;
+    slides.push({ id: 'style', theme: 6, body: <>
+        <p className="wr-kicker">Kayıt stilin</p>
+        <p className="wr-huge"><CountUp value={h.piecesPerDay} digits={1} /></p>
+        <p className="wr-title">parça / gün</p>
+        <p className="wr-lead">
+            {h.singleEntryDayShare >= 0.6 ? <>Günlerinin <b>{pctOf(h.singleEntryDayShare)}</b> kadarını tek kayıtla kapattın: bir gün, bir kalem.</>
+                : h.piecesPerDay >= 2.5 ? <>Günü küçük parçalara bölüyorsun; kayıt başına ortalama <b>{fmtH(h.avgEntryHours)}</b>.</>
+                : <>Kayıt başına ortalama <b>{fmtH(h.avgEntryHours)}</b>, günde {fmt1(h.tasksPerDay)} farklı görev.</>}
+        </p>
+        <ul className="wr-list">
+            <li>İş günlerinin {pctOf(h.exactDayShare)} kadarı tam 8,0 saat</li>
+            {h.minuteShare >= 0.05 ? <li>Kayıtlarının {pctOf(h.minuteShare)} kadarı dakika hassasiyetinde</li> : <li>Kayıtların hep yarım saatlik dilimlerde</li>}
+            {h.longDayShare > 0 && <li>Günlerinin {pctOf(h.longDayShare)} kadarında 9 saati aştın</li>}
+        </ul>
+    </> });
+    const t = s.timing;
+    if (t) slides.push({ id: 'timing', theme: 5, body: <>
+        <p className="wr-kicker">Ne zaman yazıyorsun?</p>
+        <p className="wr-huge">{pctOf(t.sameDayShare)}</p>
+        <p className="wr-title">kaydı işi yaptığın gün girdin.</p>
+        <p className="wr-lead">
+            {t.medianLagDays >= 1 ? <>Genelde <b>{fmt1(t.medianLagDays)} gün</b> sonra yazıyorsun. </> : <>Çoğunlukla sıcağı sıcağına. </>}
+            Kayıtlarının <b>{pctOf(t.favoriteEntryWeekdayShare)}</b> kadarını {WEEKDAYS_TR[t.favoriteEntryWeekday]} günleri girdin.
+        </p>
+        <ul className="wr-list">
+            {t.bulkRecord.count >= 3 && <li>Rekor: {fmtDay(t.bulkRecord.day)} günü tek seferde {fmtNum(t.bulkRecord.count)} kayıt</li>}
+            {t.maxLag && <li>En eski kazı: {fmtDay(t.maxLag.date)} tarihli işi {fmtNum(t.maxLag.days)} gün sonra yazdın</li>}
+            {t.advanceShare > 0 && <li>{pctOf(t.advanceShare)} kaydı iş yapılmadan önce girdin</li>}
+        </ul>
+        {t.source === 'updated' && <p className="wr-lead text-[13px]">Girildiği an Jira'dan gelmeyen kayıtlarda son düzenleme zamanı kullanıldı.</p>}
+    </> });
+    const sil = s.silence;
+    if (sil.workdays >= 20) slides.push({ id: 'silence', theme: 8, body: sil.missingWorkdays ? <>
+        <p className="wr-kicker">Sessiz günler</p>
+        <p className="wr-huge"><CountUp value={sil.missingWorkdays} /></p>
+        <p className="wr-title">iş günü Jira'ya hiç uğramadın.</p>
+        <p className="wr-lead">{fmtNum(sil.workdays)} iş gününün {pctOf(sil.missingWorkdays / sil.workdays)} kadarı.
+            {sil.longestGap && sil.longestGap.days > 1 && <> En uzun sessizlik <b>{fmtNum(sil.longestGap.days)} iş günü</b> ({fmtDay(sil.longestGap.start)} – {fmtDay(sil.longestGap.end)}).</>} İzin miydi, gizli görev mi?</p>
+    </> : <>
+        <p className="wr-kicker">Sessiz günler</p>
+        <p className="wr-huge">0</p>
+        <p className="wr-title">iş günü boş kaldı.</p>
+        <p className="wr-lead">{fmtNum(sil.workdays)} iş gününün hepsinde Jira'da izin var. Kusursuz yoklama.</p>
+    </> });
+    slides.push({ id: 'notes', theme: 3, body: h.terseShare >= 0.7 ? <>
+        <p className="wr-kicker">Not defterin</p>
+        <p className="wr-huge">{pctOf(h.terseShare)}</p>
+        <p className="wr-title">kaydın notsuz ya da {TERSE_WORDS} kelimeden kısa.</p>
+        <p className="wr-lead">{h.commentRate > 0 ? <>Not yazdığında da ortalama {fmt1(h.avgCommentWords)} kelime. </> : null}Az söz, çok iş; kod zaten anlatıyor.</p>
+    </> : <>
+        <p className="wr-kicker">Not defterin</p>
+        <p className="wr-huge">{pctOf(h.commentRate)}</p>
+        <p className="wr-title">kaydına not düştün.</p>
+        <p className="wr-lead">Notların ortalama <b>{fmtNum(h.avgCommentLength)} karakter</b>.{h.longestComment && <> En uzunu:</>}</p>
+        {h.longestComment && <blockquote className="wr-quote">“{h.longestComment.text}”<span>{h.longestComment.issueKey} · {fmtDay(h.longestComment.date)}</span></blockquote>}
     </> });
     if (s.longestStreak.days >= 3) slides.push({ id: 'streak', theme: 2, body: <>
         <p className="wr-kicker">Seri</p>
@@ -222,6 +350,11 @@ const buildSlides = (s: WrappedSummary, name: string, firstName: string, tasks: 
         <p className="wr-lead">Son kaydın {fmtDay(s.last.date)}:</p>
         <div className="wr-spot">{key(s.last.issueKey, s.last.title)}<span className="wr-spot-title">{s.last.title}</span></div>
     </> });
+    if (s.awards.length) slides.push({ id: 'awards', theme: 6, body: <>
+        <p className="wr-kicker">Yılın ödülleri</p>
+        <h2 className="wr-display">{s.awards.length === 1 ? 'Bir ödülün var.' : `${s.awards.length} ödül kazandın.`}</h2>
+        <ul className="wr-awards">{s.awards.map(a => <li key={a.id}><span aria-hidden="true">{a.emoji}</span><div><b>{a.title}</b><p>{a.reason}</p></div></li>)}</ul>
+    </> });
     slides.push({ id: 'persona', theme: PERSONA_THEME[s.persona.id], body: <>
         <p className="wr-kicker">{s.year} personan</p>
         <p className="wr-emoji" aria-hidden="true">{s.persona.emoji}</p>
@@ -237,7 +370,7 @@ const SummaryCard: React.FC<{ s: WrappedSummary; name: string }> = ({ s, name })
     <div className="wr-card">
         <div className="flex items-center justify-between gap-3"><span className="wr-kicker !m-0">{s.year} Wrapped</span><span className="text-[28px]" aria-hidden="true">{s.persona.emoji}</span></div>
         <p className="wr-card-name">{name}</p>
-        <p className="wr-card-persona">{s.persona.title}</p>
+        <p className="wr-card-persona">{s.persona.title}{s.awards.length > 0 && <> · {s.awards.map(a => a.emoji).join(' ')}</>}</p>
         <dl className="wr-card-grid">
             <div><dt>Toplam</dt><dd>{fmtH(s.totalHours)}</dd></div>
             <div><dt>Görev</dt><dd>{fmtNum(s.distinctIssues)}</dd></div>
@@ -325,7 +458,7 @@ const Stat: React.FC<{ label: string; value: React.ReactNode; hint?: React.React
     </div>
 );
 
-const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask }) => {
+const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask, leaves }) => {
     const zone = getWorklogTimeZone();
     const today = jiraLocalDay(Date.now(), zone)!;
     const thisYear = Number(today.slice(0, 4));
@@ -349,7 +482,7 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
             const key = t.jiraId?.trim().toUpperCase();
             // Tür: uygulamadaki kayıt türü; "Diğer" ise Jira'daki tür adı (Sub-task, Change Request …)
             const genre = t.issueType && t.issueType !== 'other' ? ISSUE_TYPE_LABELS[t.issueType] : t.jiraIssueType || (t.issueType && ISSUE_TYPE_LABELS[t.issueType]) || undefined;
-            if (key && !map.has(key)) map.set(key, { projectId: p.id, taskId: t.id, name: t.name, issueType: genre, components: t.components });
+            if (key && !map.has(key)) map.set(key, { projectId: p.id, taskId: t.id, name: t.name, issueType: genre, components: t.components, labels: t.labels, priority: t.priority });
         }));
         return map;
     }, [projects]);
@@ -357,10 +490,22 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
     const options = useMemo(() => wrappedPeople(rows, people), [rows, people]);
     const mine = options.find(o => o.person?.id === identity.personId);
     const current: WrappedPersonOption | undefined = options.find(o => o.key === picked) || mine || options[0];
-    const personas = useMemo(() => new Map(options.map(o => [o.key, computeWrapped(rows.filter(r => wrappedPersonKey(r) === o.key), { year, timeZone: zone, tasks })?.persona])),
-        [options, rows, year, zone, tasks]);
-    const summary = useMemo(() => current && computeWrapped(rows.filter(r => wrappedPersonKey(r) === current.key), { year, timeZone: zone, tasks, allRows: rows, personKey: current.key }),
-        [current, rows, year, zone, tasks]);
+    // Sessiz günler bugüne (geçmiş yıllarda yıl sonuna) kadar sayılır
+    const periodEnd = year === thisYear ? today : `${year}-12-31`;
+    const personas = useMemo(() => {
+        const team = assignPersonas(rows, { year, timeZone: zone, tasks, today: periodEnd });
+        return new Map(options.map(o => [o.key, team.get(o.key)?.persona]));
+    }, [options, rows, year, zone, tasks, periodEnd]);
+    /** Kişinin günlük kapasitesi: zaman çizelgesiyle aynı (AA, izin, arife); havuzda yoksa iş günü 8 saat */
+    const capacityOf = useMemo(() => (person?: Person) => person ? (day: string) => {
+        const date = isIsoDay(day) ? parseIsoDay(day)! : new Date(`${day}T00:00:00`);
+        return isWorkday(date) ? HOURS_PER_DAY * (isHalfDay(date) ? 0.5 : 1) * effectiveCapacity(person, leaves, date.getFullYear(), date.getMonth() + 1) : 0;
+    } : undefined, [leaves]);
+    const wrapOf = (o: WrappedPersonOption) => computeWrapped(rows.filter(r => wrappedPersonKey(r) === o.key),
+        { year, timeZone: zone, tasks, allRows: rows, personKey: o.key, today: periodEnd, capacity: capacityOf(o.person) });
+    const summary = useMemo(() => current && wrapOf(current), [current, rows, year, zone, tasks, periodEnd, capacityOf]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Kişi listesinde ödül simgeleri (Dinamo, Hızlı Başlangıç …)
+    const awardsOf = useMemo(() => new Map(options.map(o => [o.key, wrapOf(o)?.awards || []])), [options, rows, year, zone, tasks, periodEnd, capacityOf]); // eslint-disable-line react-hooks/exhaustive-deps
     const team = useMemo(() => (options.length > 1 ? computeWrapped(rows, { year, timeZone: zone, tasks }) : null), [options.length, rows, year, zone, tasks]);
 
     const firstName = current?.person?.firstName || current?.name.split(' ')[0] || '';
@@ -435,12 +580,13 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
                             <div className="wr-people" role="radiogroup" aria-label="Kişi">
                                 {options.map(o => {
                                     const persona = personas.get(o.key);
+                                    const awards = awardsOf.get(o.key) || [];
                                     const on = o.key === current?.key;
                                     return (
                                         <button key={o.key} type="button" role="radio" aria-checked={on} className={`wr-person ${on ? 'is-on' : ''}`} onClick={() => setPicked(o.key)} title={persona ? `${persona.title}: ${persona.reason}` : undefined}>
                                             <span className="wr-person-emoji" aria-hidden="true">{persona?.emoji || '🎧'}</span>
                                             <span className="min-w-0 flex flex-col text-left">
-                                                <span className="truncate font-semibold">{o.name}{o.person?.id === identity.personId && ' (siz)'}</span>
+                                                <span className="truncate font-semibold">{o.name}{o.person?.id === identity.personId && ' (siz)'}{awards.length > 0 && <span className="ml-1.5" title={awards.map(a => a.title).join(', ')} aria-label={`Ödüller: ${awards.map(a => a.title).join(', ')}`}>{awards.map(a => a.emoji).join('')}</span>}</span>
                                                 <span className="text-[13px] m-text-3 truncate">{fmtH(o.hours)}{persona && ` · ${persona.title}`}</span>
                                             </span>
                                         </button>
@@ -457,6 +603,7 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
                                 <span className="wr-kicker">{summary.year} Wrapped · {current.name}</span>
                                 <h2 className="wr-display !m-0"><span aria-hidden="true">{summary.persona.emoji}</span> {summary.persona.title}</h2>
                                 <p className="wr-lead !m-0">{summary.persona.reason}</p>
+                                {summary.awards.length > 0 && <div className="wr-badges mt-1">{summary.awards.map(a => <span key={a.id} title={a.reason}>{a.emoji} {a.title}</span>)}</div>}
                                 <div className="flex flex-wrap gap-2 mt-2">
                                     <button type="button" className="wr-play" onClick={() => setStory(true)}><Icon name="play" size={18} /> Hikâyeyi oynat</button>
                                     <button type="button" className="wr-ghost" onClick={() => void copySummary()}><Icon name="copy" size={16} /> {copied ? 'Kopyalandı' : 'Özeti kopyala'}</button>
@@ -471,7 +618,13 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
                             <Stat label="En yoğun ay" value={MONTHS_TR[summary.peakMonth]} hint={`Favori gün: ${WEEKDAYS_TR[summary.favoriteWeekday]}`} />
                             <Stat label="En uzun seri" value={`${fmtNum(summary.longestStreak.days)} gün`} hint={summary.longestStreak.days ? `${fmtDay(summary.longestStreak.start)} – ${fmtDay(summary.longestStreak.end)}` : undefined} />
                             <Stat label="En dolu gün" value={fmtDay(summary.peakDay.date)} hint={`${fmtH(summary.peakDay.hours)} · ${summary.peakDay.issues} görev`} />
-                            {summary.peakHour !== undefined && <Stat label="Biyolojik saat" value={`${String(summary.peakHour).padStart(2, '0')}:00`} hint={summary.latest ? `En geç ${summary.latest.time}` : undefined} />}
+                            {summary.utilization && <Stat label={summary.newcomer ? 'Katılımdan bu yana doluluk' : 'Ocaktan bu yana doluluk'} value={pctOf(summary.utilization.ratio)} hint={`${summary.utilization.aboveMonths}/${summary.utilization.months.length} ay %${Math.round(DINAMO_RATIO * 100)} üstü`} />}
+                            <Stat label="Kayıt stili" value={`${fmt1(summary.habits.piecesPerDay)} parça/gün`} hint={`Kayıt başına ${fmtH(summary.habits.avgEntryHours)}`} />
+                            {summary.timing && <Stat label="Aynı gün giriş" value={pctOf(summary.timing.sameDayShare)} hint={summary.timing.medianLagDays >= 1 ? `Genelde ${fmt1(summary.timing.medianLagDays)} gün sonra` : `Favori giriş günü: ${WEEKDAYS_TR[summary.timing.favoriteEntryWeekday]}`} />}
+                            {summary.silence.workdays >= 20 && <Stat label="Sessiz iş günü" value={fmtNum(summary.silence.missingWorkdays)} hint={summary.silence.longestGap && summary.silence.longestGap.days > 1 ? `En uzunu ${summary.silence.longestGap.days} iş günü` : 'Kayıtsız iş günü'} />}
+                            {clockMeaningful(summary) && <Stat label="Biyolojik saat" value={`${String(summary.peakHour).padStart(2, '0')}:00`} hint={summary.latest ? `En geç ${summary.latest.time}` : undefined} />}
+                            {summary.labels[0] && <Stat label="Yılın etiketi" value={<span className="text-[19px]">#{summary.labels[0].name}</span>} hint={summary.labelChampion[0] ? `«${summary.labelChampion[0].name}» etiketinde ekipte bir numara` : `${fmtNum(summary.distinctLabels)} farklı etiket`} />}
+                            {summary.priorities.length > 0 && <Stat label="Blocker + High" value={pctOf(summary.highShare)} hint={summary.priorities[0].issues ? `${summary.priorities[0].issues} blocker kaydı` : 'Blocker yok'} />}
                             {summary.words[0] && <Stat label="Yılın kelimesi" value={`“${summary.words[0].word}”`} hint={`${summary.words[0].count} kez`} />}
                             {summary.duet && <Stat label="En sık düet" value={<span className="text-[19px]">{summary.duet.name}</span>} hint={`${summary.duet.sharedIssues} ortak görev`} />}
                             {summary.topFan && <Stat label="En büyük hayran" value={`${summary.topFan.count} görev`} hint="En çok emeği verdiği görevler" />}

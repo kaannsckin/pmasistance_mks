@@ -56,7 +56,7 @@ export const storedWrappedRows = (projects: Project[], year: number): WrappedRow
     projects.flatMap(project => project.tasks.flatMap(task => (task.jiraWorklog?.entries || [])
         .filter(e => e.date.startsWith(`${year}-`))
         .map(e => ({ issueKey: (task.jiraId || task.id).toUpperCase(), summary: task.name, author: e.author, authorEmail: e.email?.trim().toLowerCase(),
-            accountId: e.accountId, date: e.date, started: e.started, hours: e.hours, comment: e.comment, projectId: project.id }))));
+            accountId: e.accountId, date: e.date, started: e.started, created: e.created, updated: e.updated, hours: e.hours, comment: e.comment, projectId: project.id }))));
 
 const cache = new Map<string, WrappedDataState & { status: 'ready' }>();
 
@@ -101,7 +101,7 @@ export const useWrappedWorklogs = ({ projects, year, today, timeZone, identity, 
                         const entries = await fetchRange(projectJiraKey(project)!, start, end, timeZone, authMode);
                         const visible = authMode === 'supabase' || ownsProject(project, identity) ? entries : entries.filter(row => !!email && row.authorEmail === email);
                         visible.forEach(e => rows.push({ issueKey: e.issueKey.toUpperCase(), summary: e.summary, author: e.author, authorEmail: e.authorEmail,
-                            accountId: e.accountId, date: e.date, started: e.started, hours: e.hours, comment: e.comment, projectId: project.id }));
+                            accountId: e.accountId, date: e.date, started: e.started, created: e.created, updated: e.updated, hours: e.hours, comment: e.comment, projectId: project.id }));
                     } catch (e) {
                         errors.push(`${project.name} ${start.slice(0, 7)}: ${(e as Error).message}`);
                     }

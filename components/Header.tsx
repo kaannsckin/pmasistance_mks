@@ -308,6 +308,7 @@ const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onOpenGuid
             <WorkspaceNavItem view={View.Meetings} currentView={currentView} setCurrentView={setCurrentView} icon="fa-handshake" label="Görüşmeler" />
             <WorkspaceNavItem view={View.Expectations} currentView={currentView} setCurrentView={setCurrentView} icon="fa-flag" label="Beklentiler" />
             <WorkspaceNavItem view={View.DataPool} currentView={currentView} setCurrentView={setCurrentView} icon="fa-database" label="Veri Havuzu" />
+            <WorkspaceNavItem view={View.Wrapped} currentView={currentView} setCurrentView={setCurrentView} icon="fa-gift" label="Wrapped" />
           </nav>
 
           <div className="flex items-center gap-1.5 flex-none">

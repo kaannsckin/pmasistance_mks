@@ -228,8 +228,8 @@ export const applyIssueWorklogs = (
     entries.forEach(e => {
         const k = e.issueKey.toUpperCase();
         if (!byKey.has(k)) byKey.set(k, []);
-        const { id, author, authorEmail: email, accountId, date, hours, started, updated } = e;
-        byKey.get(k)!.push({ id, author, email, accountId, date, hours, started, updated });
+        const { id, author, authorEmail: email, accountId, date, hours, started, created, updated } = e;
+        byKey.get(k)!.push({ id, author, email, accountId, date, hours, started, ...(created ? { created } : {}), updated });
     });
     const at = now.toISOString();
     return {

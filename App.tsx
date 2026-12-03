@@ -2347,6 +2347,7 @@ const App: React.FC = () => {
             workspace.people.find(person => person.id === identity.personId)))}
           people={workspace.people}
           identity={identity}
+          leaves={workspace.leaves || []}
           onOpenTask={(projectId: string, taskId: string) => {
             const task = workspace.projects.find(p => p.id === projectId)?.tasks.find(t => t.id === taskId);
             if (!task) return;
