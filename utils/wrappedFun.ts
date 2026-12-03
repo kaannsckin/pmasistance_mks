@@ -2,8 +2,9 @@
  * Wrapped'ın esprili köşesi: "yılın en çok çalan şarkısı" ve görevlerle ilgili kısa espriler.
  * Hesap Wrapped özetinden yapılır; uzun analiz yok, tek satırlık şakalar.
  *
- * Sesler telifli kayıt değildir: tarayıcıda (Web Audio) üretilen kısa tonlardır
- * (kapı zili "ding-dong", zil tınısı, klavye tıkırtısı …).
+ * Varsayılan sesler tarayıcıda (Web Audio) üretilen kısa tonlardır (kapı zili "ding-dong",
+ * zil tınısı, klavye tıkırtısı …). Kullanıcı kendi ses dosyasını yükleyebilir (`wrappedSounds`);
+ * dosyalar depoya konmaz, yalnız kullanıcının tarayıcısında saklanır.
  */
 import type { WrappedSummary } from './wrapped';
 
@@ -73,9 +74,9 @@ export const taskJokes = (s: WrappedSummary): string[] => {
 
 // ---------------------------------------------------------------- ses (Web Audio, kendi tonlarımız)
 
-type Note = [freq: number, start: number, dur: number, type?: OscillatorType, gain?: number];
+export type Note = [freq: number, start: number, dur: number, type?: OscillatorType, gain?: number];
 
-const PATTERNS: Record<SongSound, Note[]> = {
+export const PATTERNS: Record<SongSound, Note[]> = {
     // kapı zili: ding-dong (iki kez)
     doorbell: [[659, 0, 0.6, 'sine', 0.35], [523, 0.55, 0.9, 'sine', 0.35], [659, 1.7, 0.6, 'sine', 0.35], [523, 2.25, 0.9, 'sine', 0.35]],
     // zil: yükselen üçlü, iki kez (genel bir zil tınısı)
@@ -87,29 +88,3 @@ const PATTERNS: Record<SongSound, Note[]> = {
 };
 
 export const songDuration = (sound: SongSound): number => Math.max(...PATTERNS[sound].map(([, s, d]) => s + d));
-
-/** Sesi çalar; çalınamazsa (tarayıcı izin vermezse) sessizce false döner */
-export const playSongSound = (sound: SongSound): boolean => {
-    const Ctx = typeof window !== 'undefined' ? (window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext) : undefined;
-    if (!Ctx) return false;
-    try {
-        const ctx = new Ctx();
-        const t0 = ctx.currentTime + 0.02;
-        for (const [freq, start, dur, type = 'sine', gain = 0.2] of PATTERNS[sound]) {
-            const osc = ctx.createOscillator();
-            const g = ctx.createGain();
-            osc.type = type;
-            osc.frequency.setValueAtTime(freq, t0 + start);
-            g.gain.setValueAtTime(0.0001, t0 + start);
-            g.gain.exponentialRampToValueAtTime(gain, t0 + start + 0.01);
-            g.gain.exponentialRampToValueAtTime(0.0001, t0 + start + dur);
-            osc.connect(g).connect(ctx.destination);
-            osc.start(t0 + start);
-            osc.stop(t0 + start + dur + 0.05);
-        }
-        setTimeout(() => { void ctx.close().catch(() => undefined); }, (songDuration(sound) + 0.5) * 1000);
-        return true;
-    } catch {
-        return false;
-    }
-};

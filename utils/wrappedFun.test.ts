@@ -44,6 +44,17 @@ describe('Wrapped paylaşım kartı içeriği', () => {
         expect(c.top).toHaveLength(2);
         expect(c.song).toContain('Bak Postacı Geliyor');
         expect(c.joke.length).toBeGreaterThan(5);
+        expect(c.hoursValue).toBe(80);
         expect(SHARE_THEMES).toHaveLength(9);
+    });
+});
+
+describe('Wrapped video zaman çizelgesi', () => {
+    it('bölümler sırayla ve video bitmeden belirir; Node\'da video kaydı yok', async () => {
+        const { REVEAL, VIDEO_SECONDS, videoSupported } = await import('./wrappedShareCard');
+        const order = [REVEAL.kicker, REVEAL.hours, REVEAL.persona, REVEAL.stats, REVEAL.top, REVEAL.song, REVEAL.joke, REVEAL.footer];
+        expect(order.every((t, i) => i === 0 || t > order[i - 1])).toBe(true);
+        expect(REVEAL.footer + 1).toBeLessThan(VIDEO_SECONDS);
+        expect(videoSupported()).toBe(false);
     });
 });
