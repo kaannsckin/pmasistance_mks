@@ -241,3 +241,37 @@ describe('kısa not, katılım, doluluk ve ödüller', () => {
         expect(yeni.awards.find(a => a.id === 'rookie')!.reason).toMatch(/^Nisan ayında katıldın; 3 ayda/);
     });
 });
+
+describe('etiketler ve öncelik', () => {
+    const lt = new Map<string, WrappedTaskInfo>([
+        ['MPS-1', { projectId: 'p1', taskId: 't1', name: 'Giriş', labels: ['performans', 'RC1'], priority: 'High' }],
+        ['MPS-2', { projectId: 'p1', taskId: 't2', name: 'Çökme', labels: ['acil', 'prod-hotfix'], priority: 'Blocker' }],
+        ['MPS-3', { projectId: 'p1', taskId: 't3', name: 'Doküman', labels: ['dokuman'], priority: 'Low' }],
+    ]);
+    const o = { year: 2026, timeZone: 'Europe/Istanbul', tasks: lt };
+    const all = [
+        row({ issueKey: 'MPS-1', date: '2026-02-02', hours: 6 }),
+        row({ issueKey: 'MPS-2', date: '2026-02-03', hours: 3 }),
+        row({ issueKey: 'MPS-3', date: '2026-02-04', hours: 1 }),
+        row({ issueKey: 'MPS-9', date: '2026-02-04', hours: 2 }), // projede yok: etiket ve öncelik dışı
+        row({ issueKey: 'MPS-1', date: '2026-02-02', hours: 4, author: 'B', authorEmail: 'b@x.com' }),
+        row({ issueKey: 'MPS-3', date: '2026-02-05', hours: 5, author: 'B', authorEmail: 'b@x.com' }),
+    ];
+    it('etiket saatleri, şampiyonluk ve öncelik dağılımı', () => {
+        const s = computeWrapped(all.filter(r => r.authorEmail === 'ayse@x.com'), { ...o, allRows: all, personKey: 'ayse@x.com' })!;
+        expect(s.labels[0]).toMatchObject({ name: 'performans', hours: 6, share: 0.5 });
+        expect(s.labels.map(l => l.name)).toEqual(['performans', 'RC1', 'acil', 'prod-hotfix', 'dokuman']);
+        expect(s.distinctLabels).toBe(5);
+        expect(s.labelChampion.map(c => c.name)).toEqual(['performans', 'RC1']);
+        expect(s.labelChampion[0]).toMatchObject({ hours: 6, runnerUp: 4 });
+        expect(s.priorities.map(p => [p.name, p.hours, p.issues])).toEqual([['Blocker', 3, 1], ['High', 6, 1], ['Medium', 0, 0], ['Low', 1, 1]]);
+        expect(s.highShare).toBeCloseTo(0.9);
+    });
+    it('acil etiketler İtfaiyeci, yüksek öncelik Kriz Masası, düşük öncelik Görünmez Kahraman personası adayıdır', () => {
+        const fire = computeWrapped([row({ issueKey: 'MPS-2', date: '2026-02-03', hours: 8 }), row({ issueKey: 'MPS-2', date: '2026-02-04', hours: 8, comment: 'Prod çökmesi giderildi, kök neden analizi yapıldı' })], o)!;
+        expect([fire.persona.id, ...fire.badges.map(b => b.id)]).toEqual(expect.arrayContaining(['firefighter', 'crisis']));
+        expect(fire.persona.reason + fire.badges.map(b => b.reason).join()).toMatch(/1 blocker kaydına el attın/);
+        const calm = computeWrapped([row({ issueKey: 'MPS-3', date: '2026-02-03', hours: 8 }), row({ issueKey: 'MPS-3', date: '2026-02-04', hours: 8, comment: 'Kullanıcı rehberi güncellendi ve ekran görüntüleri yenilendi' })], o)!;
+        expect([calm.persona.id, ...calm.badges.map(b => b.id)]).toContain('unsung');
+    });
+});

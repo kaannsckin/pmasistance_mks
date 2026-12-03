@@ -40,10 +40,11 @@ const fmtH = (n: number) => `${fmtNum(n, n < 10 ? 1 : 0)} saat`;
 const fmtDay = (day: string, weekday = false) => new Date(`${day}T00:00:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', ...(weekday ? { weekday: 'long' } : {}) });
 
 const PERSONA_THEME: Record<WrappedPersonaId, number> = {
-    live: 3, archaeologist: 7, fridayBatch: 2, monthEnd: 4, oracle: 0, meticulous: 5, oneStroke: 6, clockwork: 8, extraMile: 2, precise: 1,
+    firefighter: 7, collector: 5, crisis: 7, unsung: 3, live: 3, archaeologist: 7, fridayBatch: 2, monthEnd: 4, oracle: 0, meticulous: 5, oneStroke: 6, clockwork: 8, extraMile: 2, precise: 1,
     novelist: 4, silent: 8, ghost: 0, multitask: 5, night: 1, early: 6, bug: 3, focus: 4, explorer: 5, weekend: 7, steady: 1,
 };
 const fmt1 = (n: number) => fmtNum(n, 1);
+const PRIORITY_LABELS = { Blocker: 'Blocker', High: 'Yüksek', Medium: 'Orta', Low: 'Düşük' } as const;
 const pctOf = (n: number) => `%${fmtNum(n * 100)}`;
 /** Saat dağılımı anlatmaya değer mi (herkes 08–17 arası giriyorsa değil) */
 const clockMeaningful = (s: WrappedSummary) => {
@@ -180,6 +181,28 @@ const buildSlides = (s: WrappedSummary, name: string, firstName: string, tasks: 
         ))}</div>
         {s.components.length > 0 && <p className="wr-lead">En sık çaldığın bileşenler: {s.components.map(c => c.name).join(', ')}.</p>}
     </> });
+    if (s.labels.length) slides.push({ id: 'labels', theme: 4, body: <>
+        <p className="wr-kicker">Etiketlerin</p>
+        <p className={`wr-word ${s.labels[0].name.length > 14 ? 'is-xlong' : s.labels[0].name.length > 8 ? 'is-long' : ''}`}>#{s.labels[0].name}</p>
+        <p className="wr-title">yılın etiketi oldu.</p>
+        <div className="wr-genres">{s.labels.map(l => (
+            <div key={l.name} className="wr-genre"><span className="truncate" title={l.name}>{l.name}</span><div className="wr-meter"><div style={{ width: `${l.share * 100}%` }} /></div><b>{pctOf(l.share)}</b></div>
+        ))}</div>
+        <p className="wr-lead">{fmtNum(s.distinctLabels)} farklı etikete dokundun.
+            {s.labelChampion[0] && <> «<b>{s.labelChampion[0].name}</b>» etiketinde ekipte en çok emeği sen verdin ({fmtH(s.labelChampion[0].hours)}; ikinci sıradaki {fmtH(s.labelChampion[0].runnerUp)}).</>}</p>
+    </> });
+    if (s.priorities.length) {
+        const blocker = s.priorities[0];
+        slides.push({ id: 'priority', theme: s.highShare >= 0.4 ? 7 : 5, body: <>
+            <p className="wr-kicker">Öncelik karnesi</p>
+            <p className="wr-huge">{pctOf(s.highShare)}</p>
+            <p className="wr-title">zamanın Blocker ve High işlerde geçti.</p>
+            <div className="wr-genres">{s.priorities.map(pr => (
+                <div key={pr.name} className="wr-genre"><span>{PRIORITY_LABELS[pr.name]}</span><div className="wr-meter"><div style={{ width: `${pr.share * 100}%` }} /></div><b>{pctOf(pr.share)}</b></div>
+            ))}</div>
+            <p className="wr-lead">{blocker.issues ? <>{fmtNum(blocker.issues)} blocker kaydına el attın; toplam {fmtH(blocker.hours)}. Engel kaldırmak senin işin.</> : <>Bu yıl hiç blocker'a dokunmadın. Ya şanslıydın ya da yangını çıkmadan söndürdün.</>}</p>
+        </> });
+    }
     slides.push({ id: 'months', theme: 6, body: <>
         <p className="wr-kicker">Yılın ritmi</p>
         <h2 className="wr-title">En yoğun ayın {MONTHS_TR[s.peakMonth]} oldu.</h2>
@@ -459,7 +482,7 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
             const key = t.jiraId?.trim().toUpperCase();
             // Tür: uygulamadaki kayıt türü; "Diğer" ise Jira'daki tür adı (Sub-task, Change Request …)
             const genre = t.issueType && t.issueType !== 'other' ? ISSUE_TYPE_LABELS[t.issueType] : t.jiraIssueType || (t.issueType && ISSUE_TYPE_LABELS[t.issueType]) || undefined;
-            if (key && !map.has(key)) map.set(key, { projectId: p.id, taskId: t.id, name: t.name, issueType: genre, components: t.components });
+            if (key && !map.has(key)) map.set(key, { projectId: p.id, taskId: t.id, name: t.name, issueType: genre, components: t.components, labels: t.labels, priority: t.priority });
         }));
         return map;
     }, [projects]);
@@ -600,6 +623,8 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
                             {summary.timing && <Stat label="Aynı gün giriş" value={pctOf(summary.timing.sameDayShare)} hint={summary.timing.medianLagDays >= 1 ? `Genelde ${fmt1(summary.timing.medianLagDays)} gün sonra` : `Favori giriş günü: ${WEEKDAYS_TR[summary.timing.favoriteEntryWeekday]}`} />}
                             {summary.silence.workdays >= 20 && <Stat label="Sessiz iş günü" value={fmtNum(summary.silence.missingWorkdays)} hint={summary.silence.longestGap && summary.silence.longestGap.days > 1 ? `En uzunu ${summary.silence.longestGap.days} iş günü` : 'Kayıtsız iş günü'} />}
                             {clockMeaningful(summary) && <Stat label="Biyolojik saat" value={`${String(summary.peakHour).padStart(2, '0')}:00`} hint={summary.latest ? `En geç ${summary.latest.time}` : undefined} />}
+                            {summary.labels[0] && <Stat label="Yılın etiketi" value={<span className="text-[19px]">#{summary.labels[0].name}</span>} hint={summary.labelChampion[0] ? `«${summary.labelChampion[0].name}» etiketinde ekipte bir numara` : `${fmtNum(summary.distinctLabels)} farklı etiket`} />}
+                            {summary.priorities.length > 0 && <Stat label="Blocker + High" value={pctOf(summary.highShare)} hint={summary.priorities[0].issues ? `${summary.priorities[0].issues} blocker kaydı` : 'Blocker yok'} />}
                             {summary.words[0] && <Stat label="Yılın kelimesi" value={`“${summary.words[0].word}”`} hint={`${summary.words[0].count} kez`} />}
                             {summary.duet && <Stat label="En sık düet" value={<span className="text-[19px]">{summary.duet.name}</span>} hint={`${summary.duet.sharedIssues} ortak görev`} />}
                             {summary.topFan && <Stat label="En büyük hayran" value={`${summary.topFan.count} görev`} hint="En çok emeği verdiği görevler" />}

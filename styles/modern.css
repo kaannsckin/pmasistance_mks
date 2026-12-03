@@ -928,6 +928,8 @@ html:not(.dark) .ui-modern .text-gray-300, html:not(.dark) .ui-modern .text-gray
 .wr-huge { margin: 0; font-size: clamp(76px, 26cqw, 120px); line-height: .85; font-weight: 900; letter-spacing: -0.06em; color: var(--wr-c); }
 .wr-lead { margin: 0; font-size: 16px; line-height: 1.45; font-weight: 500; }
 .wr-word { margin: 0; font-size: clamp(48px, 15cqw, 72px); font-weight: 900; line-height: 1; color: var(--wr-c); word-break: break-word; letter-spacing: -0.03em; }
+.wr-word.is-long { font-size: clamp(34px, 10cqw, 48px); }
+.wr-word.is-xlong { font-size: clamp(26px, 7.5cqw, 36px); }
 .wr-emoji { margin: 0; font-size: 80px; line-height: 1; }
 .wr-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .wr-list li { padding: 12px 16px; border-radius: 999px; background: var(--wr-ink); color: var(--wr-bg); font-weight: 800; font-size: 15px; }

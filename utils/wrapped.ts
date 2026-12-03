@@ -34,7 +34,14 @@ export interface WrappedTaskInfo {
     /** Türün gösterim adı (Hata, Görev, Sub-task …) */
     issueType?: string;
     components?: string[];
+    /** Jira etiketleri */
+    labels?: string[];
+    /** Öncelik (Jira'dan eşitlenen) */
+    priority?: WrappedPriority;
 }
+
+export type WrappedPriority = 'Blocker' | 'High' | 'Medium' | 'Low';
+export const PRIORITY_ORDER: WrappedPriority[] = ['Blocker', 'High', 'Medium', 'Low'];
 
 export interface WrappedIssue {
     key: string;
@@ -49,6 +56,7 @@ export interface WrappedIssue {
 }
 
 export type WrappedPersonaId =
+    | 'firefighter' | 'collector' | 'crisis' | 'unsung'
     | 'live' | 'archaeologist' | 'fridayBatch' | 'monthEnd' | 'oracle'
     | 'meticulous' | 'oneStroke' | 'clockwork' | 'extraMile' | 'precise' | 'novelist' | 'silent' | 'ghost' | 'multitask'
     | 'night' | 'early' | 'bug' | 'focus' | 'explorer' | 'weekend' | 'steady';
@@ -92,6 +100,16 @@ export interface WrappedSummary {
     last: { date: string; issueKey: string; title: string };
     /** Kayıt türü (Jira issue type) → saat; azalan */
     genres: { name: string; hours: number; share: number }[];
+    /** Etiket → saat (kayıt birden çok etiket taşıyabilir; pay toplamı %100'ü aşabilir); azalan */
+    labels: { name: string; hours: number; share: number }[];
+    /** Farklı etiket sayısı */
+    distinctLabels: number;
+    /** Önceliğe göre saat (görevi projede olan kayıtlar; sabit sıra: Blocker, High, Medium, Low) */
+    priorities: { name: WrappedPriority; hours: number; share: number; issues: number }[];
+    /** Blocker + High payı (önceliği bilinen saat içinde) */
+    highShare: number;
+    /** Ekipte en çok emeği bu kişinin verdiği etiketler (en az iki kişinin çalıştığı) */
+    labelChampion: { name: string; hours: number; runnerUp: number }[];
     components: { name: string; hours: number }[];
     words: { word: string; count: number }[];
     duet?: { name: string; sharedIssues: number; sharedHours: number };
@@ -310,7 +328,13 @@ const PERSONAS: Record<WrappedPersonaId, Omit<WrappedPersona, 'reason'>> = {
     explorer: { id: 'explorer', title: 'Çok Yönlü Gezgin', emoji: '🧭' },
     weekend: { id: 'weekend', title: 'Hafta Sonu Kahramanı', emoji: '🦸' },
     steady: { id: 'steady', title: 'İstikrar Abidesi', emoji: '🧱' },
+    firefighter: { id: 'firefighter', title: 'İtfaiyeci', emoji: '🧯' },
+    collector: { id: 'collector', title: 'Etiket Koleksiyoncusu', emoji: '🏷️' },
+    crisis: { id: 'crisis', title: 'Kriz Masası', emoji: '🚨' },
+    unsung: { id: 'unsung', title: 'Görünmez Kahraman', emoji: '🦺' },
 };
+/** Acil iş etiketleri (İtfaiyeci) */
+export const URGENT_LABELS = /acil|urgent|hot-?fix|kritik|critical|blocker|prod|incident|olay|yangın|yangin/i;
 
 const pct = (n: number) => `%${Math.round(n * 100)}`;
 const BUG_TYPES = /^(bug|hata|defect)/i;
@@ -490,6 +514,13 @@ interface TraitInput {
     topKey: string;
     distinctIssues: number;
     offDays: number;
+    urgentShare: number;
+    /** Önceliği bilinen saat içinde Blocker + High ve Low payı */
+    highShare: number;
+    lowShare: number;
+    blockers: number;
+    distinctLabels: number;
+    topUrgentLabel?: string;
 }
 
 const traitCandidates = (t: TraitInput): TraitCandidate[] => {
@@ -519,6 +550,10 @@ const traitCandidates = (t: TraitInput): TraitCandidate[] => {
     add('bug', t.bugShare, 0.35, `Zamanının ${pct(t.bugShare)} kadarı hata kayıtlarında geçti.`);
     if (t.distinctIssues >= 2) add('focus', t.topShare, 0.3, `Yılının ${pct(t.topShare)} kadarı tek bir göreve gitti: ${t.topKey}.`);
     add('explorer', t.distinctIssues, 30, `${t.distinctIssues} farklı göreve dokundun.`);
+    add('firefighter', t.urgentShare, 0.15, `Zamanının ${pct(t.urgentShare)} kadarı acil etiketli işlerde geçti${t.topUrgentLabel ? ` (en çok «${t.topUrgentLabel}»)` : ''}. Yangın nerede, sen orada.`);
+    add('crisis', t.highShare, 0.4, `Zamanının ${pct(t.highShare)} kadarı Blocker ve High öncelikli işlerde geçti${t.blockers ? `; ${t.blockers} blocker kaydına el attın` : ''}.`);
+    add('unsung', t.lowShare, 0.3, `Zamanının ${pct(t.lowShare)} kadarı düşük öncelikli işlerde: kimsenin görmediği ama herkesin ihtiyaç duyduğu işler.`);
+    add('collector', t.distinctLabels, 8, `${t.distinctLabels} farklı etikete dokundun. Koleksiyon tamam mı?`);
     add('weekend', t.offDays, 4, `${t.offDays} hafta sonu ya da tatil gününde çalıştın.`);
     return out;
 };
@@ -537,12 +572,26 @@ const traitInput = (rows: WrappedRow[], opts: Options): { input: TraitInput; act
     const total = rows.reduce((n, r) => n + r.hours, 0) || 1;
     const issues = new Map<string, number>();
     const days = new Set<string>();
-    let clocked = 0, night = 0, early = 0, bug = 0;
+    let clocked = 0, night = 0, early = 0, bug = 0, urgent = 0, high = 0, low = 0, prioritized = 0;
+    const blockers = new Set<string>();
+    const labels = new Set<string>();
+    const urgentLabels = new Map<string, number>();
     for (const r of rows) {
         const key = r.issueKey.toUpperCase();
         issues.set(key, (issues.get(key) || 0) + r.hours);
         days.add(r.date);
-        if (BUG_TYPES.test(opts.tasks.get(key)?.issueType || '')) bug += r.hours;
+        const task = opts.tasks.get(key);
+        if (BUG_TYPES.test(task?.issueType || '')) bug += r.hours;
+        if (task?.priority) {
+            prioritized += r.hours;
+            if (task.priority === 'Blocker' || task.priority === 'High') high += r.hours;
+            if (task.priority === 'Low') low += r.hours;
+            if (task.priority === 'Blocker') blockers.add(key);
+        }
+        task?.labels?.forEach(l => labels.add(l));
+        const hot = task?.labels?.filter(l => URGENT_LABELS.test(l)) || [];
+        if (hot.length) urgent += r.hours;
+        hot.forEach(l => urgentLabels.set(l, (urgentLabels.get(l) || 0) + r.hours));
         const c = localClock(r.started, opts.timeZone);
         if (!c) continue;
         clocked++;
@@ -558,6 +607,8 @@ const traitInput = (rows: WrappedRow[], opts: Options): { input: TraitInput; act
             habits: analyzeHabits(rows), timing: analyzeTiming(rows, opts.timeZone), silence: analyzeSilence(days, opts.today),
             nightShare: clocked ? night / clocked : 0, earlyShare: clocked ? early / clocked : 0, clocked,
             bugShare: bug / total, topShare: topHours / total, topKey, distinctIssues: issues.size, offDays,
+            urgentShare: urgent / total, distinctLabels: labels.size,
+            highShare: prioritized ? high / prioritized : 0, lowShare: prioritized ? low / prioritized : 0, blockers: blockers.size, topUrgentLabel: [...urgentLabels].sort((a, b) => b[1] - a[1])[0]?.[0],
         },
     };
 };
@@ -695,12 +746,27 @@ export const computeWrapped = (input: WrappedRow[], opts: Options): WrappedSumma
     // Türler ve bileşenler (uygulamadaki görev bilgisinden)
     const genreMap = new Map<string, number>();
     const compMap = new Map<string, number>();
+    const labelMap = new Map<string, number>();
     for (const r of rows) {
         const task = opts.tasks.get(r.issueKey.toUpperCase());
         const genre = task?.issueType || 'Diğer';
         genreMap.set(genre, (genreMap.get(genre) || 0) + r.hours);
         task?.components?.forEach(c => compMap.set(c, (compMap.get(c) || 0) + r.hours));
+        new Set(task?.labels || []).forEach(l => labelMap.set(l, (labelMap.get(l) || 0) + r.hours));
     }
+    const prioMap = new Map<WrappedPriority, { hours: number; issues: Set<string> }>();
+    for (const r of rows) {
+        const key = r.issueKey.toUpperCase(), pr = opts.tasks.get(key)?.priority;
+        if (!pr) continue;
+        const e = prioMap.get(pr) || { hours: 0, issues: new Set<string>() };
+        e.hours += r.hours;
+        e.issues.add(key);
+        prioMap.set(pr, e);
+    }
+    const prioTotal = [...prioMap.values()].reduce((n, e) => n + e.hours, 0);
+    const priorities = prioTotal ? PRIORITY_ORDER.map(name => ({ name, hours: prioMap.get(name)?.hours || 0, share: (prioMap.get(name)?.hours || 0) / prioTotal, issues: prioMap.get(name)?.issues.size || 0 })) : [];
+    const labels = [...labelMap].map(([name, hours]) => ({ name, hours, share: hours / totalHours })).sort((a, b) => b.hours - a.hours || a.name.localeCompare(b.name, 'tr'));
+    let labelChampion: WrappedSummary['labelChampion'] = [];
     const genres = [...genreMap].map(([name, hours]) => ({ name, hours, share: hours / totalHours })).sort((a, b) => b.hours - a.hours);
     const components = [...compMap].map(([name, hours]) => ({ name, hours })).sort((a, b) => b.hours - a.hours).slice(0, 3);
 
@@ -730,6 +796,17 @@ export const computeWrapped = (input: WrappedRow[], opts: Options): WrappedSumma
                 return { name: p.name, sharedIssues, sharedHours };
             }).filter(d => d.sharedIssues > 0).sort((a, b) => b.sharedHours - a.sharedHours || b.sharedIssues - a.sharedIssues);
             duet = duets[0];
+            // Etiket şampiyonu: etiketteki en çok saat bende, en az bir rakip var
+            const labelHours = (issueHours: Map<string, number>) => {
+                const out = new Map<string, number>();
+                issueHours.forEach((h, issue) => new Set(opts.tasks.get(issue)?.labels || []).forEach(l => out.set(l, (out.get(l) || 0) + h)));
+                return out;
+            };
+            const rivals = others.map(([, p]) => labelHours(p.issues));
+            labelChampion = [...labelHours(me.issues)].flatMap(([name, hours]) => {
+                const best = Math.max(0, ...rivals.map(m => m.get(name) || 0));
+                return best > 0 && hours > best ? [{ name, hours, runnerUp: best }] : [];
+            }).sort((a, b) => b.hours - a.hours).slice(0, 3);
             const fanOf = [...me.issues].filter(([issue, h]) => {
                 const rivals = others.map(([, p]) => p.issues.get(issue) || 0).filter(x => x > 0);
                 return rivals.length > 0 && rivals.every(x => h > x);
@@ -819,6 +896,11 @@ export const computeWrapped = (input: WrappedRow[], opts: Options): WrappedSumma
         last: { date: lastRow.date, issueKey: lastRow.issueKey.toUpperCase(), title: titleOf(lastRow.issueKey, lastRow.summary) },
         genres,
         components,
+        labels: labels.slice(0, 5),
+        distinctLabels: labelMap.size,
+        labelChampion,
+        priorities,
+        highShare: priorities.length ? priorities[0].share + priorities[1].share : 0,
         words: topWords(rows.flatMap(r => r.comment ? [r.comment] : [])),
         duet,
         topFan,

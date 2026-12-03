@@ -14,6 +14,8 @@ buradan alır (`.github/workflows/exe.yml`).
 - **Yılın ödülleri** (persona gibi tek kişiye değil, eşiği geçen herkese): ⚡ Dinamo (ocaktan ya da katılımdan bu yana kapasite kullanımı ortalama %80 ve üstü; kapasite zaman çizelgesiyle aynı: AA, izinler, arife yarım günleri), 🌱 Hızlı Başlangıç (ekibin ilk kaydından en az 45 gün sonra başlayan), ✅ Kusursuz Yoklama (kayıtsız iş günü yok), 🏃 Maratoncu (60+ iş günü kesintisiz). Ödüller özet kartında, kişi listesinde ve hikâyede "Yılın ödülleri" slaytında.
 - Sonradan katılana "Hoş geldin — Kısa sürede çok şey başardın" slaytı: katıldığı ay, o günden beri saat ve görev, iş günü başına saat ve buna göre ekipteki sıra (toplam saat sıralaması yeni gelene haksızlık eder).
 - Doluluk slaytı: aylık kapasite kullanımı, %80 çizgisiyle.
+- **Etiketler:** "Etiketlerin" slaytı (yılın etiketi, en çok zaman harcanan 5 etiket, farklı etiket sayısı) ve **etiket şampiyonu** (ekipte bir etikete en çok emeği veren; en az bir rakip olan etiketlerde). Yeni personalar: 🧯 İtfaiyeci (acil / hotfix / kritik / prod etiketli işlerde geçen zaman), 🏷️ Etiket Koleksiyoncusu.
+- **Öncelik:** "Öncelik karnesi" slaytı (Jira önceliğine göre saat dağılımı, Blocker + High payı, el atılan blocker kaydı sayısı). Yeni personalar: 🚨 Kriz Masası (Blocker/High işler), 🦺 Görünmez Kahraman (düşük öncelikli işler). Etiket ve öncelik, projede karşılığı olan görevlerden gelir.
 - Klasik arayüzün üst menüsüne Wrapped sekmesi eklendi.
 
 ## v3.16.0
