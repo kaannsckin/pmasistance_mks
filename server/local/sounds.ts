@@ -70,9 +70,10 @@ yönetici, Yönetici konsolu › Wrapped şarkıları ekranında şarkıyı tan�
 kişilere atar. Atama herkese uygulanır; dosya her bilgisayarda bu klasörde
 aynı adla bulunmalıdır.
 
-Kaçıncı saniyeden başlayıp kaç saniye (3–30) çalacağını yönetici aynı ekranda
-ayarlar; ayarlanmamışsa parçanın başından 12 saniye çalar. Şarkı slayt açılınca
-kendiliğinden çalar. Paylaşım bağlantısıyla şarkı dosyası paylaşılmaz.
+Kaçıncı saniyeden başlayıp kaç saniye (3–60) çalacağını yönetici aynı ekranda
+ayarlar; ayarlanmamışsa parçanın başından 25 saniye çalar. Şarkı, şarkı slaytı
+açılınca kendiliğinden başlar ve sonraki slaytlarda süresi dolana dek çalar;
+sunum videosuna da girer. Paylaşım bağlantısıyla şarkı dosyası paylaşılmaz.
 `;
 
 /** İlk açılışta klasör ve açıklama dosyası */

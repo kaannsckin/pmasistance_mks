@@ -19,8 +19,16 @@ import { applyPlanLocks } from './planLock';
 
 export const ISSUE_KEY_RE = /^[A-Za-z][A-Za-z0-9_]{1,19}-\d{1,9}$/;
 export const AUTO_SYNC_OPTIONS = [0, 5, 15, 30, 60] as const;
-/** Kaynaktan en çok bu kadar sayfa (×100 kayıt) alınır */
+/** Kaynaktan bir seferde (bir kademe) bu kadar sayfa (×100 kayıt) alınır */
 export const SOURCE_MAX_PAGES = 10;
+/** Bir kademenin kayıt sayısı (SOURCE_MAX_PAGES × 100) */
+export const SOURCE_BATCH = SOURCE_MAX_PAGES * 100;
+
+/**
+ * Kademe sonunda kaynakta kayıt kalmışsa sorulur: true → sıradaki kademe (1000 kayıt) alınır,
+ * false → eldekiyle bitirilir. Verilmezse (otomatik eşitleme, asistan) ilk kademede durulur.
+ */
+export type ConfirmMoreSource = (got: number) => Promise<boolean>;
 const KEYS_CHUNK = 50;
 
 const keyOf = (s: string | undefined) => (s || '').trim().toUpperCase();
@@ -65,26 +73,30 @@ export interface JiraSyncFetch {
     issues: JiraIssueRecord[];
     /** Uygulamada bağlı olup Jira'da bulunamayan anahtarlar */
     missing: string[];
-    /** Kaynak sayfa sınırına takıldı mı */
+    /** Kaynakta alınmayan kayıt kaldı mı (kademe sonunda durulduysa) */
     truncated: boolean;
     /** Kaynaktan gelen açık kayıt sayısı (keşif kapalıysa 0) */
     fromSource: number;
+    /** Kaynakta okunan kayıt sayısı (aralık eşitlemesinde süzülmeden önce) */
+    scanned?: number;
 }
 
 type FetchPage = (o: { keys: string[] } | { source: JiraSyncSource; cursor?: string | null; openOnly?: boolean }) => Promise<JiraSyncPage>;
 
 /** Eşitleme verisini toplar: önce kaynak (keşif açıksa), sonra kaynakta dönmeyen bağlı açık kayıtlar anahtarla */
-export const collectJiraSync = async (tasks: Task[], settings: JiraSyncSettings | undefined, fetchPage: FetchPage, onProgress?: (done: number) => void, period?: DayRange): Promise<JiraSyncFetch> => {
+export const collectJiraSync = async (tasks: Task[], settings: JiraSyncSettings | undefined, fetchPage: FetchPage, onProgress?: (done: number) => void, period?: DayRange, confirmMore?: ConfirmMoreSource): Promise<JiraSyncFetch> => {
     const issues: JiraIssueRecord[] = [];
     const missing: string[] = [];
-    let truncated = false;
+    let truncated = false, scanned = 0;
     const source = period || settings?.discover ? sourceOf(settings) : null;
     if (period && !source) throw new Error('Aralık eşitlemesi için Jira projesi, etiket veya filtre seçin.');
     if (source) {
         let cursor: string | null = null;
         for (let page = 0; ; page++) {
-            if (page >= SOURCE_MAX_PAGES) { truncated = true; break; }
+            // Kademe sonu ve kaynakta kayıt kaldı: elle eşitlemede kullanıcıya sorulur
+            if (page > 0 && page % SOURCE_MAX_PAGES === 0 && !(confirmMore && await confirmMore(scanned))) { truncated = true; break; }
             const r = await fetchPage(period ? { source: { ...source, duePeriod: period }, openOnly: false, cursor } : { source, cursor });
+            scanned += r.issues.length;
             issues.push(...(period ? r.issues.filter(issue => !!issue.due && inRange(issue.due, period)) : r.issues));
             onProgress?.(issues.length);
             if (!r.next) break;
@@ -100,7 +112,7 @@ export const collectJiraSync = async (tasks: Task[], settings: JiraSyncSettings 
         missing.push(...r.missing);
         onProgress?.(issues.length);
     }
-    return { issues, missing, truncated, fromSource };
+    return { issues, missing, truncated, fromSource, scanned };
 };
 
 export interface JiraSyncApply {
@@ -151,7 +163,7 @@ export const applyJiraSync = (tasks: Task[], issues: JiraIssueRecord[], opts: Ji
     return { tasks: locked.tasks, added: r.added, updated, unchanged, closed, conflicts, conflictKeys, ...(locked.diffKeys.length ? { planDiffKeys: locked.diffKeys } : {}) };
 };
 
-export const syncSummary = (r: Pick<JiraSyncApply, 'added' | 'updated' | 'unchanged' | 'closed' | 'conflicts'> & { planDiffKeys?: string[] }, f: Pick<JiraSyncFetch, 'missing' | 'truncated'>, extra: { pushed?: number; pushErrors?: number; people?: number } = {}): string => {
+export const syncSummary = (r: Pick<JiraSyncApply, 'added' | 'updated' | 'unchanged' | 'closed' | 'conflicts'> & { planDiffKeys?: string[] }, f: Pick<JiraSyncFetch, 'missing' | 'truncated' | 'scanned'>, extra: { pushed?: number; pushErrors?: number; people?: number } = {}): string => {
     const parts = [
         r.updated ? `${r.updated} kayıt güncellendi` : '',
         extra.pushed ? `${extra.pushed} kayıt Jira'ya yazıldı` : '',
@@ -163,7 +175,7 @@ export const syncSummary = (r: Pick<JiraSyncApply, 'added' | 'updated' | 'unchan
         r.added ? `${r.added} yeni kayıt eklendi` : '',
         !r.updated && !r.added && !extra.pushed ? `değişiklik yok (${r.unchanged} kayıt güncel)` : '',
         f.missing.length ? `Jira'da bulunamayan: ${f.missing.slice(0, 5).join(', ')}${f.missing.length > 5 ? '…' : ''}` : '',
-        f.truncated ? `kaynak ${SOURCE_MAX_PAGES * 100} kayıtla sınırlandı (kaynağı daraltın)` : '',
+        f.truncated ? `kaynaktan ilk ${(f.scanned || SOURCE_BATCH).toLocaleString('tr-TR')} kayıt alındı, kaynakta daha fazlası var (elle "Jira'dan güncelle" her ${SOURCE_BATCH.toLocaleString('tr-TR')} kayıtta devam edip etmeyeceğini sorar)` : '',
     ].filter(Boolean);
     return parts.join(' · ');
 };
@@ -296,8 +308,9 @@ export const runProjectSync = async (
     onProgress?: (done: number) => void,
     now: Date = new Date(),
     period?: DayRange,
+    confirmMore?: ConfirmMoreSource,
 ): Promise<JiraSyncRun> => {
-    const fetched = await collectJiraSync(project.tasks, project.jiraSync, fetchPage, onProgress, period);
+    const fetched = await collectJiraSync(project.tasks, project.jiraSync, fetchPage, onProgress, period, confirmMore);
     const opts: JiraImportOptions = { importedAt: now.toISOString(), defaultUnit: defaultUnitOf(project.resources) };
     const addNew = !!project.jiraSync?.discover;
     const preview = applyJiraSync(project.tasks, fetched.issues, opts, addNew, [], project.jiraSync);
@@ -358,8 +371,9 @@ export const runFullSync = async (
     update: Parameters<typeof executePushes>[1] | null,
     onProgress?: (done: number) => void,
     period?: DayRange,
+    confirmMore?: ConfirmMoreSource,
 ): Promise<JiraFullSync> => {
-    const r = await runProjectSync(project, fetchPage, onProgress, new Date(), period);
+    const r = await runProjectSync(project, fetchPage, onProgress, new Date(), period, confirmMore);
     const pushed = r.pushes.length && update ? await executePushes(r.pushes, update) : undefined;
     const issues = withPushedIssues(r.fetched.issues, pushed);
     const waiting = r.pushes.length && !update ? `${r.pushes.length} kayıt Jira'ya yazılmayı bekliyor (sunucuda JIRA_ALLOW_UPDATE kapalı)` : '';

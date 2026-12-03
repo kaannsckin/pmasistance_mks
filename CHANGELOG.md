@@ -3,6 +3,22 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## v3.20.0
+
+**Jira: 1000'den fazla kayıt kademe kademe alınır**
+- "Jira'dan güncelle" (pano, planlama) ve aralık eşitlemesi, kaynaktan (proje / etiket / kayıtlı filtre) 1000'er kayıtlık kademelerle okur. Kaynakta kayıt kaldıkça "Sıradaki 1.000 kaydı al" ya da "Burada bitir" diye sorar; devam edilirse kaldığı yerden sürer. Bitirilirse o ana dek alınanlar uygulanır.
+- Önceden kaynaktan en çok 1000 kayıt alınıyordu ve eşitleme her seferinde baştan başladığı için aynı 1000 kayıt geliyordu.
+- Otomatik eşitleme ve asistanın eşitlemesi soru sormaz, ilk 1000 kayıtta durur. Uygulamada zaten Jira anahtarı olan görevler eskisi gibi sınırsız güncellenir.
+
+**Wrapped: sunumun tamamı videoya iner**
+- "Sunumu video olarak indir", hikâyenin bütün slaytlarını (≈ slayt sayısı × 7 sn) yılın şarkısıyla birlikte videoya kaydeder. Hikâye baştan sona kendiliğinden oynar; görüntü yalnız hikâye kutusundan alınır, denetim düğmeleri videoya girmez. Esc ya da "İptal" kaydı durdurur.
+- Tarayıcı kayıt için bir kez "bu sekmeyi paylaş" izni ister (Chrome / Edge yalnız bu sekmeyi önerir). Kayıt tarayıcıda kalır, hiçbir yere gönderilmez.
+- Sekme kaydı olmayan tarayıcılarda yalnız özet kartının kısa videosu hazırlanır ve bu ekranda yazar.
+
+**Wrapped: şarkı birkaç slayt boyunca çalar**
+- Şarkı, şarkı slaytı açılınca başlar ve sonraki slaytlarda da süresi dolana dek çalmaya devam eder; şarkı slaytının gerisine dönülünce ya da hikâye kapanınca durur.
+- Varsayılan süre 25 sn (≈ 3–4 slayt); yönetici 3–60 sn arası ayarlayabilir.
+
 ## v3.19.0
 
 **Wrapped: bağlantıyla paylaş**

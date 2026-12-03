@@ -196,7 +196,7 @@ export interface ShareVideoSong { sound: SongSound; custom?: CustomSound }
  * Biçimi kısa bir deneme kaydıyla sınar: bazı tarayıcılar biçimi "destekliyorum" deyip
  * kayıtta hata verir ya da boş veri üretir. Çalışan ilk biçim döner.
  */
-const probeMime = async (stream: MediaStream, mimes: string[], keepDrawing: () => void): Promise<string | undefined> => {
+export const probeMime = async (stream: MediaStream, mimes: string[], keepDrawing: () => void = () => undefined): Promise<string | undefined> => {
     for (const mimeType of mimes) {
         const ok = await new Promise<boolean>(resolve => {
             let rec: MediaRecorder;

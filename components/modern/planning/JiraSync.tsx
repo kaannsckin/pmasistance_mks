@@ -5,6 +5,7 @@ import { fetchIntegrationHealth, fetchJiraSyncPage, IntegrationHealth, JiraIssue
 import { JiraImportOptions } from '../../../utils/planning/jiraImport';
 import { JiraPushOutcome, runFullSync, sourceLabel, sourceOf, writeSyncState } from '../../../utils/planning/jiraSync';
 import { Icon } from '../icons';
+import { JiraMorePrompt } from '../JiraMoreDialog';
 
 /**
  * Termin aralığını Jira ile eşitle (Takvim / Zaman çizelgesindeki seçili
@@ -31,6 +32,8 @@ const JiraSync: React.FC<Props> = ({ project, period, onApply, onClose, onOpenSe
     const [busy, setBusy] = useState<number | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [done, setDone] = useState<string | null>(null);
+    // Kaynakta 1000'den fazla kayıt: kademe sonunda devam sorusu (satır içinde)
+    const [more, setMore] = useState<{ got: number; answer: (more: boolean) => void } | null>(null);
     const abort = useRef<AbortController | null>(null);
 
     useEffect(() => {
@@ -51,7 +54,8 @@ const JiraSync: React.FC<Props> = ({ project, period, onApply, onClose, onOpenSe
         setBusy(0);
         try {
             const update = health.jiraUpdate ? (key: string, changes: Parameters<typeof updateJiraIssue>[1]) => updateJiraIssue(key, changes, health.authMode, c.signal) : null;
-            const r = await runFullSync({ ...project, jiraSync: settings }, o => fetchJiraSyncPage(o, health.authMode, c.signal), update, setBusy, period);
+            const confirmMore = (got: number) => new Promise<boolean>(resolve => setMore({ got, answer: m => { setMore(null); resolve(m); } }));
+            const r = await runFullSync({ ...project, jiraSync: settings }, o => fetchJiraSyncPage(o, health.authMode, c.signal), update, setBusy, period, confirmMore);
             const label = formatRange(period);
             if (r.shouldApply) onApply(r.issues, r.opts, r.addNew, label, r.pushed, settings);
             writeSyncState(project.id, { at: new Date().toISOString(), ok: true, text: `${label} · ${r.text}` });
@@ -88,8 +92,9 @@ const JiraSync: React.FC<Props> = ({ project, period, onApply, onClose, onOpenSe
                         <button type="button" className="m-btn m-btn-primary" disabled={!canRun} onClick={run}>
                             <Icon name="refresh" size={18} />{busy !== null ? `Eşitleniyor… ${num(busy)}` : 'Bu aralığı eşitle'}
                         </button>
-                        {busy !== null && <button type="button" className="m-btn m-btn-plain" onClick={() => abort.current?.abort()}>Durdur</button>}
+                        {busy !== null && !more && <button type="button" className="m-btn m-btn-plain" onClick={() => abort.current?.abort()}>Durdur</button>}
                     </div>
+                    {more && <div role="group" aria-label="Jira'dan devam" className="rounded-xl m-fill-2 p-3.5"><JiraMorePrompt got={more.got} onAnswer={more.answer} autoFocus /></div>}
                     {error && <p role="alert" className="m-0 text-[14px] m-ink-bad">{error}</p>}
                     {done && <p role="status" className="m-0 text-[14px] m-text-2">Eşitlendi: {done}</p>}
                 </>

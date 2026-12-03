@@ -21,8 +21,8 @@ export interface CustomSound {
     duration?: number;
 }
 
-/** Klasördeki parçadan varsayılan çalma süresi (sn) */
-export const CLIP_SECONDS = 12;
+/** Klasördeki parçadan varsayılan çalma süresi (sn): şarkı slaytından sonraki 3–4 slayt boyunca */
+export const CLIP_SECONDS = 25;
 
 const LOCAL_SOUNDS_PATH = '/api/local-sounds/';
 /** exe (yerel sunucu) mu? Ses klasörü yalnız orada */
@@ -106,30 +106,44 @@ export const scheduleSong = async (ctx: BaseAudioContext, dest: AudioNode, sound
     return songDuration(sound);
 };
 
-let playing: AudioContext | undefined;
+/** Çalan şarkı: kendi bağlamı (own) ya da kayıt için verilen ortak bağlam üzerinde bir çıkış düğümü */
+let playing: { ctx: AudioContext; out: GainNode; own: boolean } | undefined;
 let token = 0;
+/** Sunum videosu kaydedilirken şarkı bu bağlamda çalar ve `node`'a (kayıt) da gider */
+let tap: { ctx: AudioContext; node: AudioNode } | undefined;
+export const setSongTap = (t: { ctx: AudioContext; node: AudioNode } | undefined): void => { tap = t; };
 
-/** Şarkıyı çalar (slayt açılınca); önceki çalanı durdurur. Çalma süresini (sn) döner, çalamazsa 0. */
+/** Şarkıyı çalar (şarkı slaytı açılınca); önceki çalanı durdurur. Çalma süresini (sn) döner, çalamazsa 0. */
 export const playSong = async (song: SongRef & { sound: SongSound }): Promise<number> => {
     const Ctx = audioContextCtor();
-    if (!Ctx) return 0;
+    if (!Ctx && !tap) return 0;
     stopSong();
     const mine = ++token;
     try {
         const sound = await getSongSound(song);
         if (mine !== token) return 0; // bu arada slayt değişti
-        const ctx = new Ctx();
-        playing = ctx;
+        const own = !tap;
+        const ctx = tap ? tap.ctx : new Ctx!();
+        const out = ctx.createGain();
+        out.connect(ctx.destination);
+        if (tap) out.connect(tap.node);
+        const me = { ctx, out, own };
+        playing = me;
         if (ctx.state === 'suspended') await ctx.resume().catch(() => undefined);
-        const dur = await scheduleSong(ctx, ctx.destination, song.sound, sound, ctx.currentTime + 0.05);
-        setTimeout(() => { if (playing === ctx) playing = undefined; void ctx.close().catch(() => undefined); }, (dur + 0.6) * 1000);
+        const dur = await scheduleSong(ctx, out, song.sound, sound, ctx.currentTime + 0.05);
+        setTimeout(() => { if (playing === me) stopSong(); else release(me); }, (dur + 0.6) * 1000);
         return dur;
     } catch {
         return 0;
     }
 };
 
+const release = (p: { ctx: AudioContext; out: GainNode; own: boolean }) => {
+    try { p.out.disconnect(); } catch { /* zaten ayrık */ }
+    if (p.own) void p.ctx.close().catch(() => undefined);
+};
+
 export const stopSong = (): void => {
     token++;
-    if (playing) { void playing.close().catch(() => undefined); playing = undefined; }
+    if (playing) { release(playing); playing = undefined; }
 };

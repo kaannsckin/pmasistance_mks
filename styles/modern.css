@@ -902,6 +902,13 @@ html:not(.dark) .ui-modern .text-gray-300, html:not(.dark) .ui-modern .text-gray
 .wr-person-emoji { font-size: 24px; flex: none; }
 
 .wr-overlay { background: rgba(0, 0, 0, .88); }
+/* Sunum kaydı: denetimler videoya girmesin; kayıt rozeti hikâye kutusunun dışında */
+.wr-story.is-recording .wr-top-bar .wr-icon, .wr-story.is-recording .wr-nav { visibility: hidden; }
+.wr-rec-badge { position: fixed; top: 14px; left: 14px; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: 999px; background: rgba(20, 20, 20, .9); color: #fff; font-size: 14px; font-weight: 700; }
+.wr-rec-dot { width: 10px; height: 10px; border-radius: 50%; background: #ff3b30; animation: wr-rec-blink 1.2s infinite; }
+@keyframes wr-rec-blink { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .wr-rec-dot { animation: none; } }
+.wr-rec-cancel { border: 0; border-radius: 999px; padding: 4px 10px; background: rgba(255, 255, 255, .16); color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
 .wr-story { width: min(440px, 100vw); height: min(820px, 100dvh); border-radius: 22px; display: flex; flex-direction: column; overflow: hidden; outline: none; box-shadow: 0 30px 80px rgba(0,0,0,.5); container-type: inline-size; }
 @media (max-width: 480px) { .wr-story { border-radius: 0; } }
 .wr-progress, .wr-top-bar, .wr-stage, .wr-nav { position: relative; z-index: 1; }

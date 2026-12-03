@@ -123,6 +123,7 @@ import { linkJiraKeys } from './utils/planning/jiraExport';
 import { departmentLeadIds } from './utils/staffing';
 import { applyJiraSync, hasSyncWork, JiraPushOutcome, pullIssueIntoTasks, readSyncState, runFullSync, writeSyncState } from './utils/planning/jiraSync';
 import { syncProjectNow } from './components/modern/planning/syncNow';
+import JiraMoreDialog from './components/modern/JiraMoreDialog';
 import { relativeTime } from './utils/recentChanges';
 import { markPushed } from './utils/planning/jiraFieldSync';
 import { ensureJiraPeople } from './utils/planning/jiraPeople';
@@ -1752,9 +1753,13 @@ const App: React.FC = () => {
     });
   }, [updateWorkspace]);
   /** Projeyi kayıtlı Jira ayarıyla (Proje ayarları › Jira) şimdi eşitler; ekranlardaki "Jira'dan güncelle" düğmesi */
+  // Elle eşitlemede kaynak 1000'er kayıtlık kademelerle alınır; her kademe sonunda devam edilip edilmeyeceği sorulur
+  const [jiraMore, setJiraMore] = useState<{ got: number; projectName: string; answer: (more: boolean) => void } | null>(null);
   const syncLatestProject = useCallback((projectId: string, label: string): Promise<string> => {
     const p = workspaceRef.current?.projects.find(x => x.id === projectId);
-    return p ? syncProjectNow(p, handleApplyJiraSync, label) : Promise.reject(new Error('Proje bulunamadı.'));
+    if (!p) return Promise.reject(new Error('Proje bulunamadı.'));
+    const confirmMore = (got: number) => new Promise<boolean>(resolve => setJiraMore({ got, projectName: p.name, answer: more => { setJiraMore(null); resolve(more); } }));
+    return syncProjectNow(p, handleApplyJiraSync, label, undefined, confirmMore);
   }, [handleApplyJiraSync]);
 
   const handleJiraPull = useCallback((projectId: string, issue: JiraIssueRecord) => {
@@ -3573,6 +3578,11 @@ const App: React.FC = () => {
             <span className="text-[13px] font-semibold">{flowNotice}</span>
             <button aria-label="Kapat" onClick={() => setFlowNotice(null)} className="opacity-70 hover:opacity-100 bg-transparent border-0 cursor-pointer" style={{ color: 'inherit' }} title="Kapat"><i aria-hidden="true" className="fa-solid fa-xmark text-xs"></i></button>
           </div>
+        </div>
+      )}
+      {jiraMore && (
+        <div className={isModern ? '' : modernScope}>
+          <JiraMoreDialog got={jiraMore.got} projectName={jiraMore.projectName} onAnswer={jiraMore.answer} />
         </div>
       )}
       {undo && (
