@@ -8,7 +8,8 @@ import type { WrappedSummary } from './wrapped';
 import { YearSong, yearSong } from './wrappedFun';
 
 /** Çalma süresi: varsayılan, en az, en çok (sn) */
-export const SONG_SECONDS = 12, MIN_SONG_SECONDS = 3, MAX_SONG_SECONDS = 30;
+/** Varsayılan çalma süresi: şarkı slaytından sonra 3–4 slayt boyunca (slayt 7 sn) çalar */
+export const SONG_SECONDS = 25, MIN_SONG_SECONDS = 3, MAX_SONG_SECONDS = 60;
 
 export const EMPTY_WRAPPED_SONGS: WrappedSongsConfig = { songs: [], assignments: {} };
 

@@ -15,7 +15,8 @@ import {
 import { taskJokes, YearSong } from '../../utils/wrappedFun';
 import { songForPerson } from '../../utils/wrappedSongs';
 import { downloadShareCard, recordShareVideo, SHARE_THEMES, shareCardContent, videoSupported } from '../../utils/wrappedShareCard';
-import { CLIP_SECONDS, getSongSound, isLocalApp, playSong, stopSong } from '../../utils/wrappedSounds';
+import { getSongSound, playSong, stopSong } from '../../utils/wrappedSounds';
+import { requestTabCapture, startStoryRecording, storyCaptureSupported, StoryRecorder } from '../../utils/wrappedStoryVideo';
 import { sampleWrappedRows } from '../../utils/wrappedSample';
 import { buildShareLink, sharePayloadFor } from '../../utils/wrappedShareLink';
 import { Icon } from './icons';
@@ -43,19 +44,21 @@ interface Props {
 }
 
 /**
- * Şarkı slaytı açılınca şarkı kendiliğinden çalar, slayttan çıkınca durur. Çal / başlangıç / süre
- * düğmesi yok: şarkıyı, başlangıcını ve süresini yönetici belirler (Yönetici konsolu › Wrapped şarkıları).
+ * Atanmış şarkının dosyası bu bilgisayarda yoksa slaytta not. Şarkıyı hikâye çalar: şarkı slaytı
+ * açılınca başlar, sonraki slaytlarda yöneticinin süresi kadar sürer (çal / süre düğmesi yok).
  */
-const SongAutoPlay: React.FC<{ song: YearSong }> = ({ song }) => {
+const SongMissingNote: React.FC<{ song: YearSong }> = ({ song }) => {
     const [missing, setMissing] = useState(false);
     useEffect(() => {
         let alive = true;
-        void playSong(song);
         if (song.managed) void getSongSound(song).then(c => { if (alive) setMissing(!c); });
-        return () => { alive = false; stopSong(); };
-    }, [song.id, song.file, song.start, song.duration]); // eslint-disable-line react-hooks/exhaustive-deps
+        return () => { alive = false; };
+    }, [song.id, song.file]); // eslint-disable-line react-hooks/exhaustive-deps
     return missing ? <p className="text-[13px] opacity-80 m-0">🎵 {song.file} bu bilgisayarın ses klasöründe yok; kısa bir ton çaldı.</p> : null;
 };
+
+/** Sunum kaydı: hikâye baştan sona kendiliğinden oynar, kutusu videoya kaydedilir */
+interface StoryRecording { display: MediaStream; onDone: (r: { blob: Blob; ext: 'mp4' | 'webm' } | { error: string }) => void }
 
 const fmtNum = (n: number, digits = 0) => n.toLocaleString('tr-TR', { maximumFractionDigits: digits });
 const fmtH = (n: number) => `${fmtNum(n, n < 10 ? 1 : 0)} saat`;
@@ -195,13 +198,14 @@ const buildSlides = (s: WrappedSummary, name: string, firstName: string, tasks: 
             ))}
         </ol>
     </> });
-    slides.push({ id: 'song', theme: 8, ms: song.managed ? Math.max(SLIDE_MS, (song.duration || CLIP_SECONDS) * 1000 + 500) : isLocalApp() ? CLIP_SECONDS * 1000 + 500 : SLIDE_MS, body: <>
+    // Şarkı bu slaytta başlar ve sonraki slaytlarda da (yöneticinin süresi kadar) çalmaya devam eder
+    slides.push({ id: 'song', theme: 8, body: <>
         <p className="wr-kicker">Yılın en çok çalan şarkısı</p>
         <p className="wr-emoji" aria-hidden="true">{song.emoji}</p>
         <h2 className="wr-display">{song.title}</h2>
         <p className="wr-title">{song.artist}</p>
         <p className="wr-lead"><b>{fmtNum(song.plays)} kez</b> çalındı. {song.line}</p>
-        <SongAutoPlay song={song} />
+        <SongMissingNote song={song} />
     </> });
     if (s.genres.length && s.genres[0].name !== 'Diğer') slides.push({ id: 'genres', theme: 5, body: <>
         <p className="wr-kicker">En çok dinlediğin türler</p>
@@ -419,13 +423,46 @@ const SummaryCard: React.FC<{ s: WrappedSummary; name: string }> = ({ s, name })
 
 const SLIDE_MS = 7000;
 
-const WrappedStory: React.FC<{ slides: Slide[]; name: string; onClose: () => void }> = ({ slides, name, onClose }) => {
+const WrappedStory: React.FC<{ slides: Slide[]; name: string; song: YearSong; onClose: () => void; recording?: StoryRecording }> = ({ slides, name, song, onClose, recording }) => {
     const [index, setIndex] = useState(0);
     const [paused, setPaused] = useState(false);
     const [held, setHeld] = useState(false);
     const ref = useRef<HTMLDivElement>(null);
     const last = slides.length - 1;
-    const go = (to: number) => setIndex(Math.max(0, Math.min(last, to)));
+    const rec = !!recording;
+    const go = (to: number) => { if (!rec) setIndex(Math.max(0, Math.min(last, to))); };
+    // Şarkı, şarkı slaytı açılınca başlar ve sonraki slaytlarda sürer; şarkı slaytının gerisine dönülünce ya da hikâye kapanınca durur
+    const songIndex = slides.findIndex(x => x.id === 'song');
+    const prevIndex = useRef(-1);
+    useEffect(() => {
+        const prev = prevIndex.current;
+        prevIndex.current = index;
+        if (songIndex < 0) return;
+        if (index === songIndex && prev !== songIndex) void playSong(song);
+        else if (index < songIndex && prev >= songIndex) stopSong();
+    }, [index, songIndex, song]);
+    // Kayıt: hikâye kutusu görünür olunca başlar, son slayt da ekranda kaldıktan sonra biter
+    const recorder = useRef<StoryRecorder | null>(null);
+    const [recReady, setRecReady] = useState(!rec);
+    useEffect(() => {
+        if (!recording || !ref.current) return;
+        let alive = true;
+        const fail = (error: string) => { if (alive) { alive = false; recording.onDone({ error }); } };
+        startStoryRecording(recording.display, ref.current, () => fail('Sekme paylaşımı durduruldu; video kaydedilmedi.'))
+            .then(r => { if (!alive) { r.cancel(); return; } recorder.current = r; setRecReady(true); })
+            .catch(e => fail(e instanceof Error ? e.message : String(e)));
+        return () => { alive = false; recorder.current?.cancel(); recorder.current = null; };
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => {
+        if (!rec || !recReady || index !== last) return;
+        const t = window.setTimeout(() => {
+            const r = recorder.current;
+            recorder.current = null;
+            if (!r) return;
+            r.finish().then(v => recording!.onDone(v), e => recording!.onDone({ error: e instanceof Error ? e.message : String(e) }));
+        }, slides[last]?.ms || SLIDE_MS);
+        return () => window.clearTimeout(t);
+    }, [rec, recReady, index, last]); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
         const back = document.activeElement as HTMLElement | null;
@@ -435,14 +472,15 @@ const WrappedStory: React.FC<{ slides: Slide[]; name: string; onClose: () => voi
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             if (e.key === 'Escape') onClose();
+            else if (rec) return; // kayıtta hikâye kendi akışında oynar
             else if (e.key === 'ArrowRight') setIndex(i => Math.min(last, i + 1));
             else if (e.key === 'ArrowLeft') setIndex(i => Math.max(0, i - 1));
             else if (e.key === ' ' && e.target === ref.current) { e.preventDefault(); setPaused(p => !p); }
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [last, onClose]);
-    const running = !paused && !held && index < last;
+    }, [last, onClose, rec]);
+    const running = recReady && (rec || (!paused && !held)) && index < last;
     useEffect(() => {
         if (!running) return;
         const t = window.setTimeout(() => setIndex(i => Math.min(last, i + 1)), slides[index]?.ms || SLIDE_MS);
@@ -458,9 +496,15 @@ const WrappedStory: React.FC<{ slides: Slide[]; name: string; onClose: () => voi
         go(e.clientX - box.left < box.width / 3 ? index - 1 : index + 1);
     };
     return (
-        <div className="wr-overlay fixed inset-0 z-[85] flex items-center justify-center" onClick={onClose}>
+        <div className="wr-overlay fixed inset-0 z-[85] flex items-center justify-center" onClick={rec ? undefined : onClose}>
+            {rec && (
+                <div className="wr-rec-badge" role="status">
+                    <span aria-hidden="true" className="wr-rec-dot" />{recReady ? `Video kaydediliyor · ${index + 1} / ${slides.length}` : 'Kayıt hazırlanıyor…'}
+                    <button type="button" className="wr-rec-cancel" onClick={onClose}>İptal (Esc)</button>
+                </div>
+            )}
             <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-roledescription="hikâye" aria-label={`${name} · Wrapped`}
-                className={`wr-story wr-theme-${slide.theme}`} onClick={e => e.stopPropagation()}>
+                className={`wr-story wr-theme-${slide.theme}${rec ? ' is-recording' : ''}`} onClick={e => e.stopPropagation()}>
                 <WrappedDeco key={slide.id} variant={index % 5} />
                 <div className="wr-progress" aria-hidden="true">
                     {slides.map((s, i) => <span key={s.id} className={i < index ? 'is-done' : i === index ? `is-now ${running ? 'is-running' : ''}` : ''}><i style={i === index ? { animationDuration: `${s.ms || SLIDE_MS}ms` } : undefined} key={`${i}-${index}`} /></span>)}
@@ -554,12 +598,38 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
     const [video, setVideo] = useState<{ url: string; file: File; withAudio: boolean }>();
     const [videoError, setVideoError] = useState('');
     useEffect(() => () => { if (video) URL.revokeObjectURL(video.url); }, [video]);
+    // Sunum videosu: hikâyenin tamamı, oynarken sekmeden kaydedilir (şarkıyla)
+    const [recording, setRecording] = useState<StoryRecording>();
+    const closeStory = () => {
+        recording?.display.getTracks().forEach(t => t.stop());
+        setRecording(undefined);
+        setStory(false);
+    };
     const exportVideo = async () => {
-        if (!summary || !current || !song || videoProgress !== undefined) return;
+        if (!summary || !current || !song || videoProgress !== undefined || recording) return;
         const theme = SHARE_THEMES[PERSONA_THEME[summary.persona.id]] || SHARE_THEMES[0];
         const base = `Wrapped-${summary.year}-${current.name.replace(/[^\p{L}\p{N}]+/gu, '-')}`;
         const content = shareCardContent(summary, current.name, song);
         setVideoError('');
+        if (storyCaptureSupported()) {
+            let display: MediaStream;
+            try { display = await requestTabCapture(); } catch (e) { setVideoError(e instanceof Error ? e.message : String(e)); return; }
+            stopSong();
+            setRecording({
+                display,
+                onDone: r => {
+                    display.getTracks().forEach(t => t.stop());
+                    setRecording(undefined);
+                    setStory(false);
+                    if ('error' in r) { setVideoError(`Video üretilemedi: ${r.error}`); return; }
+                    const file = new File([r.blob], `${base}.${r.ext}`, { type: r.blob.type });
+                    setVideo({ url: URL.createObjectURL(r.blob), file, withAudio: true });
+                },
+            });
+            setStory(true);
+            return;
+        }
+        // Sekme kaydı yoksa (ör. Firefox, Safari): yalnız özet kartının kısa videosu
         try {
             if (!videoSupported()) { await downloadShareCard(content, theme, `${base}.png`); setVideoError('Bu tarayıcı video kaydedemiyor; kartın görseli (PNG) indirildi. Video için Chrome ya da Edge kullanın.'); return; }
             stopSong();
@@ -567,6 +637,7 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
             const { blob, ext, withAudio } = await recordShareVideo(content, theme, { sound: song.sound, custom: await getSongSound(song) }, setVideoProgress);
             const file = new File([blob], `${base}.${ext}`, { type: blob.type });
             setVideo({ url: URL.createObjectURL(blob), file, withAudio });
+            setVideoError('Bu tarayıcı sunumu kaydedemiyor; yalnız özet kartının videosu hazırlandı. Sunumun tamamı için Chrome ya da Edge kullanın.');
         } catch (e) {
             console.warn('Wrapped videosu üretilemedi', e);
             setVideoError(`Video üretilemedi: ${e instanceof Error ? e.message : String(e)}`);
@@ -697,9 +768,9 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
                                     <button type="button" className="wr-ghost" onClick={() => setShareOpen(true)} title="Yalnız kartı gösteren bağlantı; açan kişi uygulamaya giremez">
                                         <Icon name="send" size={16} /> Bağlantıyla paylaş
                                     </button>
-                                    <button type="button" className="wr-ghost" onClick={() => void exportVideo()} disabled={videoProgress !== undefined} aria-busy={videoProgress !== undefined}
-                                        title="Paylaşılabilir dikey hikâye videosu (1080×1920, ~12 sn, yılın şarkısıyla)">
-                                        <Icon name="download" size={16} /> {videoProgress !== undefined ? `Video hazırlanıyor… %${Math.round(videoProgress * 100)}` : 'Video olarak indir'}
+                                    <button type="button" className="wr-ghost" onClick={() => void exportVideo()} disabled={videoProgress !== undefined || !!recording} aria-busy={videoProgress !== undefined || !!recording}
+                                        title={`Hikâyenin tamamı (${slides.length} slayt, ~${Math.max(1, Math.round(slides.reduce((t, x) => t + (x.ms || SLIDE_MS), 0) / 60000))} dk) yılın şarkısıyla videoya kaydedilir; tarayıcı bu sekmeyi paylaşmak için bir kez izin ister`}>
+                                        <Icon name="download" size={16} /> {videoProgress !== undefined ? `Video hazırlanıyor… %${Math.round(videoProgress * 100)}` : recording ? 'Sunum kaydediliyor…' : 'Sunumu video olarak indir'}
                                     </button>
                                 </div>
                                 {videoError && <p role="alert" className="wr-lead !m-0 !text-[14px] font-bold">{videoError}</p>}
@@ -744,7 +815,7 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
                 </>
             )}
 
-            {story && summary && current && <WrappedStory slides={slides} name={current.name} onClose={() => setStory(false)} />}
+            {story && summary && current && song && <WrappedStory key={recording ? 'rec' : 'play'} slides={slides} name={current.name} song={song} recording={recording} onClose={closeStory} />}
             {shareOpen && summary && (
                 <div className="fixed inset-0 z-[86] flex items-center justify-center p-4 bg-black/60" role="dialog" aria-modal="true" aria-labelledby="wr-share-title" onClick={() => setShareOpen(false)}>
                     <div className="m-surface m-pop rounded-2xl p-5 flex flex-col gap-3 max-w-[480px] w-full" onClick={e => e.stopPropagation()}>

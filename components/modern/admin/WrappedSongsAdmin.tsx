@@ -43,7 +43,7 @@ const WrappedSongsAdmin: React.FC<{ workspace: WorkspaceData; onSave: (cfg: Wrap
                         <h2 className="m-0 text-[17px] font-semibold m-text">Ses klasörü</h2>
                         <p className="m-0 mt-0.5 text-[14px] m-text-3">
                             Sesler uygulamaya gömülmez: PlanAsistan exe'sinin yanındaki <b>planasistan-sesler</b> klasöründen okunur.
-                            Klasöre mp3 / m4a / ogg / wav koyun, burada şarkı olarak tanımlayıp kişilere atayın; kaçıncı saniyeden ve ne kadar çalacağını buradan ayarlayın. Şarkı, kişinin Wrapped'ında şarkı slaytı açılınca kendiliğinden çalar ve indirilen videoya girer. Atama herkese uygulanır;
+                            Klasöre mp3 / m4a / ogg / wav koyun, burada şarkı olarak tanımlayıp kişilere atayın; kaçıncı saniyeden ve ne kadar çalacağını buradan ayarlayın. Şarkı, kişinin Wrapped'ında şarkı slaytı açılınca kendiliğinden başlar, sonraki slaytlarda süresi dolana dek çalar (varsayılan 25 sn ≈ 3–4 slayt) ve sunum videosuna girer. Atama herkese uygulanır;
                             dosya her bilgisayarda bu klasörde aynı adla bulunmalıdır (bulunmazsa kısa bir ton çalar).
                         </p>
                     </div>
