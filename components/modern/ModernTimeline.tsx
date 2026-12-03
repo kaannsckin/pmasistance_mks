@@ -13,6 +13,8 @@ import { COLUMN_META, columnOf, daysLate, initialsOf, PRIORITY_META, sprintLabel
 import { Field, SelectionStrip, Sheet, ToggleSwitch } from './ui';
 import { Identity } from '../../utils/rbac';
 import TaskQueryPicker from './TaskQueryPicker';
+import TimelineFilterBar from './TimelineFilterBar';
+import { buildSwimlanes, EMPTY_FILTER, filterOptions, laneKeysOf, matchesFilter, SwimlaneMode, TimelineFilter } from '../../utils/timelineFilters';
 import SprintSpanBadge from './SprintSpanBadge';
 import SprintTeamCalendar from './SprintTeamCalendar';
 import PlanReadinessSheet from './planning/PlanReadinessSheet';
@@ -233,6 +235,14 @@ const ModernTimeline: React.FC<ModernTimelineProps> = ({ project, people, leaves
         finishEdit();
     };
     const [poolOpen, setPoolOpen] = useState(false);
+    // Filtre ve kulvar (Jira "Base Swimlanes"): proje başına bu tarayıcıda hatırlanır
+    const viewKey = `planasistan:timeline-view:${project.id}`;
+    const [view, setView] = useState<{ filter: TimelineFilter; swimlane: SwimlaneMode }>(() => {
+        try { const v = JSON.parse(localStorage.getItem(viewKey) || 'null'); if (v?.filter) return { filter: { ...EMPTY_FILTER, ...v.filter }, swimlane: v.swimlane || 'none' }; } catch { /* yok */ }
+        return { filter: EMPTY_FILTER, swimlane: 'none' };
+    });
+    useEffect(() => { try { localStorage.setItem(viewKey, JSON.stringify(view)); } catch { /* yok */ } }, [view, viewKey]);
+    const [collapsedLanes, setCollapsedLanes] = useState<Set<string>>(new Set());
     const [renaming, setRenaming] = useState<{ v: number; name: string } | null>(null);
     const [dropTarget, setDropTarget] = useState<number | null>(null);
     const [calendarOpen, setCalendarOpen] = useState(false);
@@ -256,6 +266,15 @@ const ModernTimeline: React.FC<ModernTimelineProps> = ({ project, people, leaves
     };
 
     const pool = lanes[0];
+    // Filtre ve kulvarlar (yalnız gösterim; kapasite bütün görevlerle)
+    const allPlanned = useMemo(() => project.tasks.filter(t => t.includeInSprints !== false), [project.tasks]);
+    const filterOpts = useMemo(() => filterOptions(allPlanned), [allPlanned]);
+    const shown = (t: Task) => matchesFilter(t, view.filter);
+    const poolShown = pool.tasks.filter(shown);
+    const sprintShown = sprints.flatMap(l => l.tasks.filter(shown));
+    const shownCount = new Set([...poolShown, ...sprintShown].map(t => t.id)).size;
+    const laneCtx = useMemo(() => ({ epics: project.workPackages, parents: new Map(project.tasks.filter(t => t.jiraId).map(t => [t.jiraId, t.name] as const)) }), [project.workPackages, project.tasks]);
+    const swimlanes = view.swimlane === 'none' ? [] : buildSwimlanes([...new Map([...poolShown, ...sprintShown].map(t => [t.id, t] as const)).values()], view.swimlane, laneCtx);
     const bulkTasks = useMemo(() => project.tasks.filter(canPlanSprintTask), [project.tasks]);
     const bulkContext = useMemo(() => ({ sprintNames: project.settings.sprintNames, workPackages: project.workPackages, me }), [project.settings.sprintNames, project.workPackages, me]);
     const selected = new Set(bulkTasks.filter(t => selection?.has(t.id)).map(t => t.id));
@@ -540,6 +559,53 @@ const ModernTimeline: React.FC<ModernTimelineProps> = ({ project, people, leaves
                 </section>
             )}
 
+            <TimelineFilterBar filter={view.filter} onFilter={filter => setView(v => ({ ...v, filter }))} swimlane={view.swimlane} onSwimlane={swimlane => setView(v => ({ ...v, swimlane }))}
+                options={filterOpts} shown={shownCount} total={allPlanned.length} />
+
+            {view.swimlane !== 'none' ? (
+                <div className="overflow-x-auto -mx-1 px-1 pb-3">
+                    <div className="flex flex-col gap-3 min-w-max">
+                        <div className="flex items-start gap-4 sticky top-0 z-10">
+                            <div className="w-[300px] flex-none m-fill-2 rounded-2xl flex items-center gap-2 px-3 py-3 min-h-[52px]">
+                                <h3 className="m-0 flex-1 text-[17px] font-semibold m-text">Havuz</h3>
+                                <span className="text-[13px] m-text-3 m-tabular">{poolShown.length}</span>
+                            </div>
+                            {sprints.map(l => (
+                                <section key={l.version} aria-label={sprintLabel(l.version, names)} className="w-[300px] flex-none m-fill-2 rounded-2xl" style={nowVersion === l.version ? { boxShadow: 'inset 0 0 0 2px var(--m-accent)' } : undefined}>
+                                    {laneHeader(l)}
+                                </section>
+                            ))}
+                        </div>
+                        {swimlanes.map(lane => {
+                            const closed = collapsedLanes.has(lane.key);
+                            const inLane = (t: Task) => laneKeysOf(t, view.swimlane, laneCtx).some(k => k.key === lane.key);
+                            return (
+                                <section key={lane.key} aria-label={`Kulvar ${lane.label}, ${lane.tasks.length} görev`} className="flex flex-col gap-2">
+                                    <button type="button" aria-expanded={!closed} onClick={() => setCollapsedLanes(c => { const n = new Set(c); if (n.has(lane.key)) n.delete(lane.key); else n.add(lane.key); return n; })}
+                                        className="sticky left-0 self-start flex items-center gap-2 min-h-[36px] px-3 rounded-xl m-surface border-0 cursor-pointer text-[15px] font-semibold m-text">
+                                        <Icon name={closed ? 'chevronRight' : 'chevronDown'} size={16} />
+                                        {lane.label}
+                                        <span className="text-[13px] font-normal m-text-3 m-tabular">{lane.tasks.length} görev</span>
+                                    </button>
+                                    {!closed && (
+                                        <div className="flex items-start gap-4">
+                                            <div className="w-[300px] flex-none m-fill-2 rounded-2xl flex flex-col gap-2 p-2.5 min-h-[56px]" {...dropProps(0)} style={dropStyle(0)}>
+                                                {poolShown.filter(inLane).map(t => <TaskChip key={t.id} task={t} draggable={editing} onOpen={() => onViewTask(t)} />)}
+                                            </div>
+                                            {sprints.map(l => (
+                                                <div key={l.version} className="w-[300px] flex-none m-fill-2 rounded-2xl flex flex-col gap-2 p-2.5 min-h-[56px]" {...dropProps(l.version)} style={dropStyle(l.version)}>
+                                                    {l.tasks.filter(t => shown(t) && inLane(t)).map(t => <TaskChip key={t.id} task={t} draggable={editing} sprint={l.version} sprintNames={names} onOpen={() => onViewTask(t)} />)}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </section>
+                            );
+                        })}
+                        {!swimlanes.length && <p className="m-0 text-[14px] m-text-3">Filtreye uyan görev yok.</p>}
+                    </div>
+                </div>
+            ) : (
             <div className="overflow-x-auto -mx-1 px-1 pb-3">
                 <div className="flex items-start gap-4 min-w-max">
                     {poolOpen ? (
@@ -551,8 +617,8 @@ const ModernTimeline: React.FC<ModernTimelineProps> = ({ project, people, leaves
                             </div>
                             <p className="m-0 px-3 pb-2 text-[13px] m-text-3">Henüz bir sprinte atanmamış görevler</p>
                             <div className="flex flex-col gap-2 px-2.5 pb-3">
-                                {pool.tasks.map(t => <TaskChip key={t.id} task={t} draggable={editing} onOpen={() => onViewTask(t)} />)}
-                                {pool.tasks.length === 0 && <span className="px-1 py-6 text-center text-[14px] m-text-3">Havuz boş</span>}
+                                {poolShown.map(t => <TaskChip key={t.id} task={t} draggable={editing} onOpen={() => onViewTask(t)} />)}
+                                {poolShown.length === 0 && <span className="px-1 py-6 text-center text-[14px] m-text-3">{pool.tasks.length ? 'Filtreye uyan görev yok' : 'Havuz boş'}</span>}
                             </div>
                         </section>
                     ) : (
@@ -581,8 +647,8 @@ const ModernTimeline: React.FC<ModernTimelineProps> = ({ project, people, leaves
                         >
                             {laneHeader(l)}
                             <div className="flex flex-col gap-2 px-2.5 pb-3">
-                                {l.tasks.map(t => <TaskChip key={t.id} task={t} draggable={editing} sprint={l.version} sprintNames={names} onOpen={() => onViewTask(t)} />)}
-                                {l.tasks.length === 0 && <span className="px-1 py-6 text-center text-[14px] m-text-3">{editing ? 'Görevleri buraya sürükleyin' : 'Görev yok'}</span>}
+                                {l.tasks.filter(shown).map(t => <TaskChip key={t.id} task={t} draggable={editing} sprint={l.version} sprintNames={names} onOpen={() => onViewTask(t)} />)}
+                                {l.tasks.filter(shown).length === 0 && <span className="px-1 py-6 text-center text-[14px] m-text-3">{editing ? 'Görevleri buraya sürükleyin' : l.tasks.length ? 'Filtreye uyan görev yok' : 'Görev yok'}</span>}
                             </div>
                         </section>
                     ))}
@@ -601,6 +667,7 @@ const ModernTimeline: React.FC<ModernTimelineProps> = ({ project, people, leaves
                     )}
                 </div>
             </div>
+            )}
 
             {calendarOpen && (
                 <CalendarSheet

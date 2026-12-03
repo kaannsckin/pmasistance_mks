@@ -133,6 +133,7 @@ import ModernPortfolio from './components/modern/ModernPortfolio';
 import ProjectBoard from './components/modern/ProjectBoard';
 import ModernProjectOverview from './components/modern/ModernProjectOverview';
 import ModernTaskList from './components/modern/ModernTaskList';
+import { useAppUpdate } from './utils/appUpdate';
 import { downloadGibWorkbook, gibTemplateApplicable } from './utils/export/gibAralik/download';
 import type { RcPlan } from './utils/planning/rcPlanStore';
 import ModernAllocation from './components/modern/ModernAllocation';
@@ -3186,11 +3187,18 @@ const App: React.FC = () => {
     return items;
   }, [workspace, visibleProjects, identity, handleOpenProject, activeCloudId, activeProject, consoleMode, canAudit, canDataHealth, isModern, openProfile, roleView]);
 
+  const updateAvailable = useAppUpdate();
   return (
     <AssistantProvider enabled={isAIEnabled && !consoleMode}
       sessionScope={activeCloudId ? JSON.stringify([activeCloudId, loadCloudConfig()?.linkedUserId, workspace?.cloudMembership]) : undefined}
       chat={aiPolicy.chat} embedded={aiPolicy.embedded} getWorkspace={getAssistantWorkspace} getView={getAssistantView} getFocus={getAssistantFocus} onNavigate={handleAssistantNavigate} onApplyAction={handleApplyAiAction} onApplyActions={handleApplyAiActions} onUiCommand={handleAssistantUiCommand}>
     <div className={`min-h-screen font-sans theme-${settings?.theme || 'classic'} ${isModern ? `ui-modern mt-${modernTheme}` : 'bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100'}`}>
+      {updateAvailable && (
+        <div role="alert" className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[200] flex items-center gap-3 rounded-2xl px-4 py-3 shadow-lg bg-[#1F3864] text-white text-[15px] max-w-[92vw]">
+          <span>PlanAsistan'ın yeni sürümü yayınlandı. Eski sürümle devam ederseniz veriler eski biçimde kaydedilebilir.</span>
+          <button type="button" className="rounded-xl bg-white text-[#1F3864] font-semibold px-3 py-1.5 whitespace-nowrap" onClick={() => window.location.reload()}>Yenile</button>
+        </div>
+      )}
       {isModern ? (
         <div className="flex min-h-screen">
           <ModernSidebar

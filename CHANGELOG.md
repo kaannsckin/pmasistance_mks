@@ -3,6 +3,21 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## v3.18.0
+
+**Zaman çizelgesi: kulvarlar ve filtreler (Jira "Base Swimlanes")**
+- Kulvar: kişi (assignee), ekip, epic, üst kayıt (story), kayıt türü, durum ya da etiket. Kulvarlar sprint sütunlarına bölünür, açılıp kapanır; sürükle-bırak her hücrede çalışır.
+- Filtreler: ekip, kişi, tür, durum, etiket (çoklu seçim), anahtar / ad / kişi araması ve "Yalnız açık işler". Filtre yalnız gösterimi daraltır; kapasite ve yük bütün görevlerle hesaplanır. Seçim proje başına bu tarayıcıda hatırlanır.
+
+**Wrapped: yılın şarkısı, kısa espriler ve paylaşım kartı**
+- "Yılın en çok çalan şarkısı" slaytı işin karakterine göre seçilir: posta işleri "Bak Postacı Geliyor", toplantı / koordinasyon "Teams Zil Sesi (Uzun Versiyon)", hata ağırlıklı "Bug'lar Uyumaz", acil işler "Acil, Çok Acil, En Acil", gece mesaisi "Gece Yarısı Commit'i", diğerleri "Klavye Tıkırtısı". "Çal" düğmesi varsayılan olarak tarayıcıda üretilen kısa bir ses çalar (kapı zili, zil tınısı, klavye …).
+- "Kendi sesini ekle": her şarkıya kullanıcı kendi ses dosyasını (mp3, m4a, ogg, wav) yükleyebilir, başlangıç saniyesini seçebilir. Dosya depoya / sunucuya gönderilmez, yalnız o tarayıcıda (IndexedDB) saklanır; aynı şarkıyı alan herkes için o tarayıcıda bu ses çalar (en çok 12 sn, sonu yumuşak kısılır).
+- "Kısa kısa" slaytı: görevlerle ilgili en çok dört tek satırlık espri ("… artık resmi bir ilişki", "saat mi tutuyorsun, metronom mu?", "Spam filtresi seni de az kalsın filtreliyordu" …).
+- "Video olarak indir": saat sayacı, persona, istatistikler, yılın görevleri, yılın şarkısı ve bir espri sırayla beliren ~12 sn'lik 1080×1920 hikâye videosu; arka planda yılın şarkısı çalar (yüklenmiş ses ya da üretilen ton). Chrome / Edge / Safari MP4 (H.264), Firefox WebM kaydeder; video kaydı olmayan tarayıcıda son kare PNG olarak iner.
+
+**Yeni sürüm uyarısı**
+- Açık sekme yeni sürüm yayınlandığında "Yenile" uyarısı gösterir; eski sekme buluta eski biçimde kayıt yazmaz.
+
 ## v3.17.0
 
 **Wrapped: ekibe göre ayırt edici personalar**
