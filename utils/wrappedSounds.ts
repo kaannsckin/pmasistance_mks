@@ -55,25 +55,54 @@ const fromBrowser = async (id: string): Promise<CustomSound | undefined> => {
 const LOCAL_SOUNDS_PATH = '/api/local-sounds/';
 const startKey = (id: string) => `planasistan:wrapped-sound-start:${id}`;
 const folderStart = (id: string): number => { try { return Math.max(0, Number(localStorage.getItem(startKey(id))) || 0); } catch { return 0; } };
+const isLocalApp = () => typeof fetch !== 'undefined' && typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const folderCache = new Map<string, Promise<CustomSound | undefined>>();
-const fromFolder = (id: string): Promise<CustomSound | undefined> => {
-    if (typeof fetch === 'undefined' || typeof location === 'undefined' || !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return Promise.resolve(undefined);
-    let p = folderCache.get(id);
+/** Klasördeki ses: şarkı kimliği (postman → postman.mp3) ya da dosya adı */
+const fromFolder = (idOrFile: string, id = idOrFile, start?: number): Promise<CustomSound | undefined> => {
+    if (!isLocalApp()) return Promise.resolve(undefined);
+    let p = folderCache.get(idOrFile);
     if (!p) {
-        p = fetch(`${LOCAL_SOUNDS_PATH}${id}`, { cache: 'no-cache' }).then(async r => {
+        p = fetch(`${LOCAL_SOUNDS_PATH}${encodeURIComponent(idOrFile)}`, { cache: 'no-cache' }).then(async r => {
             const type = r.headers.get('content-type') || '';
             if (!r.ok || !type.startsWith('audio/')) return undefined;
-            return { id, name: `planasistan-sesler/${id}`, type, data: await r.arrayBuffer(), start: 0, updatedAt: '', source: 'folder' as const };
+            return { id, name: `planasistan-sesler/${idOrFile}`, type, data: await r.arrayBuffer(), start: 0, updatedAt: '', source: 'folder' as const };
         }).catch(() => undefined);
-        folderCache.set(id, p);
+        folderCache.set(idOrFile, p);
+        // bulunamadıysa sonradan klasöre konabilir: bir sonraki istekte yeniden denenir
+        void p.then(c => { if (!c) folderCache.delete(idOrFile); });
     }
-    return p.then(c => c && { ...c, start: folderStart(id) });
+    return p.then(c => c && { ...c, id, start: start ?? folderStart(id) });
 };
 
-/** Şarkının sesi: önce uygulamadan yüklenen, yoksa exe'nin ses klasöründeki */
-export const getCustomSound = async (id: string): Promise<CustomSound | undefined> => {
-    const own = await fromBrowser(id);
-    return own ? { ...own, source: 'browser' } : fromFolder(id);
+/** Çalınacak şarkının bilgisi (YearSong'un ilgili alanları) */
+export interface SongRef { id: string; file?: string; start?: number; managed?: boolean }
+
+/**
+ * Şarkının sesi.
+ *  - Yöneticinin atadığı şarkı: klasördeki dosya (yöneticinin başlangıcıyla); yoksa tarayıcıda yüklenen.
+ *  - Diğerleri: tarayıcıda yüklenen; yoksa klasördeki `<kimlik>.mp3`.
+ */
+export const getSongSound = async (song: SongRef): Promise<CustomSound | undefined> => {
+    if (song.managed && song.file) {
+        const folder = await fromFolder(song.file, song.id, song.start || 0);
+        if (folder) return folder;
+    }
+    const own = await fromBrowser(song.id);
+    if (own) return { ...own, source: 'browser' };
+    return song.managed ? undefined : fromFolder(song.id);
+};
+
+/** Şarkı kimliğine göre ses (otomatik şarkılar için kısayol) */
+export const getCustomSound = (id: string): Promise<CustomSound | undefined> => getSongSound({ id });
+
+/** exe'nin ses klasöründeki dosyalar; exe dışında (web) undefined */
+export const listFolderSounds = async (): Promise<{ folder: string; files: { name: string; size: number }[] } | undefined> => {
+    if (!isLocalApp()) return undefined;
+    try {
+        const r = await fetch(LOCAL_SOUNDS_PATH, { cache: 'no-cache' });
+        if (!r.ok || !(r.headers.get('content-type') || '').includes('json')) return undefined;
+        return await r.json() as { folder: string; files: { name: string; size: number }[] };
+    } catch { return undefined; }
 };
 
 export const saveCustomSound = async (id: string, file: File, start = 0): Promise<CustomSound> => {
@@ -136,15 +165,15 @@ export const scheduleSong = async (ctx: BaseAudioContext, dest: AudioNode, sound
 
 let playing: AudioContext | undefined;
 
-/** "Çal" düğmesi: yüklenmiş ses ya da üretilen ton. Tekrar basılırsa öncekini durdurur. */
-export const playSong = async (songId: string, sound: SongSound): Promise<boolean> => {
+/** "Çal" düğmesi: şarkının sesi (atanmış dosya / yüklenmiş ses) ya da üretilen ton. Tekrar basılırsa öncekini durdurur. */
+export const playSong = async (song: SongRef & { sound: SongSound }): Promise<boolean> => {
     const Ctx = audioContextCtor();
     if (!Ctx) return false;
     if (playing) { void playing.close().catch(() => undefined); playing = undefined; }
     try {
         const ctx = new Ctx();
         playing = ctx;
-        const dur = await scheduleSong(ctx, ctx.destination, sound, await getCustomSound(songId), ctx.currentTime + 0.05);
+        const dur = await scheduleSong(ctx, ctx.destination, song.sound, await getSongSound(song), ctx.currentTime + 0.05);
         setTimeout(() => { if (playing === ctx) playing = undefined; void ctx.close().catch(() => undefined); }, (dur + 0.6) * 1000);
         return true;
     } catch {

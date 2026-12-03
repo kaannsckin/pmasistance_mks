@@ -19,3 +19,17 @@ describe('exe ses klasörü', () => {
         expect(readLocalSound(dir, '../postman')).toBeNull();
     });
 });
+
+describe('exe ses klasörü: serbest adlı şarkılar', () => {
+    it('dosya adıyla okunur ve listelenir; yol dışı / ses olmayan dosya yok', async () => {
+        const { listLocalSounds } = await import('./sounds');
+        const dir = mkdtempSync(join(tmpdir(), 'sesler-'));
+        writeFileSync(join(dir, 'Hande Çalık - Postacı.mp3'), 'ID3');
+        writeFileSync(join(dir, 'not.txt'), 'x');
+        expect(readLocalSound(dir, 'Hande Çalık - Postacı.mp3')?.mime).toBe('audio/mpeg');
+        expect(readLocalSound(dir, 'not.txt')).toBeNull();
+        expect(readLocalSound(dir, '../Hande Çalık - Postacı.mp3')).toBeNull();
+        expect(listLocalSounds(dir).map(f => f.name)).toEqual(['Hande Çalık - Postacı.mp3']);
+        expect(listLocalSounds(join(dir, 'yok'))).toEqual([]);
+    });
+});

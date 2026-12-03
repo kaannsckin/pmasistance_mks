@@ -1,3 +1,4 @@
+import WrappedSongsAdmin from './admin/WrappedSongsAdmin';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AiAssessmentFlag, AiPolicy, AiScoringPolicy, EstimateGatePolicy, EvalRun, GoldenItem, HealthConfig, ModelEvalRun, HealthFactorKey, PermissionKey, ProjectStatus, ReportFlow, RoleViewConfig, UserRole, WorkspaceData } from '../../types';
 import { fetchAiStatus } from '../../utils/ai/client';
@@ -20,7 +21,7 @@ import {
 import { flowStages, reportFlowOf, reportSettingsOf, STAGE_LABELS, WEEKDAYS } from '../../utils/weeklyReport';
 import { AdminSection, ADMIN_SECTIONS } from './adminSections';
 import ProjectSchemes from './admin/ProjectSchemes';
-import type { BoardConfig, ProjectRoleDef, ProjectScheme } from '../../types';
+import type { BoardConfig, ProjectRoleDef, ProjectScheme, WrappedSongsConfig } from '../../types';
 import { Icon } from './icons';
 import { PROJECT_STATUS_LABEL } from './ModernProjectHeader';
 import { AuditLogPanel } from './sheets/AuditLogSheet';
@@ -83,6 +84,8 @@ export interface ModernAdminProps {
     onOpenProjectWorkflow: (projectId: string) => void;
     onOpenProjectLists: (projectId: string) => void;
     onSaveProjectRoles: (defs: ProjectRoleDef[]) => void;
+    /** Wrapped şarkıları ve kişi atamaları */
+    onSaveWrappedSongs: (cfg: WrappedSongsConfig, label: string) => void;
 }
 
 const SHORT_ROLE: Record<UserRole, string> = {
@@ -915,6 +918,7 @@ const ModernAdmin: React.FC<ModernAdminProps> = props => {
             {active.key === 'integrations' && <IntegrationSettings onChanged={props.onAiConnectionChanged} />}
             {active.key === 'forecast' && <ForecastQuality {...props} />}
             {active.key === 'profiles' && <ProfileManager {...props} />}
+            {active.key === 'wrapped' && <WrappedSongsAdmin workspace={workspace} onSave={props.onSaveWrappedSongs} />}
             {active.key === 'audit' && canAudit && <div className="flex flex-col gap-4"><AuditLogPanel workspace={workspace} /></div>}
             {active.key === 'app' && <AppTools {...props} />}
         </div>

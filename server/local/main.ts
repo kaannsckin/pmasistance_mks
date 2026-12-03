@@ -8,7 +8,7 @@ import { handleIntegrationRequest, IntegrationRoute } from '../integrations/hand
 import { handleCloudConfig } from '../cloud/config';
 import { CLOUD_CONFIG_PATH } from '../../utils/cloudConnection';
 import { parseEnvFile } from './envFile';
-import { LOCAL_SOUNDS_PATH, prepareSoundDir, readLocalSound, SOUND_DIR_NAME } from './sounds';
+import { listLocalSounds, LOCAL_SOUNDS_PATH, prepareSoundDir, readLocalSound, SOUND_DIR_NAME } from './sounds';
 
 /**
  * PlanAsistan yerel sürümü: arayüz ve sunucu (AI vekili, Jira / Teams /
@@ -224,8 +224,16 @@ export const main = async (): Promise<void> => {
             return;
         }
         if (req.method !== 'GET' && req.method !== 'HEAD') { res.statusCode = 405; res.end(); return; }
+        if (path === LOCAL_SOUNDS_PATH || path === LOCAL_SOUNDS_PATH.slice(0, -1)) {
+            res.setHeader('content-type', 'application/json; charset=utf-8');
+            res.setHeader('cache-control', 'no-cache');
+            res.end(JSON.stringify({ folder: SOUND_DIR, files: listLocalSounds(SOUND_DIR) }));
+            return;
+        }
         if (path.startsWith(LOCAL_SOUNDS_PATH)) {
-            const sound = readLocalSound(SOUND_DIR, path.slice(LOCAL_SOUNDS_PATH.length));
+            let name = '';
+            try { name = decodeURIComponent(path.slice(LOCAL_SOUNDS_PATH.length)); } catch { /* bozuk adres */ }
+            const sound = readLocalSound(SOUND_DIR, name);
             if (!sound) { res.statusCode = 404; res.end(); return; }
             res.setHeader('content-type', sound.mime);
             res.setHeader('cache-control', 'no-cache');

@@ -5,7 +5,7 @@
  * İçerik `shareCardContent` ile hazırlanır (testlenebilir). Ek kütüphane yok.
  */
 import { MONTHS_TR, WrappedSummary } from './wrapped';
-import { SongSound, taskJokes, yearSong } from './wrappedFun';
+import { SongSound, taskJokes, YearSong, yearSong } from './wrappedFun';
 import { audioContextCtor, CustomSound, scheduleSong } from './wrappedSounds';
 
 export interface ShareTheme { bg: string; ink: string; c: string; s1: string; s2: string }
@@ -38,8 +38,7 @@ export interface ShareCardContent {
     footer: string;
 }
 
-export const shareCardContent = (s: WrappedSummary, name: string): ShareCardContent => {
-    const song = yearSong(s);
+export const shareCardContent = (s: WrappedSummary, name: string, song: YearSong = yearSong(s)): ShareCardContent => {
     return {
         kicker: `${s.year} WRAPPED`,
         name,
