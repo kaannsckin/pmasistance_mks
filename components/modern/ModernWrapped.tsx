@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Leave, Person, Project } from '../../types';
+import { Leave, Person, Project, WrappedSongsConfig } from '../../types';
 import { effectiveCapacity } from '../../utils/availability';
 import { isIsoDay, parseIsoDay } from '../../utils/calendarRange';
 import { isHalfDay, isWorkday } from '../../utils/planning/workdays';
@@ -12,9 +12,10 @@ import {
     assignPersonas, computeWrapped, DINAMO_RATIO, funEquivalents, TERSE_WORDS, yearDative, MONTHS_TR, WEEKDAYS_TR, WrappedIssue, WrappedPersonaId, WrappedPersonOption, wrappedPeople, wrappedPersonKey,
     WrappedRow, WrappedSummary, WrappedTaskInfo,
 } from '../../utils/wrapped';
-import { SongSound, taskJokes, yearSong } from '../../utils/wrappedFun';
+import { taskJokes, YearSong } from '../../utils/wrappedFun';
+import { songForPerson } from '../../utils/wrappedSongs';
 import { downloadShareCard, downloadShareVideo, SHARE_THEMES, shareCardContent, videoSupported } from '../../utils/wrappedShareCard';
-import { CustomSound, getCustomSound, playSong, removeCustomSound, saveCustomSound, setCustomSoundStart } from '../../utils/wrappedSounds';
+import { CustomSound, getSongSound, playSong, removeCustomSound, saveCustomSound, setCustomSoundStart } from '../../utils/wrappedSounds';
 import { sampleWrappedRows } from '../../utils/wrappedSample';
 import { Icon } from './icons';
 import JiraKeyLink from './JiraKeyLink';
@@ -36,6 +37,8 @@ interface Props {
     onOpenTask: (projectId: string, taskId: string) => void;
     /** Kapasite (doluluk, Dinamo) için izinler */
     leaves: Leave[];
+    /** Yöneticinin şarkıları ve kişi atamaları */
+    wrappedSongs?: WrappedSongsConfig;
 }
 
 /**
@@ -43,34 +46,41 @@ interface Props {
  * aynı şarkıyı alan herkes için (ör. "Bak Postacı Geliyor") bu tarayıcıda o ses çalar.
  * Hikâye slaytının dokunma/kaydırma olaylarına karışmasın diye olaylar burada durdurulur.
  */
-const SongControls: React.FC<{ songId: string; sound: SongSound }> = ({ songId, sound }) => {
+const SongControls: React.FC<{ song: YearSong }> = ({ song }) => {
+    const songId = song.id;
     const [custom, setCustom] = useState<CustomSound>();
     const [error, setError] = useState('');
     const fileRef = useRef<HTMLInputElement>(null);
-    useEffect(() => { let alive = true; void getCustomSound(songId).then(c => { if (alive) setCustom(c); }); return () => { alive = false; }; }, [songId]);
+    const reload = () => getSongSound(song).then(setCustom);
+    useEffect(() => { let alive = true; void getSongSound(song).then(c => { if (alive) setCustom(c); }); return () => { alive = false; }; }, [songId, song.file, song.start]); // eslint-disable-line react-hooks/exhaustive-deps
     const stop = (e: React.SyntheticEvent) => e.stopPropagation();
     const upload = async (file?: File) => {
         if (!file) return;
         setError('');
-        try { setCustom(await saveCustomSound(songId, file, custom?.start || 0)); } catch (e) { setError(e instanceof Error ? e.message : 'Ses kaydedilemedi.'); }
+        try { await saveCustomSound(songId, file, custom?.source === 'browser' ? custom.start : 0); await reload(); } catch (e) { setError(e instanceof Error ? e.message : 'Ses kaydedilemedi.'); }
     };
+    // Yöneticinin atadığı şarkıda ses klasördeki dosyadan gelir; kişi yalnız çalar
+    const fromAdmin = song.managed && custom?.source === 'folder';
     return (
         <div className="flex flex-wrap items-center gap-2" onClick={stop} onPointerDown={stop} onPointerUp={stop} onKeyDown={stop}>
-            <button type="button" className="wr-play" onClick={() => void playSong(songId, sound)}><Icon name="play" size={18} /> Çal</button>
-            <button type="button" className="wr-ghost" onClick={() => fileRef.current?.click()} title="Bu şarkı için kendi ses dosyanı yükle (yalnız bu tarayıcıda saklanır)">
-                <Icon name="upload" size={16} /> {custom ? 'Sesi değiştir' : 'Kendi sesini ekle'}
-            </button>
-            <input ref={fileRef} type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" hidden onChange={e => { void upload(e.target.files?.[0]); e.target.value = ''; }} />
-            {custom && <>
+            <button type="button" className="wr-play" onClick={() => void playSong(song)}><Icon name="play" size={18} /> Çal</button>
+            {!fromAdmin && <>
+                <button type="button" className="wr-ghost" onClick={() => fileRef.current?.click()} title="Bu şarkı için kendi ses dosyanı yükle (yalnız bu tarayıcıda saklanır)">
+                    <Icon name="upload" size={16} /> {custom?.source === 'browser' ? 'Sesi değiştir' : 'Kendi sesini ekle'}
+                </button>
+                <input ref={fileRef} type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" hidden onChange={e => { void upload(e.target.files?.[0]); e.target.value = ''; }} />
+            </>}
+            {custom && !fromAdmin && <>
                 <label className="wr-ghost !px-3 gap-1.5" title="Parçanın kaçıncı saniyesinden çalsın">
                     Başlangıç
                     <input type="number" min={0} step={1} className="w-14 bg-transparent text-right font-extrabold outline-none" value={custom.start}
                         onChange={e => { const v = Math.max(0, Number(e.target.value) || 0); setCustom({ ...custom, start: v }); void setCustomSoundStart(songId, v); }} aria-label="Başlangıç saniyesi" />
                     sn
                 </label>
-                <button type="button" className="wr-ghost !px-3" onClick={() => { void removeCustomSound(songId).then(() => setCustom(undefined)); }} title={`${custom.name} — kaldır, üretilen ton çalsın`}>Kaldır</button>
+                {custom.source === 'browser' && <button type="button" className="wr-ghost !px-3" onClick={() => { void removeCustomSound(songId).then(reload); }} title={`${custom.name} — kaldır`}>Kaldır</button>}
             </>}
-            {custom && <span className="w-full text-[13px] opacity-80 truncate">🎵 {custom.name}</span>}
+            {custom && <span className="w-full text-[13px] opacity-80 truncate">🎵 {fromAdmin ? `${song.file} · yöneticinin seçimi` : custom.source === 'folder' ? `${custom.name} (exe'nin ses klasörü)` : custom.name}</span>}
+            {song.managed && !custom && <span className="w-full text-[13px] opacity-80">🎵 {song.file} bu bilgisayarın ses klasöründe yok; kısa bir ton çalar.</span>}
             {error && <span className="w-full text-[13px] font-bold" role="alert">{error}</span>}
         </div>
     );
@@ -160,7 +170,7 @@ const WrappedDeco: React.FC<{ variant: keyof typeof DECO }> = ({ variant }) => (
 
 interface Slide { id: string; theme: number; body: React.ReactNode }
 
-const buildSlides = (s: WrappedSummary, name: string, firstName: string, tasks: Map<string, WrappedTaskInfo>, open: (info: WrappedTaskInfo) => void): Slide[] => {
+const buildSlides = (s: WrappedSummary, name: string, firstName: string, tasks: Map<string, WrappedTaskInfo>, open: (info: WrappedTaskInfo) => void, song: YearSong): Slide[] => {
     const slides: Slide[] = [];
     const top = s.topIssues[0];
     const key = (k: string, title: string) => <IssueKey issueKey={k} title={title} tasks={tasks} onOpen={open} light />;
@@ -214,14 +224,13 @@ const buildSlides = (s: WrappedSummary, name: string, firstName: string, tasks: 
             ))}
         </ol>
     </> });
-    const song = yearSong(s);
     slides.push({ id: 'song', theme: 8, body: <>
         <p className="wr-kicker">Yılın en çok çalan şarkısı</p>
         <p className="wr-emoji" aria-hidden="true">{song.emoji}</p>
         <h2 className="wr-display">{song.title}</h2>
         <p className="wr-title">{song.artist}</p>
         <p className="wr-lead"><b>{fmtNum(song.plays)} kez</b> çalındı. {song.line}</p>
-        <SongControls songId={song.id} sound={song.sound} />
+        <SongControls song={song} />
     </> });
     if (s.genres.length && s.genres[0].name !== 'Diğer') slides.push({ id: 'genres', theme: 5, body: <>
         <p className="wr-kicker">En çok dinlediğin türler</p>
@@ -515,7 +524,7 @@ const Stat: React.FC<{ label: string; value: React.ReactNode; hint?: React.React
     </div>
 );
 
-const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask, leaves }) => {
+const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask, leaves, wrappedSongs }) => {
     const zone = getWorklogTimeZone();
     const today = jiraLocalDay(Date.now(), zone)!;
     const thisYear = Number(today.slice(0, 4));
@@ -567,19 +576,20 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
 
     const firstName = current?.person?.firstName || current?.name.split(' ')[0] || '';
     const openInfo = (info: WrappedTaskInfo) => { setStory(false); onOpenTask(info.projectId, info.taskId); };
-    const slides = useMemo(() => (summary && current ? buildSlides(summary, current.name, firstName, tasks, openInfo) : []), [summary, current, firstName, tasks]); // eslint-disable-line react-hooks/exhaustive-deps
+    const song = useMemo(() => (summary ? songForPerson(summary, wrappedSongs, current?.person?.id) : undefined), [summary, wrappedSongs, current]);
+    const slides = useMemo(() => (summary && current && song ? buildSlides(summary, current.name, firstName, tasks, openInfo, song) : []), [summary, current, firstName, tasks, song]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const [videoProgress, setVideoProgress] = useState<number>();
     const exportVideo = async () => {
         if (!summary || !current || videoProgress !== undefined) return;
         const theme = SHARE_THEMES[PERSONA_THEME[summary.persona.id]] || SHARE_THEMES[0];
         const base = `Wrapped-${summary.year}-${current.name.replace(/[^\p{L}\p{N}]+/gu, '-')}`;
-        const content = shareCardContent(summary, current.name);
+        const content = shareCardContent(summary, current.name, song);
         try {
             if (!videoSupported()) { await downloadShareCard(content, theme, `${base}.png`); return; }
-            const song = yearSong(summary);
+            if (!song) return;
             setVideoProgress(0);
-            await downloadShareVideo(content, theme, { sound: song.sound, custom: await getCustomSound(song.id) }, base, setVideoProgress);
+            await downloadShareVideo(content, theme, { sound: song.sound, custom: await getSongSound(song) }, base, setVideoProgress);
         } catch (e) { console.warn('Wrapped videosu üretilemedi', e); }
         finally { setVideoProgress(undefined); }
     };

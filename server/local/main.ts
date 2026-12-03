@@ -8,6 +8,7 @@ import { handleIntegrationRequest, IntegrationRoute } from '../integrations/hand
 import { handleCloudConfig } from '../cloud/config';
 import { CLOUD_CONFIG_PATH } from '../../utils/cloudConnection';
 import { parseEnvFile } from './envFile';
+import { listLocalSounds, LOCAL_SOUNDS_PATH, prepareSoundDir, readLocalSound, SOUND_DIR_NAME } from './sounds';
 
 /**
  * PlanAsistan yerel sürümü: arayüz ve sunucu (AI vekili, Jira / Teams /
@@ -42,6 +43,8 @@ const sea = loadSea();
 const HOME = sea ? dirname(process.execPath) : process.cwd();
 const DATA_DIR = join(HOME, 'planasistan-veri');
 const ENV_FILE = join(HOME, 'planasistan.env');
+/** Wrapped şarkı sesleri (kullanıcının kendi dosyaları; pakette yok) */
+const SOUND_DIR = join(HOME, SOUND_DIR_NAME);
 /** Paket dışında çalışırken arayüz dosyalarının yeri */
 const WEB_DIR = process.env.PLANASISTAN_WEB_DIR || join(process.cwd(), 'dist');
 const DEFAULT_PORT = 5180;
@@ -104,6 +107,7 @@ const log = (msg: string) => console.log(`[PlanAsistan] ${msg}`);
 /** İlk açılışta ayar şablonu ve veri klasörü; AI anahtarlarını şifreleyen gizli değer bir kez üretilir */
 const prepareHome = (): Record<string, string> => {
     try { mkdirSync(DATA_DIR, { recursive: true }); } catch { /* salt-okunur klasör: aşağıda uyarılır */ }
+    prepareSoundDir(SOUND_DIR, d => mkdirSync(d, { recursive: true }));
     if (!existsSync(ENV_FILE)) {
         try { writeFileSync(ENV_FILE, ENV_TEMPLATE, 'utf8'); log(`Ayar dosyası oluşturuldu: ${ENV_FILE}`); } catch { /* yazılamadı */ }
     }
@@ -220,6 +224,22 @@ export const main = async (): Promise<void> => {
             return;
         }
         if (req.method !== 'GET' && req.method !== 'HEAD') { res.statusCode = 405; res.end(); return; }
+        if (path === LOCAL_SOUNDS_PATH || path === LOCAL_SOUNDS_PATH.slice(0, -1)) {
+            res.setHeader('content-type', 'application/json; charset=utf-8');
+            res.setHeader('cache-control', 'no-cache');
+            res.end(JSON.stringify({ folder: SOUND_DIR, files: listLocalSounds(SOUND_DIR) }));
+            return;
+        }
+        if (path.startsWith(LOCAL_SOUNDS_PATH)) {
+            let name = '';
+            try { name = decodeURIComponent(path.slice(LOCAL_SOUNDS_PATH.length)); } catch { /* bozuk adres */ }
+            const sound = readLocalSound(SOUND_DIR, name);
+            if (!sound) { res.statusCode = 404; res.end(); return; }
+            res.setHeader('content-type', sound.mime);
+            res.setHeader('cache-control', 'no-cache');
+            res.end(req.method === 'HEAD' ? undefined : sound.body);
+            return;
+        }
         serveStatic(req, res);
     });
 
@@ -248,6 +268,7 @@ export const main = async (): Promise<void> => {
         console.log('');
         log(`Hazır: ${url}`);
         log(`Ayarlar: ${ENV_FILE}`);
+        log(`Wrapped şarkı sesleri: ${SOUND_DIR} (ayrıntı: BENIOKU.txt)`);
         log(`Jira: ${env.JIRA_BASE_URL && (env.JIRA_TOKEN || env.JIRA_API_TOKEN) ? env.JIRA_BASE_URL : 'yapılandırılmadı (ayar dosyasına JIRA_BASE_URL ve JIRA_TOKEN yazın)'}`);
         log('Bulut veritabanı ve yerel kayıt seçenekleri uygulama içinden yönetilir.');
         console.log('');

@@ -1,6 +1,6 @@
 
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { View, Task, Resource, TaskStatus, Note, CustomerRequest, Objective, Project, Person, WorkspaceData, RagStatus, ProjectStatus, UserRole, PlanLockStatus, WorkPackage, UiStyle, ModernTheme, ColorMode, PermissionKey, EstimateLogEntry, JiraSyncSettings, ReleasePlan, GoldenItem, EvalRun, ModelEvalRun, BoardConfig, ProjectScheme, WorkflowConfig, TransitionRule, ProjectComponent, ProjectVersion, ProjectRoleDef, AutomationRule, ReportSchedule, PocScoreSettings } from './types';
+import { View, Task, Resource, TaskStatus, Note, CustomerRequest, Objective, Project, Person, WorkspaceData, RagStatus, ProjectStatus, UserRole, PlanLockStatus, WorkPackage, UiStyle, ModernTheme, ColorMode, PermissionKey, EstimateLogEntry, JiraSyncSettings, ReleasePlan, GoldenItem, EvalRun, ModelEvalRun, BoardConfig, ProjectScheme, WorkflowConfig, TransitionRule, ProjectComponent, ProjectVersion, ProjectRoleDef, AutomationRule, ReportSchedule, PocScoreSettings, WrappedSongsConfig } from './types';
 import { INITIAL_TASKS, INITIAL_RESOURCES, INITIAL_OBJECTIVES } from './constants';
 import {
   WORKSPACE_STORAGE_KEY,
@@ -22,6 +22,7 @@ import { portfolioHealth } from './utils/executive';
 import { addSnapshot, buildSnapshot, ensureMonthlySnapshot } from './utils/snapshots';
 import { cleanHealthConfig, ensureWeeklyHealthSnapshot, pmoRatingFor, setPmoRating } from './utils/healthModel';
 import { aiPolicyOf, updateAiPolicy } from './utils/ai/policy';
+import { cleanWrappedSongs } from './utils/wrappedSongs';
 import { appendReportAiLog, submitLogEntry } from './utils/ai/reportAiStats';
 import { addReportGolden, appendReportEvalRun, removeReportGolden } from './utils/ai/reportEval';
 import { VARIANT_META } from './utils/ai/reportVariants';
@@ -1658,6 +1659,12 @@ const App: React.FC = () => {
     return () => { window.clearTimeout(first); window.clearInterval(id); };
   }, [hasWorkspace, runDueReports]);
   // Proje rolü tanımları (admin): silinen rolün üyelikleri projelerden temizlenir
+  // ---- Yönetici: Wrapped şarkıları ve kişi atamaları ----
+  const handleSaveWrappedSongs = useCallback((cfg: WrappedSongsConfig, label: string) => {
+    updateWorkspace(ws => (can(identityOf(ws), 'screen.admin')
+      ? appendAudit({ ...ws, wrappedSongs: cleanWrappedSongs(cfg) }, 'config.update', `Wrapped şarkıları: ${label}`)
+      : ws));
+  }, [updateWorkspace]);
   const handleSaveProjectRoles = useCallback((defs: ProjectRoleDef[]) => {
     updateWorkspace(ws => {
       if (!can(identityOf(ws), 'screen.admin')) return ws;
@@ -2237,6 +2244,7 @@ const App: React.FC = () => {
           onOpenProjectWorkflow={id => setWorkflowSheetProject(id)}
           onOpenProjectLists={id => setListsSheetProject(id)}
           onSaveProjectRoles={handleSaveProjectRoles}
+          onSaveWrappedSongs={handleSaveWrappedSongs}
         />
       );
       return isModern ? page : <div className={`${modernScope} rounded-3xl p-4 sm:p-6`}>{page}</div>;
@@ -2348,6 +2356,7 @@ const App: React.FC = () => {
           people={workspace.people}
           identity={identity}
           leaves={workspace.leaves || []}
+          wrappedSongs={workspace.wrappedSongs}
           onOpenTask={(projectId: string, taskId: string) => {
             const task = workspace.projects.find(p => p.id === projectId)?.tasks.find(t => t.id === taskId);
             if (!task) return;

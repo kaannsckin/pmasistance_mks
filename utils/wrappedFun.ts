@@ -21,6 +21,12 @@ export interface YearSong {
     plays: number;
     line: string;
     sound: SongSound;
+    /** Yöneticinin atadığı şarkı: `planasistan-sesler` klasöründeki dosya adı */
+    file?: string;
+    /** Yöneticinin belirlediği başlangıç saniyesi */
+    start?: number;
+    /** Yönetici atadı (kişi sesi / başlangıcı değiştirmez) */
+    managed?: boolean;
 }
 
 const MAIL = /posta|mail|smtp|imap|pop3|spam|kutu|mailbox|ems|gelen kutusu|dkim|spf|dmarc/i;

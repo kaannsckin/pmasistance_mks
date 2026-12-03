@@ -1530,6 +1530,7 @@ export interface WorkspaceData {
   rolePermissionsRev?: number; // yetki kataloğu sürümü (yeni yetkilerin geçişi için)
   viewConfig?: ViewConfig; // Admin'in rol bazlı görünüm, filtre ve sıralama ayarları
   aiPolicy?: AiPolicy; // Admin'in yapay zekâ politikası
+  wrappedSongs?: WrappedSongsConfig; // Admin'in Wrapped şarkı listesi ve kişi atamaları (ses dosyası değil, yalnız adı)
   estimateLog?: EstimateLogEntry[]; // Kayıt tahmini öneri günlüğü (en yeni sonda)
   reportAiLog?: ReportAiLogEntry[]; // Haftalık rapor AI öneri günlüğü (en yeni sonda; metin yok)
   reportGoldenSet?: ReportGoldenItem[]; // Rapor taslağı değerlendirmesi için seçilmiş onaylı raporlar
@@ -2077,4 +2078,25 @@ export interface HealthWeekSnapshot {
   takenAt: string; // ISO
   model: string; // skoru üreten model sürümü (ör. "uzman-1")
   projects: HealthSnapshotEntry[];
+}
+
+/** Wrapped'da yöneticinin tanımladığı şarkı. Ses dosyası uygulamada değil, exe'nin yanındaki
+ *  `planasistan-sesler` klasöründe durur; burada yalnız dosya adı tutulur. */
+export interface WrappedSongDef {
+  id: string;
+  title: string;
+  artist?: string;
+  /** `planasistan-sesler` klasöründeki dosya adı (ör. "Postacı.mp3") */
+  file: string;
+  /** Kaçıncı saniyeden çalınacağı */
+  start?: number;
+  emoji?: string;
+  /** Slaytta şarkının altındaki tek satır */
+  line?: string;
+}
+
+export interface WrappedSongsConfig {
+  songs: WrappedSongDef[];
+  /** Kişi (Person.id) → şarkı (WrappedSongDef.id) */
+  assignments: Record<string, string>;
 }

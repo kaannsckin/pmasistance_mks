@@ -3,6 +3,15 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## v3.18.1
+
+**Wrapped: şarkılar ses klasöründen, yönetici kişilere atar**
+- Ses dosyaları uygulamaya gömülmez. Exe ilk açılışta yanında `planasistan-sesler` klasörü ve `BENIOKU.txt` oluşturur; bu klasöre konan ses dosyaları (mp3, m4a, ogg, wav; dosya adı serbest) Wrapped'da ve indirilen videoda çalar.
+- Yönetici konsolu › **Wrapped şarkıları**: klasördeki dosyalar listelenir, tek tıkla şarkı olarak eklenir (ad ve sanatçı dosya adından önerilir; "Sanatçı - Şarkı.mp3"). Şarkının adı, sanatçısı, simgesi, slayttaki satırı ve başlangıç saniyesi düzenlenir, "Dinle" ile önizlenir. Kişi atamalarında her kişiye bir şarkı seçilir; seçilmeyenlerin şarkısı eskisi gibi işin karakterine göre belirlenir.
+- Atama çalışma alanında (bulutla herkese) saklanır; yalnız şarkının adı ve dosya adı tutulur, ses dosyası değil. Dosya her bilgisayarın klasöründe aynı adla bulunmalıdır; bulunmazsa slaytta uyarı çıkar ve kısa bir ton çalar.
+- Klasördeki `postman.mp3`, `ring.mp3` … gibi şarkı kimliği adlı dosyalar atanmamış kişilerin otomatik şarkısında çalar. Uygulama içinden yüklenen ses de (tarayıcıda) çalışmaya devam eder.
+- Not: Tarayıcıda yüklenen ses adres başına saklanır; Vercel'deki sayfada yüklenen ses exe'de (localhost) görünmez.
+
 ## v3.18.0
 
 **Zaman çizelgesi: kulvarlar ve filtreler (Jira "Base Swimlanes")**
