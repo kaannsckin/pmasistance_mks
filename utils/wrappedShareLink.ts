@@ -10,7 +10,7 @@ import { PATTERNS, SongSound } from './wrappedFun';
 
 export const SHARE_PAGE = '/wrapped-paylas.html';
 /** exe'den paylaşılan bağlantı yayındaki sürümü açar (VITE_SHARE_BASE_URL ile değiştirilebilir) */
-export const DEFAULT_SHARE_BASE = 'https://pmasistance-mks.vercel.app';
+export const DEFAULT_SHARE_BASE = 'https://pmasistance-mks-vj4h.vercel.app';
 
 export interface SharePayload {
     content: ShareCardContent;

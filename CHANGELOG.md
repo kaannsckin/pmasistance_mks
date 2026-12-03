@@ -9,7 +9,7 @@ buradan alır (`.github/workflows/exe.yml`).
 - "Bağlantıyla paylaş" düğmesi, yalnız Wrapped kartını gösteren bir bağlantı üretir (Kopyala, Paylaş, Önizle). Bağlantıyı açan kişi kartı animasyonu ve kısa tonuyla oynatır; sayfa uygulamadan ayrı derlenir, uygulamanın kodu yüklenmez, uygulamaya giden bağlantı ya da düğme yoktur, giriş istenmez.
 - Kartın bilgileri bağlantının `#` kısmındadır: sunucuya ya da veritabanına kaydedilmez, sunucu günlüklerine de düşmez. Bağlantı yalnız paylaşılan kişide olur, ama iletilebilir ve geri alınamaz.
 - Yılın görevleri (kod ve ad) varsayılan olarak bağlantıya yazılmaz; isteyen kutuyu işaretleyerek ekler. Görevler gizliyken görev kodu geçen espri de çıkarılır. Şarkı dosyası paylaşılmaz.
-- Exe'den üretilen bağlantı yayındaki siteyi (pmasistance-mks.vercel.app) açar; kök `VITE_SHARE_BASE_URL` ile değiştirilebilir.
+- Exe'den üretilen bağlantı yayındaki siteyi (pmasistance-mks-vj4h.vercel.app) açar; kök `VITE_SHARE_BASE_URL` ile değiştirilebilir.
 
 **Wrapped: şarkı kendiliğinden çalar, süreyi yönetici ayarlar**
 - Şarkı slaytı açılınca şarkı kendiliğinden çalar; slayt şarkı bitene dek ekranda kalır. Kullanıcıya "Çal" düğmesi, başlangıç ya da süre ayarı gösterilmez.
