@@ -12,6 +12,8 @@ import {
     assignPersonas, computeWrapped, DINAMO_RATIO, funEquivalents, TERSE_WORDS, yearDative, MONTHS_TR, WEEKDAYS_TR, WrappedIssue, WrappedPersonaId, WrappedPersonOption, wrappedPeople, wrappedPersonKey,
     WrappedRow, WrappedSummary, WrappedTaskInfo,
 } from '../../utils/wrapped';
+import { playSongSound, taskJokes, yearSong } from '../../utils/wrappedFun';
+import { downloadShareCard, SHARE_THEMES, shareCardContent } from '../../utils/wrappedShareCard';
 import { sampleWrappedRows } from '../../utils/wrappedSample';
 import { Icon } from './icons';
 import JiraKeyLink from './JiraKeyLink';
@@ -172,6 +174,17 @@ const buildSlides = (s: WrappedSummary, name: string, firstName: string, tasks: 
                 </li>
             ))}
         </ol>
+    </> });
+    const song = yearSong(s);
+    slides.push({ id: 'song', theme: 8, body: <>
+        <p className="wr-kicker">Yılın en çok çalan şarkısı</p>
+        <p className="wr-emoji" aria-hidden="true">{song.emoji}</p>
+        <h2 className="wr-display">{song.title}</h2>
+        <p className="wr-title">{song.artist}</p>
+        <p className="wr-lead"><b>{fmtNum(song.plays)} kez</b> çalındı. {song.line}</p>
+        <button type="button" className="wr-play" onClick={e => { e.stopPropagation(); playSongSound(song.sound); }} onPointerDown={e => e.stopPropagation()}>
+            <Icon name="play" size={18} /> Çal
+        </button>
     </> });
     if (s.genres.length && s.genres[0].name !== 'Diğer') slides.push({ id: 'genres', theme: 5, body: <>
         <p className="wr-kicker">En çok dinlediğin türler</p>
@@ -350,6 +363,11 @@ const buildSlides = (s: WrappedSummary, name: string, firstName: string, tasks: 
         <p className="wr-lead">Son kaydın {fmtDay(s.last.date)}:</p>
         <div className="wr-spot">{key(s.last.issueKey, s.last.title)}<span className="wr-spot-title">{s.last.title}</span></div>
     </> });
+    slides.push({ id: 'jokes', theme: 2, body: <>
+        <p className="wr-kicker">Görevlerle aranızda</p>
+        <h2 className="wr-display">Kısa kısa</h2>
+        <ul className="wr-list">{taskJokes(s).map(j => <li key={j}>{j}</li>)}</ul>
+    </> });
     if (s.awards.length) slides.push({ id: 'awards', theme: 6, body: <>
         <p className="wr-kicker">Yılın ödülleri</p>
         <h2 className="wr-display">{s.awards.length === 1 ? 'Bir ödülün var.' : `${s.awards.length} ödül kazandın.`}</h2>
@@ -512,6 +530,12 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
     const openInfo = (info: WrappedTaskInfo) => { setStory(false); onOpenTask(info.projectId, info.taskId); };
     const slides = useMemo(() => (summary && current ? buildSlides(summary, current.name, firstName, tasks, openInfo) : []), [summary, current, firstName, tasks]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    const exportCard = async () => {
+        if (!summary || !current) return;
+        const theme = SHARE_THEMES[PERSONA_THEME[summary.persona.id]] || SHARE_THEMES[0];
+        const file = `Wrapped-${summary.year}-${current.name.replace(/[^\p{L}\p{N}]+/gu, '-')}.png`;
+        try { await downloadShareCard(shareCardContent(summary, current.name), theme, file); } catch (e) { console.warn('Wrapped kartı üretilemedi', e); }
+    };
     const copySummary = async () => {
         if (!summary || !current) return;
         const text = [
@@ -607,6 +631,7 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
                                 <div className="flex flex-wrap gap-2 mt-2">
                                     <button type="button" className="wr-play" onClick={() => setStory(true)}><Icon name="play" size={18} /> Hikâyeyi oynat</button>
                                     <button type="button" className="wr-ghost" onClick={() => void copySummary()}><Icon name="copy" size={16} /> {copied ? 'Kopyalandı' : 'Özeti kopyala'}</button>
+                                    <button type="button" className="wr-ghost" onClick={() => void exportCard()} title="Paylaşılabilir dikey kart (1080×1920 PNG)"><Icon name="download" size={16} /> Görsel olarak indir</button>
                                 </div>
                             </div>
                             <div className="wr-hero-num" aria-hidden="true"><CountUp value={Math.round(summary.totalHours)} /><small>saat</small></div>

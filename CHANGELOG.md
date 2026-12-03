@@ -9,6 +9,11 @@ buradan alır (`.github/workflows/exe.yml`).
 - Kulvar: kişi (assignee), ekip, epic, üst kayıt (story), kayıt türü, durum ya da etiket. Kulvarlar sprint sütunlarına bölünür, açılıp kapanır; sürükle-bırak her hücrede çalışır.
 - Filtreler: ekip, kişi, tür, durum, etiket (çoklu seçim), anahtar / ad / kişi araması ve "Yalnız açık işler". Filtre yalnız gösterimi daraltır; kapasite ve yük bütün görevlerle hesaplanır. Seçim proje başına bu tarayıcıda hatırlanır.
 
+**Wrapped: yılın şarkısı, kısa espriler ve paylaşım kartı**
+- "Yılın en çok çalan şarkısı" slaytı işin karakterine göre seçilir: posta işleri "Bak Postacı Geliyor", toplantı / koordinasyon "Teams Zil Sesi (Uzun Versiyon)", hata ağırlıklı "Bug'lar Uyumaz", acil işler "Acil, Çok Acil, En Acil", gece mesaisi "Gece Yarısı Commit'i", diğerleri "Klavye Tıkırtısı". "Çal" düğmesi tarayıcıda üretilen kısa bir ses çalar (kapı zili, zil tınısı, klavye …; telifli kayıt kullanılmaz).
+- "Kısa kısa" slaytı: görevlerle ilgili en çok dört tek satırlık espri ("MPS-6608 seni ailenden çok gördü", "… artık resmi bir ilişki", "Spam filtresi seni de az kalsın filtreliyordu" …).
+- "Görsel olarak indir": saat, persona, istatistikler, yılın görevleri, yılın şarkısı ve bir espriyle 1080×1920 paylaşım kartı (PNG).
+
 **Yeni sürüm uyarısı**
 - Açık sekme yeni sürüm yayınlandığında "Yenile" uyarısı gösterir; eski sekme buluta eski biçimde kayıt yazmaz.
 
