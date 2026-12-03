@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useId, useMemo, useRef, useState } from 'react';
 import { DashboardDim, DashboardWidget, Project, ProjectKpi, Task, TaskStatus, WorkspaceData } from '../../../types';
 import {
     applyFilter, breakdown, BreakdownRow, burnup, dimLabel, DimContext, isDone, isOverdue, MEASURE_LABELS, milestonePlan, pivot,
@@ -13,6 +13,8 @@ import { groupTimeTracking, taskTimeTracking, TimeTrackingGroup, totalTimeTracki
 import { Icon } from '../icons';
 import { rowSep } from '../ui';
 import { PocScoreWidget } from './PocScoreWidget';
+import TaskKeyButton from '../TaskKeyButton';
+import { estimateOverruns, overrunThreshold } from '../../../utils/dashboard/overrun';
 
 /** Bileşen çizimleri: her biri süzülmüş veriden hesaplar, yalnız gösterir */
 
@@ -705,6 +707,63 @@ const JiraBottlenecks = ({ tasks, env }: { tasks: Task[]; env: WidgetEnv }) => {
     );
 };
 
+// ------------------------------------------------------------------ tahmini aşanlar
+const CATEGORY_TONE: Record<TaskStatus, string> = {
+    [TaskStatus.Backlog]: 'm-tone-hold', [TaskStatus.ToDo]: 'm-tone-hold', [TaskStatus.InProgress]: 'm-tone-accent', [TaskStatus.Done]: 'm-tone-ok',
+};
+
+export const EstimateOverrunWidget: React.FC<{ w: DashboardWidget; tasks: Task[]; env: WidgetEnv }> = ({ w, tasks, env }) => {
+    const [expanded, setExpanded] = useState(false);
+    const listId = useId();
+    const threshold = overrunThreshold(w.config?.overrunPct);
+    const limit = w.config?.limit || 10;
+    const rows = useMemo(() => estimateOverruns(tasks, threshold), [tasks, threshold]);
+    if (!tasks.some(t => (t.originalEstimateHours || 0) > 0)) return <Empty>Jira'da ilk tahmini (Original Estimate) girilmiş kayıt yok.</Empty>;
+    if (!rows.length) return <Empty>Harcanan süresi tahminini %{fmt(threshold)} üstü aşan kayıt yok.</Empty>;
+    const shown = expanded ? rows : rows.slice(0, limit);
+    const done = rows.filter(r => isDone(r.task)).length;
+    const over = rows.reduce((sum, r) => sum + r.overHours, 0);
+    return (
+        <div className="flex flex-col gap-1">
+            <span className="text-[12.5px] m-text-3">
+                Tahminini %{fmt(threshold)} üstü aşan {rows.length} kayıt · {rows.length - done} açık, {done} tamamlanmış · toplam aşım {fmt(over)} sa
+            </span>
+            <ul id={listId} className="m-0 p-0 list-none flex flex-col">
+                {shown.map((r, i) => {
+                    const sep = rowSep(i);
+                    return (
+                        <li key={r.task.id} className={`flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1 py-2 min-h-[48px] ${sep.className}`} style={sep.style}>
+                            <TaskKeyButton task={r.task} onOpen={() => env.onViewTask(r.task)} />
+                            <span className="flex-1 min-w-[10rem] flex flex-col">
+                                <span className="text-[14px] m-text truncate" title={r.task.name}>{r.task.name}</span>
+                                <span className="text-[12.5px] m-text-3 m-tabular">
+                                    {r.task.resourceName || 'Atanmadı'} · Tahmin {fmt(r.estimate)} sa · Harcanan {fmt(r.spent)} sa
+                                </span>
+                            </span>
+                            <span className="flex items-center gap-2 flex-none">
+                                <span title={r.task.jiraStatus ? `Jira durumu: ${r.task.jiraStatus}` : undefined}
+                                    className={`inline-flex items-center h-6 px-2 rounded-full text-[12px] font-semibold whitespace-nowrap ${CATEGORY_TONE[r.task.status]}`}>
+                                    {taskStatusLabel(r.task, env.workflow)}
+                                </span>
+                                <span className="inline-flex items-center h-6 px-2 rounded-full text-[12px] font-semibold whitespace-nowrap m-tabular m-tone-bad"
+                                    title={`Tahminin ${fmt(r.overHours)} saat üstünde`}>
+                                    +%{Math.round(r.overPct)} · +{fmt(r.overHours)} sa
+                                </span>
+                            </span>
+                        </li>
+                    );
+                })}
+            </ul>
+            {rows.length > limit && (
+                <button type="button" className="m-btn m-btn-plain self-start" aria-expanded={expanded} aria-controls={listId} onClick={() => setExpanded(x => !x)}>
+                    <span aria-hidden="true" className="inline-flex" style={{ transform: expanded ? 'rotate(180deg)' : undefined }}><Icon name="chevronDown" size={15} /></span>
+                    {expanded ? `İlk ${limit} kaydı göster` : `Tümünü göster (${rows.length})`}
+                </button>
+            )}
+        </div>
+    );
+};
+
 const EffortStatusWidget: React.FC<{ tasks: Task[]; env: WidgetEnv }> = ({ tasks, env }) => {
     const [dimension, setDimension] = useState<TimeTrackingGroup>('project');
     const totals = totalTimeTracking(tasks);
@@ -744,7 +803,7 @@ const EffortStatusWidget: React.FC<{ tasks: Task[]; env: WidgetEnv }> = ({ tasks
 
 // ------------------------------------------------------------------ yönlendirici
 export const WidgetBody: React.FC<{ w: DashboardWidget; env: WidgetEnv }> = ({ w, env }) => {
-    const tasks = useMemo(() => applyFilter(env.project.tasks, w.config?.filter), [env.project.tasks, w.config?.filter]);
+    const tasks = useMemo(() => applyFilter(env.project.tasks, w.config?.filter, env.workflow), [env.project.tasks, w.config?.filter, env.workflow]);
     switch (w.type) {
         case 'metric': return <MetricWidget w={w} tasks={tasks} env={env} />;
         case 'kpi': return <KpiWidget w={w} env={env} />;
@@ -762,6 +821,7 @@ export const WidgetBody: React.FC<{ w: DashboardWidget; env: WidgetEnv }> = ({ w
         case 'worklog': return <WorklogWidget w={w} tasks={tasks} env={env} />;
         case 'jiraBottlenecks': return <JiraBottlenecks tasks={tasks} env={env} />;
         case 'effortStatus': return <EffortStatusWidget tasks={tasks} env={env} />;
+        case 'estimateOverrun': return <EstimateOverrunWidget w={w} tasks={tasks} env={env} />;
         case 'activity': return <ActivityWidget w={w} tasks={tasks} env={env} />;
         case 'pocScore': return <PocScoreWidget w={w} env={env} />;
         case 'note': return <NoteWidget w={w} />;
@@ -789,6 +849,7 @@ export const widgetTitle = (w: DashboardWidget, project: Project): string => {
         case 'worklog': return 'Kim ne kadar çalıştı';
         case 'jiraBottlenecks': return 'Jira darboğazları';
         case 'effortStatus': return 'Efor durumu';
+        case 'estimateOverrun': return 'Tahmini aşan işler';
         case 'activity': return 'Son değişiklikler';
         case 'pocScore': return 'PoC skoru';
         case 'note': return 'Not';

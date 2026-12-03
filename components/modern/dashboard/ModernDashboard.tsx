@@ -135,7 +135,7 @@ const ModernDashboard: React.FC<Props> = ({ workspace, project, canEdit, role, p
                 <div className="m-dash-grid">
                     {layout.widgets.map((w, i) => {
                         const title = widgetTitle(w, project);
-                        const sub = filterLabel(w.config?.filter, wpName);
+                        const sub = filterLabel(w.config?.filter, wpName, workflow);
                         return (
                             <section
                                 key={w.id}

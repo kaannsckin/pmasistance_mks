@@ -1005,6 +1005,7 @@ export type DashboardWidgetType =
   | 'worklog'       // Jira worklog: kim ne kadar çalıştı, maliyet
   | 'jiraBottlenecks' // Jira durum süreleri ve değişiklik sayıları
   | 'effortStatus'  // Jira tahmini, kalan süre ve gerçekleşen efor
+  | 'estimateOverrun' // tahmini belirli oranın (varsayılan %25) üstünde aşan kayıtlar: durum, tahmin, harcanan
   | 'activity'      // son değişiklikler
   | 'pocScore'      // PoC skoru: İlk · Doğrulanmış · Bugün · Olası ve kategori katkıları
   | 'note';         // serbest not
@@ -1023,6 +1024,8 @@ export interface DashboardFilter {
   assignee?: string;
   /** Yalnız açık (bitmemiş) kayıtlar */
   openOnly?: boolean;
+  /** Yalnız bu iş akışı durumlarındakiler (anahtar, ör. "RESOLVED", "CLOSED") */
+  statuses?: string[];
 }
 
 export type DashboardMeasure = 'count' | 'effort' | 'hours';
@@ -1058,6 +1061,8 @@ export interface DashboardWidgetConfig {
   pocScope?: string[];
   /** note: metin */
   text?: string;
+  /** estimateOverrun: harcanan, ilk tahmini bu yüzdeden fazla aşınca listelenir (varsayılan 25) */
+  overrunPct?: number;
   limit?: number;
   chart?: 'bar' | 'donut' | 'table';
 }

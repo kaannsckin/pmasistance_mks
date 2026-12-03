@@ -3,6 +3,19 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## v3.21.0
+
+**Dashboard: tahmini aşan işler**
+- Yeni bileşen "Tahmini aşan işler" (Bileşen ekle › Listeler): worklog'larla girilen harcanan süresi Jira'daki ilk tahmini (Original Estimate) %25'ten fazla aşan kayıtlar. Her satırda görev kodu, ad, sorumlu, durum (Geliştirmede, İncelemede, Testte, Çözüldü, Kapandı…), tahmin, harcanan ve aşım (% ve saat); en çok aşan üstte.
+- İlk 10 kayıt görünür; fazlası "Tümünü göster" ile aynı yerde tam listeye açılır.
+- Bileşen ayarında aşım eşiği (%), açılışta gösterilen satır sayısı ve süzgeç: etiket (ör. yalnız RC3), hariç etiket, epic, atanan, yalnız açık kayıtlar ve yeni **durum** süzgeci (ör. yalnız Çözüldü ve Kapandı). Durum süzgeci diğer bileşenlerde de kullanılabilir; Efor durumu ve Jira darboğazları da artık süzülebilir.
+- Genel bakış ve PoC şablonları Jira tahmini olan projelerde bileşeni kendiliğinden ekler; kayıtlı dashboard'a "Bileşen ekle" ile eklenir.
+
+**Jira durumları: In Review → İncelemede, Testing → Testte**
+- Jira'daki "In Review" uygulamada artık "İncelemede" (önceden "Kod İncelemede"), "Testing" "Testte" olarak görünür. Türkçe ya da eş adlar ("İncelemede", "Kod İncelemede", "Code Review"; "Testte", "In Test") aynı duruma düşer; ekip panosundan gelen "İncelemede" de Jira'daki "In Review" ile aynı durumdur.
+- Varsayılan proje panosunda İncelemede kendi kolonunda (Devam Ediyor ile Testte arasında); önceden "Devam Ediyor" kolonuna düşüyordu. Panosu kaydedilmiş projelerde kolonlar değişmez, gerekirse pano ayarından İncelemede kolonu eklenir.
+- Durum yüzdeleri ve PoC katsayıları eş adlarda da uygulanır (ör. İncelemede için girilen yüzde Jira'da "In Review" olan kayda da).
+
 ## v3.20.0
 
 **Jira: 1000'den fazla kayıt kademe kademe alınır**

@@ -62,12 +62,12 @@ export const SCHEME_TEMPLATES: { key: SchemeTemplateKey; name: string; descripti
     {
         key: 'software',
         name: 'Yazılım geliştirme',
-        description: 'Yapılacak → Geliştirmede → Kod İncelemede → Testte → Tamamlandı; testten ve incelemeden geliştirmeye geri dönülebilir.',
+        description: 'Yapılacak → Geliştirmede → İncelemede → Testte → Tamamlandı; testten ve incelemeden geliştirmeye geri dönülebilir.',
         build: () => ({
             workflow: {
                 statuses: [
                     st('BACKLOG', 'Bekleyen', T.Backlog), st('TO DO', 'Yapılacak', T.ToDo), st('IN PROGRESS', 'Geliştirmede', T.InProgress),
-                    st('IN REVIEW', 'Kod İncelemede', T.InProgress), st('TESTING', 'Testte', T.InProgress), st('DONE', 'Tamamlandı', T.Done),
+                    st('IN REVIEW', 'İncelemede', T.InProgress), st('TESTING', 'Testte', T.InProgress), st('DONE', 'Tamamlandı', T.Done),
                 ],
                 initial: 'TO DO',
                 transitions: {

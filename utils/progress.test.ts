@@ -36,6 +36,9 @@ describe('ilerleme modeli', () => {
         expect(taskProgressPercent(tasks[1], weights)).toBe(75);
         expect(taskProgressPercent(tasks[2], weights)).toBe(30);
         expect(taskProgressPercent(t('x', TaskStatus.Done), { categories: { [TaskStatus.Done]: 10 } })).toBe(100);
+        // Eş ad: "İncelemede" / "Testte" yüzdesi IN REVIEW / TESTING anahtarından okunur
+        expect(taskProgressPercent(t('x', TaskStatus.InProgress, { jiraStatus: 'İncelemede' }), { statuses: { 'IN REVIEW': 60 } })).toBe(60);
+        expect(taskProgressPercent(t('x', TaskStatus.InProgress, { jiraStatus: 'Testte' }), { statuses: { TESTING: 80 } })).toBe(80);
         // (100 + 75 + 30 + 0) / 4
         expect(progressOf(tasks, { weights })).toMatchObject({ ratio: 0.5125, pct: 51, weighted: true });
     });
