@@ -3,6 +3,13 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## v3.18.1
+
+**Wrapped: yerel sürümde (exe) şarkı sesleri**
+- Exe ilk açılışta yanında `planasistan-sesler` klasörü ve `BENIOKU.txt` oluşturur. Bu klasöre konan `postman.mp3`, `ring.mp3` … dosyaları Wrapped'daki "Yılın şarkısı" slaytında ve indirilen videoda çalar (mp3, m4a, ogg, wav). Başlangıç saniyesi şarkı slaytından değiştirilebilir.
+- Ses dosyaları pakete konmaz; yalnız o bilgisayarda kalır. Uygulama içinden yüklenen ses klasördekinin önüne geçer.
+- Not: Tarayıcıda yüklenen ses adres başına saklanır; Vercel'deki sayfada yüklenen ses exe'de (localhost) görünmez.
+
 ## v3.18.0
 
 **Zaman çizelgesi: kulvarlar ve filtreler (Jira "Base Swimlanes")**

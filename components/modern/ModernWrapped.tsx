@@ -58,7 +58,7 @@ const SongControls: React.FC<{ songId: string; sound: SongSound }> = ({ songId, 
         <div className="flex flex-wrap items-center gap-2" onClick={stop} onPointerDown={stop} onPointerUp={stop} onKeyDown={stop}>
             <button type="button" className="wr-play" onClick={() => void playSong(songId, sound)}><Icon name="play" size={18} /> Çal</button>
             <button type="button" className="wr-ghost" onClick={() => fileRef.current?.click()} title="Bu şarkı için kendi ses dosyanı yükle (yalnız bu tarayıcıda saklanır)">
-                <Icon name="upload" size={16} /> {custom ? 'Sesi değiştir' : 'Kendi sesini ekle'}
+                <Icon name="upload" size={16} /> {custom?.source === 'browser' ? 'Sesi değiştir' : 'Kendi sesini ekle'}
             </button>
             <input ref={fileRef} type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" hidden onChange={e => { void upload(e.target.files?.[0]); e.target.value = ''; }} />
             {custom && <>
@@ -68,9 +68,9 @@ const SongControls: React.FC<{ songId: string; sound: SongSound }> = ({ songId, 
                         onChange={e => { const v = Math.max(0, Number(e.target.value) || 0); setCustom({ ...custom, start: v }); void setCustomSoundStart(songId, v); }} aria-label="Başlangıç saniyesi" />
                     sn
                 </label>
-                <button type="button" className="wr-ghost !px-3" onClick={() => { void removeCustomSound(songId).then(() => setCustom(undefined)); }} title={`${custom.name} — kaldır, üretilen ton çalsın`}>Kaldır</button>
+                {custom.source !== 'folder' && <button type="button" className="wr-ghost !px-3" onClick={() => { void removeCustomSound(songId).then(() => getCustomSound(songId)).then(setCustom); }} title={`${custom.name} — kaldır`}>Kaldır</button>}
             </>}
-            {custom && <span className="w-full text-[13px] opacity-80 truncate">🎵 {custom.name}</span>}
+            {custom && <span className="w-full text-[13px] opacity-80 truncate">🎵 {custom.source === 'folder' ? `${custom.name} (exe'nin ses klasörü)` : custom.name}</span>}
             {error && <span className="w-full text-[13px] font-bold" role="alert">{error}</span>}
         </div>
     );
