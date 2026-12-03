@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeWrapped, funEquivalents, yearDative, localClock, longestStreak, topWords, WrappedRow, wrappedPeople, wrappedPersonKey, WrappedTaskInfo } from './wrapped';
+import { defaultCapacity, analyzeHabits, analyzeSilence, analyzeTiming, analyzeUtilization, assignPersonas, computeWrapped, funEquivalents, yearDative, localClock, longestStreak, topWords, WrappedRow, wrappedPeople, wrappedPersonKey, WrappedTaskInfo } from './wrapped';
 import { Person } from '../types';
 
 const row = (r: Partial<WrappedRow> & Pick<WrappedRow, 'issueKey' | 'date' | 'hours'>): WrappedRow => ({ author: 'Ayşe Yılmaz', authorEmail: 'ayse@x.com', ...r });
@@ -114,5 +114,164 @@ describe('yardımcılar', () => {
         const people = [{ id: 'a', firstName: 'Ayşe', lastName: 'Yılmaz', email: 'AYSE@x.com' } as Person];
         const list = wrappedPeople([row({ issueKey: 'MPS-1', date: '2026-01-05', hours: 2, author: 'ayilmaz' }), row({ issueKey: 'MPS-1', date: '2026-01-06', hours: 1, author: 'Ali', authorEmail: undefined })], people);
         expect(list.map(p => [p.name, p.hours, p.person?.id])).toEqual([['Ali', 1, undefined], ['Ayşe Yılmaz', 2, 'a']]);
+    });
+});
+
+describe('kayıt alışkanlıkları', () => {
+    it('parça, tam 8 saat, dakika hassasiyeti ve notlar', () => {
+        const h = analyzeHabits([
+            row({ issueKey: 'MPS-1', date: '2026-03-02', hours: 8, comment: 'Kısa' }),
+            row({ issueKey: 'MPS-1', date: '2026-03-03', hours: 2.2 }),
+            row({ issueKey: 'MPS-2', date: '2026-03-03', hours: 3, comment: 'Daha uzun bir not' }),
+            row({ issueKey: 'MPS-2', date: '2026-03-03', hours: 4.5 }),
+        ]);
+        expect(h.piecesPerDay).toBe(2);
+        expect(h.singleEntryDayShare).toBe(0.5);
+        expect(h.exactDayShare).toBe(0.5);
+        expect(h.longDayShare).toBe(0.5);
+        expect(h.minuteShare).toBe(0.25);
+        expect(h.tasksPerDay).toBe(1.5);
+        expect(h.commentRate).toBe(0.5);
+        expect(h.longestComment).toMatchObject({ text: 'Daha uzun bir not', issueKey: 'MPS-2' });
+    });
+
+    it('giriş zamanı: aynı gün, Cuma toplu, ay sonu, gecikme ve önceden giriş', () => {
+        const at = (day: string) => `${day}T17:00:00.000+03:00`;
+        const t = analyzeTiming([
+            row({ issueKey: 'MPS-1', date: '2026-03-02', hours: 8, created: at('2026-03-02') }), // aynı gün (Pzt)
+            row({ issueKey: 'MPS-1', date: '2026-03-03', hours: 8, created: at('2026-03-06') }), // aynı haftanın Cuma'sı
+            row({ issueKey: 'MPS-1', date: '2026-03-04', hours: 8, created: at('2026-03-06') }),
+            row({ issueKey: 'MPS-1', date: '2026-03-09', hours: 8, created: at('2026-03-31') }), // ay sonu, 22 gün sonra
+            row({ issueKey: 'MPS-1', date: '2026-03-11', hours: 8, created: at('2026-03-10') }), // bir gün önce
+        ], 'Europe/Istanbul')!;
+        expect(t.source).toBe('created');
+        expect(t.sameDayShare).toBe(0.2);
+        expect(t.fridayShare).toBe(0.4);
+        expect(t.monthEndShare).toBe(0.2);
+        expect(t.advanceShare).toBe(0.2);
+        expect(t.medianLagDays).toBe(2);
+        expect(t.favoriteEntryWeekday).toBe(1); // Salı ve Cuma ikişer: haftanın önceki günü
+        expect(t.bulkRecord).toEqual({ day: '2026-03-06', count: 2 });
+        expect(t.maxLag).toMatchObject({ days: 22, date: '2026-03-09', enteredOn: '2026-03-31' });
+    });
+
+    it('girildiği an bilinmiyorsa son düzenlemeyi kullanır, ikisi de yoksa hesaplamaz', () => {
+        const rows = ['2026-03-02', '2026-03-03', '2026-03-04'].map(date => row({ issueKey: 'MPS-1', date, hours: 8, updated: `${date}T15:00:00.000Z` }));
+        expect(analyzeTiming(rows, 'UTC')?.source).toBe('updated');
+        expect(analyzeTiming(rows.map(r => ({ ...r, updated: undefined })), 'UTC')).toBeUndefined();
+    });
+
+    it('sessiz günler: ilk kayıttan dönem sonuna kayıtsız iş günleri', () => {
+        // Pzt 2 Mart ve Cuma 6 Mart; dönem sonu Salı 10 Mart → boş: 3, 4, 5, 9, 10 Mart
+        expect(analyzeSilence(['2026-03-02', '2026-03-06'], '2026-03-10')).toEqual({
+            missingWorkdays: 5, workdays: 7, longestGap: { days: 3, start: '2026-03-03', end: '2026-03-05' },
+        });
+    });
+});
+
+describe('ekibe göre persona', () => {
+    const at = (day: string) => `${day}T17:00:00.000+03:00`;
+    const days = Array.from({ length: 20 }, (_, i) => `2026-03-${String(i + 1).padStart(2, '0')}`).filter(d => ![1, 0, 6].includes(new Date(`${d}T00:00:00`).getDay()) || d === '2026-03-02');
+    const person = (name: string, f: (date: string, i: number) => Partial<WrappedRow>[]) =>
+        days.flatMap((date, i) => f(date, i).map(p => row({ issueKey: 'MPS-1', date, hours: 8, author: name, authorEmail: `${name}@x.com`, created: at(date), ...p })));
+
+    it('herkesin ortak özelliği yerine kişiyi ayıran özellik seçilir ve personalar farklıdır', () => {
+        const all = [
+            // Herkes 08:00'de başlar, her gün tam 8 saat
+            ...person('a', () => [{ started: undefined }]),
+            ...person('b', date => [{ created: at(date.replace(/-\d\d$/, '-31')) }]),
+            ...person('c', () => [{ hours: 2 }, { hours: 2, issueKey: 'MPS-2' }, { hours: 2, issueKey: 'MPS-3' }, { hours: 2, issueKey: 'MPS-4' }]),
+            ...person('d', () => [{ comment: 'Uzun ve ayrıntılı bir çalışma notu: neler yapıldı, neden yapıldı ve sırada ne var.' }]),
+        ];
+        const team = assignPersonas(all, { year: 2026, timeZone: 'Europe/Istanbul', tasks });
+        const ids = ['a', 'b', 'c', 'd'].map(k => team.get(`${k}@x.com`)!.persona.id);
+        expect(new Set(ids).size).toBe(4);
+        expect(ids[1]).toBe('archaeologist');
+        expect(ids[2]).toBe('meticulous');
+        expect(ids[3]).toBe('novelist');
+        expect(ids).not.toContain('clockwork');
+    });
+});
+
+describe('kısa not, katılım, doluluk ve ödüller', () => {
+    it('üç kelimeden kısa notlar da "kısa" sayılır', () => {
+        const h = analyzeHabits([
+            row({ issueKey: 'MPS-1', date: '2026-03-02', hours: 8 }),
+            row({ issueKey: 'MPS-1', date: '2026-03-03', hours: 8, comment: 'Test yapıldı' }),
+            row({ issueKey: 'MPS-1', date: '2026-03-04', hours: 8, comment: 'Giriş ekranının hatası düzeltildi' }),
+            row({ issueKey: 'MPS-1', date: '2026-03-05', hours: 8, comment: 'MPS-1 - ok' }),
+        ]);
+        expect(h.terseShare).toBe(0.75);
+        expect(h.avgCommentWords).toBeCloseTo(7 / 3);
+    });
+
+    it('doluluk: kapasite AA ve izinle verilebilir; bir aydan kısa dönemde hesaplanmaz', () => {
+        const days = ['2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05', '2026-03-06'];
+        const rows = days.map(date => row({ issueKey: 'MPS-1', date, hours: 6 }));
+        expect(analyzeUtilization(rows, '2026-03-02', '2026-03-06')).toBeUndefined();
+        // Mart 2026: 21 iş günü (20 Mart bayram); 2 Mart izinli
+        expect(analyzeUtilization(rows, '2026-03-01', '2026-03-31')!.months[0].capacity).toBe(20 * 8 + 4); // 19 Mart arife
+        const u = analyzeUtilization(rows, '2026-03-01', '2026-03-31', day => (defaultCapacity(day) && !day.endsWith('-02') ? 8 : 0))!;
+        expect(u.months).toHaveLength(1);
+        expect(u.months[0].capacity).toBe(20 * 8);
+        expect(u.ratio).toBeCloseTo(30 / 160);
+        expect(u.aboveMonths).toBe(0);
+    });
+
+    it('ocaktan beri %80 üstü: Dinamo ve Kusursuz Yoklama; sonradan katılan Hızlı Başlangıç alır', () => {
+        const workdays = (from: string, to: string) => {
+            const out: string[] = [];
+            for (const d = new Date(`${from}T00:00:00`); d <= new Date(`${to}T00:00:00`); d.setDate(d.getDate() + 1)) {
+                const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                if (d.getDay() % 6 !== 0 && !['2026-01-01', '2026-03-20', '2026-04-23', '2026-05-01', '2026-05-19', '2026-05-27', '2026-05-28', '2026-05-29'].includes(day)) out.push(day);
+            }
+            return out;
+        };
+        const mk = (name: string, from: string, hours: number) => workdays(from, '2026-06-30').map(date => row({ issueKey: 'MPS-1', date, hours, author: name, authorEmail: `${name}@x.com` }));
+        const all = [...mk('eski', '2026-01-02', 8), ...mk('yavas', '2026-01-02', 5), ...mk('yeni', '2026-04-01', 8)];
+        const sum = (key: string) => computeWrapped(all.filter(r => r.authorEmail === key), { ...opts, allRows: all, personKey: key, today: '2026-06-30' })!;
+        const eski = sum('eski@x.com'), yavas = sum('yavas@x.com'), yeni = sum('yeni@x.com');
+        expect(eski.newcomer).toBeUndefined();
+        expect(eski.utilization!.ratio).toBeGreaterThan(0.95);
+        expect(eski.awards.map(a => a.id)).toEqual(expect.arrayContaining(['dinamo', 'attendance', 'marathon']));
+        expect(yavas.awards.map(a => a.id)).not.toContain('dinamo');
+        expect(yeni.newcomer).toMatchObject({ joined: '2026-04-01', months: 3, topPercent: 34 });
+        expect(yeni.utilization!.from).toBe('2026-04-01');
+        expect(yeni.awards.map(a => a.id)).toEqual(expect.arrayContaining(['dinamo', 'rookie']));
+        expect(yeni.awards.find(a => a.id === 'rookie')!.reason).toMatch(/^Nisan ayında katıldın; 3 ayda/);
+    });
+});
+
+describe('etiketler ve öncelik', () => {
+    const lt = new Map<string, WrappedTaskInfo>([
+        ['MPS-1', { projectId: 'p1', taskId: 't1', name: 'Giriş', labels: ['performans', 'RC1'], priority: 'High' }],
+        ['MPS-2', { projectId: 'p1', taskId: 't2', name: 'Çökme', labels: ['acil', 'prod-hotfix'], priority: 'Blocker' }],
+        ['MPS-3', { projectId: 'p1', taskId: 't3', name: 'Doküman', labels: ['dokuman'], priority: 'Low' }],
+    ]);
+    const o = { year: 2026, timeZone: 'Europe/Istanbul', tasks: lt };
+    const all = [
+        row({ issueKey: 'MPS-1', date: '2026-02-02', hours: 6 }),
+        row({ issueKey: 'MPS-2', date: '2026-02-03', hours: 3 }),
+        row({ issueKey: 'MPS-3', date: '2026-02-04', hours: 1 }),
+        row({ issueKey: 'MPS-9', date: '2026-02-04', hours: 2 }), // projede yok: etiket ve öncelik dışı
+        row({ issueKey: 'MPS-1', date: '2026-02-02', hours: 4, author: 'B', authorEmail: 'b@x.com' }),
+        row({ issueKey: 'MPS-3', date: '2026-02-05', hours: 5, author: 'B', authorEmail: 'b@x.com' }),
+    ];
+    it('etiket saatleri, şampiyonluk ve öncelik dağılımı', () => {
+        const s = computeWrapped(all.filter(r => r.authorEmail === 'ayse@x.com'), { ...o, allRows: all, personKey: 'ayse@x.com' })!;
+        expect(s.labels[0]).toMatchObject({ name: 'performans', hours: 6, share: 0.5 });
+        expect(s.labels.map(l => l.name)).toEqual(['performans', 'RC1', 'acil', 'prod-hotfix', 'dokuman']);
+        expect(s.distinctLabels).toBe(5);
+        expect(s.labelChampion.map(c => c.name)).toEqual(['performans', 'RC1']);
+        expect(s.labelChampion[0]).toMatchObject({ hours: 6, runnerUp: 4 });
+        expect(s.priorities.map(p => [p.name, p.hours, p.issues])).toEqual([['Blocker', 3, 1], ['High', 6, 1], ['Medium', 0, 0], ['Low', 1, 1]]);
+        expect(s.highShare).toBeCloseTo(0.9);
+    });
+    it('acil etiketler İtfaiyeci, yüksek öncelik Kriz Masası, düşük öncelik Görünmez Kahraman personası adayıdır', () => {
+        const fire = computeWrapped([row({ issueKey: 'MPS-2', date: '2026-02-03', hours: 8 }), row({ issueKey: 'MPS-2', date: '2026-02-04', hours: 8, comment: 'Prod çökmesi giderildi, kök neden analizi yapıldı' })], o)!;
+        expect([fire.persona.id, ...fire.badges.map(b => b.id)]).toEqual(expect.arrayContaining(['firefighter', 'crisis']));
+        expect(fire.persona.reason + fire.badges.map(b => b.reason).join()).toMatch(/1 blocker kaydına el attın/);
+        const calm = computeWrapped([row({ issueKey: 'MPS-3', date: '2026-02-03', hours: 8 }), row({ issueKey: 'MPS-3', date: '2026-02-04', hours: 8, comment: 'Kullanıcı rehberi güncellendi ve ekran görüntüleri yenilendi' })], o)!;
+        expect([calm.persona.id, ...calm.badges.map(b => b.id)]).toContain('unsung');
     });
 });
