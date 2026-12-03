@@ -11,7 +11,7 @@ buradan alır (`.github/workflows/exe.yml`).
 
 **Wrapped: yılın şarkısı, kısa espriler ve paylaşım kartı**
 - "Yılın en çok çalan şarkısı" slaytı işin karakterine göre seçilir: posta işleri "Bak Postacı Geliyor", toplantı / koordinasyon "Teams Zil Sesi (Uzun Versiyon)", hata ağırlıklı "Bug'lar Uyumaz", acil işler "Acil, Çok Acil, En Acil", gece mesaisi "Gece Yarısı Commit'i", diğerleri "Klavye Tıkırtısı". "Çal" düğmesi tarayıcıda üretilen kısa bir ses çalar (kapı zili, zil tınısı, klavye …; telifli kayıt kullanılmaz).
-- "Kısa kısa" slaytı: görevlerle ilgili en çok dört tek satırlık espri ("MPS-6608 seni ailenden çok gördü", "… artık resmi bir ilişki", "Spam filtresi seni de az kalsın filtreliyordu" …).
+- "Kısa kısa" slaytı: görevlerle ilgili en çok dört tek satırlık espri ("… artık resmi bir ilişki", "saat mi tutuyorsun, metronom mu?", "Spam filtresi seni de az kalsın filtreliyordu" …).
 - "Görsel olarak indir": saat, persona, istatistikler, yılın görevleri, yılın şarkısı ve bir espriyle 1080×1920 paylaşım kartı (PNG).
 
 **Yeni sürüm uyarısı**
