@@ -66,7 +66,7 @@ Dosya adı şarkının kimliğidir (uzantı: mp3, m4a, ogg, wav):
 ${SOUND_IDS.map(([id, label]) => `  ${id}.mp3`.padEnd(18) + `→ ${label}`).join('\n')}
 
 Başka şarkılar da ekleyebilirsiniz (dosya adı serbest, ör. "Postacı.mp3"):
-yönetici, Yönetici konsolu › Wrapped şarkıları ekranında şarkıyı tanımlayıp
+yönetici, Yönetici konsolu › Wrapped ekranında şarkıyı tanımlayıp
 kişilere atar. Atama herkese uygulanır; dosya her bilgisayarda bu klasörde
 aynı adla bulunmalıdır.
 

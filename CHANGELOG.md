@@ -3,6 +3,15 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## v3.22.0
+
+**Wrapped: slaytlar yönetici konsolundan düzenlenir**
+- Yönetici konsolu › Wrapped › Slaytlar: hikâyedeki hazır slaytlar gizlenebilir ve sırası değiştirilebilir; "Varsayılan düzen" ilk hâline döndürür.
+- "Yeni slayt ekle" ile yöneticinin kendi slaytı: üst satır, başlık, metin, simge ve 9 renkten biri. Metinde `{ad}`, `{saat}`, `{görev}`, `{seri}`, `{enYoğunAy}`, `{persona}` gibi alanlar kişinin kendi verisiyle dolar. Yazarken örnek kişiyle canlı önizleme gösterilir.
+- Düzen çalışma alanında tutulur, bulutla herkesin Wrapped'ına aynı biçimde uygulanır ve sunum videosuna da girer. Değişiklik denetim günlüğüne yazılır.
+- Şarkı slaytı gizlenirse şarkı çalmaz. Kişide verisi olmayan hazır slaytlar eskisi gibi kendiliğinden atlanır; özet kartı sırada yoksa hep sonda kalır.
+- Yönetici konsolundaki "Wrapped şarkıları" bölümünün adı "Wrapped" oldu; slaytlar ve şarkılar aynı ekranda.
+
 ## v3.21.0
 
 **Dashboard: tahmini aşan işler**

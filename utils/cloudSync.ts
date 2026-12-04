@@ -140,6 +140,8 @@ export const splitWorkspaceDoc = (ws: WorkspaceData): { core: Record<string, unk
         aiPolicy: ws.aiPolicy || {},
         // Admin'in Wrapped şarkıları ve kişi atamaları (yalnız ad ve dosya adı)
         wrappedSongs: ws.wrappedSongs,
+        // Admin'in Wrapped slayt düzeni (gizlenen, sıra, eklenen slaytlar)
+        wrappedSlides: ws.wrappedSlides,
         // Kayıt tahmini öneri günlüğü (öğrenme döngüsü; kişi adı içermez)
         estimateLog: ws.estimateLog || [],
         // Tahmin değerlendirmesi: altın set ve kalite kapısı çalıştırmaları
