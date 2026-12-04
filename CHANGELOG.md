@@ -3,6 +3,16 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## v3.23.0
+
+**Jira eşitlemesi: kaynağın tamamı, ilerlemesiyle**
+- "Jira'dan güncelle" (pano, planlama) ve aralık eşitlemesi artık kaynağın (proje / etiket / kayıtlı filtre) tamamını okur. 1.000 kayıtta bir çıkan "Sıradaki 1.000 kaydı al?" sorusu kalktı.
+- Eşitleme sürerken ekranın altında ilerleme paneli: aşama (Jira kaynağı okunuyor, bağlı kayıtlar okunuyor, Jira'ya yazılıyor), "2.000 / 2.818 kayıt" sayacı ve çubuk. Jira Cloud toplam bildirmediği için orada yalnız okunan sayı görünür.
+- "Durdur ve okunanları uygula" okumayı o sayfanın sonunda keser; o ana dek okunan kayıtlar uygulanır.
+- Sonuç metni kaynaktan ne kadarının okunduğunu açıkça yazar: "kaynaktaki 2.818 açık kaydın tamamı okundu". Eşitleme kaynaktan yalnız açık kayıtları okur; uygulamadaki bağlı kayıtlar kapansa da ayrıca güncellenir.
+- Otomatik eşitleme ve asistanın eşitlemesi arka planda çalıştığı için soru sormadan 5.000 kayıtta durur (önceden 1.000); kalanı için "Jira'dan güncelle" yeterli.
+- Okuma sırasında Jira'da kapanan kayıtlar sayfaları kaydırırsa aynı kayıt iki kez alınmaz.
+
 ## v3.22.0
 
 **Wrapped: slaytlar yönetici konsolundan düzenlenir**
