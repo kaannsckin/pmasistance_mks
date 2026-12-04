@@ -20,12 +20,12 @@ import { applyPlanLocks } from './planLock';
 export const ISSUE_KEY_RE = /^[A-Za-z][A-Za-z0-9_]{1,19}-\d{1,9}$/;
 export const AUTO_SYNC_OPTIONS = [0, 5, 15, 30, 60] as const;
 /** Kaynaktan bir seferde (bir kademe) bu kadar sayfa (×100 kayıt) alınır */
-export const SOURCE_MAX_PAGES = 10;
+export const SOURCE_MAX_PAGES = 50;
 /** Bir kademenin kayıt sayısı (SOURCE_MAX_PAGES × 100) */
 export const SOURCE_BATCH = SOURCE_MAX_PAGES * 100;
 
 /**
- * Kademe sonunda kaynakta kayıt kalmışsa sorulur: true → sıradaki kademe (1000 kayıt) alınır,
+ * Kademe sonunda kaynakta kayıt kalmışsa sorulur: true → sıradaki kademe (5000 kayıt) alınır,
  * false → eldekiyle bitirilir. Verilmezse (otomatik eşitleme, asistan) ilk kademede durulur.
  */
 export type ConfirmMoreSource = (got: number) => Promise<boolean>;

@@ -1759,7 +1759,7 @@ const App: React.FC = () => {
     });
   }, [updateWorkspace]);
   /** Projeyi kayıtlı Jira ayarıyla (Proje ayarları › Jira) şimdi eşitler; ekranlardaki "Jira'dan güncelle" düğmesi */
-  // Elle eşitlemede kaynak 1000'er kayıtlık kademelerle alınır; her kademe sonunda devam edilip edilmeyeceği sorulur
+  // Elle eşitlemede kaynak 5000'er kayıtlık kademelerle alınır; her kademe sonunda devam edilip edilmeyeceği sorulur
   const [jiraMore, setJiraMore] = useState<{ got: number; projectName: string; answer: (more: boolean) => void } | null>(null);
   const syncLatestProject = useCallback((projectId: string, label: string): Promise<string> => {
     const p = workspaceRef.current?.projects.find(x => x.id === projectId);

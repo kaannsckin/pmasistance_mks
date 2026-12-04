@@ -3,6 +3,12 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## v3.22.1
+
+**Jira: kayıtlar 5.000'er alınır**
+- "Jira'dan güncelle" (pano, planlama) ve aralık eşitlemesi kaynaktan (proje / etiket / kayıtlı filtre) artık 5.000'er kayıtlık kademelerle okur (önceden 1.000). Kaynakta kayıt kaldıkça "Sıradaki 5.000 kaydı al" ya da "Burada bitir" diye sorar.
+- Otomatik eşitleme ve asistanın eşitlemesi soru sormadan ilk 5.000 kayıtta durur.
+
 ## v3.22.0
 
 **Wrapped: slaytlar yönetici konsolundan düzenlenir**

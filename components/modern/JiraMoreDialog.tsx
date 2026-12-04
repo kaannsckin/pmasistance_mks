@@ -5,8 +5,8 @@ import { Icon } from './icons';
 const num = (v: number) => v.toLocaleString('tr-TR');
 
 /**
- * Kademeli Jira eşitlemesi: kaynaktan bir kademe (1000 kayıt) alındı ve kaynakta kayıt kaldı.
- * "Sıradaki 1000" kaldığı yerden sürer; "Burada bitir" eldekileri uygular.
+ * Kademeli Jira eşitlemesi: kaynaktan bir kademe (5000 kayıt) alındı ve kaynakta kayıt kaldı.
+ * "Sıradaki 5000" kaldığı yerden sürer; "Burada bitir" eldekileri uygular.
  * Pencere olarak ("Jira'dan güncelle") ya da satır içinde (aralık eşitlemesi) gösterilir.
  */
 export const JiraMorePrompt: React.FC<{ got: number; projectName?: string; onAnswer: (more: boolean) => void; autoFocus?: boolean }> = ({ got, projectName, onAnswer, autoFocus }) => {

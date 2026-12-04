@@ -65,31 +65,31 @@ describe('Jira canlı eşitleme', () => {
         expect(r.fromSource).toBe(2);
     });
 
-    it('kademe: her 1000 kayıtta sorar; onaylanırsa kaldığı yerden sürer, onaylanmazsa durur', async () => {
+    it('kademe: her 5000 kayıtta sorar; onaylanırsa kaldığı yerden sürer, onaylanmazsa durur', async () => {
         const settings: JiraSyncSettings = { projectKey: 'mks', discover: true, autoMinutes: 0 };
-        // 25 sayfa × 100 kayıt (2.500 kayıt), sayfa imleci = sayfa numarası
+        // 125 sayfa × 100 kayıt (12.500 kayıt), sayfa imleci = sayfa numarası
         const fetch = async (o: Parameters<Parameters<typeof collectJiraSync>[2]>[0]) => {
             if ('keys' in o) return page([], null, []);
             const n = Number(o.cursor || 0);
-            return page(Array.from({ length: 100 }, (_, i) => issue(`MKS-${n * 100 + i + 1}`)), n < 24 ? String(n + 1) : null);
+            return page(Array.from({ length: 100 }, (_, i) => issue(`MKS-${n * 100 + i + 1}`)), n < 124 ? String(n + 1) : null);
         };
         const asked: number[] = [];
-        // onay yok (otomatik eşitleme): ilk 1000'de durur, aynı ilk 1000 her seferinde gelir
+        // onay yok (otomatik eşitleme): ilk 5000'de durur, aynı ilk 5000 her seferinde gelir
         const auto = await collectJiraSync([], settings, fetch);
-        expect(auto).toMatchObject({ fromSource: 1000, scanned: 1000, truncated: true });
-        // hep onay: 1000 ve 2000'de sorar, 2.500'ün hepsi gelir
+        expect(auto).toMatchObject({ fromSource: 5000, scanned: 5000, truncated: true });
+        // hep onay: 5000 ve 10000'de sorar, 12.500'ün hepsi gelir
         const all = await collectJiraSync([], settings, fetch, undefined, undefined, async got => { asked.push(got); return true; });
-        expect(asked).toEqual([1000, 2000]);
-        expect(all).toMatchObject({ fromSource: 2500, truncated: false });
-        expect(new Set(all.issues.map(i => i.key)).size).toBe(2500);
+        expect(asked).toEqual([5000, 10000]);
+        expect(all).toMatchObject({ fromSource: 12500, truncated: false });
+        expect(new Set(all.issues.map(i => i.key)).size).toBe(12500);
         // ikinci kademeden sonra vazgeçer
-        const two = await collectJiraSync([], settings, fetch, undefined, undefined, async got => got < 2000);
-        expect(two).toMatchObject({ fromSource: 2000, truncated: true });
-        expect(two.issues.at(-1)?.key).toBe('MKS-2000');
-        expect(syncSummary({ added: 2000, updated: 0, unchanged: 0, closed: 0 }, two)).toContain('kaynaktan ilk 2.000 kayıt alındı');
-        // tam 1000 kayıtlık kaynakta soru sorulmaz
-        const exact = await collectJiraSync([], settings, async o => ('keys' in o ? page([], null, []) : page(Array.from({ length: 100 }, (_, i) => issue(`MKS-${Number(o.cursor || 0) * 100 + i + 1}`)), Number(o.cursor || 0) < 9 ? String(Number(o.cursor || 0) + 1) : null)), undefined, undefined, async () => { throw new Error('sorulmamalı'); });
-        expect(exact).toMatchObject({ fromSource: 1000, truncated: false });
+        const two = await collectJiraSync([], settings, fetch, undefined, undefined, async got => got < 10000);
+        expect(two).toMatchObject({ fromSource: 10000, truncated: true });
+        expect(two.issues.at(-1)?.key).toBe('MKS-10000');
+        expect(syncSummary({ added: 10000, updated: 0, unchanged: 0, closed: 0 }, two)).toContain('kaynaktan ilk 10.000 kayıt alındı');
+        // tam 5000 kayıtlık kaynakta soru sorulmaz
+        const exact = await collectJiraSync([], settings, async o => ('keys' in o ? page([], null, []) : page(Array.from({ length: 100 }, (_, i) => issue(`MKS-${Number(o.cursor || 0) * 100 + i + 1}`)), Number(o.cursor || 0) < 49 ? String(Number(o.cursor || 0) + 1) : null)), undefined, undefined, async () => { throw new Error('sorulmamalı'); });
+        expect(exact).toMatchObject({ fromSource: 5000, truncated: false });
     });
 
     it('uygulama: Jira\'da kapanan kayıt kapanır, planlama alanları korunur; keşif kapalıyken yeni kayıt eklenmez', () => {

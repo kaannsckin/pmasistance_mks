@@ -9,7 +9,7 @@ export type ApplyJiraSync = (projectId: string, issues: JiraIssueRecord[], opts:
  * Projeyi şimdi Jira ile eşitler (projenin kayıtlı eşitleme ayarıyla: kaynak,
  * alan yönleri, Jira'ya yazma; Proje ayarları › Jira). Pano, planlama ve diğer
  * ekranlardaki "Jira'dan güncelle" düğmesi kullanır; sonuç özeti döner ve son eşitleme damgası yazılır.
- * `confirmMore` verilirse kaynak her 1000 kayıtta "devam?" diye sorulur (elle); verilmezse 1000'de durur (otomatik).
+ * `confirmMore` verilirse kaynak her 5000 kayıtta "devam?" diye sorulur (elle); verilmezse 5000'de durur (otomatik).
  */
 export const syncProjectNow = async (project: Project, apply: ApplyJiraSync, label = 'elle', signal?: AbortSignal, confirmMore?: ConfirmMoreSource): Promise<string> => {
     if (!hasSyncWork(project)) throw new Error('Bu projede eşitlenecek Jira kaydı ya da eşitleme kaynağı yok (Proje ayarları › Jira).');

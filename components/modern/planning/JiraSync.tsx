@@ -32,7 +32,7 @@ const JiraSync: React.FC<Props> = ({ project, period, onApply, onClose, onOpenSe
     const [busy, setBusy] = useState<number | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [done, setDone] = useState<string | null>(null);
-    // Kaynakta 1000'den fazla kayıt: kademe sonunda devam sorusu (satır içinde)
+    // Kaynakta 5000'den fazla kayıt: kademe sonunda devam sorusu (satır içinde)
     const [more, setMore] = useState<{ got: number; answer: (more: boolean) => void } | null>(null);
     const abort = useRef<AbortController | null>(null);
 
