@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Task, TaskStatus } from '../types';
 import { stampLifecycle } from './planning/lifecycle';
-import { applyWorkflow, reconcileWorkflow, taskStatusLabel, taskWorkflow, workflowOptions, WORKFLOW_STATUSES } from './workflow';
+import { applyWorkflow, canonicalStatusKey, knownWorkflow, reconcileWorkflow, taskStatusLabel, taskWorkflow, workflowOptions, WORKFLOW_STATUSES } from './workflow';
 
 const task = (extra: Partial<Task> = {}): Task => ({
     id: 't1', name: 'Görev', availability: true, priority: 'Medium', version: 1, predecessor: null, unit: 'U310', resourceName: '',
@@ -18,8 +18,22 @@ describe('iş akışı durumları', () => {
         expect(new Set(WORKFLOW_STATUSES.map(s => s.key)).size).toBe(WORKFLOW_STATUSES.length);
     });
 
+    it('In Review → İncelemede, Testing → Testte; Türkçe ve eş adlar aynı duruma düşer', () => {
+        const at = (jiraStatus: string) => taskWorkflow(task({ status: TaskStatus.InProgress, jiraStatus }));
+        for (const name of ['In Review', 'IN REVIEW', 'İncelemede', 'Kod İncelemede', 'Code Review']) expect([at(name).key, at(name).label]).toEqual(['IN REVIEW', 'İncelemede']);
+        for (const name of ['Testing', 'Testte', 'In Test']) expect([at(name).key, at(name).label]).toEqual(['TESTING', 'Testte']);
+        expect(canonicalStatusKey('Devam Ediyor')).toBe('IN PROGRESS');
+        expect(canonicalStatusKey('Wafer Cleaning')).toBe('WAFER CLEANING');
+        // Projenin iş akışında kendi adıyla tanımlı durum önce gelir
+        const own = { statuses: [{ key: 'İNCELEMEDE', label: 'Müşteri incelemesi', category: TaskStatus.InProgress }], initial: 'İNCELEMEDE' };
+        expect(knownWorkflow('İncelemede', own)?.label).toBe('Müşteri incelemesi');
+        // Seçeneklerde eş adlı durumlar tek seçenek
+        const opts = workflowOptions([task({ jiraStatus: 'In Review' }), task({ jiraStatus: 'İncelemede' })], { statuses: [], initial: 'TO DO' });
+        expect(opts.flatMap(g => g.statuses.map(s => s.key))).toEqual(['IN REVIEW']);
+    });
+
     it('görevin gösterilen durumu: bilinen, Jira\'ya özgü ya da yalnız kategori', () => {
-        expect(taskStatusLabel(task({ status: TaskStatus.InProgress, jiraStatus: 'In Review' }))).toBe('Kod İncelemede');
+        expect(taskStatusLabel(task({ status: TaskStatus.InProgress, jiraStatus: 'In Review' }))).toBe('İncelemede');
         expect(taskStatusLabel(task({ status: TaskStatus.InProgress, jiraStatus: 'Wafer Cleaning' }))).toBe('Wafer Cleaning');
         expect(taskStatusLabel(task({ status: TaskStatus.Done }))).toBe('Tamamlandı');
         expect(taskWorkflow(task({ status: TaskStatus.InProgress })).key).toBe('IN PROGRESS');

@@ -24,18 +24,21 @@ const jiraLike = (): BoardConfig => ({
 });
 
 describe('pano kolon kuralları', () => {
-    it('varsayılan pano uygulama ve iş akışı durumlarını dört kolona dağıtır', () => {
+    it('varsayılan pano uygulama ve iş akışı durumlarını beş kolona dağıtır (İncelemede ve Testte ayrı)', () => {
         const cfg = defaultBoardConfig();
         expect(columnOfTask(task('a', { status: TaskStatus.Backlog }), cfg)?.name).toBe('Yapılacak');
         expect(columnOfTask(task('b', { status: TaskStatus.InProgress }), cfg)?.name).toBe('Devam Ediyor');
         expect(columnOfTask(task('c', { status: TaskStatus.InProgress, jiraStatus: 'Testing' }), cfg)?.name).toBe('Testte');
-        expect(columnOfTask(task('d', { status: TaskStatus.InProgress, jiraStatus: 'In Review' }), cfg)?.name).toBe('Devam Ediyor');
+        expect(columnOfTask(task('d', { status: TaskStatus.InProgress, jiraStatus: 'In Review' }), cfg)?.name).toBe('İncelemede');
+        expect(columnOfTask(task('e', { status: TaskStatus.InProgress, jiraStatus: 'İncelemede' }), cfg)?.name).toBe('İncelemede');
+        expect(columnOfTask(task('f', { status: TaskStatus.InProgress, jiraStatus: 'Testte' }), cfg)?.name).toBe('Testte');
         expect(columnOfTask(task('e', { status: TaskStatus.Done, jiraStatus: 'Resolved' }), cfg)?.name).toBe('Tamamlandı');
-        expect(boardConfigOf(undefined).columns.map(c => c.name)).toEqual(['Yapılacak', 'Devam Ediyor', 'Testte', 'Tamamlandı']);
+        expect(boardConfigOf(undefined).columns.map(c => c.name)).toEqual(['Yapılacak', 'Devam Ediyor', 'İncelemede', 'Testte', 'Tamamlandı']);
         expect(validateBoardConfig(cfg)).toEqual([]);
         // Hazır durumların hepsi eşli; taşınınca kolonun ilk iş akışı durumu yazılır
         expect(unmappedStatuses(cfg, statusUsage([]))).toEqual([]);
-        expect(moveTaskPatch(task('f'), cfg.columns[3], cfg, NOW).jiraStatus).toBe('DONE');
+        expect(moveTaskPatch(task('f'), cfg.columns[4], cfg, NOW).jiraStatus).toBe('DONE');
+        expect(moveTaskPatch(task('g', { status: TaskStatus.InProgress }), cfg.columns[2], cfg, NOW).jiraStatus).toBe('IN REVIEW');
         expect(moveTaskPatch(task('g'), cfg.columns[1], cfg, NOW).jiraStatus).toBe('IN PROGRESS');
     });
 
@@ -121,7 +124,7 @@ describe('hızlı filtreler, WIP, kulvarlar', () => {
         expect(wipState(1, { min: 2 })).toBe('under');
         expect(wipState(2, { min: 1, max: 2 })).toBe('ok');
         const done = [task('x', { status: TaskStatus.Done, resolvedAt: '2026-11-15T00:00:00Z' }), task('y', { status: TaskStatus.Done, resolvedAt: '2026-01-01T00:00:00Z' })];
-        const col = distribute(done, { ...defaultBoardConfig(), doneDays: 14 }, NOW).columns[3];
+        const col = distribute(done, { ...defaultBoardConfig(), doneDays: 14 }, NOW).columns[4];
         expect([col.tasks.map(t => t.id), col.total]).toEqual([['x'], 2]);
     });
 

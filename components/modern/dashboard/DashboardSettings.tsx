@@ -3,6 +3,7 @@ import { DashboardDim, DashboardFilter, DashboardMeasure, DashboardProgressWeigh
 import { DIM_LABELS, labelCounts, labelFamilies, MEASURE_LABELS } from '../../../utils/dashboard/data';
 import { addKpiPoint, defaultProgressPercent, formatKpi, isProgressPercent, KPI_UNIT_LABELS, METRICS, newKpiId } from '../../../utils/dashboard/metrics';
 import { TEMPLATES, WIDGET_BY_TYPE, WIDGETS } from '../../../utils/dashboard/model';
+import { DEFAULT_OVERRUN_PCT } from '../../../utils/dashboard/overrun';
 import { CATEGORY_LABELS, CATEGORY_ORDER, workflowOptions } from '../../../utils/workflow';
 import { categoryName, categoryPrefixOf, defaultPocScope, pocCategories } from '../../../utils/gibPoc';
 import { Icon, IconName } from '../icons';
@@ -92,8 +93,9 @@ const DimPicker: React.FC<{ id: string; label: string; value?: DashboardDim; tas
 };
 
 // ------------------------------------------------------------------ süzgeç
-const FilterEditor: React.FC<{ value?: DashboardFilter; project: Project; onChange: (f: DashboardFilter | undefined) => void }> = ({ value, project, onChange }) => {
+const FilterEditor: React.FC<{ value?: DashboardFilter; project: Project; workflow: WorkflowConfig; onChange: (f: DashboardFilter | undefined) => void }> = ({ value, project, workflow, onChange }) => {
     const labels = useMemo(() => labelCounts(project.tasks), [project.tasks]);
+    const statusGroups = useMemo(() => workflowOptions(project.tasks, workflow), [project.tasks, workflow]);
     const f = value || {};
     const set = (patch: Partial<DashboardFilter>) => {
         const next: DashboardFilter = { ...f, ...patch };
@@ -105,6 +107,20 @@ const FilterEditor: React.FC<{ value?: DashboardFilter; project: Project; onChan
     return (
         <fieldset className="m-0 p-0 border-0 flex flex-col gap-3">
             <legend className="text-[13px] font-semibold m-text-3 uppercase tracking-wide mb-1">Süzgeç</legend>
+            <Field label="Şu durumlardakiler" hint="Boşsa tüm durumlar (ör. yalnız Çözüldü ve Kapandı)">
+                <div className="flex flex-col gap-2 max-h-40 overflow-y-auto" role="group" aria-label="Durumlar">
+                    {statusGroups.map(g => (
+                        <div key={g.category} className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[12.5px] m-text-3 w-full sm:w-auto sm:min-w-[84px]">{g.label}</span>
+                            {g.statuses.map(st => (
+                                <button key={st.key} type="button" aria-pressed={!!f.statuses?.includes(st.key)} title={st.key}
+                                    onClick={() => set({ statuses: toggle(f.statuses, st.key) })}
+                                    className={`m-pill ${f.statuses?.includes(st.key) ? 'is-active' : ''} !min-h-[30px] text-[13px]`}>{st.label}</button>
+                            ))}
+                        </div>
+                    ))}
+                </div>
+            </Field>
             {labels.length > 0 && (
                 <Field label="Şu etiketlerden birini taşıyanlar" hint="Boşsa tüm kayıtlar">
                     <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto" role="group" aria-label="Dahil etiketler">
@@ -143,9 +159,9 @@ const FilterEditor: React.FC<{ value?: DashboardFilter; project: Project; onChan
 };
 
 // ------------------------------------------------------------------ bileşen ayarları
-const USES_FILTER = new Set<DashboardWidgetType>(['metric', 'progress', 'statusMix', 'breakdown', 'milestones', 'workPackages', 'pivot', 'burnup', 'team', 'deadlines', 'worklog', 'activity']);
+const USES_FILTER = new Set<DashboardWidgetType>(['metric', 'progress', 'statusMix', 'breakdown', 'milestones', 'workPackages', 'pivot', 'burnup', 'team', 'deadlines', 'worklog', 'activity', 'estimateOverrun', 'effortStatus', 'jiraBottlenecks']);
 const USES_MEASURE = new Set<DashboardWidgetType>(['progress', 'breakdown', 'milestones', 'workPackages', 'pivot', 'burnup']);
-const USES_LIMIT = new Set<DashboardWidgetType>(['team', 'deadlines', 'risks', 'worklog', 'activity', 'breakdown']);
+const USES_LIMIT = new Set<DashboardWidgetType>(['team', 'deadlines', 'risks', 'worklog', 'activity', 'breakdown', 'estimateOverrun']);
 
 const ProgressPercentInput = ({ label, value, fallback, onChange }: {
     label: string;
@@ -330,9 +346,15 @@ export const WidgetSettings: React.FC<{
                             </select>
                         </Field>
                     )}
+                    {w.type === 'estimateOverrun' && (
+                        <Field label="Aşım eşiği (%)" htmlFor="ws-overrun" hint="Harcanan, tahmini bu yüzdeden fazla aşınca listelenir">
+                            <input id="ws-overrun" type="number" min={0} max={1000} step={5} className="m-input m-tabular" value={cfg.overrunPct ?? ''} placeholder={String(DEFAULT_OVERRUN_PCT)}
+                                onChange={e => setCfg({ overrunPct: e.target.value === '' ? undefined : Math.max(0, Math.min(1000, e.target.valueAsNumber || 0)) })} />
+                        </Field>
+                    )}
                     {USES_LIMIT.has(w.type) && (
-                        <Field label="En çok satır" htmlFor="ws-limit">
-                            <input id="ws-limit" type="number" min={3} max={50} className="m-input" value={cfg.limit || ''} placeholder="8" onChange={e => setCfg({ limit: e.target.value ? Math.max(3, Math.min(50, Number(e.target.value))) : undefined })} />
+                        <Field label={w.type === 'estimateOverrun' ? 'Açılışta gösterilen satır' : 'En çok satır'} htmlFor="ws-limit" hint={w.type === 'estimateOverrun' ? 'Gerisi "Tümünü göster" ile açılır' : undefined}>
+                            <input id="ws-limit" type="number" min={3} max={50} className="m-input" value={cfg.limit || ''} placeholder={w.type === 'estimateOverrun' ? '10' : '8'} onChange={e => setCfg({ limit: e.target.value ? Math.max(3, Math.min(50, Number(e.target.value))) : undefined })} />
                         </Field>
                     )}
                 </div>
@@ -343,7 +365,7 @@ export const WidgetSettings: React.FC<{
                     </Field>
                 )}
 
-                {USES_FILTER.has(w.type) && <FilterEditor value={cfg.filter} project={project} onChange={f => setCfg({ filter: f })} />}
+                {USES_FILTER.has(w.type) && <FilterEditor value={cfg.filter} project={project} workflow={workflow} onChange={f => setCfg({ filter: f })} />}
             </div>
         </Sheet>
     );

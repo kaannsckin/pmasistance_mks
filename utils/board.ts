@@ -1,6 +1,6 @@
 import { BoardColumnConfig, BoardConfig, BoardQuickFilter, BoardStatusKey, Task, TaskStatus } from '../types';
 import { WorkflowConfig } from '../types';
-import { CATEGORY_LABELS, DEFAULT_WORKFLOW, WORKFLOW_STATUSES, workflowLabel } from './workflow';
+import { canonicalStatusKey, CATEGORY_LABELS, DEFAULT_WORKFLOW, knownWorkflow, WORKFLOW_STATUSES, workflowLabel } from './workflow';
 
 /**
  * Jira tarzı proje panosu: kolonlar durumlara (uygulama durumu ya da Jira
@@ -44,7 +44,8 @@ const wf = (...cats: TaskStatus[]): BoardStatusKey[] => WORKFLOW_STATUSES.filter
 export const defaultBoardConfig = (): BoardConfig => ({
     columns: [
         { id: 'col-todo', name: 'Yapılacak', statuses: [appKey(TaskStatus.Backlog), appKey(TaskStatus.ToDo), jiraKey('TO DO'), ...wf(TaskStatus.ToDo, TaskStatus.Backlog).filter(k => k !== jiraKey('TO DO'))], targetStatus: TaskStatus.ToDo },
-        { id: 'col-progress', name: 'Devam Ediyor', statuses: [appKey(TaskStatus.InProgress), ...wf(TaskStatus.InProgress).filter(k => k !== jiraKey('TESTING'))], targetStatus: TaskStatus.InProgress },
+        { id: 'col-progress', name: 'Devam Ediyor', statuses: [appKey(TaskStatus.InProgress), ...wf(TaskStatus.InProgress).filter(k => k !== jiraKey('TESTING') && k !== jiraKey('IN REVIEW'))], targetStatus: TaskStatus.InProgress },
+        { id: 'col-review', name: 'İncelemede', statuses: [jiraKey('IN REVIEW')], targetStatus: TaskStatus.InProgress },
         { id: 'col-test', name: 'Testte', statuses: [jiraKey('TESTING')], targetStatus: TaskStatus.InProgress },
         { id: 'col-done', name: 'Tamamlandı', statuses: [appKey(TaskStatus.Done), jiraKey('DONE'), ...wf(TaskStatus.Done).filter(k => k !== jiraKey('DONE'))], targetStatus: TaskStatus.Done },
     ],
@@ -103,7 +104,9 @@ const hasLabel = (t: Task, labels?: string[]): boolean => {
 /** Görevin düştüğü kolon (yoksa null = eşlenmemiş) */
 export const columnOfTask = (t: Task, cfg: BoardConfig): BoardColumnConfig | null => {
     const cols = cfg.columns;
-    const byJira = t.jiraStatus ? cols.filter(c => c.statuses.includes(jiraKey(t.jiraStatus!))) : [];
+    // Önce Jira'daki adıyla, yoksa eş adlı yerleşik durumla ("İncelemede" → IN REVIEW, "Testte" → TESTING)
+    const byName = t.jiraStatus ? cols.filter(c => c.statuses.includes(jiraKey(t.jiraStatus!))) : [];
+    const byJira = byName.length || !t.jiraStatus ? byName : cols.filter(c => c.statuses.includes(jiraKey(canonicalStatusKey(t.jiraStatus!))));
     const byStatus = byJira.length ? byJira : cols.filter(c => c.statuses.includes(appKey(t.status)));
     // Yalnız etiketle tanımlı kolon, "taşınınca durum" aşamasının alt kolonudur (ör. Devam Ediyor + "test" → Test)
     const stage = t.status === TaskStatus.Backlog ? TaskStatus.ToDo : t.status;
@@ -243,7 +246,7 @@ export const statusUsage = (tasks: Task[], wf: WorkflowConfig = DEFAULT_WORKFLOW
     // İş akışının durumları da (Jira'daki "görev içermeyen durumlar" gibi) eşlenebilsin
     (wf.statuses.length ? wf.statuses : WORKFLOW_STATUSES).forEach(s => m.set(jiraKey(s.key), 0));
     tasks.forEach(t => {
-        const k = t.jiraStatus ? jiraKey(t.jiraStatus) : appKey(t.status);
+        const k = t.jiraStatus ? jiraKey(knownWorkflow(t.jiraStatus, wf)?.key || t.jiraStatus) : appKey(t.status);
         m.set(k, (m.get(k) || 0) + 1);
     });
     return m;
