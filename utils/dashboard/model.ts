@@ -35,6 +35,7 @@ export const WIDGETS: WidgetDef[] = [
     { type: 'worklog', label: 'Kim ne kadar çalıştı', description: "Jira worklog'larından kişi bazında saat ve maliyet", icon: 'clock', group: 'Tablolar', size: 2, config: { limit: 8 } },
     { type: 'jiraBottlenecks', label: 'Jira darboğazları', description: 'Durumda ortanca ve ortalama çalışma saati, yeniden açılan ve değişen kayıtlar', icon: 'clock', group: 'Göstergeler', size: 2 },
     { type: 'effortStatus', label: 'Efor durumu', description: 'Jira tahmini, tamamlanma tahmini (EAC) ve en çok aşan kayıtlar', icon: 'gauge', group: 'Göstergeler', size: 2 },
+    { type: 'estimateOverrun', label: 'Tahmini aşan işler', description: "Worklog'la harcanan süresi Jira tahminini %25'ten (ayarlanabilir) fazla aşan kayıtlar: durum, tahmin, harcanan; ilk 10, gerisi \"Tümünü göster\" ile", icon: 'clock', group: 'Listeler', size: 4, config: { overrunPct: 25, limit: 10 } },
     { type: 'activity', label: 'Son değişiklikler', description: 'Durum geçişleri ve kapanışlar', icon: 'history', group: 'Listeler', size: 2, config: { limit: 8 } },
     { type: 'pocScore', label: 'PoC skoru ve katkılar', description: 'İlk, Doğrulanmış, Bugün (son Jira eşitlemesi) ve Olası skor; kalan açığın planlama kategorilerine dağılımı', icon: 'target', group: 'Göstergeler', size: 4 },
     { type: 'note', label: 'Not', description: 'Serbest metin: karar, uyarı, bağlantı, açıklama', icon: 'pen', group: 'Diğer', size: 2, config: { text: '' } },
@@ -62,6 +63,7 @@ export interface Template {
 
 const familyPrefix = (tasks: Task[], re: RegExp): string | undefined => labelFamilies(tasks).find(f => re.test(f.prefix))?.prefix;
 const IMPORTANCE = ['Zorunlu', 'Olması beklenen', 'İsteğe bağlı'];
+const hasEstimates = (tasks: Task[]) => tasks.some(t => (t.originalEstimateHours || 0) > 0);
 const hasLabels = (tasks: Task[], values: string[]) => tasks.some(t => (t.labels || []).some(l => values.includes(l)));
 
 export const TEMPLATES: Template[] = [
@@ -82,6 +84,7 @@ export const TEMPLATES: Template[] = [
                 w('workPackages', 4, { measure: 'effort' }),
                 w('team', 2, { dim: { kind: 'assignee' }, limit: 8 }),
                 w('deadlines', 2, { limit: 8 }),
+                ...(hasEstimates(project.tasks) ? [w('estimateOverrun', 4, { overrunPct: 25, limit: 10 })] : []),
             ];
         },
     },
@@ -113,6 +116,7 @@ export const TEMPLATES: Template[] = [
                 w('team', 2, { dim: { kind: 'unit' }, limit: 8 }, 'Ekip ve efor'),
                 w('burnup', 2, { measure: 'count' }),
                 w('deadlines', 2, { limit: 8 }),
+                ...(hasEstimates(project.tasks) ? [w('estimateOverrun', 4, { overrunPct: 25, limit: 10 })] : []),
             ];
         },
     },

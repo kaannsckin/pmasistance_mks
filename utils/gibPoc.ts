@@ -1,5 +1,6 @@
 import type { PocScoreSettings, PocTestItem, Project, ProjectPoc, Task, TaskStatus } from '../types';
 import { taskProgressPercent } from './progress.js';
+import { valueForStatus } from './statusAliases.js';
 
 /**
  * Müşteri PoC skoru (GİB PoC Bulgu Takip): test listesinden ve görevlerin son
@@ -71,7 +72,6 @@ export const CANCELLED_LABEL = 'İptal / Kapsam dışı';
 export const testTaskId = (t: Pick<PocTestItem, 'testNo' | 'taskId'>): string => t.taskId || `gib-${t.testNo}`;
 
 const isPercent = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100;
-const workflowKey = (name: string): string => name.trim().toUpperCase().replace(/\s+/g, ' ');
 
 /**
  * Süreç katsayısı k (0–1). Ayrıntılı Jira durumu için girilen değer kategori
@@ -84,7 +84,7 @@ export const pocCoefficient = (task: Pick<Task, 'status' | 'jiraStatus' | 'label
     // Görevin elle girilen ilerlemesi (ör. EMS panosundan %90) katsayı olur
     if (task.status !== DONE && isPercent(task.progressPct)) return task.progressPct / 100;
     const w = settings?.coefficients;
-    const specific = task.jiraStatus?.trim() ? w?.statuses?.[workflowKey(task.jiraStatus)] : undefined;
+    const specific = valueForStatus(w?.statuses, task.jiraStatus);
     if (isPercent(specific)) return specific / 100;
     const category = w?.categories?.[task.status];
     if (isPercent(category)) return category / 100;

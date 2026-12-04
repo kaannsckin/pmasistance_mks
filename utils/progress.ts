@@ -1,8 +1,8 @@
 import type { DashboardProgressWeights, Project, ProjectProgressModel, Task, TaskStatus } from '../types';
+import { valueForStatus } from './statusAliases.js';
 
-// Yaprak modül: sunucu (zamanlanmış rapor) da kullanır; çalışma zamanında başka modüle bağlı değildir
+// Yaprak modül: sunucu (zamanlanmış rapor) da kullanır; çalışma zamanında yalnız yaprak statusAliases'a bağlıdır
 const DONE = 'Done' as TaskStatus;
-const workflowKey = (name: string): string => name.trim().toUpperCase().replace(/\s+/g, ' ');
 
 /**
  * Durum yüzdeleriyle ilerleme. Varsayılan yalnız Tamamlandı = %100; proje
@@ -34,7 +34,7 @@ export const taskProgressPercent = (task: Pick<Task, 'status' | 'jiraStatus' | '
     // Tamamlanmış iş her zaman %100: yüzde yalnız yolda olan işi kısmi sayar
     if (task.status === DONE) return 100;
     if (isProgressPercent(task.progressPct)) return task.progressPct;
-    const specific = task.jiraStatus?.trim() ? weights?.statuses?.[workflowKey(task.jiraStatus)] : undefined;
+    const specific = valueForStatus(weights?.statuses, task.jiraStatus);
     if (isProgressPercent(specific)) return specific;
     // Projede durum yüzdeleri tanımlıysa onlar geçerli; yoksa otomatik (testte %75, geliştirmede %50)
     if (!hasProgressWeights(weights)) return defaultProgressPercent(task.status, task.jiraStatus);

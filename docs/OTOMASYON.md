@@ -3,7 +3,7 @@
 ## İlerleme modeli (durum yüzdeleri)
 
 Proje ayarları › **İlerleme**. Varsayılan ilerleme yalnız Tamamlandı'yı sayar. Yoldaki
-her duruma tamamlanma yüzdesi verilir (ör. Geliştirmede %30, Kod İncelemede %60,
+her duruma tamamlanma yüzdesi verilir (ör. Geliştirmede %30, İncelemede %60,
 **Testte %75**). Tamamlanan iş her zaman %100'dür.
 
 - Ayrıntılı iş akışı durumu yüzdesi kategori yüzdesinden (Bekleyen, Yapılacak, Süreçte) önce gelir.

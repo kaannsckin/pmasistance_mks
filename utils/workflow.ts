@@ -1,4 +1,5 @@
 import { Task, TaskStatus, WorkflowConfig, WorkflowStatusDef } from '../types';
+import { statusAliasOf } from './statusAliases';
 
 /**
  * İş akışı (issue) durumları — Jira'daki gibi ayrıntılı durumlar ve Türkçe
@@ -23,7 +24,7 @@ export const WORKFLOW_STATUSES: WorkflowStatus[] = [
     { key: 'REOPENED', label: 'Yeniden Açıldı', category: TaskStatus.ToDo },
     { key: 'IN PROGRESS', label: 'Geliştirmede', category: TaskStatus.InProgress },
     { key: 'ANALYSIS', label: 'Analizde', category: TaskStatus.InProgress },
-    { key: 'IN REVIEW', label: 'Kod İncelemede', category: TaskStatus.InProgress },
+    { key: 'IN REVIEW', label: 'İncelemede', category: TaskStatus.InProgress },
     { key: 'TESTING', label: 'Testte', category: TaskStatus.InProgress },
     { key: 'BLOCKED', label: 'Engellendi', category: TaskStatus.InProgress },
     { key: 'RESOLVED', label: 'Çözüldü', category: TaskStatus.Done },
@@ -56,11 +57,20 @@ export const workflowKey = (name: string): string => name.trim().toUpperCase().r
 
 const BUILTIN = new Map(WORKFLOW_STATUSES.map(s => [s.key, s]));
 
-/** Durum tanımı: önce projenin iş akışı, sonra yerleşik liste (Jira adlarının Türkçesi) */
+/** Durum adının yerleşik karşılığının anahtarı (eş ad yoksa adın kendisinden) */
+export const canonicalStatusKey = (name: string): string => {
+    const k = workflowKey(name);
+    return BUILTIN.has(k) ? k : statusAliasOf(name) || k;
+};
+
+/** Durum tanımı: önce projenin iş akışı, sonra yerleşik liste (Jira adlarının Türkçesi; eş adlar dahil) */
 export const knownWorkflow = (name?: string, wf?: WorkflowConfig): WorkflowStatus | undefined => {
     if (!name) return undefined;
     const k = workflowKey(name);
-    return wf?.statuses.find(s => s.key === k) || BUILTIN.get(k);
+    const own = wf?.statuses.find(s => s.key === k) || BUILTIN.get(k);
+    if (own) return own;
+    const alias = statusAliasOf(name);
+    return alias ? wf?.statuses.find(s => s.key === alias) || BUILTIN.get(alias) : undefined;
 };
 
 /** Ayrıntılı durumun Türkçe adı; bilinmeyen Jira durumu olduğu gibi */
@@ -106,7 +116,8 @@ export const workflowOptions = (
     const extra = new Map<string, WorkflowStatus>();
     tasks.forEach(t => {
         if (!t.jiraStatus) return;
-        const k = workflowKey(t.jiraStatus);
+        // Eş adlı durumlar (ör. "In Review" ve "İncelemede") tek seçenek olur
+        const k = knownWorkflow(t.jiraStatus, wf)?.key || workflowKey(t.jiraStatus);
         if (wf.statuses.some(s => s.key === k) || extra.has(k)) return;
         extra.set(k, { key: k, label: workflowLabel(t.jiraStatus, wf), category: t.status });
     });

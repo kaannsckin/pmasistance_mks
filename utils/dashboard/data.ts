@@ -1,5 +1,5 @@
 import { DashboardDim, DashboardFilter, DashboardMeasure, Project, Task, TaskStatus, WorkflowConfig } from '../../types';
-import { taskStatusLabel, taskWorkflow } from '../workflow';
+import { taskStatusLabel, taskWorkflow, workflowLabel } from '../workflow';
 import { ISSUE_TYPE_LABELS } from '../planning/lifecycle';
 import { sprintLabel } from '../../components/modern/taskMeta';
 import { buildSprintWindows } from '../taskToAllocation';
@@ -63,12 +63,14 @@ export const measureOf = (t: Task, m: DashboardMeasure = 'count'): number =>
 export const MEASURE_LABELS: Record<DashboardMeasure, string> = { count: 'Kayıt sayısı', effort: 'Efor (gün)', hours: 'Harcanan saat' };
 
 // ------------------------------------------------------------------ süzgeç
-export const applyFilter = (tasks: Task[], f: DashboardFilter | undefined): Task[] => {
+export const applyFilter = (tasks: Task[], f: DashboardFilter | undefined, wf?: WorkflowConfig): Task[] => {
     if (!f) return tasks;
     const inc = (f.labels || []).map(fold);
     const exc = (f.excludeLabels || []).map(fold);
     const who = f.assignee ? fold(f.assignee) : '';
+    const statuses = new Set(f.statuses || []);
     return tasks.filter(t => {
+        if (statuses.size && !statuses.has(taskWorkflow(t, wf).key)) return false;
         const labels = (t.labels || []).map(fold);
         if (inc.length && !inc.some(l => labels.includes(l))) return false;
         if (exc.length && exc.some(l => labels.includes(l))) return false;
@@ -79,9 +81,10 @@ export const applyFilter = (tasks: Task[], f: DashboardFilter | undefined): Task
     });
 };
 
-export const filterLabel = (f: DashboardFilter | undefined, wpName?: (id: string) => string): string => {
+export const filterLabel = (f: DashboardFilter | undefined, wpName?: (id: string) => string, wf?: WorkflowConfig): string => {
     if (!f) return '';
     return [
+        f.statuses?.length ? f.statuses.map(k => workflowLabel(k, wf)).join(' / ') : '',
         f.labels?.length ? f.labels.join(' / ') : '',
         f.excludeLabels?.length ? `${f.excludeLabels.join(', ')} hariç` : '',
         f.workPackageId ? (wpName?.(f.workPackageId) || 'epic') : '',
