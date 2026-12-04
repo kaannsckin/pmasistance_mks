@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { JiraSyncSettings, Task, TaskStatus } from '../../types';
 import { JiraIssueRecord, JiraSyncPage } from '../integrations';
-import { applyJiraSync, collectJiraSync, diffToChanges, hasSyncWork, jiraDiff, linkedOpenKeys, parseLabels, pullIssueIntoTasks, runFullSync, runProjectSync, sourceLabel, sourceOf, syncDue, syncSummary } from './jiraSync';
+import { applyJiraSync, collectJiraSync, SOURCE_MANUAL_LIMIT, SyncProgress, diffToChanges, hasSyncWork, jiraDiff, linkedOpenKeys, parseLabels, pullIssueIntoTasks, runFullSync, runProjectSync, sourceLabel, sourceOf, syncDue, syncSummary } from './jiraSync';
 
 const task = (id: string, jiraId: string, status = TaskStatus.InProgress, extra: Partial<Task> = {}): Task => ({
     id, name: `Görev ${id}`, jiraId, status, availability: true, priority: 'Medium', version: 2, predecessor: null, unit: 'Yazılım', resourceName: 'Ayşe', time: { best: 1, avg: 2, worst: 3 }, notes: '', ...extra,
@@ -28,7 +28,7 @@ describe('Jira canlı eşitleme', () => {
         }, async key => {
             writes.push(key);
             return { applied: ['summary'], errors: [] };
-        }, undefined, range);
+        }, { period: range });
         expect(calls).toEqual([{ source: { filterId: '7', duePeriod: range }, cursor: null, openOnly: false }]);
         expect(writes).toEqual(['MKS-1']);
         expect(r.addNew).toBe(false);
@@ -65,31 +65,42 @@ describe('Jira canlı eşitleme', () => {
         expect(r.fromSource).toBe(2);
     });
 
-    it('kademe: her 5000 kayıtta sorar; onaylanırsa kaldığı yerden sürer, onaylanmazsa durur', async () => {
+    it('kaynak: elle eşitleme tamamını okur, ilerleme bildirir; otomatik sınırda, durdurulunca sayfa sonunda kalır', async () => {
         const settings: JiraSyncSettings = { projectKey: 'mks', discover: true, autoMinutes: 0 };
-        // 125 sayfa × 100 kayıt (12.500 kayıt), sayfa imleci = sayfa numarası
+        // 125 sayfa × 100 kayıt (12.500 kayıt), sayfa imleci = sayfa numarası; Jira Server/DC toplamı bildirir
         const fetch = async (o: Parameters<Parameters<typeof collectJiraSync>[2]>[0]) => {
             if ('keys' in o) return page([], null, []);
             const n = Number(o.cursor || 0);
-            return page(Array.from({ length: 100 }, (_, i) => issue(`MKS-${n * 100 + i + 1}`)), n < 124 ? String(n + 1) : null);
+            return { ...page(Array.from({ length: 100 }, (_, i) => issue(`MKS-${n * 100 + i + 1}`)), n < 124 ? String(n + 1) : null), total: 12500 };
         };
-        const asked: number[] = [];
-        // onay yok (otomatik eşitleme): ilk 5000'de durur, aynı ilk 5000 her seferinde gelir
+        // otomatik eşitleme (varsayılan sınır): 5.000'de durur
         const auto = await collectJiraSync([], settings, fetch);
-        expect(auto).toMatchObject({ fromSource: 5000, scanned: 5000, truncated: true });
-        // hep onay: 5000 ve 10000'de sorar, 12.500'ün hepsi gelir
-        const all = await collectJiraSync([], settings, fetch, undefined, undefined, async got => { asked.push(got); return true; });
-        expect(asked).toEqual([5000, 10000]);
-        expect(all).toMatchObject({ fromSource: 12500, truncated: false });
+        expect(auto).toMatchObject({ fromSource: 5000, scanned: 5000, truncated: true, stopped: false, sourceTotal: 12500 });
+        expect(syncSummary({ added: 0, updated: 0, unchanged: 0, closed: 0 }, auto)).toContain('kaynaktan 5.000 / 12.500 açık kayıt okundu (otomatik eşitleme sınırı 5.000');
+        // elle: sınır yüksek, soru yok; hepsi gelir, ilerleme sayfa sayfa
+        const seen: SyncProgress[] = [];
+        const all = await collectJiraSync([], settings, fetch, { limit: SOURCE_MANUAL_LIMIT, onProgress: p => seen.push(p) });
+        expect(all).toMatchObject({ fromSource: 12500, truncated: false, sourceTotal: 12500 });
         expect(new Set(all.issues.map(i => i.key)).size).toBe(12500);
-        // ikinci kademeden sonra vazgeçer
-        const two = await collectJiraSync([], settings, fetch, undefined, undefined, async got => got < 10000);
-        expect(two).toMatchObject({ fromSource: 10000, truncated: true });
-        expect(two.issues.at(-1)?.key).toBe('MKS-10000');
-        expect(syncSummary({ added: 10000, updated: 0, unchanged: 0, closed: 0 }, two)).toContain('kaynaktan ilk 10.000 kayıt alındı');
-        // tam 5000 kayıtlık kaynakta soru sorulmaz
-        const exact = await collectJiraSync([], settings, async o => ('keys' in o ? page([], null, []) : page(Array.from({ length: 100 }, (_, i) => issue(`MKS-${Number(o.cursor || 0) * 100 + i + 1}`)), Number(o.cursor || 0) < 49 ? String(Number(o.cursor || 0) + 1) : null)), undefined, undefined, async () => { throw new Error('sorulmamalı'); });
+        expect(seen[0]).toEqual({ phase: 'source', done: 0, total: null });
+        expect(seen.at(-1)).toEqual({ phase: 'source', done: 12500, total: 12500 });
+        expect(syncSummary({ added: 0, updated: 0, unchanged: 12500, closed: 0 }, all)).toContain('kaynaktaki 12.500 açık kaydın tamamı okundu');
+        // durdur: o sayfa biter, okunanlar döner
+        let pages = 0;
+        const stopped = await collectJiraSync([], settings, async o => { pages++; return fetch(o); }, { limit: SOURCE_MANUAL_LIMIT, shouldStop: () => pages >= 30 });
+        expect(stopped).toMatchObject({ fromSource: 3000, truncated: true, stopped: true });
+        expect(syncSummary({ added: 3000, updated: 0, unchanged: 0, closed: 0 }, stopped)).toContain('durduruldu: kaynaktan 3.000 / 12.500 açık kayıt okundu');
+        // sınır kadar kayıtlı kaynakta kesilme yok
+        const exact = await collectJiraSync([], settings, async o => ('keys' in o ? page([], null, []) : page(Array.from({ length: 100 }, (_, i) => issue(`MKS-${Number(o.cursor || 0) * 100 + i + 1}`)), Number(o.cursor || 0) < 49 ? String(Number(o.cursor || 0) + 1) : null)));
         expect(exact).toMatchObject({ fromSource: 5000, truncated: false });
+    });
+
+    it('kaynak: okuma sırasında sayfalar kayarsa aynı kayıt bir kez alınır', async () => {
+        const settings: JiraSyncSettings = { projectKey: 'mks', discover: true, autoMinutes: 0 };
+        const r = await collectJiraSync([], settings, async o => ('keys' in o ? page([], null, [])
+            : o.cursor ? page([issue('MKS-2'), issue('MKS-3')]) : page([issue('MKS-1'), issue('MKS-2')], '2')));
+        expect(r.issues.map(i => i.key)).toEqual(['MKS-1', 'MKS-2', 'MKS-3']);
+        expect(r.fromSource).toBe(3);
     });
 
     it('uygulama: Jira\'da kapanan kayıt kapanır, planlama alanları korunur; keşif kapalıyken yeni kayıt eklenmez', () => {

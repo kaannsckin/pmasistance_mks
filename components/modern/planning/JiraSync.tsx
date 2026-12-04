@@ -3,9 +3,9 @@ import { JiraSyncSettings, Project } from '../../../types';
 import { DayRange, formatRange } from '../../../utils/calendarRange';
 import { fetchIntegrationHealth, fetchJiraSyncPage, IntegrationHealth, JiraIssueRecord, updateJiraIssue } from '../../../utils/integrations';
 import { JiraImportOptions } from '../../../utils/planning/jiraImport';
-import { JiraPushOutcome, runFullSync, sourceLabel, sourceOf, writeSyncState } from '../../../utils/planning/jiraSync';
+import { JiraPushOutcome, runFullSync, SOURCE_MANUAL_LIMIT, sourceLabel, sourceOf, SyncProgress, writeSyncState } from '../../../utils/planning/jiraSync';
 import { Icon } from '../icons';
-import { JiraMorePrompt } from '../JiraMoreDialog';
+import { JiraSyncProgressView } from '../JiraSyncProgress';
 
 /**
  * Termin aralığını Jira ile eşitle (Takvim / Zaman çizelgesindeki seçili
@@ -23,18 +23,16 @@ interface Props {
     onOpenSettings?: () => void;
 }
 
-const num = (v: number) => v.toLocaleString('tr-TR');
-
 const JiraSync: React.FC<Props> = ({ project, period, onApply, onClose, onOpenSettings }) => {
     const saved: JiraSyncSettings = project.jiraSync || { discover: false, autoMinutes: 0 };
     const [health, setHealth] = useState<IntegrationHealth | null>(null);
     const [discover, setDiscover] = useState(!!saved.discover);
-    const [busy, setBusy] = useState<number | null>(null);
+    const [busy, setBusy] = useState<SyncProgress | null>(null);
+    const [stopping, setStopping] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [done, setDone] = useState<string | null>(null);
-    // Kaynakta 5000'den fazla kayıt: kademe sonunda devam sorusu (satır içinde)
-    const [more, setMore] = useState<{ got: number; answer: (more: boolean) => void } | null>(null);
     const abort = useRef<AbortController | null>(null);
+    const stop = useRef(false);
 
     useEffect(() => {
         const c = new AbortController();
@@ -51,11 +49,14 @@ const JiraSync: React.FC<Props> = ({ project, period, onApply, onClose, onOpenSe
         setError(null); setDone(null);
         const c = new AbortController();
         abort.current = c;
-        setBusy(0);
+        stop.current = false;
+        setStopping(false);
+        setBusy({ phase: 'source', done: 0, total: null });
         try {
             const update = health.jiraUpdate ? (key: string, changes: Parameters<typeof updateJiraIssue>[1]) => updateJiraIssue(key, changes, health.authMode, c.signal) : null;
-            const confirmMore = (got: number) => new Promise<boolean>(resolve => setMore({ got, answer: m => { setMore(null); resolve(m); } }));
-            const r = await runFullSync({ ...project, jiraSync: settings }, o => fetchJiraSyncPage(o, health.authMode, c.signal), update, setBusy, period, confirmMore);
+            const r = await runFullSync({ ...project, jiraSync: settings }, o => fetchJiraSyncPage(o, health.authMode, c.signal), update, {
+                period, limit: SOURCE_MANUAL_LIMIT, onProgress: setBusy, shouldStop: () => stop.current,
+            });
             const label = formatRange(period);
             if (r.shouldApply) onApply(r.issues, r.opts, r.addNew, label, r.pushed, settings);
             writeSyncState(project.id, { at: new Date().toISOString(), ok: true, text: `${label} · ${r.text}` });
@@ -90,11 +91,10 @@ const JiraSync: React.FC<Props> = ({ project, period, onApply, onClose, onOpenSe
                     </label>
                     <div className="flex flex-wrap items-center gap-2">
                         <button type="button" className="m-btn m-btn-primary" disabled={!canRun} onClick={run}>
-                            <Icon name="refresh" size={18} />{busy !== null ? `Eşitleniyor… ${num(busy)}` : 'Bu aralığı eşitle'}
+                            <Icon name="refresh" size={18} className={busy ? 'animate-spin' : ''} />{busy ? 'Eşitleniyor…' : 'Bu aralığı eşitle'}
                         </button>
-                        {busy !== null && !more && <button type="button" className="m-btn m-btn-plain" onClick={() => abort.current?.abort()}>Durdur</button>}
                     </div>
-                    {more && <div role="group" aria-label="Jira'dan devam" className="rounded-xl m-fill-2 p-3.5"><JiraMorePrompt got={more.got} onAnswer={more.answer} autoFocus /></div>}
+                    {busy && <div role="status" className="rounded-xl m-fill-2 p-3.5"><JiraSyncProgressView progress={busy} stopping={stopping} onStop={() => { stop.current = true; setStopping(true); }} /></div>}
                     {error && <p role="alert" className="m-0 text-[14px] m-ink-bad">{error}</p>}
                     {done && <p role="status" className="m-0 text-[14px] m-text-2">Eşitlendi: {done}</p>}
                 </>

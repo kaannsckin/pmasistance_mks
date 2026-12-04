@@ -122,9 +122,9 @@ import { appendModelEval } from './utils/planning/ml/estimateModel';
 import { JiraImportOptions, mergeJiraIssues } from './utils/planning/jiraImport';
 import { linkJiraKeys } from './utils/planning/jiraExport';
 import { departmentLeadIds } from './utils/staffing';
-import { applyJiraSync, hasSyncWork, JiraPushOutcome, pullIssueIntoTasks, readSyncState, runFullSync, writeSyncState } from './utils/planning/jiraSync';
+import { applyJiraSync, hasSyncWork, JiraPushOutcome, pullIssueIntoTasks, readSyncState, runFullSync, SOURCE_MANUAL_LIMIT, SyncProgress, writeSyncState } from './utils/planning/jiraSync';
 import { syncProjectNow } from './components/modern/planning/syncNow';
-import JiraMoreDialog from './components/modern/JiraMoreDialog';
+import JiraSyncProgressPanel from './components/modern/JiraSyncProgress';
 import { relativeTime } from './utils/recentChanges';
 import { markPushed } from './utils/planning/jiraFieldSync';
 import { ensureJiraPeople } from './utils/planning/jiraPeople';
@@ -1759,14 +1759,28 @@ const App: React.FC = () => {
     });
   }, [updateWorkspace]);
   /** Projeyi kayıtlı Jira ayarıyla (Proje ayarları › Jira) şimdi eşitler; ekranlardaki "Jira'dan güncelle" düğmesi */
-  // Elle eşitlemede kaynak 5000'er kayıtlık kademelerle alınır; her kademe sonunda devam edilip edilmeyeceği sorulur
-  const [jiraMore, setJiraMore] = useState<{ got: number; projectName: string; answer: (more: boolean) => void } | null>(null);
-  const syncLatestProject = useCallback((projectId: string, label: string): Promise<string> => {
+  // Elle eşitleme kaynağın tamamını okur; ilerleme ekranın altındaki panelde, "Durdur" okunanları uygular
+  const [jiraRun, setJiraRun] = useState<{ projectId: string; projectName: string; progress: SyncProgress; stopping: boolean } | null>(null);
+  const jiraStop = useRef<Set<string>>(new Set());
+  const syncLatestProject = useCallback(async (projectId: string, label: string): Promise<string> => {
     const p = workspaceRef.current?.projects.find(x => x.id === projectId);
-    if (!p) return Promise.reject(new Error('Proje bulunamadı.'));
-    const confirmMore = (got: number) => new Promise<boolean>(resolve => setJiraMore({ got, projectName: p.name, answer: more => { setJiraMore(null); resolve(more); } }));
-    return syncProjectNow(p, handleApplyJiraSync, label, undefined, confirmMore);
+    if (!p) throw new Error('Proje bulunamadı.');
+    jiraStop.current.delete(projectId);
+    setJiraRun({ projectId, projectName: p.name, progress: { phase: 'source', done: 0, total: null }, stopping: false });
+    try {
+      return await syncProjectNow(p, handleApplyJiraSync, label, undefined, {
+        limit: SOURCE_MANUAL_LIMIT,
+        onProgress: progress => setJiraRun(r => (r && r.projectId === projectId ? { ...r, progress } : r)),
+        shouldStop: () => jiraStop.current.has(projectId),
+      });
+    } finally {
+      jiraStop.current.delete(projectId);
+      setJiraRun(r => (r?.projectId === projectId ? null : r));
+    }
   }, [handleApplyJiraSync]);
+  const stopJiraRun = useCallback(() => {
+    setJiraRun(r => { if (r) jiraStop.current.add(r.projectId); return r ? { ...r, stopping: true } : r; });
+  }, []);
 
   const handleJiraPull = useCallback((projectId: string, issue: JiraIssueRecord) => {
     updateWorkspace(ws => {
@@ -3588,9 +3602,9 @@ const App: React.FC = () => {
           </div>
         </div>
       )}
-      {jiraMore && (
+      {jiraRun && (
         <div className={isModern ? '' : modernScope}>
-          <JiraMoreDialog got={jiraMore.got} projectName={jiraMore.projectName} onAnswer={jiraMore.answer} />
+          <JiraSyncProgressPanel projectName={jiraRun.projectName} progress={jiraRun.progress} stopping={jiraRun.stopping} onStop={stopJiraRun} />
         </div>
       )}
       {undo && (
