@@ -115,8 +115,15 @@ export const scheduleSong = async (ctx: BaseAudioContext, dest: AudioNode, sound
 let playing: { ctx: AudioContext; out: GainNode } | undefined;
 let token = 0;
 
-/** Şarkıyı çalar (şarkı slaytı açılınca); önceki çalanı durdurur. Çalma süresini (sn) döner, çalamazsa 0. */
-export const playSong = async (song: SongRef & { sound: SongSound }): Promise<number> => {
+/** Sunumda şarkının en uzun çalma süresi (sn): pratikte parçanın sonu; sunum bitince `fadeOutSong` kısar */
+export const PRESENTATION_SONG_SECONDS = 1800;
+
+/**
+ * Şarkıyı çalar; önceki çalanı durdurur. Çalma süresini (sn) döner, çalamazsa 0.
+ * `toEnd`: hikâyede şarkı slaytından sunumun sonuna dek (parçanın sonuna dek) çalar;
+ * yoksa (yöneticinin önizlemesi) kısa bir parça çalar.
+ */
+export const playSong = async (song: SongRef & { sound: SongSound }, toEnd = false): Promise<number> => {
     const Ctx = audioContextCtor();
     if (!Ctx) return 0;
     stopSong();
@@ -130,7 +137,7 @@ export const playSong = async (song: SongRef & { sound: SongSound }): Promise<nu
         const me = { ctx, out };
         playing = me;
         if (ctx.state === 'suspended') await ctx.resume().catch(() => undefined);
-        const dur = await scheduleSong(ctx, out, song.sound, sound, ctx.currentTime + 0.05);
+        const dur = await scheduleSong(ctx, out, song.sound, sound, ctx.currentTime + 0.05, toEnd ? PRESENTATION_SONG_SECONDS : CLIP_SECONDS, toEnd);
         setTimeout(() => { if (playing === me) stopSong(); else release(me); }, (dur + 0.6) * 1000);
         return dur;
     } catch {
@@ -141,6 +148,19 @@ export const playSong = async (song: SongRef & { sound: SongSound }): Promise<nu
 const release = (p: { ctx: AudioContext; out: GainNode }) => {
     try { p.out.disconnect(); } catch { /* zaten ayrık */ }
     void p.ctx.close().catch(() => undefined);
+};
+
+/** Çalan şarkıyı `seconds` içinde kısarak durdurur (sunum bitince) */
+export const fadeOutSong = (seconds = 1.5): void => {
+    const p = playing;
+    if (!p) return;
+    const now = p.ctx.currentTime;
+    try {
+        p.out.gain.cancelScheduledValues(now);
+        p.out.gain.setValueAtTime(Math.max(0.0001, p.out.gain.value), now);
+        p.out.gain.exponentialRampToValueAtTime(0.0001, now + seconds);
+    } catch { /* bağlam kapanmış */ }
+    setTimeout(() => { if (playing === p) stopSong(); }, seconds * 1000 + 100);
 };
 
 export const stopSong = (): void => {

@@ -17,7 +17,7 @@ import { songForPerson } from '../../utils/wrappedSongs';
 import { arrangeSlides, CUSTOM_PREFIX, fillTemplate, slideVars } from '../../utils/wrappedSlides';
 import { getFontEmbedCSS, toCanvas } from 'html-to-image';
 import { downloadShareCard, SHARE_THEMES, shareCardContent, videoSupported } from '../../utils/wrappedShareCard';
-import { audioContextCtor, getSongSound, playSong, stopSong } from '../../utils/wrappedSounds';
+import { audioContextCtor, fadeOutSong, getSongSound, playSong, stopSong } from '../../utils/wrappedSounds';
 import { PRESENTATION_H, PRESENTATION_W, PresentationFrame, recordPresentationVideo } from '../../utils/wrappedPresentationVideo';
 import { sampleWrappedRows } from '../../utils/wrappedSample';
 import { buildShareLink, sharePayloadFor } from '../../utils/wrappedShareLink';
@@ -149,6 +149,9 @@ const WrappedDeco: React.FC<{ variant: keyof typeof DECO }> = ({ variant }) => (
     </div>
 );
 
+/** Hareketli ekolayzır çubukları (şarkı çalarken) */
+const Equalizer: React.FC = () => <span className="wr-eq" aria-hidden="true"><i /><i /><i /><i /><i /></span>;
+
 interface Slide { id: string; theme: number; body: React.ReactNode; /** slaytın süresi (varsayılan SLIDE_MS) */ ms?: number }
 
 const buildSlides = (s: WrappedSummary, name: string, firstName: string, tasks: Map<string, WrappedTaskInfo>, open: (info: WrappedTaskInfo) => void, song: YearSong): Slide[] => {
@@ -207,13 +210,13 @@ const buildSlides = (s: WrappedSummary, name: string, firstName: string, tasks: 
             ))}
         </ol>
     </> });
-    // Şarkı bu slaytta başlar ve sonraki slaytlarda da (yöneticinin süresi kadar) çalmaya devam eder
+    // Şarkı bu slaytta başlar ve sunumun sonuna dek çalar
     slides.push({ id: 'song', theme: 8, body: <>
-        <p className="wr-kicker">Yılın en çok çalan şarkısı</p>
-        <p className="wr-emoji" aria-hidden="true">{song.emoji}</p>
-        <h2 className="wr-display">{song.title}</h2>
+        <div className="wr-np-head"><Equalizer /><span>Bu yıl senin şarkın</span></div>
+        <div className="wr-vinyl" aria-hidden="true"><i className="wr-vinyl-disc" /><span>{song.emoji}</span></div>
+        <h2 className="wr-song-title">{song.title}</h2>
         <p className="wr-title">{song.artist}</p>
-        <p className="wr-lead"><b>{fmtNum(song.plays)} kez</b> çalındı. {song.line}</p>
+        <p className="wr-song-line">{song.line}</p>
         <SongMissingNote song={song} />
     </> });
     if (s.genres.length && s.genres[0].name !== 'Diğer') slides.push({ id: 'genres', theme: 5, body: <>
@@ -439,16 +442,25 @@ const WrappedStory: React.FC<{ slides: Slide[]; name: string; song: YearSong; on
     const ref = useRef<HTMLDivElement>(null);
     const last = slides.length - 1;
     const go = (to: number) => setIndex(Math.max(0, Math.min(last, to)));
-    // Şarkı, şarkı slaytı açılınca başlar ve sonraki slaytlarda sürer; şarkı slaytının gerisine dönülünce ya da hikâye kapanınca durur
+    // Şarkı, şarkı slaytı açılınca başlar ve sunumun sonuna dek çalar: son slayt süresini doldurunca
+    // kısılarak biter. Şarkı slaytının gerisine dönülünce ya da hikâye kapanınca durur.
     const songIndex = slides.findIndex(x => x.id === 'song');
     const prevIndex = useRef(-1);
+    /** Sunum bitti, şarkı kısıldı: geri dönülürse şarkı yeniden başlar */
+    const [ended, setEnded] = useState(false);
     useEffect(() => {
         const prev = prevIndex.current;
         prevIndex.current = index;
         if (songIndex < 0) return;
-        if (index === songIndex && prev !== songIndex) void playSong(song);
-        else if (index < songIndex && prev >= songIndex) stopSong();
-    }, [index, songIndex, song]);
+        if (index >= songIndex && (prev < songIndex || (ended && index < last))) { setEnded(false); void playSong(song, true); }
+        else if (index < songIndex && prev >= songIndex) { setEnded(false); stopSong(); }
+    }, [index, songIndex, song]); // eslint-disable-line react-hooks/exhaustive-deps
+    const songOn = songIndex >= 0 && index >= songIndex;
+    useEffect(() => {
+        if (!songOn || index !== last || paused || ended) return;
+        const t = window.setTimeout(() => { fadeOutSong(2); setEnded(true); }, slides[last]?.ms || SLIDE_MS);
+        return () => window.clearTimeout(t);
+    }, [songOn, index, last, paused, ended]); // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => {
         const back = document.activeElement as HTMLElement | null;
         ref.current?.focus();
@@ -499,7 +511,9 @@ const WrappedStory: React.FC<{ slides: Slide[]; name: string; song: YearSong; on
                 </div>
                 <div className="wr-nav">
                     <button type="button" className="wr-icon" aria-label="Önceki" disabled={index === 0} onClick={() => go(index - 1)}><Icon name="chevronLeft" size={22} /></button>
-                    <span className="wr-count m-tabular">{index + 1} / {slides.length}</span>
+                    {songOn && !ended
+                        ? <span className="wr-now" title={`${index + 1} / ${slides.length}`}><Equalizer /><span>{song.title}{song.artist ? ` — ${song.artist}` : ''}</span></span>
+                        : <span className="wr-count m-tabular">{index + 1} / {slides.length}</span>}
                     {index < last
                         ? <button type="button" className="wr-icon" aria-label="Sonraki" onClick={() => go(index + 1)}><Icon name="chevronRight" size={22} /></button>
                         : <button type="button" className="wr-icon" aria-label="Baştan oynat" onClick={() => go(0)}><Icon name="refresh" size={18} /></button>}

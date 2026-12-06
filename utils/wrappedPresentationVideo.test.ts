@@ -31,3 +31,15 @@ describe('wrappedPresentationVideo', () => {
         expect(Math.abs(PRESENTATION_H / PRESENTATION_W - 820 / 440)).toBeLessThan(0.002);
     });
 });
+
+describe('eqLevels', () => {
+    it('sessizlikte sıfır, tam seste bir; çubuk sayısı kadar', async () => {
+        const { eqLevels, EQ_BARS } = await import('./wrappedPresentationVideo');
+        expect(eqLevels(new Uint8Array(128))).toEqual(Array(EQ_BARS).fill(0));
+        expect(eqLevels(new Uint8Array(128).fill(255))).toEqual(Array(EQ_BARS).fill(1));
+        const lows = new Uint8Array(128); lows.fill(255, 0, 2);
+        const lv = eqLevels(lows);
+        expect(lv[0]).toBeGreaterThan(0.5);
+        expect(lv[EQ_BARS - 1]).toBe(0);
+    });
+});

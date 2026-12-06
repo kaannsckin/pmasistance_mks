@@ -2,7 +2,7 @@
  * Wrapped sunumunun tamamını videoya döker: uygulamadaki hikâye gibi bütün slaytlar sırayla,
  * kendi süreleriyle; şarkı, şarkı slaytı açılınca başlar ve videonun sonuna dek (parça daha
  * kısaysa parçanın sonuna dek) çalar. Şarkının çaldığı yer videoda bellidir: şarkı slaytından
- * sonra altta "çalan şarkı" etiketi durur.
+ * sonra altta "çalan şarkı" etiketi durur; etiketteki ekolayzır çubukları şarkının sesiyle oynar.
  *
  * Ekran paylaşımı istenmez: slaytların görüntüsü sayfada alınır (ModernWrapped › StoryExportStage,
  * html-to-image), burada canvas'a çizilip Web Audio sesiyle MediaRecorder'a kaydedilir. Kayıt
@@ -67,8 +67,26 @@ const fitText = (ctx: CanvasRenderingContext2D, text: string, max: number) => {
     return `${t}…`;
 };
 
-/** Videonun `t` anındaki karesi */
-export const drawPresentationFrame = (ctx: CanvasRenderingContext2D, frames: PresentationFrame[], tl: PresentationTimeline, t: number, songLabel?: string): void => {
+/** Ekolayzır çubuk sayısı */
+export const EQ_BARS = 5;
+/**
+ * Frekans verisinden (AnalyserNode, 0–255) ekolayzır yükseklikleri (0–1): kulağın duyduğu
+ * aralığa yakın, alçaktan tize doğru büyüyen bantlar.
+ */
+export const eqLevels = (bins: ArrayLike<number>, bars = EQ_BARS): number[] => {
+    const n = bins.length;
+    const out: number[] = [];
+    for (let b = 0; b < bars; b++) {
+        const from = Math.floor(Math.pow(n * 0.6, b / bars)), to = Math.max(from + 1, Math.floor(Math.pow(n * 0.6, (b + 1) / bars)));
+        let sum = 0;
+        for (let i = from; i < to && i < n; i++) sum += bins[i];
+        out.push(Math.min(1, sum / Math.max(1, Math.min(to, n) - from) / 255));
+    }
+    return out;
+};
+
+/** Videonun `t` anındaki karesi; `levels`: şarkı etiketindeki ekolayzırın yükseklikleri (0–1) */
+export const drawPresentationFrame = (ctx: CanvasRenderingContext2D, frames: PresentationFrame[], tl: PresentationTimeline, t: number, songLabel?: string, levels?: number[]): void => {
     const W = ctx.canvas.width, H = ctx.canvas.height;
     const { index, local } = slideAt(tl, t);
     const cur = frames[index];
@@ -92,15 +110,23 @@ export const drawPresentationFrame = (ctx: CanvasRenderingContext2D, frames: Pre
         const a = Math.min(1, (t - tl.songAt) / 0.6);
         ctx.globalAlpha = a;
         ctx.font = '800 34px "Plus Jakarta Sans Variable", "Inter Variable", system-ui, sans-serif';
-        const text = fitText(ctx, `♪  ${songLabel}`, W - 220);
-        const w = ctx.measureText(text).width + 64, h = 72;
-        const x = (W - w) / 2, y = H - h - 56;
+        const BW = 8, GAP = 6, eqW = EQ_BARS * BW + (EQ_BARS - 1) * GAP, EQH = 34;
+        const text = fitText(ctx, songLabel, W - 260 - eqW);
+        const w = ctx.measureText(text).width + eqW + 84, h = 76;
+        const x = (W - w) / 2, y = H - h - 54;
         ctx.fillStyle = cur.ink;
         roundRect(ctx, x, y, w, h, h / 2);
         ctx.fill();
         ctx.fillStyle = cur.bg;
+        // ekolayzır: sesle oynar; ses yoksa küçük, durağan çubuklar
+        for (let i = 0; i < EQ_BARS; i++) {
+            const lv = Math.max(0.18, Math.min(1, (levels?.[i] ?? 0) * 1.25));
+            const bh = EQH * lv;
+            roundRect(ctx, x + 32 + i * (BW + GAP), y + h / 2 + EQH / 2 - bh, BW, bh, BW / 2);
+            ctx.fill();
+        }
         ctx.textBaseline = 'middle';
-        ctx.fillText(text, x + 32, y + h / 2 + 1);
+        ctx.fillText(text, x + 32 + eqW + 20, y + h / 2 + 1);
     }
     ctx.restore();
 };
@@ -159,14 +185,23 @@ export const recordPresentationVideo = async (o: PresentationRecordOptions): Pro
         rec.start(1000);
         // Zaman ses saatinden okunur: sekme arka planda kalsa da görüntü ve şarkı kaymaz
         const t0 = actx.currentTime + 0.05;
+        // Şarkı karıştırıcıdan kayda gider; çözümleyici ekolayzırı oynatır
+        const mix = actx.createGain();
+        mix.connect(dest);
+        const analyser = actx.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.7;
+        mix.connect(analyser);
+        const bins = new Uint8Array(analyser.frequencyBinCount);
         if (tl.songAt !== undefined) {
-            await scheduleSong(actx, dest, o.song.sound, o.song.custom, t0 + tl.songAt, Math.max(0.5, tl.total - tl.songAt - 0.1), true).catch(() => 0);
+            await scheduleSong(actx, mix, o.song.sound, o.song.custom, t0 + tl.songAt, Math.max(0.5, tl.total - tl.songAt - 0.1), true).catch(() => 0);
         }
         const aborted = await new Promise<boolean>(res => {
             const tick = () => {
                 if (o.signal?.aborted) { res(true); return; }
                 const t = Math.max(0, actx.currentTime - t0);
-                drawPresentationFrame(ctx, o.frames, tl, t, o.songLabel);
+                analyser.getByteFrequencyData(bins);
+                drawPresentationFrame(ctx, o.frames, tl, t, o.songLabel, eqLevels(bins));
                 o.onProgress?.(Math.min(1, t / tl.total));
                 if (t >= tl.total + 0.2) res(false);
                 else if (document.hidden) setTimeout(tick, 40); else requestAnimationFrame(tick);

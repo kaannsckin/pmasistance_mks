@@ -7,8 +7,11 @@ import type { WrappedSongDef, WrappedSongsConfig } from '../types';
 import type { WrappedSummary } from './wrapped';
 import { YearSong, yearSong } from './wrappedFun';
 
-/** Çalma süresi: varsayılan, en az, en çok (sn) */
-/** Varsayılan çalma süresi: şarkı slaytından sonra 3–4 slayt boyunca (slayt 7 sn) çalar */
+/**
+ * Eski "kaç saniye çalsın" ayarının sınırları: kayıtlı ayarlar temizlenirken korunur, ama şarkı
+ * artık sunumun sonuna dek çalar (ModernWrapped, wrappedPresentationVideo). SONG_SECONDS:
+ * yönetici ekranındaki "Dinle" önizlemesinin süresi.
+ */
 export const SONG_SECONDS = 25, MIN_SONG_SECONDS = 3, MAX_SONG_SECONDS = 60;
 
 export const EMPTY_WRAPPED_SONGS: WrappedSongsConfig = { songs: [], assignments: {} };
