@@ -3,6 +3,16 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## v3.25.0
+
+**Wrapped: sunumun tamamı video olarak iner, şarkı sona dek çalar**
+- "Sunumu video olarak indir" artık ekran paylaşımı istemez ve her güncel tarayıcıda (Chrome, Edge, Firefox) çalışır. Kurum tarayıcısında ekran paylaşımı kapalı olsa da video üretilir.
+- Videoda bütün slaytlar uygulamadaki sırası ve süresiyle yer alır; üstte ilerleme çubuğu dolar, slaytlar arasında yumuşak geçiş olur. Oynat/kapat düğmeleri videoya girmez.
+- Şarkı, şarkı slaytı açılınca yöneticinin seçtiği saniyeden başlar ve videonun sonuna dek çalar (parça daha kısaysa parçanın sonuna dek); sonda yavaşça kısılır. Şarkının çaldığı yer videoda bellidir: şarkı slaytından sonra altta "♪ Şarkı — Sanatçı" etiketi durur.
+- Hazırlık iki adımdır: önce slaytlar hazırlanır, sonra video gerçek zamanlı kaydedilir (sunum ~3 dakikaysa ~3 dakika). İlerleme düğmede görünür; "İptal" ile durdurulabilir. Kayıt sürerken sekme açık kalmalıdır.
+- Video 1080×2012 (hikâye oranı); tarayıcı MP4 kaydedebiliyorsa MP4, değilse WebM iner. WebM'e süre bilgisi yazılır, oynatıcıda ileri sarılabilir. Video tarayıcıda üretilir, hiçbir yere gönderilmez.
+- Uygulama içinde oynatılan hikâyede şarkı eskisi gibi yöneticinin süresi kadar çalar.
+
 ## v3.24.0
 
 **Wrapped şarkıları web sürümünde de çalar**

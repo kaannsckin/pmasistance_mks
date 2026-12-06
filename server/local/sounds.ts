@@ -72,8 +72,8 @@ aynı adla bulunmalıdır.
 
 Kaçıncı saniyeden başlayıp kaç saniye (3–60) çalacağını yönetici aynı ekranda
 ayarlar; ayarlanmamışsa parçanın başından 25 saniye çalar. Şarkı, şarkı slaytı
-açılınca kendiliğinden başlar ve sonraki slaytlarda süresi dolana dek çalar;
-sunum videosuna da girer. Paylaşım bağlantısıyla şarkı dosyası paylaşılmaz.
+açılınca kendiliğinden başlar ve sonraki slaytlarda süresi dolana dek çalar.
+Sunum videosunda şarkı, şarkı slaytından videonun sonuna dek çalar. Paylaşım bağlantısıyla şarkı dosyası paylaşılmaz.
 `;
 
 /** İlk açılışta klasör ve açıklama dosyası */

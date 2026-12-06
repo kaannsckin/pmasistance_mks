@@ -7,7 +7,7 @@
  *    (yöneticinin başlangıç ve süresiyle).
  *  - Atanmamış: klasördeki `<şarkı kimliği>.mp3` (postman.mp3, ring.mp3 …).
  * Dosya bulunamazsa `wrappedFun` içindeki kısa üretilen ton çalar.
- * Slaytta otomatik çalma ve video aynı yolu kullanır (`scheduleSong`).
+ * Slaytta otomatik çalma ve sunum videosu aynı yolu kullanır (`scheduleSong`).
  */
 import { fetchCloudSound } from './cloudSounds';
 import { PATTERNS, SongSound, songDuration } from './wrappedFun';
@@ -77,13 +77,14 @@ export const audioContextCtor = (): AudioCtor | undefined =>
 /**
  * Şarkıyı `ctx` üzerinde `at` anında `dest` düğümüne çalar; çalma süresini (sn) döner.
  * Klasördeki ses varsa onu (başlangıç saniyesinden, yöneticinin süresi kadar — en çok `maxSeconds`,
- * sonu yumuşak kısılarak), yoksa üretilen tonu kullanır.
+ * sonu yumuşak kısılarak), yoksa üretilen tonu kullanır. `toMax`: yöneticinin süresi yerine
+ * `maxSeconds` boyunca (parça daha kısaysa sonuna dek) çalar; sunum videosu şarkıyı sona dek sürdürür.
  */
-export const scheduleSong = async (ctx: BaseAudioContext, dest: AudioNode, sound: SongSound, custom: CustomSound | undefined, at: number, maxSeconds = CLIP_SECONDS): Promise<number> => {
+export const scheduleSong = async (ctx: BaseAudioContext, dest: AudioNode, sound: SongSound, custom: CustomSound | undefined, at: number, maxSeconds = CLIP_SECONDS, toMax = false): Promise<number> => {
     if (custom) {
         const buf = await ctx.decodeAudioData(custom.data.slice(0));
         const offset = Math.min(custom.start, Math.max(0, buf.duration - 1));
-        const dur = Math.min(maxSeconds, custom.duration || CLIP_SECONDS, buf.duration - offset);
+        const dur = Math.min(maxSeconds, toMax ? Infinity : custom.duration || CLIP_SECONDS, buf.duration - offset);
         const src = ctx.createBufferSource();
         const g = ctx.createGain();
         src.buffer = buf;
@@ -110,28 +111,23 @@ export const scheduleSong = async (ctx: BaseAudioContext, dest: AudioNode, sound
     return songDuration(sound);
 };
 
-/** Çalan şarkı: kendi bağlamı (own) ya da kayıt için verilen ortak bağlam üzerinde bir çıkış düğümü */
-let playing: { ctx: AudioContext; out: GainNode; own: boolean } | undefined;
+/** Çalan şarkı: kendi bağlamı ve çıkış düğümü */
+let playing: { ctx: AudioContext; out: GainNode } | undefined;
 let token = 0;
-/** Sunum videosu kaydedilirken şarkı bu bağlamda çalar ve `node`'a (kayıt) da gider */
-let tap: { ctx: AudioContext; node: AudioNode } | undefined;
-export const setSongTap = (t: { ctx: AudioContext; node: AudioNode } | undefined): void => { tap = t; };
 
 /** Şarkıyı çalar (şarkı slaytı açılınca); önceki çalanı durdurur. Çalma süresini (sn) döner, çalamazsa 0. */
 export const playSong = async (song: SongRef & { sound: SongSound }): Promise<number> => {
     const Ctx = audioContextCtor();
-    if (!Ctx && !tap) return 0;
+    if (!Ctx) return 0;
     stopSong();
     const mine = ++token;
     try {
         const sound = await getSongSound(song);
         if (mine !== token) return 0; // bu arada slayt değişti
-        const own = !tap;
-        const ctx = tap ? tap.ctx : new Ctx!();
+        const ctx = new Ctx();
         const out = ctx.createGain();
         out.connect(ctx.destination);
-        if (tap) out.connect(tap.node);
-        const me = { ctx, out, own };
+        const me = { ctx, out };
         playing = me;
         if (ctx.state === 'suspended') await ctx.resume().catch(() => undefined);
         const dur = await scheduleSong(ctx, out, song.sound, sound, ctx.currentTime + 0.05);
@@ -142,9 +138,9 @@ export const playSong = async (song: SongRef & { sound: SongSound }): Promise<nu
     }
 };
 
-const release = (p: { ctx: AudioContext; out: GainNode; own: boolean }) => {
+const release = (p: { ctx: AudioContext; out: GainNode }) => {
     try { p.out.disconnect(); } catch { /* zaten ayrık */ }
-    if (p.own) void p.ctx.close().catch(() => undefined);
+    void p.ctx.close().catch(() => undefined);
 };
 
 export const stopSong = (): void => {
