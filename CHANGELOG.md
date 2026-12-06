@@ -9,6 +9,8 @@ buradan alır (`.github/workflows/exe.yml`).
 - Yönetici konsolu › Wrapped › "Ses yükle": mp3, m4a, aac, ogg, wav ya da webm dosyası (en çok 25 MB) buluta (Supabase Storage) yüklenir. Birden çok dosya aynı anda seçilebilir. Yüklenen ses şarkı listesine kendiliğinden eklenir; Kaydet ile saklanır.
 - Buluttaki sesler aynı ekranda boyutlarıyla listelenir, şarkı yapılabilir ya da silinebilir. Şarkının dosya satırı sesin nerede olduğunu gösterir: klasörde, bulutta ya da ikisinde. Hiçbirinde yoksa uyarı verir.
 - Kişinin Wrapped'ı, önizleme (Dinle) ve sunum videosu sesi buluttan indirir. exe önce `planasistan-sesler` klasörüne bakar; klasörde olmayan dosya buluttan gelir.
+- İndirilen videoda şarkının yöneticinin seçtiği kısmı çalar (sunum videosunda ayarlanan süre, özet kartı videosunda en çok 12 sn). Bağlantıyla paylaşılan kartta, bağlantı oturumsuz açıldığı için kısa ton çalar.
+- Şarkı dosyası bulunamazsa slayttaki not artık "ses klasöründe ve bulutta yok" der.
 - Sesleri çalışma alanının her üyesi oturumuyla dinler; yükleme ve silme tüm projelere erişen üyelere açıktır. Bağlantı herkese açık değildir.
 - Supabase'de bir kez `supabase/schema.sql` yeniden çalıştırılmalıdır (`wrapped-sounds` bucket'ı ve erişim kuralları).
 
