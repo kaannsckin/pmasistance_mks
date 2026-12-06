@@ -3,6 +3,15 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## v3.24.0
+
+**Wrapped şarkıları web sürümünde de çalar**
+- Yönetici konsolu › Wrapped › "Ses yükle": mp3, m4a, aac, ogg, wav ya da webm dosyası (en çok 25 MB) buluta (Supabase Storage) yüklenir. Birden çok dosya aynı anda seçilebilir. Yüklenen ses şarkı listesine kendiliğinden eklenir; Kaydet ile saklanır.
+- Buluttaki sesler aynı ekranda boyutlarıyla listelenir, şarkı yapılabilir ya da silinebilir. Şarkının dosya satırı sesin nerede olduğunu gösterir: klasörde, bulutta ya da ikisinde. Hiçbirinde yoksa uyarı verir.
+- Kişinin Wrapped'ı, önizleme (Dinle) ve sunum videosu sesi buluttan indirir. exe önce `planasistan-sesler` klasörüne bakar; klasörde olmayan dosya buluttan gelir.
+- Sesleri çalışma alanının her üyesi oturumuyla dinler; yükleme ve silme tüm projelere erişen üyelere açıktır. Bağlantı herkese açık değildir.
+- Supabase'de bir kez `supabase/schema.sql` yeniden çalıştırılmalıdır (`wrapped-sounds` bucket'ı ve erişim kuralları).
+
 ## v3.23.0
 
 **Jira eşitlemesi: kaynağın tamamı, ilerlemesiyle**

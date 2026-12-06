@@ -720,3 +720,43 @@ begin
         execute 'create policy "wb_realtime_write" on realtime.messages for insert to authenticated with check (public.can_join_whiteboard_topic(realtime.topic()))';
     end if;
 end $$;
+
+-- ---------------------------------------------------------------------------
+-- Wrapped şarkı sesleri (web sürümü): gizli Storage bucket'ı `wrapped-sounds`.
+-- Yönetici konsolu › Wrapped › Şarkılar ekranından yüklenir (utils/cloudSounds.ts).
+-- Nesne yolu `<çalışma alanı kimliği>/<dosya adının base64url hâli>`: Storage
+-- anahtarları Türkçe harf kabul etmez, dosya adı olduğu gibi geri okunur.
+-- Çalışma alanının her üyesi dinler; yükleyen ve silen, şarkı listesini ve
+-- atamaları (çekirdek belge) yazabilen tüm kapsamlı üyedir. Dosya bağlantısı
+-- herkese açık değildir; yalnız oturum açmış üye indirir.
+-- ---------------------------------------------------------------------------
+create or replace function public.wrapped_sound_workspace(object_name text)
+returns uuid language sql immutable set search_path = '' as $$
+    select case when object_name ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/[A-Za-z0-9_-]+$'
+        then split_part(object_name, '/', 1)::uuid end
+$$;
+
+do $$
+begin
+    if to_regclass('storage.buckets') is not null then
+        insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+        values ('wrapped-sounds', 'wrapped-sounds', false, 26214400,
+            array['audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/ogg', 'audio/wav', 'audio/webm'])
+        on conflict (id) do update set public = false,
+            file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+        execute 'drop policy if exists "wrapped_sounds_read" on storage.objects';
+        execute $p$create policy "wrapped_sounds_read" on storage.objects for select to authenticated
+            using (bucket_id = 'wrapped-sounds' and public.member_role(public.wrapped_sound_workspace(name)) is not null)$p$;
+        execute 'drop policy if exists "wrapped_sounds_insert" on storage.objects';
+        execute $p$create policy "wrapped_sounds_insert" on storage.objects for insert to authenticated
+            with check (bucket_id = 'wrapped-sounds' and public.has_full_workspace_access(public.wrapped_sound_workspace(name)))$p$;
+        execute 'drop policy if exists "wrapped_sounds_update" on storage.objects';
+        execute $p$create policy "wrapped_sounds_update" on storage.objects for update to authenticated
+            using (bucket_id = 'wrapped-sounds' and public.has_full_workspace_access(public.wrapped_sound_workspace(name)))
+            with check (bucket_id = 'wrapped-sounds' and public.has_full_workspace_access(public.wrapped_sound_workspace(name)))$p$;
+        execute 'drop policy if exists "wrapped_sounds_delete" on storage.objects';
+        execute $p$create policy "wrapped_sounds_delete" on storage.objects for delete to authenticated
+            using (bucket_id = 'wrapped-sounds' and public.has_full_workspace_access(public.wrapped_sound_workspace(name)))$p$;
+    end if;
+end $$;
