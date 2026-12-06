@@ -12,6 +12,7 @@ buradan alır (`.github/workflows/exe.yml`).
 - Hazırlık iki adımdır: önce slaytlar hazırlanır, sonra video gerçek zamanlı kaydedilir (sunum ~3 dakikaysa ~3 dakika). İlerleme düğmede görünür; "İptal" ile durdurulabilir. Kayıt sürerken sekme açık kalmalıdır.
 - Video 1080×2012 (hikâye oranı); tarayıcı MP4 kaydedebiliyorsa MP4, değilse WebM iner. WebM'e süre bilgisi yazılır, oynatıcıda ileri sarılabilir. Video tarayıcıda üretilir, hiçbir yere gönderilmez.
 - Uygulama içinde oynatılan hikâyede şarkı eskisi gibi yöneticinin süresi kadar çalar.
+- Açılış slaytı yenilendi: "Bu yıl Spotify listeni Instagram'da paylaşamadıysan ya da liste beklediğin gibi gelmediyse… Üzülme, daha kötü haberim var: Jira Wrapped seninle!"
 
 ## v3.24.0
 

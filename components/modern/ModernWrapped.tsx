@@ -157,7 +157,9 @@ const buildSlides = (s: WrappedSummary, name: string, firstName: string, tasks: 
     const key = (k: string, title: string) => <IssueKey issueKey={k} title={title} tasks={tasks} onOpen={open} light />;
     slides.push({ id: 'intro', theme: 0, body: <>
         <p className="wr-kicker">{s.year} Wrapped</p>
-        <h2 className="wr-display">{firstName},<br />{s.year} senin yılındı.</h2>
+        <p className="wr-lead">Bu yıl Spotify listeni Instagram'da paylaşamadıysan ya da liste beklediğin gibi gelmediyse…</p>
+        <h2 className="wr-display">Üzülme {firstName}, daha kötü haberim var:</h2>
+        <p className="wr-word is-long">Jira Wrapped seninle!</p>
         <p className="wr-lead">{fmtNum(s.entries)} çalışma kaydının içinden en iyi anları seçtik. Hazır mısın?</p>
     </> });
     const nc = s.newcomer;
