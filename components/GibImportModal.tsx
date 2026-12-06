@@ -40,13 +40,13 @@ const fmt = (v: number): string => (Math.round(v * 10) / 10).toString().replace(
 const fullName = (p: Person): string => `${p.firstName} ${p.lastName}`.trim();
 
 /**
- * PoC Bulgu Takip Excel'ini (GİB çalışması) projeye aktarır: dosya okunur,
+ * PoC Bulgu Takip Excel'ini projeye aktarır: dosya okunur,
  * önizlenir, hedef proje ve proje yöneticisi (PY) seçilir. Aynı dosya tekrar
  * aktarılınca bulgular Test No ile eşleşip güncellenir.
  */
 const GibImportModal: React.FC<Props> = ({
     people, projects, canAddPerson, editableProjectIds, currentPersonId,
-    defaultProjectName = 'GİB', defaultPmName = 'MKS', onApply, onClose,
+    defaultProjectName = 'Yeni PoC Projesi', defaultPmName = '', onApply, onClose,
 }) => {
     const [pkg, setPkg] = useState<GibImportPackage | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -75,7 +75,7 @@ const GibImportModal: React.FC<Props> = ({
                 || editable.find(p => foldTr(p.name) === foldTr(defaultProjectName));
             setTarget(prior ? prior.id : NEW);
             setProjectName(prior ? prior.name : defaultProjectName);
-            const pmPerson = (prior?.pmPersonId && people.find(p => p.id === prior.pmPersonId)) || findPersonByName(people, defaultPmName);
+            const pmPerson = (prior?.pmPersonId && people.find(p => p.id === prior.pmPersonId)) || findPersonByName(people, defaultPmName) || people.find(p => p.id === currentPersonId);
             setPm(pmPerson ? pmPerson.id : canAddPerson ? NEW : currentPersonId || '');
         } catch (e) {
             setPkg(null);
@@ -111,7 +111,7 @@ const GibImportModal: React.FC<Props> = ({
                             <div className="border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-xl px-4 py-6 text-center text-gray-400 hover:border-blue-400 hover:text-blue-500 transition-colors">
                                 <div className="text-2xl mb-1"><i aria-hidden="true" className="fa-solid fa-file-arrow-up"></i></div>
                                 <div className="text-sm">Bulgu takip <b>.xlsx</b> dosyasını seçin</div>
-                                <div className="text-[11px] mt-1">Genel Liste, CR / Epic Listesi, Öncelikli Bulgular, teslim planları, GİB yanıtları, EMS ve Test Kalemleri okunur</div>
+                                <div className="text-[11px] mt-1">Genel Liste, CR / Epic Listesi, Öncelikli Bulgular, teslim planları, müşteri yanıtları, EMS ve Test Kalemleri okunur</div>
                                 <input type="file" accept=".xlsx,.xlsm" className="hidden" onChange={e => { handleFile(e.target.files?.[0]); e.target.value = ''; }} />
                             </div>
                         </label>

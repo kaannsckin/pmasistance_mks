@@ -3,6 +3,7 @@ import { supabaseBackend, type StoredAiSettings } from '../ai/settingsStore.js';
 import { describeNetworkError, upstreamFetch } from '../ai/tls.js';
 import { buildReport, isReportDue, previousSnapshot, progressSnapshot, reportText, trClock, withSnapshot, type ReportSection } from '../../utils/reportAutomation.js';
 import type { Person, ProgressSnapshot, Project, ProjectRoleDef, ReportSchedule } from '../../types.js';
+import { integrationWorkspaceId } from './access.js';
 
 /**
  * Rapor otomasyonu (sunucu): Slack ve Notion gönderimi ve zamanlanmış rapor
@@ -101,11 +102,12 @@ interface RunState {
 interface WorkspaceRow { id: string; core?: { people?: Person[]; projectRoles?: ProjectRoleDef[] } }
 interface ProjectRow { workspace_id: string; project_id: string; data: Project }
 
-export const reportCronConfigured = (env: Env): boolean => !!clean(env.CRON_SECRET) && !!clean(env.SUPABASE_URL) && !!clean(env.SUPABASE_SERVICE_ROLE_KEY);
+export const reportCronConfigured = (env: Env): boolean => !!clean(env.CRON_SECRET) && !!clean(env.SUPABASE_URL) && !!clean(env.SUPABASE_SERVICE_ROLE_KEY) && !!integrationWorkspaceId(env);
 
 export const runReportCron = async (env: Env, opts: { now: Date; deliver: Deliver; fetchImpl?: typeof fetch }): Promise<{ status: number; body: Record<string, unknown> }> => {
     const supa = clean(env.SUPABASE_URL)?.replace(/\/+$/, ''), key = clean(env.SUPABASE_SERVICE_ROLE_KEY);
-    if (!supa || !key) return { status: 503, body: { error: 'Zamanlanmış rapor için SUPABASE_URL ve SUPABASE_SERVICE_ROLE_KEY gerekir (bulut verisi okunur).', code: 'config' } };
+    const workspace = integrationWorkspaceId(env);
+    if (!supa || !key || !workspace) return { status: 503, body: { error: 'Zamanlanmış rapor için çalışma alanı ve Supabase sunucu bağlantısı yapılandırılmalıdır.', code: 'config' } };
     const f = opts.fetchImpl || fetch;
     const headers = { apikey: key, authorization: `Bearer ${key}` };
     const get = async <T>(path: string): Promise<T> => {
@@ -115,32 +117,32 @@ export const runReportCron = async (env: Env, opts: { now: Date; deliver: Delive
     };
     let rows: ProjectRow[], spaces: WorkspaceRow[];
     try {
-        rows = await get<ProjectRow[]>('workspace_projects?select=workspace_id,project_id,data');
-        spaces = await get<WorkspaceRow[]>('workspaces?select=id,core');
+        rows = await get<ProjectRow[]>(`workspace_projects?select=workspace_id,project_id,data&workspace_id=eq.${workspace}`);
+        spaces = await get<WorkspaceRow[]>(`workspaces?select=id,core&id=eq.${workspace}`);
     } catch (e) {
         return { status: 502, body: { error: (e as Error).message, code: 'upstream' } };
     }
     const store = supabaseBackend(supa, key, f, 'report-runs');
     const loaded = (await store.load().catch(() => null)) as unknown as Partial<RunState> | null;
     const state: RunState = { sent: loaded?.sent || {}, sentAt: loaded?.sentAt || {}, snapshots: loaded?.snapshots || {} };
-    const core = new Map(spaces.map(w => [w.id, w.core || {}]));
+    const core = spaces.find(w => w.id === workspace)?.core || {};
     const hourly = /^(1|true|evet|yes)$/i.test(clean(env.REPORT_CRON_HOURLY) || '');
     const now = opts.now;
     const sent: Record<string, unknown>[] = [];
     let dirty = false;
     for (const row of rows) {
+        if (row.workspace_id !== workspace) continue;
         const project = row.data;
         const schedules: ReportSchedule[] = (project?.reportSchedules || []).filter(s => s.enabled);
         if (!schedules.length || !Array.isArray(project.tasks)) continue;
         const pk = `${row.workspace_id}:${row.project_id}`;
         const snaps = [...(project.progressSnapshots || []), ...(state.snapshots[pk] || [])];
-        const ws = core.get(row.workspace_id) || {};
         for (const s of schedules) {
             const k = `${pk}:${s.id}`;
             const sentDay = [state.sent[k], s.lastSentDay].filter(Boolean).sort().pop();
             if (!isReportDue(s, now, { ignoreHour: !hourly, sentDay })) continue;
             const lastAt = [state.sentAt[k], s.lastSentAt].filter((x): x is string => !!x).sort().pop();
-            const r = buildReport(project, s, { now, previous: previousSnapshot(snaps, now), since: lastAt ? new Date(lastAt) : undefined, people: ws.people, roleDefs: ws.projectRoles, appUrl: clean(env.APP_URL) });
+            const r = buildReport(project, s, { now, previous: previousSnapshot(snaps, now), since: lastAt ? new Date(lastAt) : undefined, people: core.people, roleDefs: core.projectRoles, appUrl: clean(env.APP_URL) });
             const result = await opts.deliver(s.channels, r.subject, r.text, r.sections);
             state.sent[k] = trClock(now).day;
             state.sentAt[k] = now.toISOString();

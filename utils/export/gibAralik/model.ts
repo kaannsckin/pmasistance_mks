@@ -1,28 +1,10 @@
-/**
- * GİB Aralık planı — Excel şablonunun veri modeli.
- *
- * Uygulamadaki güncel projeden (görevler, kaynaklar, sprint adları, izinler) şablonun
- * beklediği modeli kurar. Referans: docs/gib-aralik/generator_build_data.py ve
- * generator_adjust.py. Uygulamada karşılığı olmayan veriler (PoC test kalemleri,
- * %87,2 hedef kapsamı, EMS Board durumu/RC, inceleyen, efor kaynağı, kişi rolleri)
- * `reference.json`'dan gelir.
- *
- * Plan alanları uygulamadan okunur:
- *   RC (bitiş)      = RC etiketi (yoksa version + sprintSpan − 1; bkz. utils/planning/rcPlan)
- *   Başlangıç RC    = bitiş RC − sprintSpan + 1
- *   Sorumlu         = resourceName
- *   Efor            = time.avg (gün)
- *   Tamamlanma %    = progressPct (yoksa Jira harcanan / kalan)
- *   Grup            = faz etiketi (spam, shared-mailbox …)
- *   RC1 bulgusu / Backlog / Mutabık / Aktivite = etiketler (RC1-bulgu, backlog, mutabik-kapatildi, aktivite)
- */
+/** RC Excel modeli. Görevler güncel projeden, yük ve PoC verileri içe aktarılan proje planından okunur. */
 import type { Leave, Person, Project, Task } from '../../../types';
 import { TaskStatus } from '../../../types';
 import { rcWindowOf, sprintNumberByName } from '../../planning/rcPlan';
 import { rcWeeksOf } from '../../planning/rcWeeks';
-import REF from './reference.json';
 
-export type TaskRef = { status?: string; jiraStatus?: string; type?: string; team?: string; reviewer?: string; epic?: string; jiraRc?: string; boardRc?: string; boardStatus?: string; effortSource?: string; source?: string; scope?: boolean };
+export type TaskRef = { status?: string; jiraStatus?: string; type?: string; team?: string; group?: string; reviewer?: string; epic?: string; jiraRc?: string; boardRc?: string; boardStatus?: string; effortSource?: string; source?: string; scope?: boolean };
 export interface GibReference {
     /** Referans anlık görüntüsünün zamanı (Jira dışa aktarımı); uygulama kaydı bundan eskiyse referanstaki Jira/pano durumu kullanılır */
     asOf: string;
@@ -40,7 +22,15 @@ export interface GibReference {
     testFill: string[];
     groupNames: Record<string, string>;
 }
-export const GIB_REFERENCE = REF as unknown as GibReference;
+export const DEFAULT_POC_TARGET = 0;
+const EMPTY_REFERENCE: GibReference = {
+    asOf: '', target: DEFAULT_POC_TARGET, sharedOriginal: {}, tasks: {}, poc: [], roles: {},
+    phases: {
+        spam: { label: '', person: '', rcs: [], alloc: {}, title: '' },
+        shared: { label: '', person: '', devShare: 0, devWeeks: [], testWeek: '', title: '' },
+    },
+    testFill: [], groupNames: {},
+};
 
 export const TEAMS = ['EMS', 'İstemci', 'Destek', 'Genel', 'DSS'] as const;
 export type Team = typeof TEAMS[number] | string;
@@ -168,15 +158,15 @@ export const buildGibModel = (project: Project, opts: BuildOptions = {}): GibMod
     // RC planı (Excel'den aktarılan haftalık plan) varsa referans verinin yerine o kullanılır
     const plan = project.rcPlan;
     const REFD: GibReference = opts.reference || (plan ? {
-        ...GIB_REFERENCE, asOf: plan.importedAt, target: plan.target, poc: plan.poc,
+        ...EMPTY_REFERENCE, asOf: plan.importedAt, target: plan.target, poc: plan.poc,
         tasks: plan.tasks as Record<string, TaskRef>,
         roles: Object.fromEntries(plan.people.map(x => [x.name, [x.team, x.role]] as [string, [string, string]])),
-    } : GIB_REFERENCE);
+    } : EMPTY_REFERENCE);
     const today = ymd(opts.today || new Date());
 
     // ---- hafta takvimi (uygulamanın sprint takviminden) + final test haftası
     const rcw = [...rcWeeksOf(project).values()].sort((a, b) => a.version - b.version);
-    if (!rcw.length) throw new Error('Projede adlı sprint (RC) tanımlı değil; GİB şablonu RC takvimi ister.');
+    if (!rcw.length) throw new Error('Projede adlı sprint (RC) tanımlı değil; Excel şablonu RC takvimi ister.');
     const weeks: GWeek[] = rcw.map((w, i) => {
         const mon = ymd(w.start), fri = addDays(mon, 4);
         const relFrom = fri, relTo = addDays(mon, 6);
@@ -269,7 +259,7 @@ export const buildGibModel = (project: Project, opts: BuildOptions = {}): GibMod
         if (backlog) notes.push("Backlog'a alındı (Aralık dışı)");
         if (rc === nameOfSprint(curIdx) && !done && WI.get(rc)! < curIdx) notes.push(`${rc} bitmedi → ${rc} testine dahil, testte doğrulanacak`);
         tasks.push({
-            key, id: t.id, summary: t.name, type, team, assignee: t.resourceName || '', reviewer: ref?.reviewer || null, group: group ? groupNames[group] : null,
+            key, id: t.id, summary: t.name, type, team, assignee: t.resourceName || '', reviewer: ref?.reviewer || null, group: ref?.group || (group ? groupNames[group] : null),
             epic: ref?.epic || null, rc, startRc, start: null, end: null, effort, remaining, pct, status, jiraStatus,
             boardStatus, jiraRc: ref?.jiraRc || null, boardRc: ref?.boardRc || null, testWeek: null, tester: null, testEff: 0,
             effortSrc: ref?.effortSource || (t.estimateSource === 'jira' ? 'Jira tahmini' : t.estimateSource === 'user' ? 'Plan (kullanıcı)' : null),
@@ -373,7 +363,7 @@ export const buildGibModel = (project: Project, opts: BuildOptions = {}): GibMod
     const testerLoad = new Map<string, number>();
     const sorted = [...tasks].sort((a, b) => wi(a.rc) - wi(b.rc) || a.team.localeCompare(b.team, 'tr') || a.key.localeCompare(b.key));
     for (const t of sorted) {
-        if (!devWeeks.includes(t.rc) || t.type === 'Üst kayıt') continue;
+        if (!TESTERS.length || !devWeeks.includes(t.rc) || t.type === 'Üst kayıt') continue;
         if (t.team === 'Destek' || t.team === 'DSS' || t.research || t.mutabik) continue;
         const tw = W[WI.get(t.rc)! + 1];
         const tester = TESTERS.includes(t.assignee) && t.team !== 'EMS' ? t.assignee

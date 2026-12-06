@@ -294,7 +294,7 @@ describe('parseGibWorkbook', () => {
         expect(i01.notes).toContain('Toplantı notu: Aralık teslimatında.');
         expect(d04.labels).toContain('GİB yanıtı bekleniyor');
         expect(d04.labels).toContain('Planlama: GİB netleştirme'); // Aralık planında değil → GİB netleştirme
-        expect(d04.notes).toContain('GİB yanıtı: Bekleniyor');
+        expect(d04.notes).toContain('Müşteri yanıtı: Bekleniyor');
         expect(pkg.summary.plans).toEqual({ 'Planlama: Aralık 2026': 1, 'Planlama: GİB netleştirme': 1, 'GİB yanıtı bekleniyor': 1 });
         expect(pkg.warnings.some(w => w.includes('Z-99'))).toBe(true);
         expect(pkg.tagColors['Planlama: Aralık 2026']).toBeDefined();

@@ -30,7 +30,7 @@ export interface WorkPackage {
   id: string;
   name: string;
   description: string;
-  /** Jira'daki epic kaydının anahtarı (ör. MPS-6386); görevin Epic Link'i bununla eşleşir */
+  /** Jira'daki epic kaydının anahtarı (ör. DEMO-6386); görevin Epic Link'i bununla eşleşir */
   jiraKey?: string;
 }
 

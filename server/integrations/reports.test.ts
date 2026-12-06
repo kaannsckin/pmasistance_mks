@@ -4,6 +4,7 @@ import { invalidateIntegrationCache } from './settings';
 import { notionBlocks } from './reports';
 import { TaskStatus } from '../../types';
 
+const WORKSPACE = '11111111-1111-4111-8111-111111111111';
 const NOW = new Date('2026-11-26T05:00:00Z'); // 08:00 TR, Perşembe
 const project = {
     id: 'p1', name: 'ATLAS', settings: { projectStartDate: '2026-11-16', sprintDuration: 1 },
@@ -25,15 +26,19 @@ const setup = () => {
         const url = String(input);
         calls.push({ url, init });
         const ok = (b: unknown) => new Response(JSON.stringify(b), { status: 200, headers: { 'content-type': 'application/json' } });
-        if (url.includes('/rest/v1/workspace_projects')) return ok([{ workspace_id: 'w', project_id: 'p1', data: project }]);
-        if (url.includes('/rest/v1/workspaces')) return ok([{ id: 'w', core: { people: [] } }]);
+        if (url.includes('/rest/v1/workspace_projects')) {
+            expect(new URL(url).searchParams.get('workspace_id')).toBe(`eq.${WORKSPACE}`);
+            return ok([{ workspace_id: WORKSPACE, project_id: 'p1', data: project },
+                { workspace_id: '22222222-2222-4222-8222-222222222222', project_id: 'p1', data: { ...project, name: 'Öteki alan' } }]);
+        }
+        if (url.includes('/rest/v1/workspaces')) return ok([{ id: WORKSPACE, core: { people: [] } }]);
         if (url.includes('/rest/v1/app_settings') && init?.method === 'POST') { saved = JSON.parse(String(init.body)); return new Response(null, { status: 201 }); }
         if (url.includes('/rest/v1/app_settings')) return ok(saved && (saved as { id: string }).id === 'report-runs' ? [{ data: (saved as { data: unknown }).data }] : []);
         if (url.includes('api.notion.com')) return ok({ url: 'https://notion.so/x' });
         return new Response('ok', { status: 200 });
     }) as unknown as typeof fetch;
     const env = {
-        CRON_SECRET: 'gizli', SUPABASE_URL: 'https://s.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'svc',
+        CRON_SECRET: 'gizli', PLANASISTAN_INTEGRATION_WORKSPACE_ID: WORKSPACE, SUPABASE_URL: 'https://s.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'svc',
         SLACK_WEBHOOK_URL: 'https://hooks.slack.com/services/x', NOTION_TOKEN: 'secret_x', NOTION_PARENT_PAGE_ID: '0123456789abcdef0123456789abcdef', TEAMS_WEBHOOK_URL: 'https://teams/x', APP_URL: 'https://app',
     };
     return { calls, fetchImpl, env };
@@ -87,7 +92,7 @@ describe('zamanlanmış rapor (sunucu)', () => {
         const res = await handleIntegrationRequest(new Request('http://x/api/integrations/notify', {
             method: 'POST', headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ subject: 'Rapor', text: '**İlerleme**: %40', slack: true, notion: true, sections: [{ title: 'İlerleme', summary: '%40', lines: [] }] }),
-        }), { ...env, AI_AUTH_MODE: 'none' }, { route: 'notify', fetchImpl, isDev: true });
+        }), { ...env, AI_AUTH_MODE: 'none', PLANASISTAN_INTEGRATION_WORKSPACE_ID: '' }, { route: 'notify', fetchImpl, isDev: true });
         expect(await res.json()).toEqual({ slack: 'sent', notion: 'sent' });
         expect(JSON.parse(String(calls.find(c => c.url.includes('hooks.slack.com'))!.init!.body)).text).toBe("*Rapor*\n\n*İlerleme*: %40\n\n<https://app|PlanAsistan'da aç>");
     });

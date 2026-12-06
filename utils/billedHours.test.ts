@@ -133,7 +133,7 @@ describe('applyBilledHoursActuals', () => {
 describe('havuza otomatik ekleme', () => {
     it('proje adı/kodunu ve kişi ad/soyadını ayrıştırır', () => {
         expect(parseProjectNameCode('MEB Posta Sistemi - 100654')).toEqual({ name: 'MEB Posta Sistemi', code: '100654' });
-        expect(parseProjectNameCode('Safir Posta Savnet - 100857.3')).toEqual({ name: 'Safir Posta Savnet', code: '100857.3' });
+        expect(parseProjectNameCode('Örnek Ürün Savnet - 100857.3')).toEqual({ name: 'Örnek Ürün Savnet', code: '100857.3' });
         expect(parseProjectNameCode('T.Mesajlaşma - T100341')).toEqual({ name: 'T.Mesajlaşma', code: 'T100341' });
         expect(parseProjectNameCode('Kodsuz Proje')).toEqual({ name: 'Kodsuz Proje' });
         expect(parsePersonName('Cevher Cemal BOZKUR (BILGEM)')).toEqual({ firstName: 'Cevher Cemal', lastName: 'BOZKUR' });

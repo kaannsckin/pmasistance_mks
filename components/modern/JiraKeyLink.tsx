@@ -1,5 +1,5 @@
-import React from 'react';
-import { jiraIssueUrl } from '../../utils/jiraLink';
+import React, { useContext } from 'react';
+import { JiraBrowseContext, jiraIssueUrl } from '../../utils/jiraLink';
 import { Icon } from './icons';
 
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
@@ -9,7 +9,7 @@ const stop = (e: React.SyntheticEvent) => e.stopPropagation();
  * kaydı Jira'da yeni sekmede açar. Anahtar Jira biçiminde değilse çizilmez.
  */
 export const JiraOpenLink: React.FC<{ issueKey?: string; className?: string }> = ({ issueKey, className = '' }) => {
-    const url = jiraIssueUrl(issueKey);
+    const url = jiraIssueUrl(issueKey, useContext(JiraBrowseContext));
     if (!url) return null;
     const key = issueKey!.trim().toUpperCase();
     return (
@@ -26,7 +26,7 @@ export const JiraOpenLink: React.FC<{ issueKey?: string; className?: string }> =
  * görev ayrıntısı açılamadığı için düz etiket, ama Jira kaydına bağlantı.
  */
 const JiraKeyLink: React.FC<{ issueKey: string; className?: string; title?: string }> = ({ issueKey, className = '', title }) => {
-    const url = jiraIssueUrl(issueKey);
+    const url = jiraIssueUrl(issueKey, useContext(JiraBrowseContext));
     if (!url) return <span className={className} title={title}>{issueKey}</span>;
     return (
         <a href={url} target="_blank" rel="noopener noreferrer" onClick={stop} onPointerDown={stop}

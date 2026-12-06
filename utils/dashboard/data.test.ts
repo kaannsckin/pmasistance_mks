@@ -16,7 +16,7 @@ const task = (labels: string[], extra: Partial<Task> = {}): Task => ({
 
 const project = (): Project => {
     n = 0;
-    const p = createProject('Safir Posta', { code: 'SP' });
+    const p = createProject('Örnek Ürün', { code: 'SP' });
     p.workPackages = [{ id: 'ep1', name: 'EP-01 · Kimlik ve Oturum', color: '#000' } as unknown as Project['workPackages'][number], { id: 'ep2', name: 'EP-02 · Temel Mesajlaşma', color: '#000' } as unknown as Project['workPackages'][number]];
     p.tasks = [
         task(['MS0', 'Zorunlu', 'Rapor 5.1', 'PoC: Karşılanmadı'], { status: TaskStatus.Done, workPackageId: 'ep1', dueDate: '2026-11-10', resolvedAt: '2026-11-09T10:00:00Z', createdAt: '2026-11-01T10:00:00Z' }),

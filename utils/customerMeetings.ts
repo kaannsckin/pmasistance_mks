@@ -19,7 +19,7 @@ export const MEETING_STATUS_LABELS: Record<MeetingStatus, string> = {
 };
 
 export const LOCATION_LABELS: Record<MeetingLocation, string> = {
-    bilgem: 'BİLGEM',
+    bilgem: 'Kurum merkezi',
     customer: 'Müşteri yerinde',
     online: 'Çevrim içi',
     other: 'Diğer',
@@ -138,7 +138,7 @@ export const meetingsHeldInWeek = (list: CustomerMeeting[], projectId: string | 
 
 export const meetingToDetails = (m: CustomerMeeting): MeetingDetails => ({
     date: m.date.slice(0, 10),
-    place: m.locationType === 'online' ? 'çevrim içi' : m.locationType === 'bilgem' ? (m.location || 'BİLGEM') : (m.location || m.customer),
+    place: m.locationType === 'online' ? 'çevrim içi' : m.locationType === 'bilgem' ? (m.location || 'Kurum merkezi') : (m.location || m.customer),
     participants: [m.customer, m.customerParticipants, m.ourParticipants].filter(Boolean).join('; '),
     agenda: m.agenda || m.title,
     decisions: m.decisions || '',

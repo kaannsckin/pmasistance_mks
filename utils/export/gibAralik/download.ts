@@ -1,11 +1,11 @@
 import type { Project, WorkspaceData } from '../../../types';
 
-/** GİB şablonu RC (adlı sprint) takvimi ister: en az bir sprint adı RCn biçiminde */
+/** RC plan şablonu RC (adlı sprint) takvimi ister: en az bir sprint adı RCn biçiminde */
 export const gibTemplateApplicable = (project: Pick<Project, 'settings'>): boolean =>
     Object.values(project.settings?.sprintNames || {}).some(n => /^RC\d+$/i.test((n || '').trim()));
 
 /**
- * "Excel'e aktar (GİB şablonu)": modeli kurar, ExcelJS'i ihtiyaç anında yükler ve dosyayı indirir.
+ * "Excel'e aktar (RC plan şablonu)": modeli kurar, ExcelJS'i ihtiyaç anında yükler ve dosyayı indirir.
  * ExcelJS ana pakete girmesin diye dinamik içe aktarılır.
  */
 export const downloadGibWorkbook = async (project: Project, ws: Pick<WorkspaceData, 'people' | 'leaves'>, today = new Date()): Promise<string> => {

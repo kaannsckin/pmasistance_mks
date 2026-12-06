@@ -31,8 +31,8 @@ const sampleSheets = (): PoolSheets => ({
     ],
     'Projeler': [
         ['Kısa Adı', 'SAP Kodu', 'Proje Yöneticisi', 'Proje Teknik Lideri', 'Açık Adı', 'Faaliyet Kodu'],
-        ['Proje 1', '100857', 'Murat Kaan Seçkin', '', 'Proje 1 Açık Ad', ''],
-        ['Proje 2', '100654', 'Murat Kaan Seçkin', '', '', ''],
+        ['Proje 1', '100857', 'Deniz Örnek', '', 'Proje 1 Açık Ad', ''],
+        ['Proje 2', '100654', 'Deniz Örnek', '', '', ''],
     ],
     'İş Paketleri': [
         ['PROJE Proje 1', 'PROJE Proje 2'],

@@ -130,7 +130,7 @@ buradan alır (`.github/workflows/exe.yml`).
 ## v3.15.0
 
 **RC planı (Planlama › RC planı)**
-- Güncel plan Excel'i (GİB şablonu / final) "Excel'den içe aktar" ile uygulamaya alınır: fark önizlemesi (yeni görevler, sorumlu, efor, ilerleme, RC etiketi / sprint penceresi, faz grubu, yeni kişiler, katılım ve takım) gösterilir, onayla uygulanır. Haftalık yük (Excel "Yük"), test atamaları, kişi rol / kapasite / haftalık müsaitlik, görev bilgileri ve PoC kalemleri projede `rcPlan` olarak saklanır; içe aktarılan görevlere plan kilidi konur.
+- Güncel plan Excel'i (PoC şablonu / final) "Excel'den içe aktar" ile uygulamaya alınır: fark önizlemesi (yeni görevler, sorumlu, efor, ilerleme, RC etiketi / sprint penceresi, faz grubu, yeni kişiler, katılım ve takım) gösterilir, onayla uygulanır. Haftalık yük (Excel "Yük"), test atamaları, kişi rol / kapasite / haftalık müsaitlik, görev bilgileri ve PoC kalemleri projede `rcPlan` olarak saklanır; içe aktarılan görevlere plan kilidi konur.
 - Sekmeler: Özet (PoC skoru, takım doluluğu, iş sayısı ve kalan efor, RC takvimi), Haftalık takvim (kişi × hafta, yük/kapasite renkleri), Plan (takım → grup → iş, RC çubukları), Test (test haftası, sorumlusu, durumu), Kişi yükü, PoC (kalem bazında güncel karşılanma), Anlık görüntüler.
 - "Bu haftanın görüntüsünü al": haftalık takvimin o haftaki hâli PoC skoruyla saklanır, sonradan aynı biçimde açılır.
 - Durumlar canlıdır (Jira); plan saklanan haftalık yükten gelir. "Excel'e aktar" saklanan planla aynı dosyayı üretir.
@@ -140,8 +140,8 @@ buradan alır (`.github/workflows/exe.yml`).
 
 ## v3.14.0
 
-**GİB şablonlu Excel dışa aktarımı**
-- Görevler › İçe / dışa aktar › "Excel'e aktar (GİB şablonu)": RC takvimli projelerde `docs/gib-aralik/sablon_GIB-Aralik-plani.xlsx` ile aynı 13 sayfalık dosya (Özet, İlerleme, Kapsam, Plan/Gantt, Haftalık takvim, Test, Kişi yükü, Kontrol, PoC kalemleri, Görevler, Yük, Kaynaklar, RC takvimi); formüller, koşullu biçimler, outline gruplama, zengin metin ve dondurulmuş bölmelerle. Veri güncel projeden (RC etiketi, sorumlu, efor, ilerleme, izinler); PoC test kalemleri ve %87,2 hedef listesi `utils/export/gibAralik/reference.json`'dan.
+**PoC şablonlu Excel dışa aktarımı**
+- Görevler menüsündeki RC plan dışa aktarımı 13 sayfalık Excel üretir. Görev, kaynak, izin, PoC ve hedef verisi seçili projeden gelir.
 - Güncel PoC skoru yalnız bugünkü duruma göre (projeksiyon yok); faz planları (Spam, Shared mailbox), test ekibi kapasite dağılımı ve kapasite tamamlama aktiviteleri referans üreteçle aynı kurallarla.
 
 **Jira plan kilidi**
@@ -157,7 +157,7 @@ buradan alır (`.github/workflows/exe.yml`).
 
 **Proje takvimi: iş paketi = takım**
 - İş paketi satırları takım satırıdır (EMS takımı, İstemci takımı, Destek takımı): hata kaydı satırı "Hata" yapmaz, satırda iş, hata ve kalan gün sayısı yazar; öncelik etiketi yalnız "Öncelik: N" etiketlerinden.
-- Üst kayıtlar (ör. MPS-6881) ayrı satır değil, kendi takımının (bileşeninin) içinde alt özettir; bağlı kayıtları altında, bağlantı türüyle.
+- Üst kayıtlar (ör. DEMO-12) ayrı satır değil, kendi takımının (bileşeninin) içinde alt özettir; bağlı kayıtları altında, bağlantı türüyle.
 - Ekip yoğunluğu takıma göre bölümlenir; her takımın altında takım toplamı.
 - Özet görev (MS Project "summary task"): uygulama içindeki bir görev, alt görevleri (outlineParentId) için özet olur; takvimde kendi takımında tek ve kesintisiz çubuk, kümülatif ilerlemeyle; parçalar altında sırayla.
 
@@ -192,7 +192,7 @@ buradan alır (`.github/workflows/exe.yml`).
 ## v3.12.0
 
 **Jira kayıtlarına bağlantı**
-- Jira anahtarları Jira'daki kayıt sayfasını yeni sekmede açar (ör. MPS-6567). Görev kodu düğmesinin yanında Jira ikonu; görev listesi, pano kartı, görev ayrıntısı, çalışma gücü, sürüm planı, haftalık rapor ve test panosunda da bağlantı var. Projede karşılığı olmayan anahtarlar (başka projenin worklog'u gibi) bağlantılı etiket olarak görünür.
+- Jira anahtarları Jira'daki kayıt sayfasını yeni sekmede açar (ör. DEMO-12). Görev kodu düğmesinin yanında Jira ikonu; görev listesi, pano kartı, görev ayrıntısı, çalışma gücü, sürüm planı, haftalık rapor ve test panosunda da bağlantı var. Projede karşılığı olmayan anahtarlar (başka projenin worklog'u gibi) bağlantılı etiket olarak görünür.
 
 **Jira ayarları tek yerde: Proje › Diğer › Ayarlar › Jira**
 - Jira projesi, alanlara göre kaynak ve kayıtlı filtre (planlama ve eşitleme, testler, kayıt geçmişi), yeni kayıt ekleme, otomatik eşitleme, kişi ekleme ve alan yönleri bu sekmede.
@@ -331,17 +331,17 @@ buradan alır (`.github/workflows/exe.yml`).
   - AI proxy'si artık kullanıcı mesajında görsel taşır (OpenAI, Azure, Anthropic, Gemini; istek başına en çok 2 görsel). Görsel maskelenmez.
 - Pano özeti Markdown olarak kopyalanır ya da indirilir; pano JSON olarak indirilir. Ayrıntı: [docs/WHITEBOARD.md](docs/WHITEBOARD.md).
 
-**GİB PoC skoru: Jira'dan her an üretilen rapor**
+**PoC skoru: Jira'dan her an üretilen rapor**
 - **Test listesi saklanır**: Excel aktarımı Test Kalemleri'nin tamamını (göreve dönüşmeyen karşılanmış ve değerlendirme dışı testler dahil) projeye yazar. Skorun paydası ve sonuç dağılımları (ör. 238 test: 47 / 28 / 163) yeniden hesaplanabilir.
-- **Dört skor**: İlk (GİB PoC sonucu), Doğrulanmış (Güncel Sonuç ile), Bugün (görevin son Jira eşitlemesindeki durumu × süreç katsayısı) ve Olası (seçilen kapsamdaki maddeler tamamlanmış sayılır). Test puanı p = b + (1 − b) · k.
+- **Dört skor**: İlk (PoC sonucu), Doğrulanmış (Güncel Sonuç ile), Bugün (görevin son Jira eşitlemesindeki durumu × süreç katsayısı) ve Olası (seçilen kapsamdaki maddeler tamamlanmış sayılır). Test puanı p = b + (1 − b) · k.
 - **Süreç katsayısı**: Proje ayarları › PoC skoru'nda her Jira durumuna 0–1 katsayı girilir (ör. Testte 0,7). Ayrıntılı durum kategoriden önce gelir. Değerlendirilmemiş testlerin paydaya girme kuralı ve Olası skorun kapsamı da burada seçilir.
-- **Planlama kategorileri**: aktarım "Planlama: Aralık 2026 / GİB netleştirme / Müşteri sonrası / Proje ekibi" etiketlerini teslim sayfalarının alt kümelerinden üretir (128 / 22 / 9 / 13). Kategoriler yalnız etiket ve filtredir; katkı hesabı sıradan bağımsızdır, katkıların toplamı 100 − Olası'dır.
+- **Planlama kategorileri** Excel’deki teslim kapsamları ve müşteri geri bildirimleri üzerinden aktarılır.
 - **Öncelik boyutları**: "Kademe: N", "Öncelik puanı: X" (8 ile 7,5 ayrı kalır) ve "CR: CR-NN" etiketleri; filtre, kırılım ve çapraz tabloda kullanılır.
 - **Jira eşitlemesi**: PoC projesinde her eşitleme son eşitleme zamanını, "PoC skoru" ve "Zorunlu açık madde" göstergelerinin ölçümünü ve günlük ilerleme ölçümündeki PoC skorunu yazar. Excel yeniden aktarılmadan skor güncel kalır.
 - **Dashboard**: "PoC skoru ve katkılar" bileşeni dört skoru ve kalan açığın kategorilere dağılımını (katkı köprüsü) gösterir; PoC şablonuna planlama kategorisi × önem ve kapsam maddeleri başlık bazında eklendi.
 - **Zamanlanmış rapor**: yeni "PoC skoru" bölümü: dört skor, önceki ölçüme göre fark, Jira verisinin tarihi, kategori katkıları ve dönemde durumu değişen PoC maddeleri.
-- **GİB raporu sunumu**: PoC bileşeninden **GİB raporu (PPTX)**: kapak, ilk değerlendirme ve sonuç dağılımı, bugün ve olası skor, başlık bazında kapsam, kategoriler ve katkılar, yöntem.
-- Kontrol değerleri için `utils/gibPoc.control.test.ts` (gerçek Excel'in yolu `GIB_XLSX` ile verilince çalışır). Başkanlık (TÜBİTAK) gereksinim seti ayrı faza bırakıldı.
+- **PoC raporu sunumu**: PoC bileşeninden **PoC raporu (PPTX)**: kapak, ilk değerlendirme ve sonuç dağılımı, bugün ve olası skor, başlık bazında kapsam, kategoriler ve katkılar, yöntem.
+- İsteğe bağlı denetim, yetkili kullanıcının verdiği yerel Excel dosyasıyla çalışır.
 
 **Asistan: kişisel hafıza, odaklı tarama, kısa yanıt**
 - **Hafıza belgesi (hafiza.md)**: Üslup (hitap, yazım tarzı, yanıt uzunluğu), Tercihler, Notlar ve Arşiv bölümleri. Belge panelde düzenlenir, `.md` olarak indirilir ve yüklenir. Notlar her soruda yalnız ilgili olanlarla (en çok 6) asistana gider. Notun ağırlığı 30 günlük yarı ömürle azalır (önemli notlarda 90 gün); 6 aydan eski notlar arşive iner ve taranmaz. `Anahtar: değer` biçimli yeni satır eskisinin yerini alır. `/hafiza` ve `/uslup` komutları eklendi. Eski hafıza notları Tercihler'e taşınır. Ayrıntı: [docs/ASISTAN_HAFIZA.md](docs/ASISTAN_HAFIZA.md).
@@ -429,7 +429,7 @@ Kişiselleştirilebilir proje dashboard'u; Jira worklog'larından iş güçleri:
 - Hazır şablonlar: Genel bakış, Müşteri PoC / bulgu takibi, Sprint odaklı, Yönetici özeti. MS etiketli ya da özel göstergeli projede PoC şablonu kendiliğinden gelir.
 - Kişisel düzen bu tarayıcıda saklanır; proje yöneticisi "Proje varsayılanı yap" ile düzenini herkese sunar, "Varsayılana dön" kişisel düzeni siler.
 - "Asistanla yorumla": asistan dashboard'u (göstergeler, kilometre taşları, gecikmeler) yorumlar ve aksiyon önerir; asistan projenin özel göstergelerini ve kilometre taşlarını da görür.
-- PoC Bulgu Takip Excel'i aktarılınca "PoC skoru" (başlangıç değeri GİB'in ilk değerlendirmesi) ve "Zorunlu açık madde" göstergeleri açılır ve her aktarımda ölçüm eklenir; Milestone sayfasındaki MS0…MS5 tarihleri proje sürümü olur ve kilometre taşı planıyla plan eğrisinde kullanılır.
+- PoC Bulgu Takip Excel'i aktarılınca "PoC skoru" (başlangıç değeri müşterinin ilk değerlendirmesi) ve "Zorunlu açık madde" göstergeleri açılır ve her aktarımda ölçüm eklenir; Milestone sayfasındaki MS0…MS5 tarihleri proje sürümü olur ve kilometre taşı planıyla plan eğrisinde kullanılır.
 - Grafik renkleri renk körlüğüne göre doğrulanmış palettir; gece modunda koyu zemine göre seçilmiş tonlar kullanılır.
 
 **İş güçleri (Ekip ve tahsis → İş güçleri)**
@@ -525,14 +525,14 @@ Uygulama yalnız bu bilgisayardan erişilebilir (127.0.0.1). Projeler tarayıcı
 - Jira'dan plan (kalan efor termine yayılır) ve Jira worklog'larından gerçekleşen.
 
 **Yapay zekâ ve asistan**
-- TÜBİTAK BİLGEM sağlayıcısı: yalnız API anahtarıyla bağlantı.
+- Kurumsal OpenAI uyumlu sağlayıcı bağlantısı.
 - Asistan önerileri: ay aralığına tahsis, Jira eşitleme, Jira worklog raporu. Öneriler onaysız uygulanmaz, denetim günlüğüne yazılır ve geri alınabilir.
 
 **Entegrasyon ayarları**
 - Jira, Teams ve SMTP değerleri Yönetici konsolundan girilir, şifreli saklanır; yeniden başlatma gerekmez.
 
 **Veri aktarımı**
-- GİB PoC bulgu takip Excel'inden proje aktarımı; yeni sayfalar, etiketler ve notlar.
+- PoC bulgu takip Excel'inden proje aktarımı; yeni sayfalar, etiketler ve notlar.
 
 **Pilot düzeltmeleri**
 - Yayın yalnız onaylı raporları dondurur (B-030).

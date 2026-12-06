@@ -12,6 +12,7 @@ import { browserKeyAllowed, browserKeyEnv, browserKeyProblem, readBrowserKey } f
 import { upstreamErrorMessage } from './errors.js';
 import { GeminiAuto } from './gemini.js';
 import { effectiveEnv, prepareEnv } from './settingsStore.js';
+import { integrationAccess, supabaseAuthConfig } from '../integrations/access.js';
 
 /**
  * AI proxy — çatıdan bağımsız (Web Request → Response). Vercel fonksiyonu
@@ -75,7 +76,7 @@ const corsFor = (request: Request, allowedOrigins: string[]): Record<string, str
     } catch {
         return null;
     }
-    const reqHost = request.headers.get('x-forwarded-host') || request.headers.get('host') || new URL(request.url).host;
+    const reqHost = new URL(request.url).host;
     if (originHost === reqHost) return {};
     if (allowedOrigins.includes(origin.replace(/\/+$/, ''))) {
         return {
@@ -243,9 +244,30 @@ export const handleAiRequest = async (request: Request, rawEnv: Env, opts: Handl
     const path = new URL(request.url).pathname.replace(/\/+$/, '');
     const route = opts.route || (path.endsWith('/health') ? 'health' : path.endsWith('/chat') ? 'chat' : path.endsWith('/embed') ? 'embed' : path.endsWith('/admin') ? 'admin' : undefined);
     if (!route) return errorResponse(404, 'not_found', 'Bilinmeyen AI uç noktası.');
+    const allowedOrigins = (rawEnv.AI_ALLOWED_ORIGINS || '').split(',').map(origin => origin.trim().replace(/\/+$/, '')).filter(Boolean);
+    const cors = corsFor(request, allowedOrigins);
+    if (cors === null) return errorResponse(403, 'origin', 'Bu kökenden AI erişimine izin verilmiyor.');
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    if (route === 'admin') return handleAiAdmin(request, rawEnv, { isDev: opts.isDev, fetchImpl: opts.fetchImpl }, cors);
+
+    const workspaceBound = !!rawEnv.PLANASISTAN_INTEGRATION_WORKSPACE_ID?.trim();
+    let workspaceAuth: Extract<AuthResult, { ok: true }> | undefined;
+    if (workspaceBound) {
+        const identity = await authorize(request, supabaseAuthConfig(rawEnv), fetchImpl);
+        const access = identity.ok === true && identity.userId
+            ? await integrationAccess(request, rawEnv, identity.userId, fetchImpl, false) : undefined;
+        if (identity.ok === false || access?.ok !== true) {
+            if (route === 'health' && request.method === 'GET') {
+                return jsonResponse(200, { configured: false, authMode: 'supabase', browserKeyAllowed: false } satisfies AiStatus, cors);
+            }
+            const status = identity.ok === false ? identity.status : access?.ok === false ? access.status : 403;
+            return errorResponse(status, status === 401 ? 'auth' : 'forbidden', 'Bu çalışma alanında AI erişiminiz yok.', cors);
+        }
+        workspaceAuth = identity;
+    }
 
     // Tarayıcıdaki AI bağlantısı yalnız o tarayıcının isteklerinde sunucu ayarının yerine geçer
-    const browser = route === 'admin' || request.method === 'OPTIONS' ? {} : readBrowserKey(request, rawEnv);
+    const browser = readBrowserKey(request, rawEnv);
     if (browser.conn) {
         // Anahtar doğrulanmadan önce sağlayıcıya model listesi isteği gider: istemci başına sınırlı
         const wait = (opts.rateLimiter || sharedLimiter(BROWSER_KEY_PER_MIN)).hit(`browser-key:${clientIp(request)}`);
@@ -256,14 +278,7 @@ export const handleAiRequest = async (request: Request, rawEnv: Env, opts: Handl
         ? { ...(await prepareEnv(browserKeyEnv(rawEnv, browser.conn), opts.fetchImpl)), source: 'browser' }
         : await effectiveEnv(rawEnv, { isDev: opts.isDev, fetchImpl: opts.fetchImpl });
     const env = eff.env;
-    const cfg = readAiConfig(env, { isDev: opts.isDev });
-    const cors = corsFor(request, cfg.config?.allowedOrigins || []);
-    if (cors === null) return errorResponse(403, 'origin', 'Bu kökenden AI erişimine izin verilmiyor.');
-
-    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-
-    // Yönetim ucu yapılandırma eksikken de çalışır (ilk kurulum panelden yapılabilsin)
-    if (route === 'admin') return handleAiAdmin(request, rawEnv, { isDev: opts.isDev, fetchImpl: opts.fetchImpl }, cors);
+    const cfg = readAiConfig(workspaceBound ? { ...env, AI_AUTH_MODE: 'supabase' } : env, { isDev: opts.isDev });
 
     // Tarayıcı bağlantısı bu sunucuda kullanılamıyorsa sessizce sunucu ayarına düşülmez
     if (browser.problem) {
@@ -299,7 +314,7 @@ export const handleAiRequest = async (request: Request, rawEnv: Env, opts: Handl
     const config = cfg.config;
     if (!config) return errorResponse(503, 'config', cfg.problem || 'AI yapılandırılmamış.', cors);
 
-    const auth = await authorize(request, config, fetchImpl);
+    const auth = workspaceAuth || await authorize(request, config, fetchImpl);
     if (!auth.ok) {
         const { status, message } = auth as Extract<AuthResult, { ok: false }>;
         return errorResponse(status, status === 403 ? 'forbidden' : status === 401 ? 'auth' : 'upstream', message, cors);
@@ -350,7 +365,7 @@ export const handleAiRequest = async (request: Request, rawEnv: Env, opts: Handl
         active = mi === 0 ? config : { ...config, model: models[mi] };
         const up = mi === 0 ? first : buildUpstreamRequest(active, body);
         try {
-            upstream = await send(up.url, { method: 'POST', headers: up.headers, body: up.body, signal: upstreamAbort.signal });
+            upstream = await send(up.url, { method: 'POST', headers: up.headers, body: up.body, signal: upstreamAbort.signal, redirect: 'error' });
         } catch (err) {
             cleanup();
             if (timedOut) return errorResponse(504, 'timeout', 'AI sağlayıcısı zamanında yanıt vermedi.', cors);
@@ -457,7 +472,7 @@ const handleEmbed = async (
         let res: Response;
         try {
             const send = opts.fetchImpl || upstreamFetch(up.url, env);
-            res = await send(up.url, { method: 'POST', headers: up.headers, body: up.body, signal: abort.signal });
+            res = await send(up.url, { method: 'POST', headers: up.headers, body: up.body, signal: abort.signal, redirect: 'error' });
         } catch (err) {
             if (abort.signal.aborted) return errorResponse(504, 'timeout', 'Embedding sağlayıcısı zamanında yanıt vermedi.', cors);
             console.error(`[ai] embedding sağlayıcısına bağlanılamadı: ${c.provider} ${hostOf(up.url)} ${networkErrorCode(err) || 'bilinmeyen'}`);

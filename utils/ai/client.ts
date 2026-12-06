@@ -99,7 +99,7 @@ export type BrowserAiProvider = 'tubitak' | 'gemini' | 'openai' | 'anthropic' | 
 export interface BrowserConnection {
     provider: BrowserAiProvider;
     apiKey: string;
-    /** Gemini'de boşsa otomatik seçilir, TÜBİTAK'ta general; diğerlerinde zorunlu */
+    /** Gemini'de boşsa otomatik seçilir, kurumsal bağlantıda general; diğerlerinde zorunlu */
     model?: string;
     /** Yalnız Azure: https://KAYNAK.openai.azure.com/openai/v1 */
     baseUrl?: string;
@@ -197,7 +197,7 @@ export const hasCredentials = async (mode: AiAuthMode): Promise<boolean> =>
 
 export const fetchAiStatus = async (signal?: AbortSignal, browserKey?: BrowserKeyChoice): Promise<AiStatus & { unreachable?: boolean }> => {
     try {
-        const res = await fetch(`${PROXY_BASE}/health`, { signal, cache: 'no-store', headers: browserKeyHeaders(browserKey) });
+        const res = await fetch(`${PROXY_BASE}/health`, { signal, cache: 'no-store', headers: { ...(await authHeaders('supabase')), ...browserKeyHeaders(browserKey) } });
         if (!res.ok) throw new Error(String(res.status));
         return (await res.json()) as AiStatus;
     } catch (e) {

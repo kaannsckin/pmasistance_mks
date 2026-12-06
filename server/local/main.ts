@@ -55,18 +55,18 @@ const ENV_TEMPLATE = `# PlanAsistan yerel ayarları — değişiklikten sonra Pl
 # ---- Jira (kişisel erişim jetonu — PAT) ----
 # JIRA_BASE_URL=https://jira.kurum.gov.tr
 # JIRA_TOKEN=
-# JIRA_ALLOWED_PROJECTS=MKS
+# JIRA_ALLOWED_PROJECTS=DEMO
 # JIRA_ALLOW_UPDATE=1
 # JIRA_ALLOW_CREATE=1
 
 # ---- Yapay zekâ ----
 # İki yol var (biri yeter):
-#  a) Uygulamada Yönetici konsolu → Yapay zekâ → "TÜBİTAK ile kur": yalnız anahtarı yapıştırın
-#     (şifreli olarak planasistan-veri klasörüne yazılır).
-#  b) Buraya yazın. TÜBİTAK BİLGEM için iki satır yeter (adres ve model kendiliğinden):
-# AI_PROVIDER=tubitak
+# Uygulamada Yönetici konsolu → Yapay zekâ bölümünden bağlantıyı yapılandırın.
+# Ortam değişkeniyle kurulum için sağlayıcı, adres, model ve anahtarı ayarlayın.
+# AI_PROVIDER=openai
+# AI_BASE_URL=https://ai.example.org/v1
+# AI_MODEL=ornek-model
 # AI_API_KEY=
-# AI_MODEL=general            # isteğe bağlı: general | code
 #    Başka sağlayıcı: AI_PROVIDER=openai | azure | anthropic | gemini, AI_MODEL=..., gerekirse AI_BASE_URL=...
 
 # ---- Bulut veritabanı (isteğe bağlı) ----
@@ -82,9 +82,10 @@ const ENV_TEMPLATE = `# PlanAsistan yerel ayarları — değişiklikten sonra Pl
 # AI_CONFIG_SECRET=
 
 # ---- Kurum ağı ----
-# TÜBİTAK kök sertifikası uygulamada hazırdır. Başka bir kurum sertifikası gerekirse
+# Kurumsal ağda ek güvenilir sertifika gerekiyorsa
 # (Jira / AI adresinde TLS hatası) PEM dosyasının yolunu yazın:
 # AI_CA_CERTS_FILE=C:/kurum/kok-sertifika.pem
+# AI_CA_HOSTS=ai.example.org
 # Kurum ağı internete vekil sunucuyla çıkıyorsa (Teams, Slack, Notion, bulut AI'ya
 # "fetch failed" / bağlantı kurulamadı hatası) vekili yazın; kurum içi adresler NO_PROXY'de kalır:
 # HTTPS_PROXY=http://vekil.kurum.gov.tr:8080

@@ -8,7 +8,7 @@ const THU = new Date(2026, 9, 8, 12); // 41. hafta Perşembe (varsayılan son g�
 const MON = new Date(2026, 9, 5, 12);
 
 const ws = (over: Partial<WorkspaceData> = {}): WorkspaceData => {
-    const a = createProject('Safir Posta'); a.id = 'a'; a.pmPersonId = 'pm1';
+    const a = createProject('Örnek Ürün'); a.id = 'a'; a.pmPersonId = 'pm1';
     const b = createProject('Portal'); b.id = 'b'; b.pmPersonId = 'pm1';
     return {
         ...createEmptyWorkspace(),
@@ -26,7 +26,7 @@ const rep = (projectId: string, stage: WeeklyReport['stage'], extra: Partial<Wee
 });
 
 const meeting = (over: Partial<CustomerMeeting>): CustomerMeeting => ({
-    id: 'm1', title: 'Demo', customer: 'Gebze Belediyesi', date: '2026-10-06T10:00', locationType: 'bilgem', location: '', ourParticipants: 'PY', customerParticipants: '',
+    id: 'm1', title: 'Demo', customer: 'Örnek Hizmet Ofisi', date: '2026-10-06T10:00', locationType: 'bilgem', location: '', ourParticipants: 'PY', customerParticipants: '',
     agenda: 'Demo', expectedOutcome: '', managementAttendance: true, status: 'pending', createdByRole: 'py', createdByPersonId: 'pm1', createdAt: '', updatedAt: '', ...over,
 });
 

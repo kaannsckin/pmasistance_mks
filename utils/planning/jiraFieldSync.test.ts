@@ -20,15 +20,15 @@ const page = (issues: JiraIssueRecord[], missing: string[] = []): JiraSyncPage =
 
 describe('alan bazında Jira eşitleme', () => {
     it('Jira bağlantıları her eşitlemede alınır; bağlantı bilgisi gelmezse eldeki korunur', () => {
-        const links = [{ type: 'Aktiviteler', dir: 'out' as const, key: 'MPS-6902' }];
-        const r = applyJiraSync([task('a', 'MPS-6881')], [issue('MPS-6881', { links })], OPTS, false, [], EXCEL);
+        const links = [{ type: 'Aktiviteler', dir: 'out' as const, key: 'DEMO-6902' }];
+        const r = applyJiraSync([task('a', 'DEMO-6881')], [issue('DEMO-6881', { links })], OPTS, false, [], EXCEL);
         expect(r.tasks[0].jiraLinks).toEqual(links);
-        const kept = applyJiraSync(r.tasks, [issue('MPS-6881')], OPTS, false, [], EXCEL);
+        const kept = applyJiraSync(r.tasks, [issue('DEMO-6881')], OPTS, false, [], EXCEL);
         expect(kept.tasks[0].jiraLinks).toEqual(links);
-        const cleared = applyJiraSync(r.tasks, [issue('MPS-6881', { links: [] })], OPTS, false, [], EXCEL);
+        const cleared = applyJiraSync(r.tasks, [issue('DEMO-6881', { links: [] })], OPTS, false, [], EXCEL);
         expect(cleared.tasks[0].jiraLinks).toBeUndefined();
         // Epic bağlantısı da aynı yolla alınır
-        expect(applyJiraSync([task('c', 'MPS-2')], [issue('MPS-2', { links: [], epicKey: 'MPS-6386' })], OPTS, false, [], EXCEL).tasks[0].jiraEpicKey).toBe('MPS-6386');
+        expect(applyJiraSync([task('c', 'MPS-2')], [issue('MPS-2', { links: [], epicKey: 'DEMO-6386' })], OPTS, false, [], EXCEL).tasks[0].jiraEpicKey).toBe('DEMO-6386');
         // Alan ayarı yoksa (eski davranış) da alınır
         expect(applyJiraSync([task('b', 'MPS-1')], [issue('MPS-1', { links })], OPTS, false).tasks[0].jiraLinks).toEqual(links);
     });
@@ -51,8 +51,8 @@ describe('alan bazında Jira eşitleme', () => {
     });
 
     it('Excel takibi ayarı: durum, atanan, termin, süre, sürüm Jira\'dan; başlık, not, etiket, öncelik, birim Excel\'de kalır', () => {
-        const before = [task('gib-I-09', 'MPS-6608')];
-        const r = applyJiraSync(before, [issue('MPS-6608')], OPTS, false, [], EXCEL);
+        const before = [task('gib-I-09', 'DEMO-6608')];
+        const r = applyJiraSync(before, [issue('DEMO-6608')], OPTS, false, [], EXCEL);
         const t = r.tasks[0];
         expect(r.updated).toBe(1);
         expect(t).toMatchObject({

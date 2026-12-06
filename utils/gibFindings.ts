@@ -91,7 +91,7 @@ export interface GibImportSummary {
     pocInitialScore?: number;
     mandatoryOpen?: number;
     testItems?: number;
-    /** Planlama kategorileri ve GİB yanıtı: etiket → madde sayısı */
+    /** Planlama kategorileri ve Müşteri yanıtı: etiket → madde sayısı */
     plans: Record<string, number>;
 }
 
@@ -539,7 +539,7 @@ const readPlanSheet = (rows: SheetMatrix | undefined, label: string): Map<string
         const lines = [
             `${label}${head ? `: ${head}` : ''}`,
             text(at(r, cNote)) ? `Toplantı notu: ${text(at(r, cNote))}` : '',
-            answer ? `GİB yanıtı: ${answer}` : '',
+            answer ? `Müşteri yanıtı: ${answer}` : '',
         ].filter(Boolean);
         out.set(test, { label, subset: text(at(r, cSubset)), lines });
     }
@@ -642,7 +642,7 @@ export const isGibWorkbook = (sheetNames: string[]): boolean => sheetNames.some(
  */
 export const parseGibWorkbook = (wb: WorkbookMatrices, opts: { now?: string; customer?: string } = {}): GibImportPackage => {
     const now = opts.now || new Date().toISOString();
-    const customer = opts.customer || 'Gelir İdaresi Başkanlığı (GİB)';
+    const customer = opts.customer || 'Müşteri';
     const warnings: string[] = [];
 
     const main = findSheet(wb, 'Genel Liste');
@@ -886,7 +886,7 @@ export const parseGibWorkbook = (wb: WorkbookMatrices, opts: { now?: string; cus
         if (orphan) warnings.push(`${orphan} madde Test Kalemleri'nde yok; PoC skoruna girmez.`);
     }
 
-    // Jira proje anahtarı: anahtarların en sık öneki (MPS-6608 → MPS)
+    // Jira proje anahtarı: anahtarların en sık öneki (DEMO-6608 → MPS)
     const prefixCount = new Map<string, number>();
     tasks.forEach(t => { const m = t.jiraId.match(/^([A-Z][A-Z0-9]+)-\d+$/); if (m) prefixCount.set(m[1], (prefixCount.get(m[1]) || 0) + 1); });
     const jiraProjectKey = [...prefixCount.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];

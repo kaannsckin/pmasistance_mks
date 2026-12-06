@@ -186,7 +186,7 @@ export const ProgressWeightsEditor = ({ project, workflow, value, onChange, hint
     onChange: (weights: DashboardProgressWeights | undefined) => void;
     hint?: string;
     title?: string;
-    /** Tamamlandı da ayarlanabilsin (PoC süreç katsayısı: tamamlanan iş GİB doğrulaması bekleyebilir) */
+    /** Tamamlandı da ayarlanabilsin (PoC süreç katsayısı: tamamlanan iş Müşteri doğrulaması bekleyebilir) */
     includeDone?: boolean;
     resetLabel?: string;
 }) => {
@@ -437,7 +437,7 @@ export const KpiSheet: React.FC<{
                     <div className="grid gap-2 sm:grid-cols-[150px_120px_1fr_auto] items-end">
                         <Field label="Tarih" htmlFor="kpi-date"><input id="kpi-date" type="date" className="m-input" value={date} onChange={e => setDate(e.target.value)} /></Field>
                         <Field label="Değer" htmlFor="kpi-val"><input id="kpi-val" className="m-input" inputMode="decimal" value={value} placeholder={k.unit === 'percent' ? '45,8' : '0'} onChange={e => setValue(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} /></Field>
-                        <Field label="Not" htmlFor="kpi-note"><input id="kpi-note" className="m-input" value={note} placeholder="Ör. GİB ilk değerlendirme" onChange={e => setNote(e.target.value)} /></Field>
+                        <Field label="Not" htmlFor="kpi-note"><input id="kpi-note" className="m-input" value={note} placeholder="Ör. müşteri ilk değerlendirme" onChange={e => setNote(e.target.value)} /></Field>
                         <button type="button" className="m-btn m-btn-gray" disabled={parseNum(value) === undefined} onClick={add}><Icon name="plus" size={15} />Ekle</button>
                     </div>
                 </fieldset>

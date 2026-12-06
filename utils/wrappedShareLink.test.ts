@@ -6,7 +6,7 @@ const content: ShareCardContent = {
     kicker: '2026 WRAPPED', name: 'Ayşe Çınar', hours: '1.234', hoursValue: 1234, persona: '🛠️ Usta',
     stats: [['Görev', '42'], ['Gün', '180'], ['En uzun seri', '12 gün'], ['En yoğun ay', 'Mart']],
     top: ['1. MPS-1 · Gizli iş', '2. MPS-2 · İkinci', '3. MPS-3 · Üçüncü'],
-    song: '📬 Bak Postacı Geliyor — Hande Çalık', joke: 'MPS-6608 ile 12 aydır birliktesiniz.', footer: 'PlanAsistan Wrapped',
+    song: '📬 Bak Postacı Geliyor — Hande Çalık', joke: 'DEMO-6608 ile 12 aydır birliktesiniz.', footer: 'PlanAsistan Wrapped',
 };
 
 describe('Wrapped paylaşım bağlantısı', () => {

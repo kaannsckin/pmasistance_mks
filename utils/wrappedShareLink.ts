@@ -105,7 +105,7 @@ export const buildShareLink = async (p: SharePayload, base = shareBaseUrl()): Pr
     `${base}${SHARE_PAGE}#${await encodeSharePayload(p)}`;
 
 /** Görev adları bağlantıya eklenmesin mi? (iç iş adları dışarı gitmesin diye varsayılan: gizli) */
-/** Jira anahtarı (MPS-6608) geçen metin */
+/** Jira anahtarı (DEMO-6608) geçen metin */
 const JIRA_KEY = /\b[A-Z][A-Z0-9_]+-\d+\b/;
 export const sharePayloadFor = (content: ShareCardContent, theme: number, sound: SongSound, includeTasks: boolean): SharePayload =>
     ({ content: includeTasks ? content : { ...content, top: [], joke: JIRA_KEY.test(content.joke) ? '' : content.joke }, theme, sound });

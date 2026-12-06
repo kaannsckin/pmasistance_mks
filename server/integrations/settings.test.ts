@@ -55,6 +55,12 @@ describe('panelden entegrasyon ayarları', () => {
         expect(calls[0].auth).toBe('Bearer panel-jetonu-ZZ99');
     });
 
+    it('kayıtlı Jira jetonunu başka bir uç adrese taşımaz', async () => {
+        const response = await admin({ action: 'integrations-save', values: { JIRA_BASE_URL: 'https://baska.example.org' } });
+        expect(response.status).toBe(400);
+        expect((await response.json()).error).toMatch(/farklı bir jeton/);
+    });
+
     it('gizli alan gönderilmezse kayıtlı kalır, boş metin siler; temizleyince ayar dosyasına dönülür', async () => {
         await admin({ action: 'integrations-save', values: { JIRA_TOKEN: 'panel-jetonu-ZZ99', TEAMS_WEBHOOK_URL: 'https://hook.kurum/1' } });
         await admin({ action: 'integrations-save', values: { JIRA_ALLOWED_PROJECTS: 'MPS' } });
@@ -71,7 +77,7 @@ describe('panelden entegrasyon ayarları', () => {
 
     it('geçersiz değer kaydedilmez', async () => {
         expect(validateIntegration({ JIRA_ALLOWED_PROJECTS: 'MKS; DROP' })).toMatch(/proje anahtarları/);
-        expect(validateIntegration({ JIRA_BASE_URL: 'jira.kurum' })).toMatch(/http/);
+        expect(validateIntegration({ JIRA_BASE_URL: 'jira.kurum' })).toMatch(/http/i);
         expect(validateIntegration({ JIRA_TOKEN: 'a\nb' })).toMatch(/tek satır/);
         expect((await admin({ action: 'integrations-save', values: { TEAMS_WEBHOOK_URL: 'http://x' } })).status).toBe(400);
     });

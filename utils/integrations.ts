@@ -31,6 +31,17 @@ export interface IntegrationHealth {
 
 const OFFLINE: IntegrationHealth = { jira: false, jiraCreate: false, jiraUpdate: false, teams: false, email: false, reminder: false, authMode: 'none', unreachable: true };
 
+export const fetchJiraBrowseBase = async (signal: AbortSignal): Promise<string | undefined> => {
+    const health = await fetchIntegrationHealth(signal);
+    if (!health.jira || signal.aborted) return undefined;
+    const headers = await authHeaders(health.authMode);
+    if (health.authMode !== 'none' && !headers.authorization) return undefined;
+    const res = await fetch(`${BASE}/health?view=jira-link`, { headers, cache: 'no-store', signal });
+    if (!res.ok) return undefined;
+    const { base } = await res.json() as { base?: string };
+    return typeof base === 'string' ? base : undefined;
+};
+
 export const fetchIntegrationHealth = async (signal?: AbortSignal): Promise<IntegrationHealth> => {
     try {
         const res = await fetch(`${BASE}/health`, { signal, cache: 'no-store' });

@@ -644,7 +644,7 @@ describe('Jira worklog ayrıntısı ve artımlı yenileme', () => {
     });
 
     it('kimliği doğrulanan üye yalnız kendi saat ve yorumunu görür, eşlenen yönetici proje kayıtlarını görür', async () => {
-        const env = { ...dc, AI_AUTH_MODE: 'supabase', SUPABASE_URL: 'https://auth-worklog.example', SUPABASE_ANON_KEY: 'anon',
+        const env = { ...dc, AI_AUTH_MODE: 'supabase', SUPABASE_URL: 'https://auth-worklog.example', SUPABASE_ANON_KEY: 'anon', PLANASISTAN_INTEGRATION_WORKSPACE_ID: '11111111-1111-4111-8111-111111111111',
             JIRA_WORKLOG_ACCESS: '{"manager":{"projects":["MKS"]}}' };
         const fetchImpl = (async (url: string, init?: RequestInit) => {
             const authorization = new Headers(init?.headers).get('authorization');
@@ -652,7 +652,7 @@ describe('Jira worklog ayrıntısı ve artımlı yenileme', () => {
                 const manager = authorization === 'Bearer manager-mock-token';
                 return jsonRes(200, { id: manager ? 'manager' : 'member', email: 'ayse@example.org', email_confirmed_at: '2026-01-01' });
             }
-            if (url.includes('/rest/v1/workspace_members')) return jsonRes(200, [{ role: 'py' }]);
+            if (url.includes('/rest/v1/workspace_members')) return jsonRes(200, [{ role: 'py', person_id: null, project_ids: null, access_admin: false }]);
             return jsonRes(200, { worklogs: [row('1', 'ayse@example.org'), row('2', 'ali@example.org')] });
         }) as typeof fetch;
         const request = (auth: string) => post('jira-worklogs', { keys: ['MKS-1'], detail: true, timeZone: 'Europe/Istanbul', manager: true }, auth);
@@ -746,5 +746,56 @@ describe('Jira Scrum sprintleri', () => {
         expect(res.status).toBe(200);
         expect(await res.json()).toMatchObject({ issues: [{ key: 'MKS-22', summary: 'Denetim', statusCategory: 'done' }], next });
         expect((await run({ op: 'sprintIssues', projectKey: 'MKS', sprintId: '301 OR 1=1' }, env, fetchImpl)).status).toBe(400);
+    });
+});
+
+describe('bulut entegrasyonlarının çalışma alanı ve proje kapsamı', () => {
+    const workspace = '11111111-1111-4111-8111-111111111111';
+    const uid = '22222222-2222-4222-8222-222222222222';
+    const env = {
+        SUPABASE_URL: 'https://access.example.org', SUPABASE_ANON_KEY: 'anon',
+        PLANASISTAN_INTEGRATION_WORKSPACE_ID: workspace, JIRA_BASE_URL: 'https://jira.example.org/jira',
+        JIRA_TOKEN: 'jira-kodu', JIRA_ALLOW_UPDATE: '1', JIRA_ALLOW_CREATE: '1',
+        JIRA_ACCOUNT_ACCESS: JSON.stringify({ [uid]: { read: ['DEMO'] } }),
+    };
+
+    it('başka çalışma alanı üyesine Jira adresi ve bağlantı vermez', async () => {
+        const fetchImpl = vi.fn(async (url: string) => {
+            const u = new URL(url);
+            if (u.pathname === '/auth/v1/user') return jsonRes(200, { id: uid });
+            if (u.pathname === '/rest/v1/workspace_members') {
+                expect(u.searchParams.get('user_id')).toBe(`eq.${uid}`);
+                expect(u.searchParams.get('workspace_id')).toBe(u.searchParams.get('select') === 'role' ? null : `eq.${workspace}`);
+                return jsonRes(200, u.searchParams.has('workspace_id') ? [] : [{ role: 'py' }]);
+            }
+            throw new Error('Jira isteği yapılmamalı.');
+        }) as unknown as typeof fetch;
+        const request = new Request('https://app.example.org/api/integrations/health?view=jira-link', { headers: { authorization: 'Bearer other-workspace' } });
+        const response = await handleIntegrationRequest(request, env, { route: 'health', fetchImpl });
+        expect(response.status).toBe(403);
+        expect(await response.text()).not.toContain('jira.example.org');
+    });
+
+    it('kapsamlı üye yönetici tarafından atanmış rolü ve izinleri aşamaz', async () => {
+        const fetchImpl = vi.fn(async (url: string) => {
+            const u = new URL(url);
+            if (u.pathname === '/auth/v1/user') return jsonRes(200, { id: uid });
+            if (u.pathname === '/rest/v1/workspace_members') {
+                return jsonRes(200, [{ role: 'py', project_ids: ['prj-demo'], person_id: 'demo-owner', access_admin: false }]);
+            }
+            if (u.pathname === '/rest/v1/workspace_projects') {
+                return jsonRes(200, [{ project_id: 'prj-demo', data: { pmPersonId: 'demo-owner', jiraProjectKey: 'DEMO', jiraSync: { projectKey: 'OTHER' } } }]);
+            }
+            throw new Error('Bu işlemlerde Jira isteği yapılmamalı.');
+        }) as unknown as typeof fetch;
+        const opts = { route: 'jira-sync' as const, fetchImpl };
+        const read = await handleIntegrationRequest(post('jira-sync', { op: 'search', keys: ['OTHER-1'] }, 'scoped-user'), env, opts);
+        const write = await handleIntegrationRequest(post('jira-sync', { op: 'update', key: 'DEMO-1', changes: { summary: 'Örnek' } }, 'scoped-user'), env, opts);
+        expect(read.status).toBe(403);
+        expect(write.status).toBe(403);
+        const link = await handleIntegrationRequest(new Request('https://app.example.org/api/integrations/health?view=jira-link', {
+            headers: { authorization: 'Bearer scoped-user' },
+        }), env, { route: 'health', fetchImpl });
+        expect(await link.json()).toEqual({ base: 'https://jira.example.org/jira/browse' });
     });
 });

@@ -1,5 +1,5 @@
 /**
- * GİB Aralık planı — şablonlu Excel (docs/gib-aralik/sablon_GIB-Aralik-plani.xlsx).
+ * RC planı için şablonlu Excel.
  *
  * Sayfa sırası, başlıklar, renkler, formüller, koşullu biçimler, outline gruplama,
  * zengin metin ve dondurulmuş bölmeler referans üreteçle (generator_build_xlsx.py)
@@ -168,7 +168,7 @@ export const buildGibWorkbook = (m: GibModel): ExcelJS.Workbook => {
     {
         const ws = S['PoC kalemleri'];
         setV(ws, 1, 1, 'PoC test kalemleri — güncel PoC skoru hesabı').font = F({ bold: true, size: 13, color: '1F3864' });
-        const a2 = setV(ws, 2, 1, `Ağırlık ve PoC sonucu GİB PoC test prosedüründen (${m.poc.length} kalem). Güncel karşılanma, bağlı Jira işinin bugünkü durumundan formülle gelir `
+        const a2 = setV(ws, 2, 1, `Ağırlık ve PoC sonucu projenin PoC test listesinden (${m.poc.length} kalem). Güncel karşılanma, bağlı Jira işinin bugünkü durumundan formülle gelir `
             + '(oranlar İlerleme sayfasında: kapatıldı / mutabık %100 · testte %50 · geliştirmede %25). Güncel puan = MAX(PoC puanı, güncel karşılanma). Mavi sütun (Değerlendirme dışı) düzenlenebilir.');
         a2.font = F({ italic: true, color: '595959' }); a2.alignment = { wrapText: true, vertical: 'top' };
         ws.mergeCells('A2:Q2'); ws.getRow(2).height = 30;
@@ -717,7 +717,7 @@ export const buildGibWorkbook = (m: GibModel): ExcelJS.Workbook => {
     {
         const ws = S['Özet'];
         setV(ws, 1, 1, `${m.projectName} · Aralık planı (${devW[0]}–${devW[devW.length - 1]}) — ${today.toLocaleDateString('tr-TR')}`).font = F({ bold: true, size: 14, color: '1F3864' });
-        setV(ws, 2, 1, `Kaynak: PlanAsistan projesi (görevler, kaynaklar, RC takvimi, izinler) + GİB PoC test kalemleri ve %87,2 hedef listesi · Bu hafta: ${CUR} geliştirme + ${PREV} testi (Destek) · RC yayını Cuma–Pazar, testi sonraki Pazartesi kurulumla · hedef 31 Ara`).font = F({ italic: true, color: '595959' });
+        setV(ws, 2, 1, `Kaynak: PlanAsistan projesi (görevler, kaynaklar, RC takvimi, izinler) + projenin PoC test kalemleri ve hedefi · Bu hafta: ${CUR} geliştirme + ${PREV} testi (Destek) · RC yayını Cuma–Pazar, testi sonraki Pazartesi kurulumla · hedef 31 Ara`).font = F({ italic: true, color: '595959' });
         let r = 4;
         setV(ws, r, 1, 'PoC skoru (ayrıntı: İlerleme, PoC kalemleri)').font = F({ bold: true, size: 11 }); r++;
         ([[`Güncel PoC skoru (${today.toLocaleDateString('tr-TR')})`, '=İlerleme!C5', '0.0%'], ['Aralık sonu hedefi', '=İlerleme!C3', '0.0%'], ['Hedefe kalan', '=İlerleme!C6', '+0.0%;-0.0%;0.0%'],
@@ -830,5 +830,5 @@ export const gibWorkbookBuffer = async (m: GibModel): Promise<Uint8Array> => {
 
 export const gibExportFileName = (projectName: string, today: Date) => {
     const d = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    return `${projectName.replace(/[^\p{L}\p{N}]+/gu, '-')}-Aralik-plani-${d}.xlsx`;
+    return `${projectName.replace(/[^\p{L}\p{N}]+/gu, '-')}-RC-plani-${d}.xlsx`;
 };

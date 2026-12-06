@@ -100,7 +100,7 @@ export const listGeminiModels = async (apiKey: string, baseUrl: string, env: Env
     for (let page = 0; page < 5; page++) {
         let res: Response;
         try {
-            res = await f(`${base}/models?pageSize=1000${token ? `&pageToken=${encodeURIComponent(token)}` : ''}`, { headers: { 'x-goog-api-key': apiKey } });
+            res = await f(`${base}/models?pageSize=1000${token ? `&pageToken=${encodeURIComponent(token)}` : ''}`, { headers: { 'x-goog-api-key': apiKey }, redirect: 'error' });
         } catch (e) {
             throw new Error(`Gemini API'ye ulaşılamadı: ${describeNetworkError(e)}.`);
         }

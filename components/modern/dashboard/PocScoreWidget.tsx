@@ -40,15 +40,15 @@ export const PocScoreWidget: React.FC<{ w: DashboardWidget; env: WidgetEnv }> = 
     const scopeIds = scopeTaskIds(project.tasks, s.scope);
     const tasksWith = (label: string) => project.tasks.filter(t => (t.labels || []).includes(label));
     const steps: Step[] = [
-        { key: 'initial', label: 'İlk değerlendirme', value: s.initial, color: COLORS.initial, hint: 'GİB PoC sonucu' },
-        { key: 'verified', label: 'GİB doğrulaması', value: s.verified - s.initial, color: COLORS.verified, hint: 'Güncel Sonuç ile değişen' },
+        { key: 'initial', label: 'İlk değerlendirme', value: s.initial, color: COLORS.initial, hint: 'Müşteri PoC sonucu' },
+        { key: 'verified', label: 'Müşteri doğrulaması', value: s.verified - s.initial, color: COLORS.verified, hint: 'Güncel Sonuç ile değişen' },
         { key: 'today', label: 'Geliştirme süreci', value: s.today - s.verified, color: COLORS.today, hint: 'Jira durumu × katsayı' },
         { key: 'scope', label: scopeName, value: s.possible - s.today, color: COLORS.scope, hint: 'Olası kapsamı tamamlanınca', tasks: project.tasks.filter(t => scopeIds.has(t.id)) },
         ...s.contributions.map((c, i) => ({ key: c.label, label: c.name, value: c.value, color: COLORS.cats[i % COLORS.cats.length], hint: `${c.items} madde · tek başına ${signedPoints(c.alone)}`, tasks: tasksWith(c.label) })),
         ...(s.uncategorized > 0.005 ? [{ key: 'other', label: 'Kategorisiz', value: s.uncategorized, color: COLORS.other, hint: 'Planlama etiketi olmayan maddeler' }] : []),
     ];
     const tiles = [
-        { label: 'İlk', value: s.initial, sub: 'GİB raporu' },
+        { label: 'İlk', value: s.initial, sub: 'PoC raporu' },
         { label: 'Doğrulanmış', value: s.verified, sub: signedPoints(s.verified - s.initial) },
         { label: 'Bugün', value: s.today, sub: signedPoints(s.today - s.verified) },
         { label: 'Olası', value: s.possible, sub: `${signedPoints(s.possible - s.today)} · ${scopeName}` },
@@ -83,7 +83,7 @@ export const PocScoreWidget: React.FC<{ w: DashboardWidget; env: WidgetEnv }> = 
             </ul>
             <div className="flex items-center gap-2 text-[12.5px] m-text-3">
                 <span className="flex-1 min-w-0">Jira verisi: {syncLabel(s.syncAt)} · {s.tests} test, {s.evaluated} paydada · zorunlu açık {s.mandatoryOpen} · katkılar sırasız, toplamı {signedPoints(100 - s.possible)}{exporting ? ` · ${exporting}` : ''}</span>
-                <button type="button" className="m-btn m-btn-plain !min-h-[30px] !px-2 text-[13px]" disabled={exporting === 'Sunum hazırlanıyor…'} onClick={() => { void exportPpt(); }}>GİB raporu (PPTX)</button>
+                <button type="button" className="m-btn m-btn-plain !min-h-[30px] !px-2 text-[13px]" disabled={exporting === 'Sunum hazırlanıyor…'} onClick={() => { void exportPpt(); }}>PoC raporu (PPTX)</button>
             </div>
         </div>
     );

@@ -29,6 +29,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Üretim bağımlılıklarını denetle
+        run: npm audit --omit=dev --audit-level=high
       - name: Tür denetimi
         run: |
           npx tsc --noEmit
@@ -40,3 +42,5 @@ jobs:
           npm run build
           npm run build:mcp
           npm run build:pilot
+      - name: Kurumsal verinin dağıtıma girmediğini doğrula
+        run: node scripts/check-public-data.mjs dist dist-mcp dist-pilot

@@ -13,20 +13,20 @@ import { REPORT_PROMPT_VERSION } from './weeklyReportPrompt';
 const it_ = (text: string, category: ReportItem['category'] = 'ongoing'): ReportItem => newItem(category, text);
 const sug = (thisWeek: ReportItem[], nextWeek: ReportItem[] = []) => ({ thisWeek, nextWeek, abbreviations: [] });
 
-const INPUT = `Proje: Safir Posta (P-100)
+const INPUT = `Proje: Örnek Ürün (P-100)
 Hafta: 41. hafta (5–9 Ekim 2026)
 Haftalık notlar:
-- 06.10: Gebze Bld. demo yapıldı, Ürün Yön + PY katıldı. 50 kişilik on-prem pilot onaylandı, bütçe %15 arttı.
+- 06.10: Örnek Hizmet Ofisi demosu yapıldı, Ürün Yön + PY katıldı. 50 kişilik on-prem pilot onaylandı, bütçe %15 arttı.
 - 2. hakediş faturası 450.000 TL kesildi
 Gelecek hafta planlanan görüşmeler:
-- 2026-10-14 Kocaeli Valiliği: Kabul toplantısı`;
+- 2026-10-14 Örnek Paydaş Merkezi: Kabul toplantısı`;
 
 describe('dayanak denetimi', () => {
     it('girdide geçen tarih, rakam ve adlar dayanaklıdır (Türkçe yazım ve kısaltma açılımı)', () => {
         const s = sug([
-            it_("6 Ekim 2026 tarihinde Gebze Belediyesi'ne Ürün Yönetimi ve Proje Yönetimi birimlerinin katılımıyla Safir Posta demosu yapıldı. 50 kişilik pilot kurulum kararlaştırıldı.", 'meeting'),
+            it_("6 Ekim 2026 tarihinde Örnek Hizmet Ofisi'ne Ürün Yönetimi ve Proje Yönetimi birimlerinin katılımıyla Örnek Ürün demosu yapıldı. 50 kişilik pilot kurulum kararlaştırıldı.", 'meeting'),
             it_('2. hakediş faturası (450.000 TL) kesildi; proje bütçesi %15 arttı.', 'invoice'),
-        ], [it_('14.10.2026 tarihinde Kocaeli Valiliği ile kabul toplantısı yapılacak.', 'plan')]);
+        ], [it_('14.10.2026 tarihinde Örnek Paydaş Merkezi ile kabul toplantısı yapılacak.', 'plan')]);
         const g = groundingIssues(s, INPUT, [{ abbr: 'TL', expansion: 'Türk Lirası' }]);
         expect(g.issues).toEqual([]);
         expect(g.checked).toBeGreaterThan(6);
@@ -58,8 +58,8 @@ describe('dayanak denetimi', () => {
 describe('eşleştirme ve puan', () => {
     it('açgözlü eşleştirme eşiği 0,5; her madde bir kez', () => {
         expect(MATCH_THRESHOLD).toBe(0.5);
-        const ai = [it_('Gebze Belediyesi pilot kurulumu tamamlandı'), it_('Gebze Belediyesi pilot kurulumu planlandı'), it_('Fatura kesildi')];
-        const gold = [it_('Gebze Belediyesi pilot kurulumu 12 Ekim tarihinde tamamlandı'), it_('Hakediş ödemesi alındı')];
+        const ai = [it_('Örnek Hizmet Ofisi pilot kurulumu tamamlandı'), it_('Örnek Hizmet Ofisi pilot kurulumu planlandı'), it_('Fatura kesildi')];
+        const gold = [it_('Örnek Hizmet Ofisi pilot kurulumu 12 Ekim tarihinde tamamlandı'), it_('Hakediş ödemesi alındı')];
         const m = matchItems(ai, gold);
         expect(m).toHaveLength(1);
         expect(m[0]).toMatchObject({ a: 0, g: 0 });
@@ -68,8 +68,8 @@ describe('eşleştirme ve puan', () => {
     });
 
     it('sahte yanıtla ölçüler deterministik', () => {
-        const gold = { thisWeek: [it_('Safir Posta pilot kurulumu Gebze Belediyesi için onaylandı.', 'meeting'), it_('2. hakediş faturası 450.000 TL olarak kesildi.', 'invoice')], nextWeek: [it_('Kabul toplantısı yapılacak.', 'plan')] };
-        const s = { ...sug([it_('Safir Posta pilot kurulumu Gebze Belediyesi için onaylandı.', 'delivery'), it_('Bazı geliştirmelere devam edildi.')], [it_('Kabul toplantısı yapılacak.', 'plan')]), missing: ['Tarih?'] };
+        const gold = { thisWeek: [it_('Örnek Ürün pilot kurulumu Örnek Hizmet Ofisi için onaylandı.', 'meeting'), it_('2. hakediş faturası 450.000 TL olarak kesildi.', 'invoice')], nextWeek: [it_('Kabul toplantısı yapılacak.', 'plan')] };
+        const s = { ...sug([it_('Örnek Ürün pilot kurulumu Örnek Hizmet Ofisi için onaylandı.', 'delivery'), it_('Bazı geliştirmelere devam edildi.')], [it_('Kabul toplantısı yapılacak.', 'plan')]), missing: ['Tarih?'] };
         const a = scoreReportDraft({ suggestion: s, gold, input: INPUT });
         const b = scoreReportDraft({ suggestion: s, gold, input: INPUT });
         expect(a).toEqual(b);
@@ -141,12 +141,12 @@ const approved = (id: string, week: number, patch: Partial<WeeklyReport> = {}): 
     id, stage: 'approved',
     thisWeek: [newItem('delivery', `Hafta ${week}: Sürüm teslim edildi (Ayşe Yılmaz onayladı) 12 Ekim 2026.`)],
     nextWeek: [newItem('plan', '14 Ekim 2026 tarihinde kabul toplantısı yapılacak.')],
-    aiDraft: { generatedAt: '', input: `Proje: Safir Posta\nHafta: ${week}\nNot: Ayşe Yılmaz teslim etti`, output: '{}' },
+    aiDraft: { generatedAt: '', input: `Proje: Örnek Ürün\nHafta: ${week}\nNot: Ayşe Yılmaz teslim etti`, output: '{}' },
     ...patch,
 });
 
 const goldWs = (): WorkspaceData => {
-    const a = createProject('Safir Posta'); a.id = 'a'; a.pmPersonId = 'pm1';
+    const a = createProject('Örnek Ürün'); a.id = 'a'; a.pmPersonId = 'pm1';
     return {
         ...createEmptyWorkspace(),
         projects: [a],

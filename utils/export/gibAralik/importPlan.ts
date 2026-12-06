@@ -1,5 +1,5 @@
 /**
- * GİB plan Excel'ini (şablon / final) içe aktarma.
+ * RC plan Excel'ini (şablon / final) içe aktarma.
  *
  * `readGibPlanWorkbook` Görevler, Kaynaklar, Yük, PoC kalemleri ve RC takvimi sayfalarını okur;
  * `planGibImport` uygulamadaki projeyle farkı çıkarır ve yeni projeyi üretir:
@@ -14,7 +14,7 @@ import type { Person, Project, Resource, Task, TaskStatus } from '../../../types
 import { alignRcVersions, isRcLabel, sprintNumberByName } from '../../planning/rcPlan';
 import { DEFAULT_PLAN_LOCK, lockTasks } from '../../planning/planLock';
 import type { RcPlan, RcPlanLoad, RcPlanPerson, RcPlanPocItem, RcPlanTaskMeta, RcPlanTest } from '../../planning/rcPlanStore';
-import { GIB_REFERENCE } from './model';
+import { DEFAULT_POC_TARGET } from './model';
 
 export interface GibTaskRow {
     key: string; summary: string; type: string; team: string; assignee: string; group: string | null; epic: string | null;
@@ -69,7 +69,7 @@ const WEEK_OF_AVAIL = (h: string) => { const m = /^Müsaitlik\s+(.+)$/i.exec(h);
 
 export const readGibPlanWorkbook = (wb: ExcelJS.Workbook): ParsedGibPlan => {
     const sheet = (n: string) => wb.getWorksheet(n);
-    if (!sheet('Görevler')) throw new Error('Excel\'de "Görevler" sayfası yok; GİB plan şablonu bekleniyor.');
+    if (!sheet('Görevler')) throw new Error('Excel\'de "Görevler" sayfası yok; RC plan şablonu bekleniyor.');
     // Görevler
     const g = rowsOf(sheet('Görevler'), 1);
     const col = (row: ExcelJS.Row, name: string) => { const c = g.header.get(name); return c ? row.getCell(c).value : null; };
@@ -122,7 +122,7 @@ export const readGibPlanWorkbook = (wb: ExcelJS.Workbook): ParsedGibPlan => {
             cellText(row.getCell(9).value) || null, /^evet$/i.test(cellText(row.getCell(10).value)), cellText(row.getCell(5).value)]);
     }
     // Hedef: Özet ya da İlerleme'de "hedefi" yazan satırın sayısal hücresi
-    let target = GIB_REFERENCE.target;
+    let target = DEFAULT_POC_TARGET;
     for (const name of ['Özet', 'İlerleme']) {
         const ws = sheet(name);
         if (!ws) continue;
@@ -197,16 +197,12 @@ export const planGibImport = (project: Project, people: Person[], parsed: Parsed
     }
 
     // Görevler
-    const groupKey = new Map(Object.entries(GIB_REFERENCE.groupNames).map(([k, v]) => [v, k] as const));
-    const groupLabels = new Set(Object.keys(GIB_REFERENCE.groupNames));
     const byKey = new Map(project.tasks.map(t => [t.jiraId?.trim() || t.id, t] as const));
     const touched = new Set<string>();
     const added: string[] = [];
     const rcIdx = (rc: string | null) => (rc ? byName.get(rc.toLocaleUpperCase('tr-TR')) : undefined);
     const labelsFor = (current: string[], row: GibTaskRow): { labels: string[]; include?: boolean; version?: number; span?: number | null; status?: TaskStatus } => {
-        let labels = current.filter(l => !isRcLabel(l, byName) && l !== 'backlog' && l !== 'RC1-bulgu');
-        const g = row.group ? groupKey.get(row.group) : undefined;
-        if (g && !labels.includes(g)) labels = [...labels.filter(l => !groupLabels.has(l)), g];
+        const labels = current.filter(l => !isRcLabel(l, byName) && l !== 'backlog' && l !== 'RC1-bulgu');
         const end = rcIdx(row.rc);
         if (end !== undefined) {
             const start = rcIdx(row.startRc) ?? end;
@@ -252,7 +248,7 @@ export const planGibImport = (project: Project, people: Person[], parsed: Parsed
         const status = L.status || statusFromTr(row.status);
         tasks.push({
             id: `jira-${row.key.toLowerCase()}`, name: row.summary, jiraId: row.key, availability: true, priority: 'Medium', version: L.version ?? 0, predecessor: null,
-            unit: row.team, resourceName: who, time: { best: eff, avg: eff, worst: eff }, notes: `GİB plan Excel'inden eklendi (${o.source})`, status,
+            unit: row.team, resourceName: who, time: { best: eff, avg: eff, worst: eff }, notes: `RC plan Excel'inden eklendi (${o.source})`, status,
             labels: L.labels, includeInSprints: L.include ?? true, ...(L.span && L.span > 1 ? { sprintSpan: L.span } : {}),
             issueType: row.type === 'Hata' ? 'bug' : 'task', components: [row.team], ...(row.pct !== null ? { progressPct: row.pct } : {}),
             ...(row.jiraStatus ? { jiraStatus: row.jiraStatus } : {}), estimateSource: 'user', createdAt: now, updatedAt: now,

@@ -91,7 +91,7 @@ export const TEMPLATES: Template[] = [
     {
         key: 'poc',
         label: 'Müşteri PoC / bulgu takibi',
-        description: 'GİB PoC Bulgu Takip Excel\'indeki gibi: PoC skoru, MS planı ve kümülatif tamamlanma, önem × durum, epic durumu, PoC sonucu, ekip',
+        description: 'Müşteri PoC Bulgu Takip Excel\'indeki gibi: PoC skoru, MS planı ve kümülatif tamamlanma, önem × durum, epic durumu, PoC sonucu, ekip',
         build: project => {
             const ms = familyPrefix(project.tasks, /^ms$/i) || 'MS';
             const poc = familyPrefix(project.tasks, /^poc:$/i);

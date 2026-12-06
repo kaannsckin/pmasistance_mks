@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newItem } from '../weeklyReport';
 import { buildRepairPrompt, checkSuggestion, checkSummary, issueLines, needsRepair, pickBetter } from './reportRepair';
 
-const INPUT = 'Proje: Safir Posta\nHafta: 41. hafta (5–9 Ekim 2026)\nHaftalık notlar:\n- 06.10: Gebze demo yapıldı, 50 kişilik pilot onaylandı.';
+const INPUT = 'Proje: Örnek Ürün\nHafta: 41. hafta (5–9 Ekim 2026)\nHaftalık notlar:\n- 06.10: Gebze demo yapıldı, 50 kişilik pilot onaylandı.';
 const sug = (texts: string[], abbreviations: { abbr: string; expansion: string }[] = []) => ({
     thisWeek: texts.map(t => newItem('meeting', t)), nextWeek: [newItem('plan', 'Pilot takvimi netleştirilecek.')], abbreviations, missing: [] as string[],
 });

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
     AI_SECRET_KEYS, AiAdminError, AiAdminState, AiSettingKey, AiSettingValues, AiTestPart, AiTestResult, clearAiAdmin, DEFAULT_BASE_URLS, draftValues,
-    GEMINI_KEY_URL, geminiQuickValues, getAiAdmin, tubitakQuickValues, loadAdminToken, modelsAiAdmin, PROVIDER_LABELS, saveAdminToken, saveAiAdmin, testAiAdmin,
+    GEMINI_KEY_URL, geminiQuickValues, getAiAdmin, corporateQuickValues, loadAdminToken, modelsAiAdmin, PROVIDER_LABELS, saveAdminToken, saveAiAdmin, testAiAdmin,
 } from '../../../utils/ai/adminConfig';
 import { AiStatus } from '../../../utils/ai/protocol';
 import { Icon } from '../icons';
@@ -35,7 +35,6 @@ type Load =
 const PROVIDERS = ['tubitak', 'openai', 'azure', 'anthropic', 'gemini'];
 const EMBED_PROVIDERS = ['openai', 'azure', 'gemini', 'voyage'];
 const EFFORTS = ['none', 'minimal', 'low', 'medium', 'high'];
-const TUBITAK_LABEL_URL = 'ai-api.bilgem.tubitak.gov.tr';
 const sec = (ms?: number) => (ms === undefined ? '' : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} sn`);
 
 /** Formun başlangıcı: paneldeki değerler (anahtarlar boş — değiştirmek için yazılır) */
@@ -62,6 +61,7 @@ const AiConnection: React.FC<Props> = ({ onChanged, status }) => {
     const [quickKey, setQuickKey] = useState('');
     const [quick, setQuick] = useState<{ running: boolean; ok?: boolean; text?: string }>({ running: false });
     const [tubitakKey, setTubitakKey] = useState('');
+    const [corporateBase, setCorporateBase] = useState('');
     const [tubitakModel, setTubitakModel] = useState('general');
     const [tq, setTq] = useState<{ running: boolean; ok?: boolean; text?: string }>({ running: false });
     const [models, setModels] = useState<{ list: string[]; recommended?: string; loading: boolean; error?: string }>({ list: [], loading: false });
@@ -118,10 +118,10 @@ const AiConnection: React.FC<Props> = ({ onChanged, status }) => {
         }
     };
 
-    /** TÜBİTAK BİLGEM hızlı kurulumu: yalnız anahtar → test → (depo varsa) kayıt */
+    /** Kurumsal hızlı kurulum: adres ve anahtar → test → (depo varsa) kayıt */
     const tubitakSetup = async () => {
-        if (load.kind !== 'ready' || !tubitakKey.trim()) return;
-        const values = tubitakQuickValues(tubitakKey, tubitakModel);
+        if (load.kind !== 'ready' || !tubitakKey.trim() || !corporateBase.trim()) return;
+        const values = corporateQuickValues(tubitakKey, corporateBase, tubitakModel);
         setTq({ running: true });
         setTest(null);
         setMessage(null);
@@ -131,14 +131,14 @@ const AiConnection: React.FC<Props> = ({ onChanged, status }) => {
             if (!t.chat.ok) { setTq({ running: false, ok: false, text: `Bağlantı kurulamadı: ${t.chat.error || 'bilinmeyen hata'}` }); return; }
             const what = `${t.chat.model}${t.chat.latencyMs !== undefined ? `, yanıt ${sec(t.chat.latencyMs)}` : ''}`;
             if (!load.state.store.available) {
-                setTq({ running: false, ok: true, text: `Anahtar çalışıyor (${what}). Panelden kaydetmek için sunucuda kalıcı depo gerekli; ya da sunucuya AI_PROVIDER=tubitak ve AI_API_KEY ortam değişkenlerini ekleyin.` });
+                setTq({ running: false, ok: true, text: `Anahtar çalışıyor (${what}). Panelden kaydetmek için sunucuda kalıcı depo gerekli; ya da bağlantıyı sunucu ortam değişkenlerinde tanımlayın.` });
                 return;
             }
             await saveAiAdmin(token, values);
-            onChanged(`AI bağlantısı: TÜBİTAK BİLGEM hızlı kurulumu (${t.chat.model})`);
+            onChanged(`AI bağlantısı: kurumsal hızlı kurulum (${t.chat.model})`);
             setTubitakKey('');
             await fetchState(token);
-            setTq({ running: false, ok: true, text: `TÜBİTAK BİLGEM hazır (${what}). Asistan kullanıma hazır.` });
+            setTq({ running: false, ok: true, text: `Kurumsal bağlantı hazır (${what}). Asistan kullanıma hazır.` });
         } catch (e) {
             setTq({ running: false, ok: false, text: (e as Error).message });
         }
@@ -243,20 +243,20 @@ const AiConnection: React.FC<Props> = ({ onChanged, status }) => {
             {!s.store.available && <p className="m-0 text-[13px] m-ink-warn">Kaydetme kapalı: {s.store.problem} Test yine çalışır.</p>}
 
             <details open={!s.effective.configured || s.effective.provider === 'tubitak'} className="rounded-xl p-3.5" style={{ background: 'var(--m-accent-tint)' }}>
-                <summary className="cursor-pointer text-[15px] font-semibold m-text min-h-[30px] flex items-center gap-2"><Icon name="sparkles" size={18} />Hızlı kurulum: TÜBİTAK BİLGEM AI API (yalnız anahtar)</summary>
+                <summary className="cursor-pointer text-[15px] font-semibold m-text min-h-[30px] flex items-center gap-2"><Icon name="sparkles" size={18} />Hızlı kurulum: Kurumsal AI bağlantısı</summary>
                 <div className="flex flex-col gap-2.5 mt-2">
-                    <p className="m-0 text-[14px] m-text-2">Kurum API anahtarınızı yapıştırıp "TÜBİTAK ile kur" deyin. Adres ({TUBITAK_LABEL_URL}), model ve önerilen ayarlar kendiliğinden yazılır; bağlantı denenip kaydedilir. Anahtar sunucuda şifreli saklanır, tarayıcıya geri dönmez.</p>
+                    <p className="m-0 text-[14px] m-text-2">Kurumunuzun API adresini, anahtarını ve modelini girin. Bağlantı sınanır ve anahtar sunucuda şifreli saklanır.</p>
                     <div className="flex flex-wrap items-end gap-2">
-                        <Field label="TÜBİTAK API anahtarı" htmlFor="ai-tubitak-key">
+                        <Field label="Kurumsal API adresi" htmlFor="ai-corporate-base">
+                            <input id="ai-corporate-base" className="m-input" inputMode="url" placeholder="https://ai.example.org/v1" value={corporateBase} onChange={e => setCorporateBase(e.target.value)} />
+                        </Field>
+                        <Field label="Kurumsal API anahtarı" htmlFor="ai-tubitak-key">
                             <input id="ai-tubitak-key" type="password" autoComplete="off" className="m-input !w-[300px] max-w-full" placeholder={s.effective.provider === 'tubitak' && s.panel.AI_API_KEY ? `Kayıtlı ${s.panel.AI_API_KEY} — değiştirmek için yazın` : 'Anahtarınız'} value={tubitakKey} onChange={e => setTubitakKey(e.target.value)} />
                         </Field>
                         <Field label="Model" htmlFor="ai-tubitak-model">
-                            <select id="ai-tubitak-model" className="m-input" value={tubitakModel} onChange={e => setTubitakModel(e.target.value)}>
-                                <option value="general">general (genel)</option>
-                                <option value="code">code (yazılım)</option>
-                            </select>
+                            <input id="ai-tubitak-model" className="m-input" value={tubitakModel} onChange={e => setTubitakModel(e.target.value)} />
                         </Field>
-                        <button type="button" className="m-btn m-btn-primary" disabled={!tubitakKey.trim() || tq.running || quick.running || !!busy} onClick={tubitakSetup}><Icon name="sparkles" size={18} />{tq.running ? 'Kuruluyor…' : 'TÜBİTAK ile kur'}</button>
+                        <button type="button" className="m-btn m-btn-primary" disabled={!tubitakKey.trim() || !corporateBase.trim() || tq.running || quick.running || !!busy} onClick={tubitakSetup}><Icon name="sparkles" size={18} />{tq.running ? 'Kuruluyor…' : 'Kurumsal bağlantıyı kur'}</button>
                     </div>
                     {tq.text && <p role={tq.ok ? 'status' : 'alert'} className={`m-0 text-[14px] ${tq.ok ? 'm-ink-ok' : 'm-ink-bad'}`}>{tq.text}</p>}
                     <p className="m-0 text-[12.5px] m-text-3">API yalnız kurum ağından erişilebiliyorsa uygulamanın sunucusu da kurum ağında çalışmalıdır (ör. bilgisayarınızdaki PlanAsistan.exe). Kurum API'sinde embedding olmadığından bilgi bankası anahtar kelimeyle aranır.</p>

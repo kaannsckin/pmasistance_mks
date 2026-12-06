@@ -183,7 +183,7 @@ Değişiklik varsayılanda **kapalıdır**. `PLANASISTAN_MCP_WRITE=1` ile ve Sup
 | "bulutta daha yeni bir sürüm var" | Başkası aynı anda değiştirdi; Claude'dan tekrar denemesini isteyin |
 | Değişiklik araçları yok | `planasistan_durum` nedenini söyler: `PLANASISTAN_MCP_WRITE`, kaynak, rol ya da yönetici politikası |
 
-## Plan araçları (GİB şablonu, toplu plan yaması)
+## Plan araçları (RC plan şablonu, toplu plan yaması)
 
 | Araç | Ne yapar | Yazar mı |
 |---|---|---|

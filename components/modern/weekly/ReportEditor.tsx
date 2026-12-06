@@ -74,16 +74,16 @@ const MeetingFields: React.FC<{ id: string; m: MeetingDetails; onChange: (m: Mee
             <input id={`${id}-date`} type="date" className="m-input" value={m.date} onChange={e => onChange({ ...m, date: e.target.value })} />
         </Field>
         <Field label="Yer" htmlFor={`${id}-place`}>
-            <input id={`${id}-place`} className="m-input" value={m.place} placeholder="Ör. BİLGEM, Gebze Belediyesi, çevrim içi" onChange={e => onChange({ ...m, place: e.target.value })} />
+            <input id={`${id}-place`} className="m-input" value={m.place} placeholder="Ör. Kurum merkezi, Örnek Müşteri, çevrim içi" onChange={e => onChange({ ...m, place: e.target.value })} />
         </Field>
         <div className="sm:col-span-2">
             <Field label="Katılımcılar" htmlFor={`${id}-who`}>
-                <input id={`${id}-who`} className="m-input" value={m.participants} placeholder="Ör. Gebze Belediyesi; Ürün Yönetimi, Proje Yönetimi ve Mesajlaşma birimleri" onChange={e => onChange({ ...m, participants: e.target.value })} />
+                <input id={`${id}-who`} className="m-input" value={m.participants} placeholder="Ör. Örnek Müşteri; Ürün Yönetimi, Proje Yönetimi ve Mesajlaşma birimleri" onChange={e => onChange({ ...m, participants: e.target.value })} />
             </Field>
         </div>
         <div className="sm:col-span-2">
             <Field label="Gündem" htmlFor={`${id}-agenda`}>
-                <input id={`${id}-agenda`} className="m-input" value={m.agenda} placeholder="Ör. Safir Posta tanıtım demosu" onChange={e => onChange({ ...m, agenda: e.target.value })} />
+                <input id={`${id}-agenda`} className="m-input" value={m.agenda} placeholder="Ör. Örnek Ürün tanıtım demosu" onChange={e => onChange({ ...m, agenda: e.target.value })} />
             </Field>
         </div>
         <div className="sm:col-span-2">
@@ -270,8 +270,8 @@ const ProjectCardSheet: React.FC<{ profile?: ProjectAiProfile; canEdit: boolean;
                 <textarea id="pc-summary" className="m-input py-2.5" rows={3} maxLength={PROFILE_LIMITS.summary} disabled={!canEdit} value={d.summary || ''} onChange={e => set({ summary: e.target.value })} />
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
-                {text('customers', 'Müşteriler', 'Ör. Gebze Belediyesi, Kocaeli Valiliği')}
-                {text('product', 'Ürün / çıktı', 'Ör. Safir Posta 3.2')}
+                {text('customers', 'Müşteriler', 'Ör. Örnek Müşteri, Örnek Paydaş')}
+                {text('product', 'Ürün / çıktı', 'Ör. Örnek Ürün 3.2')}
                 {text('stakeholders', 'Paydaşlar', 'Ör. İG, Ürün Yönetimi, Mesajlaşma birimi')}
                 {text('reportHints', 'Rapor ipuçları', 'Ör. Hakediş tutarlarını KDV hariç yazın')}
             </div>

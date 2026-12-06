@@ -1,44 +1,32 @@
-import { X509Certificate } from 'node:crypto';
+import { rootCertificates } from 'node:tls';
 import { describe, expect, it } from 'vitest';
-import { TUBITAK_CA_PEM } from './certs';
-import { describeNetworkError, extraCaFor, networkErrorCode, proxySettings, splitPem, upstreamFetch } from './tls';
+import { describeNetworkError, extraCaFor, networkErrorCode, proxySettings, upstreamFetch } from './tls';
 
-const BILGEM = 'https://ai-api.bilgem.tubitak.gov.tr/v1/chat/completions';
-
-describe('TÜBİTAK sertifika zinciri', () => {
-    it('ara ve kök sertifika geçerli ve birbirine bağlı', () => {
-        const [ara, kok] = splitPem(TUBITAK_CA_PEM).map(p => new X509Certificate(p));
-        expect(ara.subject).toContain('Surum 3');
-        expect(kok.subject).toContain('Kok Sertifikasi - Surum 2');
-        expect(ara.checkIssued(kok)).toBe(true);
-        expect(ara.verify(kok.publicKey)).toBe(true);
-        expect(kok.ca && ara.ca).toBe(true);
-    });
-});
+const GATEWAY = 'https://ai.example.org/v1/chat/completions';
+const ca = rootCertificates[0];
 
 describe('extraCaFor', () => {
-    it('*.tubitak.gov.tr için zinciri kendiliğinden ekler, başka adreslere eklemez', () => {
-        expect(extraCaFor(BILGEM, {})).toHaveLength(2);
-        expect(extraCaFor('https://api.openai.com/v1/chat/completions', {})).toEqual([]);
-        expect(extraCaFor('https://tubitak.gov.tr.evil.example/v1', {})).toEqual([]);
-        expect(extraCaFor('gecersiz', {})).toEqual([]);
+    it('ek CA yalnız yapılandırılmış HTTPS alanında kullanılır', () => {
+        const env = { AI_CA_CERTS: ca, AI_CA_HOSTS: 'example.org' };
+        expect(extraCaFor(GATEWAY, env)).toEqual([ca]);
+        expect(extraCaFor('https://api.openai.com/v1/chat', env)).toEqual([]);
+        expect(extraCaFor('https://example.org.other.example/v1', env)).toEqual([]);
+        expect(extraCaFor('http://ai.example.org/v1', env)).toEqual([]);
     });
 
-    it('AI_CA_CERTS: çok satırlı ya da \\n kaçışlı PEM kabul edilir, tekrarlar elenir', () => {
-        const [ara] = splitPem(TUBITAK_CA_PEM);
-        const escaped = ara.replace(/\n/g, '\\n');
-        expect(extraCaFor('https://llm.kurum.local/v1', { AI_CA_CERTS: escaped })).toEqual([ara]);
-        expect(extraCaFor(BILGEM, { AI_CA_CERTS: ara })).toHaveLength(2);
-        expect(extraCaFor('https://llm.kurum.local/v1', { AI_CA_CERTS: 'sertifika değil' })).toEqual([]);
+    it('kaçışlı PEM ve yinelenen sertifikaları destekler', () => {
+        const escaped = ca.replace(/\n/g, '\\n');
+        expect(extraCaFor(GATEWAY, { AI_CA_CERTS: escaped + '\n' + ca })).toEqual([ca]);
     });
 });
 
 describe('upstreamFetch', () => {
-    it('ek sertifika yoksa global fetch, varsa önbelleğe alınmış özel fetch döner', () => {
-        expect(upstreamFetch('https://api.openai.com/v1/x', {})).toBe(fetch);
-        const a = upstreamFetch(BILGEM, {});
-        expect(a).not.toBe(fetch);
-        expect(upstreamFetch('https://ai-api.bilgem.tubitak.gov.tr/v1/embeddings', {})).toBe(a);
+    it('ek CA ajanını tekrar kullanır', () => {
+        expect(upstreamFetch(GATEWAY, {})).toBe(fetch);
+        const env = { AI_CA_CERTS: ca };
+        const first = upstreamFetch(GATEWAY, env);
+        expect(first).not.toBe(fetch);
+        expect(upstreamFetch('https://ai.example.org/v1/embeddings', env)).toBe(first);
     });
 });
 
@@ -74,7 +62,7 @@ describe('vekil sunucu', () => {
         expect(a).not.toBe(fetch);
         expect(upstreamFetch('https://hooks.slack.com/y', env)).toBe(a);
         // Ek sertifikayla birlikte ayrı bir fetch
-        expect(upstreamFetch(BILGEM, env)).not.toBe(a);
+        expect(upstreamFetch(GATEWAY, { ...env, AI_CA_CERTS: ca })).not.toBe(a);
     });
 
     it('hata açıklaması denetlenecek ayarı ve vekil ipucunu söyler; zaman aşımını ayırır', () => {

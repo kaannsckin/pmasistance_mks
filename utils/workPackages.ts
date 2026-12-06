@@ -65,7 +65,7 @@ export const summarizeWorkPackages = (workPackages: WorkPackage[], tasks: Task[]
     return rows;
 };
 
-/** Epic'in Jira anahtarı: kayıttaki jiraKey ya da açıklamadaki "Jira: MPS-6386" */
+/** Epic'in Jira anahtarı: kayıttaki jiraKey ya da açıklamadaki "Jira: DEMO-6386" */
 export const epicJiraKey = (wp: Pick<WorkPackage, 'jiraKey' | 'description'>): string =>
     (wp.jiraKey || /Jira:\s*([A-Za-z][A-Za-z0-9_]*-\d+)/.exec(wp.description || '')?.[1] || '').trim().toUpperCase();
 

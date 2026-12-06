@@ -36,7 +36,7 @@ export const SIGNAL_LABELS: Record<string, string> = {
     musteri_kabulu: 'müşteri kabulü',
 };
 
-export const ASSESSMENT_SYSTEM = `Sen TÜBİTAK BİLGEM PMO'sunda haftalık proje raporlarını okuyan bir analistsin. Görevin, raporun METNİNE bakarak projenin bu haftaki durumunu 1–10 arası puanlamak.
+export const ASSESSMENT_SYSTEM = `Bir proje yönetim biriminde haftalık proje raporlarını okuyan bir analistsin. Görevin, raporun METNİNE bakarak projenin bu haftaki durumunu 1–10 arası puanlamak.
 
 Kurallar:
 - Yalnızca rapor metnine dayan; bilgi uydurma, tahmin yürütme.

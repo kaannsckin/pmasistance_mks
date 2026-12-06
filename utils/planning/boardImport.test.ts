@@ -43,19 +43,19 @@ describe('pano aktarımı', () => {
             Özet: [['EMS Board'], ['Durum', 'İş']],
             Görevler: [
                 header,
-                ['J-09', 'Çoklu alan adı', 'MPS-6733', 'Yasin', 'Havuz', 0, 2, '1 hafta', 'Yasin', 'rbac', '2026-11-23', null, null],
-                ['L-05', 'Günlükleme', 'MPS-6631', 'Begüm', 'İncelemede', 90, 2, '1 gün', 'İlker Ba.', 'kural, shared-maılbox', '2026-11-23', '2026-11-27', 31],
-                ['X-01', 'Yeni', 'MPS-9999', 'Arda', 'Havuz', 0, 3, null, 'Arda', 'spam', null, null, null],
+                ['J-09', 'Çoklu alan adı', 'DEMO-6733', 'Yasin', 'Havuz', 0, 2, '1 hafta', 'Yasin', 'rbac', '2026-11-23', null, null],
+                ['L-05', 'Günlükleme', 'DEMO-6631', 'Begüm', 'İncelemede', 90, 2, '1 gün', 'İlker Ba.', 'kural, shared-maılbox', '2026-11-23', '2026-11-27', 31],
+                ['X-01', 'Yeni', 'DEMO-9999', 'Arda', 'Havuz', 0, 3, null, 'Arda', 'spam', null, null, null],
             ],
         };
         const { rows } = parseBoardWorkbook(sheets);
         expect(rows).toHaveLength(3);
-        expect(rows[1]).toMatchObject({ key: 'MPS-6631', progress: 90, assignee: 'İlker Ba.', labels: ['kural', 'shared-mailbox'] });
+        expect(rows[1]).toMatchObject({ key: 'DEMO-6631', progress: 90, assignee: 'İlker Ba.', labels: ['kural', 'shared-mailbox'] });
         expect(rows[0].progress).toBeUndefined();
 
-        const tasks = [task('a', 'MPS-6733', { resourceName: 'Yasin KAYA', time: { best: 0, avg: 0, worst: 0 } }), task('b', 'MPS-6631', { unit: 'Destek' })];
+        const tasks = [task('a', 'DEMO-6733', { resourceName: 'Yasin KAYA', time: { best: 0, avg: 0, worst: 0 } }), task('b', 'DEMO-6631', { unit: 'Destek' })];
         const plan = planBoardImport(rows, tasks, team);
-        expect(plan.unmatched.map(r => r.key)).toEqual(['MPS-9999']);
+        expect(plan.unmatched.map(r => r.key)).toEqual(['DEMO-9999']);
         const a = plan.changes.find(c => c.taskId === 'a')!;
         expect(a.assignee).toBeUndefined();
         expect(a.labelsAdded).toEqual(['rbac']);
@@ -67,8 +67,8 @@ describe('pano aktarımı', () => {
         expect(b.estimate?.days).toBeUndefined(); // eforu olan görevin süresi korunur
 
         // Aynı anahtar iki satırda: ilk satır esas, boşlar sonrakinden, etiketler birleşir
-        const dup = planBoardImport([...rows, { key: 'MPS-6631', title: 'Ek iş', status: 'Havuz', progress: 30, assignee: 'Arda', labels: ['cos'] }], tasks, team);
-        expect(dup.duplicateKeys).toEqual(['MPS-6631']);
+        const dup = planBoardImport([...rows, { key: 'DEMO-6631', title: 'Ek iş', status: 'Havuz', progress: 30, assignee: 'Arda', labels: ['cos'] }], tasks, team);
+        expect(dup.duplicateKeys).toEqual(['DEMO-6631']);
         expect(dup.changes.filter(c => c.taskId === 'b')).toHaveLength(1);
         expect(dup.changes.find(c => c.taskId === 'b')).toMatchObject({ assignee: { to: 'İlker BALTACI' }, progress: { to: 90 }, labelsAdded: ['kural', 'shared-mailbox', 'cos'] });
 
