@@ -34,23 +34,23 @@ Excel güncellendikçe aynı dosyayı yeniden aktarın ve hedef olarak mevcut pr
 | Giriş (MS0/MS1, öncelik tanımları) | Proje kartı sözlüğü (haftalık rapor AI'sının bağlamı) |
 | Test Kalemleri | Projenin PoC test listesi (tamamı, göreve dönüşmeyenler dahil). Skor bundan ve görevlerin Jira durumundan her an hesaplanır. |
 | Öncelikli Bulgular → Olası Etki | Görev notu ("Olası etki") |
-| Aralık Teslimi · Aralık Sonrası Teslim · Müşteriden Yanıt Beklenenler | Planlama kategorisi etiketi (aşağıda) ve not: alt küme, karar kaynağı, sunumdaki başlık, toplantı notu, yanıt durumu |
+| İlk Teslim · İlk Teslim Sonrası · Müşteriden Yanıt Beklenenler | Planlama kategorisi etiketi (aşağıda) ve not: alt küme, karar kaynağı, sunumdaki başlık, toplantı notu, yanıt durumu |
 | Müşteriden Yanıt Beklenenler | Ayrıca "müşteri yanıtı bekleniyor" etiketi |
 
 **Planlama kategorileri** ("Planlama:" etiket ailesi; yalnız etiket ve filtre, sıraları yoktur):
 
 | Etiket | Kural |
 |---|---|
-| Planlama: Aralık 2026 | "Aralık Teslimi" sayfası; alt kümesi "Dahil edilmeye çalışılacak" olanlar hariç |
-| Planlama: Müşteri netleştirmesi | "Aralık Sonrası Teslim" alt kümesi 3 (Müşteri ile iletişime geçilecek) + "Müşteriden Yanıt Beklenenler" (Aralık planında olmayanlar) |
-| Planlama: Müşteri sonrası | "Aralık Sonrası Teslim" alt kümesi 2 (müşterinin ilk teslimat sonrası talebi) |
-| Planlama: Proje ekibi | "Aralık Sonrası Teslim" alt kümesi 1 (Proje ekibi kısıtı) + Aralık "Dahil edilmeye çalışılacak" |
+| Planlama: İlk teslim | "İlk Teslim" sayfası; alt kümesi "Dahil edilmeye çalışılacak" olanlar hariç |
+| Planlama: Müşteri netleştirmesi | "İlk Teslim Sonrası" alt kümesi 3 (Müşteri ile iletişime geçilecek) + "Müşteriden Yanıt Beklenenler" (ilk teslim planında olmayanlar) |
+| Planlama: Müşteri sonrası | "İlk Teslim Sonrası" alt kümesi 2 (müşterinin ilk teslimat sonrası talebi) |
+| Planlama: Proje ekibi | "İlk Teslim Sonrası" alt kümesi 1 (Proje ekibi kısıtı) + İlk Teslim sayfasında "Dahil edilmeye çalışılacak" |
 
 Excel'deki formül sütunlarının (Sorumlu, Epic, İş Kodu, İlerleme) değerleri dosyada kayıtlı olmayabilir. Bu yüzden aktarım bunları ham girdilerden yeniden hesaplar. Sütunlar başlık adıyla bulunur; yerleri değişse de okunur. Dashboard, Milestone (başlangıç tarihi dışında), Rehber, EMS Sprintler ve Sayfa1 sayfaları aktarılmaz: bunlar türetilmiş görünümler ya da karalama notlarıdır. Uygulama aynı bilgiyi kendi ekranlarında hesaplar.
 
 ## Jira ile eşitleme
 
-Aktarımda proje, Jira / CR No sütunundaki anahtarların önekiyle (ör. **MPS**) Jira'ya bağlanır ve hazır bir eşitleme ayarı alır. **Planlama → Jira eşitleme → Şimdi eşitle** ile Excel'deki her Jira No'nun güncel hâli Jira'dan çekilir (50'şer anahtarlık isteklerle; tüm Jira taranmaz). Jira'da bulunamayan anahtarlar bildirilir.
+Aktarımda proje, Jira / CR No sütunundaki anahtarların önekiyle (ör. **DEMO**) Jira'ya bağlanır ve hazır bir eşitleme ayarı alır. **Planlama → Jira eşitleme → Şimdi eşitle** ile Excel'deki her Jira No'nun güncel hâli Jira'dan çekilir (50'şer anahtarlık isteklerle; tüm Jira taranmaz). Jira'da bulunamayan anahtarlar bildirilir.
 
 Her alan için yön seçilir:
 
@@ -92,7 +92,7 @@ Her test müşteri puanından başlar ve kalan açığı, bağlı görevin (`gib
 **Ayarlar** (Proje ayarları › PoC skoru):
 - **Süreç katsayısı**: her Jira durum kategorisine ya da ayrıntılı duruma 0–100 (k × 100). Ayrıntılı durum kategoriden önce gelir. Boşsa yalnız Tamamlandı = 1. İptal edilen madde 0 sayılır.
 - **Değerlendirilmemiş testler**: tamamlanınca paydaya girer (varsayılan) ya da müşteri yeniden değerlendirene kadar girmez.
-- **Olası skorun kapsamı**: bir ya da birden çok planlama kategorisi (varsayılan: Aralık 2026).
+- **Olası skorun kapsamı**: bir ya da birden çok planlama kategorisi (varsayılan: İlk teslim).
 
 **Güncel kalma**: her Jira eşitlemesinde (elle, otomatik ya da asistandan) son eşitleme zamanı, "PoC skoru" ve "Zorunlu açık madde" göstergelerinin günlük ölçümü ve günlük ilerleme ölçümündeki PoC skoru yazılır. Raporlar "Bugün" skorunun hangi tarihteki Jira verisine dayandığını gösterir. Excel yeniden aktarılınca test listesi yenilenir; PY'nin skor ayarları korunur.
 
@@ -101,19 +101,14 @@ Her test müşteri puanından başlar ve kalan açığı, bağlı görevin (`gib
 - Rapor otomasyonu › **PoC skoru** bölümü: dört skor, önceki ölçüme göre fark, Jira verisinin tarihi, katkılar, dönemde durumu değişen maddeler.
 - **müşteri raporu (PPTX)** (PoC bileşeninde): kapak, ilk değerlendirme ve sonuç dağılımı, bugün ve olası skor, başlık bazında kapsam maddeleri, kategoriler ve katkılar, yöntem.
 
-Kontrol değerleri (İlk %40,51 · Doğrulanmış %45,76 · Olası (Aralık 2026) %87,06 · katkılar +6,17 / +3,32 / +3,45) gerçek Excel ile [`utils/gibPoc.control.test.ts`](../utils/gibPoc.control.test.ts) testinde denetlenir:
-
-```bash
-GIB_XLSX=/yol/GIB_PoC_Bulgu_Takip_lv.xlsx npx vitest run utils/gibPoc.control.test.ts
-```
-
+PoC hesabı ve eski etiketlerle uyumluluk sentetik verilerle sınanır. Eski Excel sayfa adları aktarım sırasında tanınmaya devam eder.
 
 ## Ekip tahsisi ve Jira
 
 **Ekip ve tahsis → Tahsis tablosu**'nda hücreler AA (adam-ay, 1 = tam zamanlı) ya da **%** olarak girilir. Tablonun üstündeki **Birim** düğmesiyle seçilir; %100, 1 AA'dır. Seçim bu cihazda hatırlanır.
 
 Hücre kapalıysa nedeni projenin başlığında ve hücrenin üzerine gelince yazar:
-- **PY başka biri:** Tahsisi yalnız projenin PY'si (ve kişinin bölüm sorumlusu) girer. Rol seçiminde projenin PY'si olan kişiyi seçin ya da proje kartından PY'yi değiştirin. Excel aktarımında PY olarak yeni bir kişi (ör. MKS) açıldıysa, rol seçiminde o kişi seçilmelidir.
+- **PY başka biri:** Tahsisi yalnız projenin PY'si (ve kişinin bölüm sorumlusu) girer. Rol seçiminde projenin PY'si olan kişiyi seçin ya da proje kartından PY'yi değiştirin. Excel aktarımında PY olarak yeni bir kişi (ör. Proje Yöneticisi) açıldıysa, rol seçiminde o kişi seçilmelidir.
 - **Plan onaya gönderildi ya da kilitlendi:** Plan değiştirilemez, gerçekleşen girilebilir. Kilidi müdür / PYB sorumlusu açar.
 
 **Jira'dan** düğmeleri (Jira anahtarlı görevleri olan projeler için):

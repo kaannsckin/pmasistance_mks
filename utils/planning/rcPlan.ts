@@ -3,7 +3,7 @@ import type { Project, Task } from '../../types';
 /**
  * RC (adlı sprint) ataması: etiket esas.
  *
- * GİB gibi RC ile yürüyen projelerde görevin bitiş RC'si Jira/pano etiketiyle
+ * RC ile yürüyen projelerde görevin bitiş RC'si Jira/pano etiketiyle
  * (`RC1` … `RC6`) belirlenir; `sprintSpan` bitiş RC'sinden geriye kaç hafta
  * sürdüğünü söyler. Uygulamanın takvim/sprint/kaynak hesapları ise başlangıç
  * sprintini `version`, süreyi `sprintSpan` (ileriye) olarak okur. Bu dosya iki

@@ -2397,6 +2397,7 @@ const App: React.FC = () => {
           people={workspace.people}
           identity={identity}
           leaves={workspace.leaves || []}
+          personalWorkspace={!workspace.cloudWorkspaceId && !loadCloudConfig()?.workspaceId}
           wrappedSongs={workspace.wrappedSongs}
           wrappedSlides={workspace.wrappedSlides}
           onOpenTask={(projectId: string, taskId: string) => {

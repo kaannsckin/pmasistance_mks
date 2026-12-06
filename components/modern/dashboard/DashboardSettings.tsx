@@ -5,7 +5,7 @@ import { addKpiPoint, defaultProgressPercent, formatKpi, isProgressPercent, KPI_
 import { TEMPLATES, WIDGET_BY_TYPE, WIDGETS } from '../../../utils/dashboard/model';
 import { DEFAULT_OVERRUN_PCT } from '../../../utils/dashboard/overrun';
 import { CATEGORY_LABELS, CATEGORY_ORDER, workflowOptions } from '../../../utils/workflow';
-import { categoryName, categoryPrefixOf, defaultPocScope, pocCategories } from '../../../utils/gibPoc';
+import { canonicalPocScope, categoryName, categoryPrefixOf, defaultPocScope, pocCategories } from '../../../utils/gibPoc';
 import { Icon, IconName } from '../icons';
 import { Field, rowSep, Sheet } from '../ui';
 
@@ -306,7 +306,7 @@ export const WidgetSettings: React.FC<{
 
                 {w.type === 'pocScore' && (() => {
                     const cats = pocCategories(project.tasks, categoryPrefixOf(project.poc));
-                    const scope = cfg.pocScope?.length ? cfg.pocScope : defaultPocScope(project);
+                    const scope = cfg.pocScope?.length ? canonicalPocScope(cfg.pocScope) : defaultPocScope(project);
                     const toggle = (c: string) => setCfg({ pocScope: scope.includes(c) ? scope.filter(x => x !== c) : [...scope, c] });
                     return (
                         <fieldset className="m-0 p-0 border-0 flex flex-col gap-2">
@@ -422,7 +422,7 @@ export const KpiSheet: React.FC<{
                         </select>
                     </Field>
                     <Field label="Hedef" htmlFor="kpi-target" hint={k.unit === 'percent' ? 'Ör. 87,2' : undefined}><input id="kpi-target" className="m-input" inputMode="decimal" value={target} onChange={e => setTarget(e.target.value)} /></Field>
-                    <Field label="Hedef açıklaması" htmlFor="kpi-tl"><input id="kpi-tl" className="m-input" value={k.targetLabel || ''} placeholder="Aralık 2026 teslimatı sonrası" onChange={e => setK(x => ({ ...x, targetLabel: e.target.value || undefined }))} /></Field>
+                    <Field label="Hedef açıklaması" htmlFor="kpi-tl"><input id="kpi-tl" className="m-input" value={k.targetLabel || ''} placeholder="İlk teslimden sonra" onChange={e => setK(x => ({ ...x, targetLabel: e.target.value || undefined }))} /></Field>
                     <Field label="Başlangıç değeri" htmlFor="kpi-base" hint="Hedefe ilerleme bundan hesaplanır"><input id="kpi-base" className="m-input" inputMode="decimal" value={baseline} onChange={e => setBaseline(e.target.value)} /></Field>
                     <Field label="Yön">
                         <div className="flex gap-1" role="radiogroup" aria-label="Yön">

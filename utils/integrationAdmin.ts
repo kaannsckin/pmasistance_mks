@@ -13,7 +13,7 @@ export const INTEGRATION_FIELDS = [
     { key: 'JIRA_TOKEN', group: 'jira', label: 'Kişisel erişim jetonu (Jira Server/DC)', secret: true },
     { key: 'JIRA_EMAIL', group: 'jira', label: 'E-posta (yalnız Jira Cloud)' },
     { key: 'JIRA_API_TOKEN', group: 'jira', label: 'API jetonu (yalnız Jira Cloud)', secret: true },
-    { key: 'JIRA_ALLOWED_PROJECTS', group: 'jira', label: 'İzinli projeler', placeholder: 'Boş = jetonun eriştiği tümü · ör. MKS, MPS' },
+    { key: 'JIRA_ALLOWED_PROJECTS', group: 'jira', label: 'İzinli projeler', placeholder: 'DEMO, EXAMPLE' },
     { key: 'JIRA_ALLOW_UPDATE', group: 'jira', label: 'Uygulamadan Jira\'ya yazma', bool: true },
     { key: 'JIRA_ALLOW_CREATE', group: 'jira', label: 'Uygulamadan Jira kaydı açma', bool: true },
     { key: 'JIRA_STORY_POINTS_FIELD', group: 'jira', label: 'Story point alanı', placeholder: 'Boş = adından bulunur · ör. customfield_10002' },

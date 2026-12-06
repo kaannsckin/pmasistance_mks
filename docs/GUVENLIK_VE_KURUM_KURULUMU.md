@@ -1,25 +1,25 @@
 # Kurum bağlantılarını yapılandırma
 
-Bulut kurulumunda işletim sorumlusu, üretim ortamında `PLANASISTAN_INTEGRATION_WORKSPACE_ID` değerini ilgili Supabase çalışma alanının UUID’sine ayarlar. Ayar girilince AI ile Jira bağlantılarının sunucu uçları yalnız bu çalışma alanının üyelerini kabul eder. Paylaşılan bağlantı ayarlarını çalışma alanındaki **Erişim yöneticisi** değiştirebilir. Sunucudaki şifreli ayar deposu için `AI_CONFIG_SECRET` ve Supabase sunucu kimliği mevcut kurulumdaki gibi kullanılır.
+Bulut kurulumunda işletim sorumlusu `PLANASISTAN_INTEGRATION_WORKSPACE_ID` değerini ilgili Supabase çalışma alanının UUID’sine ayarlar. Supabase oturumuyla korunan AI ve Jira bağlantıları bu çalışma alanının doğrulanmış üyelerine açıktır. Sunucudaki şifreli ayar deposu için `AI_CONFIG_SECRET` ve Supabase sunucu kimliği kullanılır.
 
 ## Uygulama içindeki ayarlar
 
-- **Yönetici konsolu → Entegrasyonlar.** Jira adresini, jetonunu ve genel proje izin listesini kaydedin. Jira kayıt bağlantılarının kökü yetkili oturuma bu ayardan gelir. Proje kapsamı sınırlı bir kullanıcının okuyacağı ve proje yöneticisinin yazacağı Jira projelerini **Hesap bazında Jira yetkileri** alanına girin. Yazma yetkisi ayrıca seçili projenin yöneticisi olmayı ve ilgili yazma anahtarının sunucuda açık olmasını gerektirir.
-- **Yönetici konsolu → Yapay zekâ.** Kurumsal ağ geçidi için API adresini, modelini ve anahtarını girip bağlantıyı sınayın. Uç adres değiştiğinde yeni sağlayıcıya ait anahtarı girin. Özel güven zinciri gerekiyorsa sunucuya `AI_CA_CERTS` ve izinli alanlar için `AI_CA_HOSTS` tanımlanır. Tarayıcıya özel kurumsal AI bağlantısı kullanılacaksa sunucuda ayrıca `AI_CORPORATE_BROWSER_BASE_URL` belirtilir.
-- **RC planı.** Proje yöneticisi Planlama ekranında yetkili olduğu projeye plan Excel’ini aktarır. Kaynaklar, yükler, test kalemleri, hedef ve plan verileri o proje kaydından okunur. Önceki sürümde gömülü referansa dayanan projelerde üretime geçmeden önce geçerli plan Excel’ini içe aktarın.
-- **Haftalık rapor.** Kuruma özel kılavuzu ve kurum adını yönetici konsolundaki rapor ayarlarından girin.
+- **Yönetici konsolu → Entegrasyonlar.** Jira adresini, jetonunu ve genel proje izin listesini kaydedin. Kurumsal Jira için HTTPS adresi ve açık proje listesi zorunludur. Sunucu yönlendirme yanıtını izlemez. Proje kapsamı sınırlı bir kullanıcının okuyacağı ve proje yöneticisinin yazacağı Jira projelerini **Hesap bazında Jira yetkileri** alanına girin. Yazma izni ayrıca seçili projenin yöneticisi olmayı ve ilgili sunucu anahtarının etkin olmasını gerektirir. Jira kayıt bağlantısının kökü yetkili oturuma sunucudan gelir.
+- **Yönetici konsolu → Yapay zekâ.** Onaylı ağ geçidinin adresini, modelini ve anahtarını girip bağlantıyı sınayın. Sohbet ve anlamsal arama sağlayıcılarının HTTPS kökenlerini sunucudaki `AI_ALLOWED_UPSTREAM_ORIGINS` listesine ekleyin. Örneğin sağlayıcı adresi `https://ai.example.org/v1` ise listeye `https://ai.example.org` yazın. Özel güven zinciri gerekiyorsa sunucuda `AI_CA_CERTS` ve `AI_CA_HOSTS` ayarlarını kullanın.
+- **AI politikası ve rol izinleri.** Tam kapsamlı **Erişim yöneticisi** bu alanları değiştirebilir. Sunucu, doğrulanmış üyenin rolünü ve çalışma alanı politikasını her istekte kontrol eder. Sohbet ve ekran içi AI ortak metin üretim ucunu kullanır. Kurumsal kurulumda bu uç için iki ayarın da açık olması gerekir. Kurumsal bağlantıda görsel aktarımı ve kişisel tarayıcı anahtarları varsayılan olarak kapalıdır. `AI_ALLOW_IMAGES=1` ve `AI_ALLOW_BROWSER_KEY=1` ayarları ayrı onayla açılabilir. Tarayıcıdaki ad maskelemesi istemci özelliğidir. Sağlayıcı sözleşmesi ve metin veri sınıflandırması kurumun paylaşım kurallarına göre değerlendirilir.
+- **RC planı ve haftalık rapor.** Proje yöneticisi Planlama ekranından yetkili olduğu projeye gerçek plan Excel’ini aktarır. Önceki sürümde gömülü referansa dayanan projelerde geçerli Excel’i yayın öncesinde içe aktarın. Kuruma özel rapor kılavuzunu ve kurum adını yönetici konsolundaki rapor ayarlarına girin.
+- **Wrapped.** Web ve masaüstü derlemelerinde herkese açık bağlantılar varsayılan olarak kapalıdır. Kişisel bir kurulumda `VITE_ENABLE_PUBLIC_WRAPPED_SHARING=1` ile açılabilir. Masaüstünde paylaşım sayfasının HTTPS adresi `VITE_SHARE_BASE_URL` ile girilir. Çalışma alanı buluta bağlandığında uygulama bağlantı üretmez. Önceki sürümlerin bağlantılarında içerik URL’nin içinde bulunduğu için paylaşılmış kopyaların içeriği yeni dağıtımla geri alınamaz.
 
-Hesap izinleri alanı örneği. Üretim ayarlarında uygulamadaki gerçek kullanıcı UUID’sini kullanın.
+Hesap izinleri örneği sentetik bir kullanıcı UUID’si kullanır. Kurulumda ilgili kullanıcının UUID’sini girin.
 
 ```json
 {"11111111-1111-4111-8111-111111111111":{"read":["DEMO"],"write":["DEMO"]}}
 ```
 
-## Yayın öncesi
+## Yayın sırası
 
-1. Değişiklikleri deneme ortamında aynı yetki yapısıyla doğrulayın. Sınırlı üye ve çalışma alanı erişim yöneticisi için Jira okuma, yazma, AI ve yönetim panelini ayrı ayrı sınayın.
-2. Eski kurumsal ayarları sunucu ortamına girin. Mevcut proje verilerini uygulamadan içe aktarın. Bir çalışma alanı yedeğini yalnız yetkili depoda tutun.
-3. Web, MCP ve masaüstü paketlerini hazırlayın. CI’daki kurumsal içerik denetimini ve bağımlılık taramasını çalıştırın.
-4. Daha önce yayımlanmış Git geçmişi, PR farkları, eski indirmeler ve dağıtımlar için depo sahibiyle temizlik penceresi belirleyin. İşlem planında temiz sürümün dağıtımı ve kullanıcıların güncelleme yolu yer alsın.
-
-Repo içindeki `tests/fixtures/rc-plan/template.xlsx` boş şablondur. Test verileri sentetiktir.
+1. Yetkili depoya bir çalışma alanı yedeği alın. Deneme ortamında [Supabase şemasını](../supabase/schema.sql) uygulayın. Şema mevcut kayıtları koruyarak tekrar uygulanabilir. Yeni AI sunucusu şemadaki politika sorgusuna ihtiyaç duyduğu için canlı geçişte önce şemayı, sonra uygulamayı güncelleyin.
+2. Çalışma alanı UUID’sini ve sağlayıcı kökenlerini sunucuda yapılandırın. Jira proje listesini ve hesap izinlerini yönetici konsolunda doğrulayın. Yetkili deneme hesaplarıyla tam kapsamlı yönetici, tam kapsamlı üye, sınırlı üye ve başka çalışma alanı üyesi için AI/Jira okuma, yazma ve yönetim erişimlerini sınayın. Jira eşitlemesi ve RC Excel aktarımı için iş akışı denemesi yapın.
+3. CI, kaynak ve paket girdilerini belge ve arşiv biçimleri, bilinen kurumsal tanımlayıcılar, anahtar kalıpları ve görsellerde OCR ile tarar. Depodaki [Excel şablonu](../tests/fixtures/rc-plan/template.xlsx) gözden geçirilmiş boş sürüme sabitlenmiştir. Şablon yapısı değişirse çalışma kitabını ve iç meta verisini doğrulayıp taramadaki özetini güncelleyin.
+4. Doğrulanan web ve masaüstü sürümünü dağıtın. Masaüstü için yeni bir sürüm etiketi kullanın ve temiz indirme bağlantısını sınayın.
+5. Depo sahibinin bakım penceresinde eski dal ve etiket geçmişini, PR farklarını, yayın varlıklarını, GitHub Actions artefaktlarını ve eski dağıtımları temizleyin. Gerekirse GitHub’dan erişilebilir eski nesne ve önbelleklerin kaldırılmasını isteyin. Temiz geçmiş yayımlandığında ana dalda birleşme öncesi CI ve dal korumasını etkinleştirin. Eski bağlantıların erişimini dışarıdan doğrulayın.

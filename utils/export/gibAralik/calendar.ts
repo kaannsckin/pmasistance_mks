@@ -103,7 +103,7 @@ export const weeklyCalendar = (m: GibModel): WeeklyCalendar => {
         const tl = testsBy.get(`${p}|${w}`) || [];
         if (tl.length) {
             out.push([`▶ ${tl[0].rc} sürüm testleri: ${tl.length} iş · ${tl.reduce((s, x) => s + x.eff, 0).toFixed(1)} g`, 'b']);
-            out.push([`   ${tl.map(x => x.key.replace('MPS-', '')).join(', ')}`, null]);
+            out.push([`   ${tl.map(x => x.key).join(', ')}`, null]);
         }
         (actsBy.get(`${p}|${w}`) || []).forEach(a => out.push([`◆ ${a.text} · ${a.d.toFixed(1)} g (%${Math.round(100 * a.pct)})`, 'act']));
         // Saklanan planda aktivite dışı, göreve bağlı olmayan yük satırları (ör. "Proje koordinasyonu")

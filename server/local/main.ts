@@ -67,6 +67,9 @@ const ENV_TEMPLATE = `# PlanAsistan yerel ayarları — değişiklikten sonra Pl
 # AI_BASE_URL=https://ai.example.org/v1
 # AI_MODEL=ornek-model
 # AI_API_KEY=
+# Kurumsal bulut politikalarını yerel sunucuda da uygulamak için:
+# PLANASISTAN_INTEGRATION_WORKSPACE_ID=
+# AI_ALLOWED_UPSTREAM_ORIGINS=https://ai.example.org
 #    Başka sağlayıcı: AI_PROVIDER=openai | azure | anthropic | gemini, AI_MODEL=..., gerekirse AI_BASE_URL=...
 
 # ---- Bulut veritabanı (isteğe bağlı) ----

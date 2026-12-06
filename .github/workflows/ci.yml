@@ -1,14 +1,9 @@
-# Her push'ta tür denetimi, testler ve üç derleme (uygulama, MCP sunucusu, pilot).
-# Pilot veri dalı (claude/pilot-veri) ve yalnız belge değişiklikleri koşturmaz.
 name: CI
 
 on:
   push:
-    branches-ignore:
-      - claude/pilot-veri
-    paths-ignore:
-      - '**.md'
-      - 'pilot-data/**'
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -29,8 +24,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Üretim bağımlılıklarını denetle
-        run: npm audit --omit=dev --audit-level=high
+      - name: Bağımlılıkları denetle
+        run: npm audit --audit-level=high
+      - name: Görsel tarama araçlarını kur
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-tur
       - name: Tür denetimi
         run: |
           npx tsc --noEmit
@@ -42,5 +41,6 @@ jobs:
           npm run build
           npm run build:mcp
           npm run build:pilot
+          npm run build:local
       - name: Kurumsal verinin dağıtıma girmediğini doğrula
-        run: node scripts/check-public-data.mjs dist dist-mcp dist-pilot
+        run: node scripts/check-public-data.mjs --ocr dist dist-mcp dist-pilot dist-local

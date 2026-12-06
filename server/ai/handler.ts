@@ -1,6 +1,6 @@
 import { AI_LIMITS, AiStatus, CHAT_IMAGE_MIMES, ChatImage, BROWSER_BASE_URL_HEADER, BROWSER_KEY_HEADER, BROWSER_MODEL_HEADER, BROWSER_PROVIDER_HEADER, ChatMessage, ChatRequestBody, TOOL_NAME_PATTERN, ToolCall, ToolSpec } from '../../utils/ai/protocol.js';
 import { AuthResult, authorize } from './auth.js';
-import { Env, readAiConfig } from './config.js';
+import { Env, readAiConfig, resolveAuthMode } from './config.js';
 import { buildEmbedRequest, parseEmbedResponse, readEmbeddingConfig, validateEmbedBody } from './embeddings.js';
 import { buildUpstreamRequest, extractUpstreamError, parseUpstreamEvents, UpstreamStreamError } from './providers.js';
 import { createRateLimiter, RateLimiter } from './rateLimit.js';
@@ -13,6 +13,7 @@ import { upstreamErrorMessage } from './errors.js';
 import { GeminiAuto } from './gemini.js';
 import { effectiveEnv, prepareEnv } from './settingsStore.js';
 import { integrationAccess, supabaseAuthConfig } from '../integrations/access.js';
+import { readWorkspaceAiPolicy } from './workspacePolicy.js';
 
 /**
  * AI proxy — çatıdan bağımsız (Web Request → Response). Vercel fonksiyonu
@@ -251,6 +252,13 @@ export const handleAiRequest = async (request: Request, rawEnv: Env, opts: Handl
     if (route === 'admin') return handleAiAdmin(request, rawEnv, { isDev: opts.isDev, fetchImpl: opts.fetchImpl }, cors);
 
     const workspaceBound = !!rawEnv.PLANASISTAN_INTEGRATION_WORKSPACE_ID?.trim();
+    if (!workspaceBound && resolveAuthMode(rawEnv, !!opts.isDev).mode === 'supabase') {
+        const problem = 'AI entegrasyonunun çalışma alanı sunucuda yapılandırılmalı.';
+        if (route === 'health' && request.method === 'GET') {
+            return jsonResponse(200, { configured: false, authMode: 'supabase', browserKeyAllowed: false, problem } satisfies AiStatus, cors);
+        }
+        return errorResponse(503, 'config', problem, cors);
+    }
     let workspaceAuth: Extract<AuthResult, { ok: true }> | undefined;
     if (workspaceBound) {
         const identity = await authorize(request, supabaseAuthConfig(rawEnv), fetchImpl);
@@ -264,6 +272,15 @@ export const handleAiRequest = async (request: Request, rawEnv: Env, opts: Handl
             return errorResponse(status, status === 401 ? 'auth' : 'forbidden', 'Bu çalışma alanında AI erişiminiz yok.', cors);
         }
         workspaceAuth = identity;
+        const policy = await readWorkspaceAiPolicy(request, rawEnv, fetchImpl);
+        const allowed = policy.ok === true && (route === 'embed' ? policy.embedding : policy.chat || (route === 'health' && policy.embedding));
+        if (!allowed) {
+            const message = policy.ok === false ? policy.message : 'Çalışma alanı politikası bu AI özelliğine izin vermiyor.';
+            if (route === 'health' && request.method === 'GET') {
+                return jsonResponse(200, { configured: false, authMode: 'supabase', browserKeyAllowed: false, problem: message } satisfies AiStatus, cors);
+            }
+            return errorResponse(policy.ok === false ? policy.status : 403, 'forbidden', message, cors);
+        }
     }
 
     // Tarayıcıdaki AI bağlantısı yalnız o tarayıcının isteklerinde sunucu ayarının yerine geçer
@@ -337,6 +354,9 @@ export const handleAiRequest = async (request: Request, rawEnv: Env, opts: Handl
     }
     const { body, error } = validateChatBody(parsed);
     if (!body) return errorResponse(400, 'bad_request', error || 'Geçersiz istek.', cors);
+    if (workspaceBound && rawEnv.AI_ALLOW_IMAGES?.trim() !== '1' && body.messages.some(message => message.role === 'user' && message.images?.length)) {
+        return errorResponse(403, 'forbidden', 'Kurumsal AI bağlantısında görsel gönderimi kapalı.', cors);
+    }
 
     // Zaman aşımı + istemci bağlantıyı keserse sağlayıcı isteği de iptal edilir
     const upstreamAbort = new AbortController();

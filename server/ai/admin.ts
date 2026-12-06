@@ -8,8 +8,9 @@ import { GEMINI_BASE_URL, geminiKeyAlias, listGeminiModels, pickGeminiChatModel 
 import { EDITABLE_KEYS, EditableKey, effectiveEnv, loadSettings, prepareEnv, resolveSettingsStore, saveSettings, SECRET_KEYS, secretHint } from './settingsStore.js';
 import { parseSSE } from './sse.js';
 import { applyIntegrationDraft, envIntegrationValues, IntegrationValues, loadIntegrationSettings, maskIntegration, resolveIntegrationStore, saveIntegrationSettings, validateIntegration } from '../integrations/settings.js';
-import { fetchJiraMeta, integrationStatus } from '../integrations/handler.js';
+import { fetchJiraMeta, integrationStatus, managedJiraEndpointProblem } from '../integrations/handler.js';
 import { integrationAdminAccess } from '../integrations/access.js';
+import { AI_UPSTREAM_DENIED, aiUpstreamAllowed } from './upstreamPolicy.js';
 import { describeNetworkError, upstreamFetch } from './tls.js';
 
 /**
@@ -64,7 +65,10 @@ const originOf = (value: string | undefined): string | undefined => {
 };
 
 const endpoints = (env: Env) => {
-    const { chat, emb } = check(geminiKeyAlias({ ...env, AI_MODEL: env.AI_MODEL || 'auto' }));
+    const { chat, emb } = check(geminiKeyAlias({
+        ...env, AI_MODEL: 'probe', PLANASISTAN_INTEGRATION_WORKSPACE_ID: undefined, AI_ALLOWED_UPSTREAM_ORIGINS: undefined,
+        ...(env.AI_EMBEDDING_MODEL === 'auto' ? { AI_EMBEDDING_MODEL: 'probe' } : {}),
+    }));
     return [chat.config, emb.config].flatMap(config => config ? [{ key: config.apiKey, origin: originOf(config.baseUrl) }] : []);
 };
 
@@ -224,6 +228,7 @@ export const handleAiAdmin = async (request: Request, env: Env, opts: AdminOptio
             if (provider === 'openai' || provider === 'tubitak') {
                 const base = (clean(e.AI_BASE_URL) || (provider === 'openai' ? 'https://api.openai.com/v1' : '')).replace(/\/+$/, '');
                 if (!originOf(base)) return json(200, { models: [], error: 'Geçerli bir API adresi gerekli.' }, cors);
+                if (!aiUpstreamAllowed(e, base)) return json(200, { models: [], error: AI_UPSTREAM_DENIED }, cors);
                 const res = await (opts.fetchImpl || upstreamFetch(base, e))(`${base}/models`, { headers: { authorization: `Bearer ${key}` }, redirect: 'error' });
                 if (!res.ok) return json(200, { models: [], error: forPanel(upstreamErrorMessage(res.status, extractUpstreamError(await res.text().catch(() => '')))) }, cors);
                 const j = await res.json().catch(() => ({})) as { data?: { id?: string }[] };
@@ -293,7 +298,7 @@ const handleIntegrationAdmin = async (action: string, body: Record<string, unkno
     if (action === 'integrations-test') {
         // Taslakla (kaydetmeden) Jira bağlantısı: jeton sahibi ve izinli projeler
         const draft = body.values ? applyIntegrationDraft(stored, body.values) : stored;
-        const bad = validateIntegration(draft) || jiraOriginProblem(draft);
+        const bad = validateIntegration(draft) || managedJiraEndpointProblem({ ...env, ...draft }) || jiraOriginProblem(draft);
         if (bad) return json(200, { jira: { ok: false, error: bad } }, cors);
         const e = { ...env, ...draft };
         if (!statusOf(draft).jira) return json(200, { jira: { ok: false, error: 'Jira adresi ve jeton (ya da e-posta + API jetonu) gerekli.' } }, cors);
@@ -308,7 +313,7 @@ const handleIntegrationAdmin = async (action: string, body: Record<string, unkno
     if (action === 'integrations-save' || action === 'integrations-clear') {
         if (!backend || !secret) return json(503, { error: problem, code: 'config' }, cors);
         const next = action === 'integrations-clear' ? {} : applyIntegrationDraft(stored, body.values);
-        const bad = validateIntegration(next) || (action === 'integrations-save' ? jiraOriginProblem(next) : null);
+        const bad = validateIntegration(next) || (action === 'integrations-save' ? managedJiraEndpointProblem({ ...env, ...next }) || jiraOriginProblem(next) : null);
         if (bad) return json(400, { error: `Kaydedilmedi: ${bad}`, code: 'bad_request' }, cors);
         try { await saveIntegrationSettings(backend, secret, next); } catch (e) {
             return json(502, { error: (e as Error).message, code: 'upstream' }, cors);

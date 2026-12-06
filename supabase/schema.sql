@@ -227,6 +227,56 @@ grant select, insert, update, delete on public.workspace_members to service_role
 grant select, insert, update on public.workspace_private to authenticated;
 grant select, insert, update, delete on public.app_settings to service_role;
 
+do $$ begin
+    if not exists (select 1 from pg_constraint where conrelid = 'public.workspaces'::regclass and conname = 'workspace_core_object') then
+        alter table public.workspaces add constraint workspace_core_object check (jsonb_typeof(core) = 'object') not valid;
+    end if;
+end $$;
+
+-- Paylaşılan çalışma alanı kaydı normal iş akışına açık kalır. Güvenlik alanları
+-- yalnız tam kapsamlı erişim yöneticisi veya sunucu rolü tarafından değiştirilebilir.
+create or replace function public.protect_planasistan_workspace_policy()
+returns trigger language plpgsql security invoker set search_path = '' as $$
+begin
+    if (new.core->'aiPolicy' is distinct from old.core->'aiPolicy'
+        or new.core->'rolePermissions' is distinct from old.core->'rolePermissions'
+        or new.core->'rolePermissionsRev' is distinct from old.core->'rolePermissionsRev')
+        and current_user = 'authenticated'
+        and not exists (
+            select 1 from public.workspace_members m
+            where m.workspace_id = old.id and m.user_id = auth.uid()
+                and m.access_admin and m.project_ids is null
+        ) then
+        new.core := (new.core - array['aiPolicy', 'rolePermissions', 'rolePermissionsRev'])
+            || (select coalesce(jsonb_object_agg(k, v), '{}'::jsonb)
+                from jsonb_each(old.core) fields(k, v)
+                where k in ('aiPolicy', 'rolePermissions', 'rolePermissionsRev'));
+    end if;
+    return new;
+end;
+$$;
+
+drop trigger if exists workspaces_protect_policy on public.workspaces;
+create trigger workspaces_protect_policy before update of core on public.workspaces
+    for each row execute function public.protect_planasistan_workspace_policy();
+
+-- Sınırlı üye de kendi rolünün AI kararına gereken alanları okuyabilir.
+create or replace function public.read_planasistan_ai_policy(p_workspace uuid)
+returns jsonb language sql stable security definer set search_path = '' as $$
+    select jsonb_build_object(
+        'role', m.role,
+        'aiPolicy', w.core->'aiPolicy',
+        'rolePermissions', jsonb_strip_nulls(jsonb_build_object(m.role, w.core->'rolePermissions'->m.role)),
+        'rolePermissionsRev', w.core->'rolePermissionsRev'
+    )
+    from public.workspaces w
+    join public.workspace_members m on m.workspace_id = w.id
+    where w.id = p_workspace and m.user_id = auth.uid()
+$$;
+
+revoke execute on function public.read_planasistan_ai_policy(uuid) from public, anon;
+grant execute on function public.read_planasistan_ai_policy(uuid) to authenticated;
+
 -- İlk aktarım, özel belge dahil, tek işlemde tamamlanır. Çağıranın RLS kuralları geçerlidir.
 create or replace function public.create_planasistan_workspace(
     p_id uuid, p_name text, p_core jsonb, p_projects jsonb, p_private jsonb

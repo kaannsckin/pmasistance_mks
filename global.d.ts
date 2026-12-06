@@ -5,6 +5,8 @@ interface ImportMetaEnv {
   readonly VITE_AI_PROXY_URL?: string;
   /** Halka açık Jira bağlantısı için isteğe bağlı kayıt sayfası kökü. */
   readonly VITE_JIRA_BROWSE_URL?: string;
-  /** Wrapped paylaşım bağlantılarının kökü (varsayılan: bu site; exe'de yayındaki site) */
+  /** Kişisel kurulumda herkese açık Wrapped bağlantılarını açar. */
+  readonly VITE_ENABLE_PUBLIC_WRAPPED_SHARING?: string;
+  /** Wrapped paylaşım sayfasının HTTPS kökü (masaüstünde zorunlu). */
   readonly VITE_SHARE_BASE_URL?: string;
 }

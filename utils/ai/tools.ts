@@ -1651,7 +1651,7 @@ AI_TOOLS.push({
     requires: 'jira',
     spec: {
         name: 'jira_worklog_raporu',
-        description: 'Projelerin Jira worklog raporu (Tempo gibi): ay ya da aralıkta saat; proje, kişi, kayıt, gün, hafta kırılımı. Uygulama projesi → yalnız onun Jira kayıtları; Jira anahtarı (MPS) → Jira projesinin tamamı. En çok 92 gün.',
+        description: 'Projelerin Jira worklog raporu (Tempo gibi): ay ya da aralıkta saat; proje, kişi, kayıt, gün, hafta kırılımı. Uygulama projesi → yalnız onun Jira kayıtları; Jira anahtarı (DEMO) → Jira projesinin tamamı. En çok 92 gün.',
         parameters: S.obj({
             projeler: S.str('Virgülle projeler ya da Jira anahtarları; boşsa açık proje.'),
             ay: S.str('2026-11 ya da Kasım; boşsa bu ay.'),

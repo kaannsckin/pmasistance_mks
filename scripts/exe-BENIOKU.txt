@@ -25,7 +25,7 @@ AYARLAR (Jira, yapay zekâ, Teams, e-posta)
   model ve anahtarı girip bağlantıyı sınayın. Sunucu ayarlarını bu klasördeki
   planasistan.env dosyasından da yönetebilirsiniz.
 
-      AI_PROVIDER=tubitak
+      AI_PROVIDER=openai
       AI_API_KEY=<anahtarınız>
 
   Vercel'deki ayarlar exe'ye kendiliğinden gelmez. Vercel → Project →

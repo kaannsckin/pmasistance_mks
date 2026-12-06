@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { buildShareLink, cleanSharePayload, decodeSharePayload, encodeSharePayload, SHARE_PAGE, sharePayloadFor } from './wrappedShareLink';
+import { describe, expect, it, vi } from 'vitest';
+import { buildShareLink, cleanSharePayload, decodeSharePayload, encodeSharePayload, publicWrappedSharingEnabled, SHARE_PAGE, sharePayloadFor } from './wrappedShareLink';
 import type { ShareCardContent } from './wrappedShareCard';
 
 const content: ShareCardContent = {
@@ -10,6 +10,17 @@ const content: ShareCardContent = {
 };
 
 describe('Wrapped paylaşım bağlantısı', () => {
+    it('herkese açık bağlantılar yalnız açık derleme ayarıyla etkinleşir', () => {
+        try {
+            vi.stubEnv('VITE_ENABLE_PUBLIC_WRAPPED_SHARING', undefined);
+            expect(publicWrappedSharingEnabled()).toBe(false);
+            vi.stubEnv('VITE_ENABLE_PUBLIC_WRAPPED_SHARING', '1');
+            expect(publicWrappedSharingEnabled()).toBe(true);
+        } finally {
+            vi.unstubAllEnvs();
+        }
+    });
+
     it('içerik bağlantıda gidip gelir (Türkçe karakter, emoji)', async () => {
         const p = sharePayloadFor(content, 3, 'doorbell', true);
         const hash = await encodeSharePayload(p);

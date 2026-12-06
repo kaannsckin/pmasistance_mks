@@ -40,7 +40,7 @@ const PocSettingsPanel: React.FC<{
     if (!before || !after) {
         return <p className="m-0 text-[14px] m-text-3">Bu projede PoC test listesi yok. PoC Bulgu Takip Excel'i aktarıldığında Test Kalemleri burada skora dönüşür.</p>;
     }
-    const scope = value?.scopeLabels?.length ? value.scopeLabels : after.scope;
+    const scope = after.scope;
     const toggleScope = (label: string) => {
         const next = scope.includes(label) ? scope.filter(l => l !== label) : [...scope, label];
         onChange({ ...value, scopeLabels: next });

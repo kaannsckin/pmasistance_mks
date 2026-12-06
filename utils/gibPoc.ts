@@ -3,7 +3,7 @@ import { taskProgressPercent } from './progress.js';
 import { valueForStatus } from './statusAliases.js';
 
 /**
- * Müşteri PoC skoru (GİB PoC Bulgu Takip): test listesinden ve görevlerin son
+ * Müşteri PoC skoru: test listesinden ve görevlerin son
  * Jira eşitlemesindeki durumundan dört skor ve kategori katkıları.
  *
  *   pᵢ = bᵢ + (1 − bᵢ) · k(sᵢ)
@@ -19,7 +19,7 @@ import { valueForStatus } from './statusAliases.js';
  * değerlendirme dışı) paydada yoktur; varsayılan kurala göre k = 1 olunca
  * pᵢ = 1 ile paydaya girer.
  *
- * Planlama kategorileri yalnız etikettir ("Planlama: Aralık 2026" …); katkı
+ * Planlama kategorileri yalnız etikettir ("Planlama: İlk teslim" …); katkı
  * hesabı kategorilerin sırasına bağlı değildir.
  *
  * Saf ve yaprak modül: tarayıcı, zamanlanmış rapor (sunucu) ve sunum çıktısı
@@ -66,7 +66,17 @@ export const importanceKey = (v: string | undefined): (typeof IMPORTANCE_ORDER)[
 
 export const DEFAULT_CATEGORY_PREFIX = 'Planlama:';
 /** Aktarımın ürettiği planlama kategorileri (gösterim sırası; hesap sıradan bağımsız) */
-export const POC_CATEGORIES = ['Aralık 2026', 'GİB netleştirme', 'Müşteri sonrası', 'Proje ekibi'] as const;
+export const POC_CATEGORIES = ['İlk teslim', 'Müşteri netleştirmesi', 'Müşteri sonrası', 'Proje ekibi'] as const;
+export const AWAITING_LABEL = 'Müşteri yanıtı bekleniyor';
+
+const legacyPocLabels = new Map([
+    ['planlama: aralik 2026', `${DEFAULT_CATEGORY_PREFIX} ${POC_CATEGORIES[0]}`],
+    ['planlama: gib netlestirme', `${DEFAULT_CATEGORY_PREFIX} ${POC_CATEGORIES[1]}`],
+    ['gib yaniti bekleniyor', AWAITING_LABEL],
+]);
+export const canonicalPocLabel = (label: string): string => legacyPocLabels.get(fold(label)) || label;
+export const canonicalPocScope = (labels: string[]): string[] => [...new Set(labels.map(canonicalPocLabel))];
+
 export const CANCELLED_LABEL = 'İptal / Kapsam dışı';
 
 export const testTaskId = (t: Pick<PocTestItem, 'testNo' | 'taskId'>): string => t.taskId || `gib-${t.testNo}`;
@@ -134,8 +144,8 @@ const scoreOf = (rows: Evaluated[]): number => {
 const taskMap = (project: Pick<Project, 'tasks'>) => new Map((project.tasks || []).map(t => [t.id, t]));
 
 const hasAnyLabel = (t: Task, labels: string[]): boolean => {
-    const set = new Set(labels.map(fold));
-    return (t.labels || []).some(l => set.has(fold(l)));
+    const set = new Set(labels.map(l => fold(canonicalPocLabel(l))));
+    return (t.labels || []).some(l => set.has(fold(canonicalPocLabel(l))));
 };
 
 /** Kapsam etiketlerinden birini taşıyan görevlerin kimlikleri */
@@ -146,7 +156,7 @@ export const scopeTaskIds = (tasks: Task[], labels: string[]): Set<string> =>
 export const pocCategories = (tasks: Task[], prefix = DEFAULT_CATEGORY_PREFIX): string[] => {
     const p = fold(prefix);
     const seen = new Set<string>();
-    for (const t of tasks) for (const l of t.labels || []) if (fold(l).startsWith(p) && fold(l) !== p) seen.add(l);
+    for (const t of tasks) for (const l of t.labels || []) if (fold(l).startsWith(p) && fold(l) !== p) seen.add(canonicalPocLabel(l));
     const order = (l: string) => {
         const i = POC_CATEGORIES.findIndex(c => fold(l).endsWith(fold(c)));
         return i < 0 ? 99 : i;
@@ -154,21 +164,24 @@ export const pocCategories = (tasks: Task[], prefix = DEFAULT_CATEGORY_PREFIX): 
     return [...seen].sort((a, b) => order(a) - order(b) || a.localeCompare(b, 'tr'));
 };
 
-/** "Planlama: Aralık 2026" → "Aralık 2026" */
-export const categoryName = (label: string): string => (label.includes(':') ? label.slice(label.indexOf(':') + 1).trim() : label);
+/** "Planlama: İlk teslim" → "İlk teslim" */
+export const categoryName = (label: string): string => {
+    const canonical = canonicalPocLabel(label);
+    return canonical.includes(':') ? canonical.slice(canonical.indexOf(':') + 1).trim() : canonical;
+};
 
 export const categoryPrefixOf = (poc?: Pick<ProjectPoc, 'settings'>): string => poc?.settings?.categoryPrefix?.trim() || DEFAULT_CATEGORY_PREFIX;
 
-/** Olası skorun kapsamı: verilen → proje ayarı → ilk kategori (ör. Aralık 2026) */
+/** Olası skorun kapsamı: verilen → proje ayarı → ilk kategori */
 export const defaultPocScope = (project: Pick<Project, 'tasks' | 'poc'>): string[] => {
     const set = project.poc?.settings?.scopeLabels?.filter(Boolean);
-    if (set?.length) return set;
+    if (set?.length) return canonicalPocScope(set);
     const first = pocCategories(project.tasks || [], categoryPrefixOf(project.poc))[0];
     return first ? [first] : [];
 };
 
 export interface PocCategoryContribution {
-    /** Etiket (ör. "Planlama: GİB netleştirme") */
+    /** Etiket (ör. "Planlama: Müşteri netleştirmesi") */
     label: string;
     name: string;
     /** Kategorideki görev sayısı */
@@ -207,7 +220,7 @@ export const computePocScores = (project: Pick<Project, 'tasks' | 'poc' | 'jiraS
     if (!poc?.tests?.length) return undefined;
     const tasks = taskMap(project);
     const list = project.tasks || [];
-    const scope = scopeLabels?.length ? scopeLabels : defaultPocScope(project);
+    const scope = scopeLabels?.length ? canonicalPocScope(scopeLabels) : defaultPocScope(project);
     const scopeIds = scopeTaskIds(list, scope);
 
     const initial = scoreOf(evaluate(poc, tasks, { basis: 'initial', useCoefficient: false }));
@@ -311,7 +324,7 @@ const SHORT: Record<string, string> = { 'Zorunlu': 'Z', 'Olması beklenen': 'OB'
 
 // ------------------------------------------------------------------ biçim
 
-/** 87.06 → "%87,1"; `d` ondalık */
+/** 61.26 → "%61,3"; `d` ondalık */
 export const pct = (v: number, d = 1): string => `%${v.toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d })}`;
 /** Puan farkı: +46,6 / −3,2 / ±0 */
 export const signedPoints = (v: number, d = 1): string => {

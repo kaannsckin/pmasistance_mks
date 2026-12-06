@@ -929,7 +929,7 @@ AI asistanını yerelde denemek için `.env.example` dosyasını `.env.local` ol
 | `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL`, `AI_BASE_URL` | `openai` · `azure` · `anthropic` · `gemini` |
 | `AI_ACCESS_TOKEN` ya da `SUPABASE_URL` + `SUPABASE_ANON_KEY` | Yayında erişim koruması (biri zorunlu) |
 | `AI_EMBEDDING_*` | İsteğe bağlı anlamsal arama |
-| `JIRA_BASE_URL` + `JIRA_TOKEN` (ya da `JIRA_EMAIL` + `JIRA_API_TOKEN`) | Jira entegrasyonu; `JIRA_ALLOWED_PROJECTS`, `JIRA_STORY_POINTS_FIELD`, `JIRA_ALLOW_CREATE` isteğe bağlı |
+| `JIRA_BASE_URL` + `JIRA_TOKEN` (ya da `JIRA_EMAIL` + `JIRA_API_TOKEN`) | Jira entegrasyonu; `JIRA_ALLOWED_PROJECTS` bulut bağlantısında zorunlu. `JIRA_STORY_POINTS_FIELD` ve `JIRA_ALLOW_CREATE` isteğe bağlı |
 
 Tam liste: [`.env.example`](.env.example) · [docs/AI_KURULUM.md](docs/AI_KURULUM.md)
 

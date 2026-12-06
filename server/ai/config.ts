@@ -1,4 +1,5 @@
 import { AiAuthMode } from '../../utils/ai/protocol.js';
+import { AI_UPSTREAM_DENIED, aiUpstreamAllowed } from './upstreamPolicy.js';
 
 /**
  * AI proxy yapılandırması — YALNIZCA sunucu ortam değişkenlerinden okunur.
@@ -115,6 +116,7 @@ export const readAiConfig = (env: Env, opts: { isDev?: boolean } = {}): ConfigRe
     const baseUrl = (clean(env.AI_BASE_URL) || DEFAULT_BASE_URLS[provider])?.replace(/\/+$/, '');
     if (!baseUrl) return { ...base, problem: `${provider} sağlayıcısı için AI_BASE_URL tanımlanmalı.` };
     if (!/^https?:\/\//i.test(baseUrl)) return { ...base, problem: 'AI_BASE_URL http(s):// ile başlamalı.' };
+    if (!aiUpstreamAllowed(env, baseUrl)) return { ...base, problem: AI_UPSTREAM_DENIED };
 
     if (auth.problem) return { ...base, problem: auth.problem };
 

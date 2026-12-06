@@ -20,7 +20,7 @@ import { EXCEL_TRACKING_FIELDS, fieldPolicy, hasFieldPolicy } from './planning/j
 import { foldTr } from './rag/text';
 import { createProject } from './workspace';
 import { addKpiPoint, upsertKpi } from './dashboard/kpi';
-import { DEFAULT_CATEGORY_PREFIX, POC_CATEGORIES } from './gibPoc';
+import { AWAITING_LABEL, DEFAULT_CATEGORY_PREFIX, POC_CATEGORIES } from './gibPoc';
 import { GIB_KPI_IDS, withPocKpis } from './gibPocKpi';
 
 export { GIB_KPI_IDS };
@@ -36,7 +36,7 @@ export { GIB_KPI_IDS };
  *  - GİB rapor ve toplantı çıktıları        → müşteri istekleri (PY'ye özel alan)
  *  - MS, önem, PoC sonucu, güncel sonuç      → etiketler (filtre ve pano)
  *  - Test Kalemleri                         → proje PoC test listesi (skor her an Jira durumundan hesaplanır)
- *  - Aralık Teslimi / Aralık Sonrası / GİB yanıtı → "Planlama: …" kategori etiketleri
+ *  - İlk Teslim / İlk Teslim Sonrası / Müşteri yanıtı → "Planlama: …" kategori etiketleri
  *
  * Excel'deki formül sütunları (Sorumlu, Epic, İş Kodu, İlerleme …) dosyada
  * hesaplanmış değer olmadan da gelebilir; bu yüzden hepsi burada ham
@@ -466,19 +466,17 @@ const readMeetingRequests = (rows: SheetMatrix | undefined, customer: string, no
 };
 
 /**
- * Teslim planı / GİB yanıtı sayfaları ("Aralık Teslimi", "Aralık Sonrası Teslim",
+ * Teslim planı / müşteri yanıtı sayfaları ("Aralık Teslimi", "Aralık Sonrası Teslim",
  * "GİB'den Yanıt Beklenenler"): Test No → etiket (sayfa adı) ve not satırları.
  * Bu sayfalardaki diğer sütunlar Genel Liste'den formülle gelir; yalnız elle
  * girilen sütunlar okunur.
  */
 interface PlanEntry { label: string; subset: string; lines: string[] }
 
-export const AWAITING_LABEL = 'GİB yanıtı bekleniyor';
-
 const PLAN_SHEETS: { names: string[]; label: string }[] = [
-    { names: ['Aralık Teslimi'], label: 'Aralık teslimi' },
-    { names: ['Aralık Sonrası Teslim'], label: 'Aralık sonrası teslim' },
-    { names: ['GİB’den Yanıt Beklenenler', "GİB'den Yanıt Beklenenler", 'GİB den Yanıt'], label: AWAITING_LABEL },
+    { names: ['İlk Teslim', 'Aralık Teslimi'], label: 'İlk teslim' },
+    { names: ['İlk Teslim Sonrası', 'Aralık Sonrası Teslim'], label: 'İlk teslim sonrası' },
+    { names: ['Müşteriden Yanıt Beklenenler', 'GİB’den Yanıt Beklenenler', "GİB'den Yanıt Beklenenler", 'GİB den Yanıt'], label: AWAITING_LABEL },
 ];
 
 /** Planlama kategorileri (etiket ailesi "Planlama:"); yalnız etiket ve filtre, sıraları yoktur */
@@ -498,10 +496,10 @@ export const PLAN_TAG_COLORS: Record<string, string> = {
 
 /**
  * Teslim sayfalarından planlama kategorisi:
- *  - Aralık 2026: "Aralık Teslimi", alt kümesi "Dahil edilmeye çalışılacak" olanlar hariç
+ *  - İlk teslim: "Aralık Teslimi", alt kümesi "Dahil edilmeye çalışılacak" olanlar hariç
  *  - Proje ekibi: "Aralık Sonrası" 1 · Proje ekibi kısıtı + Aralık "Dahil edilmeye çalışılacak"
  *  - Müşteri sonrası: "Aralık Sonrası" 2 · GİB'in ilk teslimat sonrası talebi
- *  - GİB netleştirme: "Aralık Sonrası" 3 · Müşteri ile iletişime geçilecek + GİB'den yanıt beklenenler (Aralık planında olmayanlar)
+ *  - Müşteri netleştirmesi: "Aralık Sonrası" 3 · Müşteri ile iletişime geçilecek + GİB'den yanıt beklenenler (Aralık planında olmayanlar)
  */
 export const planningCategory = (december: PlanEntry | undefined, after: PlanEntry | undefined, awaiting: PlanEntry | undefined): string | undefined => {
     if (december) return /dahil edilmeye/.test(fold(december.subset)) ? PLANNING.team : PLANNING.december;

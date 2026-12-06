@@ -14,11 +14,14 @@ import { GEMINI_BASE_URL } from './gemini.js';
  * gönderilemez. Hız sınırı ve izinli kökenler aynen geçerlidir; sunucuda erişim
  * koruması (AI_ACCESS_TOKEN / Supabase) tanımlıysa o da geçerlidir. Tanımlı
  * değilse koruma aranmaz: istek kurumun değil, isteği gönderenin anahtarıyla
- * gider. Kurum kapatmak isterse: AI_ALLOW_BROWSER_KEY=0.
+ * gider. Kurumsal çalışma alanına bağlı kurulumda varsayılan olarak kapalıdır.
  */
 
-export const browserKeyAllowed = (env: Env): boolean =>
-    !/^(0|false|no|off|hayır|hayir)$/i.test(env.AI_ALLOW_BROWSER_KEY?.trim() || '');
+export const browserKeyAllowed = (env: Env): boolean => {
+    const value = env.AI_ALLOW_BROWSER_KEY?.trim() || '';
+    if (env.PLANASISTAN_INTEGRATION_WORKSPACE_ID?.trim()) return /^(1|true|yes|on)$/i.test(value);
+    return !/^(0|false|no|off|hayır|hayir)$/i.test(value);
+};
 
 /** API anahtarı biçimi (başlıkta yalnız URL güvenli karakterler) */
 const KEY_PATTERN = /^[A-Za-z0-9_.-]{20,200}$/;

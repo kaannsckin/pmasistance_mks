@@ -131,6 +131,9 @@ Asistan, serbest metin içeriğinde `bilgi_ara` aracıyla arama yapar ve yanıt�
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | koruma* | Supabase oturumu + çalışma alanı üyeliği (supabase modu) |
 | `AI_AUTH_MODE` | — | `token` · `supabase` · `none` — verilmezse yukarıdakilerden otomatik seçilir |
 | `AI_ALLOWED_ORIGINS` | — | Proxy farklı bir adresteyse izinli uygulama kökenleri (virgülle) |
+| `PLANASISTAN_INTEGRATION_WORKSPACE_ID` | — | Supabase kimliğiyle korunan AI sunucusunda ilgili çalışma alanının UUID’si |
+| `AI_ALLOWED_UPSTREAM_ORIGINS` | — | Kurumsal AI için onaylanan sağlayıcıların HTTPS kökenleri (virgülle) |
+| `AI_ALLOW_IMAGES` | Kapalı | Onaylı kurumsal bağlantıda AI görsel yüklemelerini açmak için `1` |
 | `AI_MAX_OUTPUT_TOKENS` | — | Yanıt başına üst sınır (varsayılan 4096) |
 | `AI_TEMPERATURE` | — | Örn. `0.3` |
 | `AI_REASONING_EFFORT` | — | Akıl yürüten modellerde `reasoning_effort`: `none` · `minimal` · `low` · `medium` · `high` (OpenAI-uyumlu uçlar) |
@@ -186,7 +189,7 @@ Sunucuda (Vercel ortam değişkenlerinde) hiç AI ayarı yokken, panel kapalıyk
 - Yalnız bu tarayıcı etkilenir: diğer kullanıcılar ve cihazlar sunucu ayarıyla çalışır. Durum kartında kaynak "Bu tarayıcıdaki AI bağlantısı (24 saat)" görünür; anahtar geçersizleşirse asistan nedenini ve nereden değiştirileceğini söyler. **Kaldır** ile silinir.
 - Gönderilen veri sunucu ayarındakiyle aynıdır: asistan sorunuza göre proje, görev ve kişi bilgilerini sağlayıcıya gönderir. Ad maskeleme açıkken (varsayılan) kişi, proje ve kurum adları takma adla gider; sicil numaraları her durumda maskelenir.
 - Gemini modeli otomatik seçildiyse ve yoğunsa (HTTP 503) proxy isteği kısa bir beklemeyle bir kez yeniden dener, olmazsa sıradaki kararlı Flash modeline, sonra Flash-Lite'a geçer (kota dolduğunda, HTTP 429, beklemeden geçer).
-- Paylaşılan bilgisayarda kullanmayın. Kalıcı ve herkes için kurulum sunucu ayarıyla (ortam değişkeni ya da panel deposu) yapılır. Kurum bu kipi istemiyorsa sunucuya `AI_ALLOW_BROWSER_KEY=0` ekleyin; o zaman bağlantılı istekler sessizce kurum modeline düşmez, "kapalı" uyarısı verir.
+- Paylaşılan bilgisayarda kullanmayın. Kalıcı ve herkes için kurulum sunucu ayarıyla (ortam değişkeni ya da panel deposu) yapılır. Kurumsal çalışma alanına bağlı sunucuda bu kip varsayılan olarak kapalıdır. Sunucu yöneticisi `AI_ALLOW_BROWSER_KEY=1` ile açarsa onaylı sağlayıcı kökenleri geçerlidir.
 
 ## 2. Sağlayıcı örnekleri
 

@@ -104,7 +104,7 @@ const NavItem: React.FC<{ icon: IconName; label: string; active: boolean; onClic
     </button>
 );
 
-/** Proje kısaltması: iki kelimenin baş harfleri ("GİB PoC" → "GP"), tek kelimede ilk iki harf */
+/** Proje kısaltması: iki kelimenin baş harfleri ("Demo Proje" → "DP"), tek kelimede ilk iki harf */
 export const projectInitials = (name: string): string => {
     const words = name.trim().split(/[\s\-_/·.]+/).filter(w => /[\p{L}\p{N}]/u.test(w));
     if (!words.length) return '?';

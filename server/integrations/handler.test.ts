@@ -644,7 +644,7 @@ describe('Jira worklog ayrıntısı ve artımlı yenileme', () => {
     });
 
     it('kimliği doğrulanan üye yalnız kendi saat ve yorumunu görür, eşlenen yönetici proje kayıtlarını görür', async () => {
-        const env = { ...dc, AI_AUTH_MODE: 'supabase', SUPABASE_URL: 'https://auth-worklog.example', SUPABASE_ANON_KEY: 'anon', PLANASISTAN_INTEGRATION_WORKSPACE_ID: '11111111-1111-4111-8111-111111111111',
+        const env = { ...dc, JIRA_ALLOWED_PROJECTS: 'MKS', AI_AUTH_MODE: 'supabase', SUPABASE_URL: 'https://auth-worklog.example', SUPABASE_ANON_KEY: 'anon', PLANASISTAN_INTEGRATION_WORKSPACE_ID: '11111111-1111-4111-8111-111111111111',
             JIRA_WORKLOG_ACCESS: '{"manager":{"projects":["MKS"]}}' };
         const fetchImpl = (async (url: string, init?: RequestInit) => {
             const authorization = new Headers(init?.headers).get('authorization');
@@ -756,6 +756,7 @@ describe('bulut entegrasyonlarının çalışma alanı ve proje kapsamı', () =>
         SUPABASE_URL: 'https://access.example.org', SUPABASE_ANON_KEY: 'anon',
         PLANASISTAN_INTEGRATION_WORKSPACE_ID: workspace, JIRA_BASE_URL: 'https://jira.example.org/jira',
         JIRA_TOKEN: 'jira-kodu', JIRA_ALLOW_UPDATE: '1', JIRA_ALLOW_CREATE: '1',
+        JIRA_ALLOWED_PROJECTS: 'DEMO',
         JIRA_ACCOUNT_ACCESS: JSON.stringify({ [uid]: { read: ['DEMO'] } }),
     };
 
@@ -773,6 +774,22 @@ describe('bulut entegrasyonlarının çalışma alanı ve proje kapsamı', () =>
         const request = new Request('https://app.example.org/api/integrations/health?view=jira-link', { headers: { authorization: 'Bearer other-workspace' } });
         const response = await handleIntegrationRequest(request, env, { route: 'health', fetchImpl });
         expect(response.status).toBe(403);
+        expect(await response.text()).not.toContain('jira.example.org');
+    });
+
+    it.each([
+        { JIRA_ALLOWED_PROJECTS: '' },
+        { JIRA_BASE_URL: 'http://jira.example.org/jira' },
+    ])('proje izin listesi ve HTTPS adresi olmadan kurumsal Jira açılmaz (%j)', async (invalid) => {
+        const fetchImpl = vi.fn(async (url: string) => {
+            const u = new URL(url);
+            expect(u.hostname).toBe('access.example.org');
+            if (u.pathname === '/auth/v1/user') return jsonRes(200, { id: uid });
+            return jsonRes(200, [{ role: 'py', project_ids: null, person_id: 'demo-owner', access_admin: false }]);
+        }) as unknown as typeof fetch;
+        const request = new Request('https://app.example.org/api/integrations/health?view=jira-link', { headers: { authorization: 'Bearer empty-jira-list' } });
+        const response = await handleIntegrationRequest(request, { ...env, ...invalid }, { route: 'health', fetchImpl });
+        expect(response.status).toBe(503);
         expect(await response.text()).not.toContain('jira.example.org');
     });
 

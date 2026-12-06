@@ -1,4 +1,4 @@
-import { AiPolicy, AiScoringPolicy, EstimateGatePolicy, ModelEstimatePolicy, ReportGatePolicy, WorkspaceData } from '../../types';
+import type { AiPolicy, AiScoringPolicy, EstimateGatePolicy, ModelEstimatePolicy, ReportGatePolicy, WorkspaceData } from '../../types.js';
 
 /**
  * Admin'in yapay zekâ politikası (çalışma alanında, bulutla paylaşılır).

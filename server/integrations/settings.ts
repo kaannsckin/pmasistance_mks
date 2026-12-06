@@ -41,7 +41,7 @@ export const validateIntegration = (v: IntegrationValues): string | null => {
     if (v.TEAMS_WEBHOOK_URL && !/^https:\/\//i.test(v.TEAMS_WEBHOOK_URL)) return 'Teams webhook adresi https:// ile başlamalı.';
     if (v.SLACK_WEBHOOK_URL && !/^https:\/\/hooks\.slack\.com\//i.test(v.SLACK_WEBHOOK_URL)) return 'Slack webhook adresi https://hooks.slack.com/ ile başlamalı.';
     if (v.NOTION_PARENT_PAGE_ID && !/^[0-9a-f]{32}$/i.test(v.NOTION_PARENT_PAGE_ID.replace(/-/g, ''))) return 'Notion sayfa kimliği 32 haneli olmalı (sayfa bağlantısının sonundaki kimlik).';
-    if (v.JIRA_ALLOWED_PROJECTS && !/^\s*[A-Za-z][A-Za-z0-9_]{1,19}(\s*,\s*[A-Za-z][A-Za-z0-9_]{1,19})*\s*$/.test(v.JIRA_ALLOWED_PROJECTS)) return 'İzinli Jira projeleri virgülle ayrılmış proje anahtarları olmalı (ör. MKS, MPS).';
+    if (v.JIRA_ALLOWED_PROJECTS && !/^\s*[A-Za-z][A-Za-z0-9_]{1,19}(\s*,\s*[A-Za-z][A-Za-z0-9_]{1,19})*\s*$/.test(v.JIRA_ALLOWED_PROJECTS)) return 'İzinli Jira projeleri virgülle ayrılmış proje anahtarları olmalı (ör. DEMO, EXAMPLE).';
     if (v.JIRA_ACCOUNT_ACCESS && !parseJiraAccountAccess(v.JIRA_ACCOUNT_ACCESS)) return 'Jira izinleri hesap UUID’si ve read/write proje listeleri içeren JSON olmalı.';
     if (v.SMTP_PORT && !/^\d{1,5}$/.test(v.SMTP_PORT)) return 'SMTP portu sayı olmalı.';
     return null;

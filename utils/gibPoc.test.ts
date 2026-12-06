@@ -32,14 +32,14 @@ const TESTS: PocTestItem[] = [
 const TASKS: Task[] = [
     task('T1', TaskStatus.InProgress, ['Zorunlu', ARALIK], 'Testte'),
     task('T2', TaskStatus.InProgress, ['Zorunlu', ARALIK], 'TESTTE'),
-    task('T3', TaskStatus.ToDo, ['Zorunlu', GIB, 'GİB yanıtı bekleniyor']),
+    task('T3', TaskStatus.ToDo, ['Zorunlu', GIB, 'Planlama: Müşteri netleştirmesi', 'GİB yanıtı bekleniyor']),
     task('T4', TaskStatus.ToDo, ['Olması beklenen', MUSTERI]),
     task('T5', TaskStatus.ToDo, ['İsteğe bağlı', EKIP]),
 ];
 const COEFF = { categories: { [TaskStatus.InProgress]: 30 }, statuses: { TESTTE: 70 } };
 
 const make = (over: Partial<Project> = {}): Project => ({
-    ...createProject('GİB'),
+    ...createProject('Örnek Proje'),
     tasks: TASKS,
     poc: { tests: TESTS, settings: { coefficients: COEFF } },
     jiraSync: { discover: false, autoMinutes: 0, lastSyncAt: '2026-11-26T08:30:00.000Z' },
@@ -85,7 +85,7 @@ describe('PoC skor modeli', () => {
         expect(s.initial).toBeCloseTo(100 * 4.5 / 12); // T1 0 · T2 1,5 · T4 0 · T5 0 · T6 3
         expect(s.verified).toBeCloseTo(100 * 5.5 / 12); // T5 güncel sonuç: karşılandı
         expect(s.today).toBeCloseTo(100 * 8.65 / 12); // T1 2,1 · T2 2,55 · T5 1 · T6 3
-        expect(s.scope).toEqual([ARALIK]); // varsayılan: ilk kategori
+        expect(s.scope).toEqual(['Planlama: İlk teslim']); // varsayılan: ilk kategori
         expect(s.possible).toBeCloseTo(100 * 10 / 12);
         expect(s.mandatoryOpen).toBe(2);
         expect(s.tests).toBe(7);
@@ -102,13 +102,13 @@ describe('PoC skor modeli', () => {
         const s = computePocScores(make())!;
         const by = Object.fromEntries(s.contributions.map(c => [c.name, c]));
         const gap = 100 - s.possible;
-        // Eksik puan: GİB netleştirme 3 (T3 değerlendirilmemiş → p 0), Müşteri sonrası 2, Proje ekibi 0
-        expect(by['GİB netleştirme'].value).toBeCloseTo(gap * 3 / 5);
+        // Eksik puan: Müşteri netleştirmesi 3 (T3 değerlendirilmemiş → p 0), Müşteri sonrası 2, Proje ekibi 0
+        expect(by['Müşteri netleştirmesi'].value).toBeCloseTo(gap * 3 / 5);
         expect(by['Müşteri sonrası'].value).toBeCloseTo(gap * 2 / 5);
         expect(by['Proje ekibi'].value).toBeCloseTo(0);
         expect(s.contributions.reduce((a, c) => a + c.value, 0) + s.uncategorized).toBeCloseTo(gap);
         // Tek başına: T3 tamamlanınca 3/3 ile paydaya girer → 13/15
-        expect(by['GİB netleştirme'].alone).toBeCloseTo(100 * 13 / 15 - s.possible);
+        expect(by['Müşteri netleştirmesi'].alone).toBeCloseTo(100 * 13 / 15 - s.possible);
         expect(by['Müşteri sonrası'].alone).toBeCloseTo(100 - s.possible);
         // Görev ve etiket sırası değişince sonuç aynı
         const shuffled = computePocScores(make({ tasks: [...TASKS].reverse().map(t => ({ ...t, labels: [...(t.labels || [])].reverse() })) }))!;
@@ -133,14 +133,14 @@ describe('PoC skor modeli', () => {
         expect(d.byClass).toMatchObject({ unmet: 3, untestable: 1, excluded: 1 });
         expect(pocDistribution(TESTS, 'initial', 'Zorunlu')).toMatchObject({ total: 4, met: 1, partial: 1, other: 2 });
         expect(pocDistribution(TESTS, 'verified').met).toBe(2);
-        expect(pocCategories(TASKS)).toEqual([ARALIK, GIB, MUSTERI, EKIP]);
+        expect(pocCategories(TASKS)).toEqual(['Planlama: İlk teslim', 'Planlama: Müşteri netleştirmesi', MUSTERI, EKIP]);
         const rows = pocCategoryRows(make());
-        expect(rows.map(r => [r.name, r.items])).toEqual([['Aralık 2026', 2], ['GİB netleştirme', 1], ['Müşteri sonrası', 1], ['Proje ekibi', 1]]);
+        expect(rows.map(r => [r.name, r.items])).toEqual([['İlk teslim', 2], ['Müşteri netleştirmesi', 1], ['Müşteri sonrası', 1], ['Proje ekibi', 1]]);
         expect(importanceLine({ 'Zorunlu': 7, 'Olması beklenen': 2 }, true)).toBe('Z 7 · OB 2');
     });
 
     it('biçim', () => {
-        expect(pct(87.0612)).toBe('%87,1');
+        expect(pct(61.2612)).toBe('%61,3');
         expect(signedPoints(6.17)).toBe('+6,2');
         expect(signedPoints(-0.04)).toBe('±0');
         expect(signedPoints(-3.21)).toBe('−3,2');
@@ -179,8 +179,8 @@ describe('PoC göstergeleri, günlük ölçüm ve rapor', () => {
         const sec = r.sections.find(s => s.title === 'PoC skoru')!;
         expect(sec.summary).toContain('Bugün %72,1 (önceki ölçüm %70,0, +2,1 puan)');
         expect(sec.summary).toContain('Jira verisi: 26 Kas 2026');
-        expect(sec.lines[0]).toBe('İlk %37,5 · Doğrulanmış %45,8 · Bugün %72,1 · Olası (Aralık 2026) %83,3');
-        expect(sec.lines.join('\n')).toContain('GİB netleştirme +10,0');
+        expect(sec.lines[0]).toBe('İlk %37,5 · Doğrulanmış %45,8 · Bugün %72,1 · Olası (İlk teslim) %83,3');
+        expect(sec.lines.join('\n')).toContain('Müşteri netleştirmesi +10,0');
         expect(r.sections.map(s => s.title)).toEqual(['İlerleme', 'PoC skoru']);
     });
 
@@ -190,7 +190,7 @@ describe('PoC göstergeleri, günlük ölçüm ve rapor', () => {
         expect([d.tracked, d.scopeItems]).toEqual([5, 2]);
         expect(d.scopeByImportance).toEqual({ 'Zorunlu': 2 });
         expect(d.headings.map(h => [h.name, h.items])).toEqual([['EP-01 · Kimlik', 1], ['İş paketi yok', 1]]);
-        expect(d.categories.map(c => c.name)).toEqual(['GİB netleştirme', 'Müşteri sonrası', 'Proje ekibi']);
+        expect(d.categories.map(c => c.name)).toEqual(['Müşteri netleştirmesi', 'Müşteri sonrası', 'Proje ekibi']);
         expect(d.categories[0].awaiting).toBe(1);
         expect(d.distribution.total).toBe(7);
     });
