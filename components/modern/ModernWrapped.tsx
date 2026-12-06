@@ -47,7 +47,7 @@ interface Props {
 }
 
 /**
- * Atanmış şarkının dosyası bu bilgisayarda yoksa slaytta not. Şarkıyı hikâye çalar: şarkı slaytı
+ * Atanmış şarkının dosyası ne ses klasöründe ne bulutta varsa slaytta not. Şarkıyı hikâye çalar: şarkı slaytı
  * açılınca başlar, sonraki slaytlarda yöneticinin süresi kadar sürer (çal / süre düğmesi yok).
  */
 const SongMissingNote: React.FC<{ song: YearSong }> = ({ song }) => {
@@ -57,7 +57,7 @@ const SongMissingNote: React.FC<{ song: YearSong }> = ({ song }) => {
         if (song.managed) void getSongSound(song).then(c => { if (alive) setMissing(!c); });
         return () => { alive = false; };
     }, [song.id, song.file]); // eslint-disable-line react-hooks/exhaustive-deps
-    return missing ? <p className="text-[13px] opacity-80 m-0">🎵 {song.file} bu bilgisayarın ses klasöründe yok; kısa bir ton çaldı.</p> : null;
+    return missing ? <p className="text-[13px] opacity-80 m-0">🎵 {song.file} ses klasöründe ve bulutta yok; kısa bir ton çaldı.</p> : null;
 };
 
 /** Sunum kaydı: hikâye baştan sona kendiliğinden oynar, kutusu videoya kaydedilir */

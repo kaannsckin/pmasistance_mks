@@ -1,12 +1,15 @@
 /**
- * Wrapped şarkı sesleri. Dosyalar depoya / pakete konmaz: exe'nin yanındaki `planasistan-sesler`
- * klasöründen okunur (server/local/sounds.ts). Hangi kişinin hangi şarkıyı, kaçıncı saniyeden ve
- * ne kadar süre dinleyeceğini yönetici belirler (Yönetici konsolu › Wrapped şarkıları).
- *  - Atanmış şarkı: klasördeki dosya (yöneticinin başlangıç ve süresiyle).
+ * Wrapped şarkı sesleri. Dosyalar depoya / pakete konmaz: exe'de yanındaki `planasistan-sesler`
+ * klasöründen (server/local/sounds.ts), web sürümünde yöneticinin buluta (Supabase Storage)
+ * yüklediği dosyalardan okunur (utils/cloudSounds.ts). Hangi kişinin hangi şarkıyı, kaçıncı
+ * saniyeden ve ne kadar süre dinleyeceğini yönetici belirler (Yönetici konsolu › Wrapped).
+ *  - Atanmış şarkı: klasördeki dosya, klasörde yoksa buluttaki aynı adlı dosya
+ *    (yöneticinin başlangıç ve süresiyle).
  *  - Atanmamış: klasördeki `<şarkı kimliği>.mp3` (postman.mp3, ring.mp3 …).
- * Dosya yoksa (ya da web sürümünde) `wrappedFun` içindeki kısa üretilen ton çalar.
+ * Dosya bulunamazsa `wrappedFun` içindeki kısa üretilen ton çalar.
  * Slaytta otomatik çalma ve video aynı yolu kullanır (`scheduleSong`).
  */
+import { fetchCloudSound } from './cloudSounds';
 import { PATTERNS, SongSound, songDuration } from './wrappedFun';
 
 export interface CustomSound {
@@ -48,9 +51,10 @@ const fromFolder = (idOrFile: string): Promise<Omit<CustomSound, 'id' | 'start' 
 /** Çalınacak şarkının bilgisi (YearSong'un ilgili alanları) */
 export interface SongRef { id: string; file?: string; start?: number; duration?: number; managed?: boolean }
 
-/** Şarkının sesi: atanmışsa yöneticinin dosyası, değilse klasördeki `<kimlik>.mp3`; yoksa undefined (ton çalar) */
+/** Şarkının sesi: atanmışsa yöneticinin dosyası (klasör, yoksa bulut), değilse klasördeki `<kimlik>.mp3`; yoksa undefined (ton çalar) */
 export const getSongSound = async (song: SongRef): Promise<CustomSound | undefined> => {
-    const hit = await fromFolder(song.managed && song.file ? song.file : song.id);
+    const file = song.managed && song.file ? song.file : undefined;
+    const hit = (await fromFolder(file || song.id)) ?? (file ? await fetchCloudSound(file) : undefined);
     return hit && { ...hit, id: song.id, start: song.managed ? song.start || 0 : 0, ...(song.managed && song.duration ? { duration: song.duration } : {}) };
 };
 

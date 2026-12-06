@@ -1,14 +1,18 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { WrappedSongDef, WrappedSongsConfig, WorkspaceData } from '../../../types';
 import { addSong, assignSong, cleanWrappedSongs, MAX_SONG_SECONDS, MIN_SONG_SECONDS, removeSong, SONG_SECONDS, songFromFileName, updateSong, validSoundFileName } from '../../../utils/wrappedSongs';
+import { CloudSoundList, deleteCloudSound, listCloudSounds, MAX_CLOUD_SOUND_BYTES, uploadCloudSound } from '../../../utils/cloudSounds';
 import { listFolderSounds, playSong, stopSong } from '../../../utils/wrappedSounds';
 import { Icon } from '../icons';
 import { rowSep } from '../ui';
 
+const kb = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} MB` : `${Math.round(bytes / 1024)} KB`);
+
 /**
- * Yönetici konsolu › Wrapped şarkıları: şarkı listesi (exe'nin yanındaki `planasistan-sesler`
- * klasöründeki dosyalardan) ve kişi atamaları. Ses dosyası çalışma alanına yazılmaz; yalnız
- * şarkının adı ve dosya adı saklanır, atama bulut üzerinden herkese uygulanır.
+ * Yönetici konsolu › Wrapped şarkıları: ses dosyaları (exe'nin yanındaki `planasistan-sesler`
+ * klasörü ve web sürümü için buluta yüklenenler, utils/cloudSounds.ts), şarkı listesi ve kişi
+ * atamaları. Ses dosyası çalışma alanına yazılmaz; yalnız şarkının adı ve dosya adı saklanır,
+ * atama bulut üzerinden herkese uygulanır.
  */
 const WrappedSongsAdmin: React.FC<{ workspace: WorkspaceData; onSave: (cfg: WrappedSongsConfig, label: string) => void }> = ({ workspace, onSave }) => {
     const saved = useMemo(() => cleanWrappedSongs(workspace.wrappedSongs), [workspace.wrappedSongs]);
@@ -17,11 +21,49 @@ const WrappedSongsAdmin: React.FC<{ workspace: WorkspaceData; onSave: (cfg: Wrap
     const dirty = JSON.stringify(cleanWrappedSongs(draft)) !== JSON.stringify(saved);
 
     const [folder, setFolder] = useState<{ folder: string; files: { name: string; size: number }[] } | null | undefined>(undefined);
-    const refresh = () => { setFolder(undefined); void listFolderSounds().then(f => setFolder(f ?? null)); };
+    const [cloud, setCloud] = useState<CloudSoundList | 'loading'>('loading');
+    const refreshCloud = () => { setCloud('loading'); void listCloudSounds().then(setCloud); };
+    const refresh = () => { setFolder(undefined); void listFolderSounds().then(f => setFolder(f ?? null)); refreshCloud(); };
     useEffect(refresh, []);
-    const files = folder?.files.map(f => f.name) || [];
+    const folderFiles = folder?.files.map(f => f.name) || [];
+    const cloudList = cloud !== 'loading' && cloud && 'files' in cloud ? cloud.files : undefined;
+    const cloudFiles = cloudList?.map(f => f.name) || [];
+    const files = [...new Set([...folderFiles, ...cloudFiles])].sort((a, b) => a.localeCompare(b, 'tr'));
+    /** Sesin nerede olduğu bilinebiliyor mu (klasör ya da bulut okundu) */
+    const sourcesKnown = !!folder || !!cloudList;
     const used = new Set(draft.songs.map(s => s.file));
-    const unadded = files.filter(f => !used.has(f));
+    const unadded = folderFiles.filter(f => !used.has(f));
+
+    // Bulut sesleri: tüm kapsamlı üyelik yükler ve siler (sunucu RLS ile de denetler)
+    const canUpload = !workspace.cloudMembership || workspace.cloudMembership.projectIds === null;
+    const fileInput = useRef<HTMLInputElement>(null);
+    const [busy, setBusy] = useState<string>();
+    const [cloudErrors, setCloudErrors] = useState<string[]>([]);
+    const upload = async (list: FileList | null) => {
+        const picked = [...(list || [])];
+        if (!picked.length) return;
+        const errors: string[] = [];
+        const added: string[] = [];
+        for (const [i, f] of picked.entries()) {
+            setBusy(`Yükleniyor: ${f.name}${picked.length > 1 ? ` (${i + 1}/${picked.length})` : ''}`);
+            const err = !validSoundFileName(f.name) ? `${f.name}: dosya adı ya da türü uygun değil (mp3, m4a, aac, ogg, wav, webm).` : await uploadCloudSound(f);
+            if (err) errors.push(err.startsWith(f.name) ? err : `${f.name}: ${err}`); else added.push(f.name);
+        }
+        setBusy(undefined);
+        setCloudErrors(errors);
+        // yüklenen ses şarkı listesinde yoksa eklenir (Kaydet ile saklanır)
+        setDraft(d => added.reduce((acc, name) => (acc.songs.some(s => s.file === name) ? acc : addSong(acc, { file: name, ...songFromFileName(name) })), d));
+        refreshCloud();
+    };
+    const removeCloud = async (name: string) => {
+        const n = draft.songs.filter(s => s.file === name).length;
+        if (!window.confirm(`${name} buluttan silinsin mi?${n ? ` Bu dosyayı kullanan ${n} şarkı web sürümünde kısa bir tonla çalar.` : ''}`)) return;
+        setBusy(`Siliniyor: ${name}`);
+        const err = await deleteCloudSound(name);
+        setBusy(undefined);
+        setCloudErrors(err ? [err] : []);
+        refreshCloud();
+    };
 
     const [manual, setManual] = useState('');
     const [q, setQ] = useState('');
@@ -33,24 +75,58 @@ const WrappedSongsAdmin: React.FC<{ workspace: WorkspaceData; onSave: (cfg: Wrap
     const add = (file: string) => setDraft(d => addSong(d, { file, ...songFromFileName(file) }));
     const patch = (id: string, p: Partial<Omit<WrappedSongDef, 'id'>>) => setDraft(d => updateSong(d, id, p));
     const preview = (s: WrappedSongDef) => { stopSong(); void playSong({ id: `custom:${s.id}`, file: s.file, start: s.start || 0, duration: s.duration || SONG_SECONDS, managed: true, sound: 'doorbell' }); };
-    const sizeOf = (name: string) => folder?.files.find(f => f.name === name)?.size;
+    const sizeOf = (name: string) => folder?.files.find(f => f.name === name)?.size ?? cloudList?.find(f => f.name === name)?.size;
+    const whereOf = (name: string) => {
+        const inFolder = folderFiles.includes(name), inCloud = cloudFiles.includes(name);
+        return inFolder && inCloud ? 'Klasörde ve bulutta' : inFolder ? 'Klasörde' : inCloud ? 'Bulutta' : '';
+    };
 
     return (
         <div className="flex flex-col gap-5">
-            <section className="m-surface rounded-2xl p-5 flex flex-col gap-3" aria-label="Ses klasörü">
+            <section className="m-surface rounded-2xl p-5 flex flex-col gap-3" aria-label="Ses dosyaları">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="max-w-[70ch]">
-                        <h2 className="m-0 text-[17px] font-semibold m-text">Ses klasörü</h2>
+                        <h2 className="m-0 text-[17px] font-semibold m-text">Ses dosyaları</h2>
                         <p className="m-0 mt-0.5 text-[14px] m-text-3">
-                            Sesler uygulamaya gömülmez: PlanAsistan exe'sinin yanındaki <b>planasistan-sesler</b> klasöründen okunur.
-                            Klasöre mp3 / m4a / ogg / wav koyun, burada şarkı olarak tanımlayıp kişilere atayın; kaçıncı saniyeden ve ne kadar çalacağını buradan ayarlayın. Şarkı, kişinin Wrapped'ında şarkı slaytı açılınca kendiliğinden başlar, sonraki slaytlarda süresi dolana dek çalar (varsayılan 25 sn ≈ 3–4 slayt) ve sunum videosuna girer. Atama herkese uygulanır;
-                            dosya her bilgisayarda bu klasörde aynı adla bulunmalıdır (bulunmazsa kısa bir ton çalar).
+                            Sesler uygulamaya gömülmez. Web sürümü için mp3 / m4a / ogg / wav dosyasını aşağıdan <b>buluta yükleyin</b>; exe'de sesler yanındaki <b>planasistan-sesler</b> klasöründen okunur, klasörde olmayan dosya buluttan gelir.
+                            Burada şarkı olarak tanımlayıp kişilere atayın; kaçıncı saniyeden ve ne kadar çalacağını buradan ayarlayın. Şarkı, kişinin Wrapped'ında şarkı slaytı açılınca kendiliğinden başlar, sonraki slaytlarda süresi dolana dek çalar (varsayılan 25 sn ≈ 3–4 slayt) ve sunum videosuna girer. Atama herkese uygulanır;
+                            dosya bulunamazsa kısa bir ton çalar.
                         </p>
                     </div>
                     <button type="button" className="m-btn m-btn-gray" onClick={refresh}><Icon name="refresh" size={16} />Yenile</button>
                 </div>
+
+                <div className="flex flex-col gap-2" aria-label="Bulut">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="m-0 text-[15px] font-semibold m-text flex items-center gap-1.5"><Icon name="cloud" size={16} />Bulut (web sürümü){cloudList && <span className="m-text-3 font-normal m-tabular">{cloudList.length}</span>}</h3>
+                        {cloud !== undefined && cloud !== 'loading' && <>
+                            <input ref={fileInput} type="file" multiple hidden accept=".mp3,.m4a,.aac,.ogg,.oga,.wav,.webm,audio/*" onChange={e => { void upload(e.target.files); e.target.value = ''; }} />
+                            <button type="button" className="m-btn m-btn-primary" disabled={!!busy || !canUpload} onClick={() => fileInput.current?.click()} title={canUpload ? `En çok ${MAX_CLOUD_SOUND_BYTES / 1024 / 1024} MB` : 'Ses yüklemek için tüm projelere erişen bulut üyeliği gerekir'}><Icon name="upload" size={16} />Ses yükle</button>
+                        </>}
+                    </div>
+                    {cloud === 'loading' && <p className="m-0 text-[14px] m-text-3">Bulut okunuyor…</p>}
+                    {cloud === undefined && <p className="m-0 text-[14px] m-ink-warn">Bulut çalışma alanına bağlı değilsiniz. Sesleri web sürümünde çalmak için Bulut veritabanı ekranından bağlanıp oturum açın, sonra Yenile'ye basın.</p>}
+                    {cloud && cloud !== 'loading' && 'error' in cloud && <p className="m-0 text-[14px] m-ink-bad">{cloud.error}</p>}
+                    {busy && <p className="m-0 text-[14px] m-text-3" role="status">{busy}…</p>}
+                    {cloudErrors.map(e => <p key={e} className="m-0 text-[14px] m-ink-bad">{e}</p>)}
+                    {cloudList && (cloudList.length
+                        ? <div className="flex flex-col">{cloudList.map((f, i) => {
+                            const sep = rowSep(i);
+                            return (
+                                <div key={f.name} className={`flex flex-wrap items-center gap-2 px-1 py-1.5 ${sep.className}`} style={sep.style}>
+                                    <span className="flex-1 min-w-[180px] text-[14px] m-text break-all">{f.name}</span>
+                                    <span className="text-[13px] m-text-3 m-tabular">{kb(f.size)}</span>
+                                    {!used.has(f.name) && <button type="button" className="m-btn m-btn-plain !min-h-[36px]" onClick={() => add(f.name)} title="Şarkı olarak ekle"><Icon name="plus" size={16} />Şarkı yap</button>}
+                                    <button type="button" className="m-btn m-btn-plain !min-h-[36px]" disabled={!!busy || !canUpload} onClick={() => void removeCloud(f.name)} aria-label={`${f.name} dosyasını buluttan sil`}><Icon name="trash" size={16} /></button>
+                                </div>
+                            );
+                        })}</div>
+                        : <p className="m-0 text-[14px] m-text-3">Bulutta ses yok. "Ses yükle" ile ekleyin; yüklenen ses şarkı listesine de eklenir.</p>)}
+                </div>
+
+                <h3 className="m-0 text-[15px] font-semibold m-text">Klasör (exe)</h3>
                 {folder === undefined && <p className="m-0 text-[14px] m-text-3">Klasör okunuyor…</p>}
-                {folder === null && <p className="m-0 text-[14px] m-ink-warn">Klasör yalnız yerel sürümde (exe) okunabilir. Burada dosya adını elle yazarak şarkı tanımlayabilirsiniz; sesler exe'de çalar.</p>}
+                {folder === null && <p className="m-0 text-[14px] m-text-3">Klasör yalnız yerel sürümde (exe) okunabilir. Web sürümünde sesleri buluta yükleyin.</p>}
                 {folder && <>
                     <p className="m-0 text-[13px] m-text-3 break-all">{folder.folder} · {folder.files.length} ses dosyası</p>
                     {unadded.length > 0
@@ -74,7 +150,7 @@ const WrappedSongsAdmin: React.FC<{ workspace: WorkspaceData; onSave: (cfg: Wrap
                     {!draft.songs.length && <p className="m-0 px-3 py-4 text-[14px] m-text-3">Henüz şarkı yok. Atanmamış kişilerin şarkısı işin karakterine göre seçilir (Bak Postacı Geliyor, Teams Zil Sesi …).</p>}
                     {draft.songs.map((s, i) => {
                         const sep = rowSep(i);
-                        const missing = folder && !files.includes(s.file);
+                        const missing = sourcesKnown && !files.includes(s.file);
                         const badName = !validSoundFileName(s.file);
                         const n = Object.values(draft.assignments).filter(v => v === s.id).length;
                         return (
@@ -85,11 +161,11 @@ const WrappedSongsAdmin: React.FC<{ workspace: WorkspaceData; onSave: (cfg: Wrap
                                 <span className="flex flex-col min-w-0">
                                     {files.length > 0
                                         ? <select className="m-input" aria-label="Dosya" value={s.file} onChange={e => patch(s.id, { file: e.target.value })}>
-                                            {!files.includes(s.file) && <option value={s.file}>{s.file} (klasörde yok)</option>}
+                                            {!files.includes(s.file) && <option value={s.file}>{s.file} (bulunamadı)</option>}
                                             {files.map(f => <option key={f} value={f}>{f}</option>)}
                                         </select>
                                         : <input className="m-input" aria-label="Dosya" value={s.file} onChange={e => patch(s.id, { file: e.target.value })} />}
-                                    <span className={`text-[12px] ${missing || badName ? 'm-ink-warn' : 'm-text-3'}`}>{badName ? 'Geçersiz dosya adı (kaydedilmez)' : missing ? 'Bu bilgisayarın klasöründe yok' : sizeOf(s.file) ? `${Math.round(sizeOf(s.file)! / 1024)} KB` : ''}{n ? ` · ${n} kişi` : ''}</span>
+                                    <span className={`text-[12px] ${missing || badName ? 'm-ink-warn' : 'm-text-3'}`}>{[badName ? 'Geçersiz dosya adı (kaydedilmez)' : missing ? 'Klasörde ve bulutta yok (kısa ton çalar)' : whereOf(s.file), !badName && !missing && sizeOf(s.file) ? kb(sizeOf(s.file)!) : '', n ? `${n} kişi` : ''].filter(Boolean).join(' · ')}</span>
                                 </span>
                                 <span className="flex flex-col gap-1 text-[13px] m-text-3">
                                     <label className="flex items-center gap-1" title="Parçanın kaçıncı saniyesinden çalsın">
@@ -100,7 +176,7 @@ const WrappedSongsAdmin: React.FC<{ workspace: WorkspaceData; onSave: (cfg: Wrap
                                     </label>
                                 </span>
                                 <span className="flex items-center gap-1 justify-end">
-                                    <button type="button" className="m-btn m-btn-plain !min-h-[36px]" onClick={() => preview(s)} disabled={folder === null} title={folder === null ? 'Önizleme yalnız exe\'de' : 'Dinle (slaytta çalacağı gibi)'}><Icon name="play" size={16} />Dinle</button>
+                                    <button type="button" className="m-btn m-btn-plain !min-h-[36px]" onClick={() => preview(s)} disabled={!sourcesKnown} title={sourcesKnown ? 'Dinle (slaytta çalacağı gibi)' : 'Önizleme için exe ya da bulut bağlantısı gerekir'}><Icon name="play" size={16} />Dinle</button>
                                     <button type="button" className="m-btn m-btn-plain !min-h-[36px]" onClick={() => setDraft(d => removeSong(d, s.id))} aria-label={`${s.title} şarkısını sil`}><Icon name="trash" size={16} /></button>
                                 </span>
                                 <input className="m-input md:col-start-2 md:col-span-4 col-span-2" aria-label="Slayttaki satır" placeholder="Slayttaki satır (boşsa: Bu yıl kulaklarından hiç çıkmadı.)" value={s.line || ''} onChange={e => patch(s.id, { line: e.target.value })} />
