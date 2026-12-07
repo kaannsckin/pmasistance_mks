@@ -219,8 +219,19 @@ export const supabaseSource = (cfg: SupabaseSourceConfig, client: SupabaseClient
         if (error || !data) throw new SourceError(`Çalışma alanı okunamadı: ${error?.message || 'bulunamadı (üyeliğinizi kontrol edin)'}`);
         const { data: rows, error: rErr } = await client.from('workspace_projects').select('project_id, data, version').eq('workspace_id', t.id);
         if (rErr) throw new SourceError(`Projeler okunamadı: ${rErr.message} (şema güncel mi? supabase/schema.sql)`);
-        // Yönetici rollerinde RLS bu satırı gizler — notlar boş gelir (tasarım gereği)
-        const { data: pData } = await client.from('workspace_private').select('data, version').eq('workspace_id', t.id).maybeSingle();
+        // Notlar sunucu işleviyle okunur: kişi yalnız görebileceği projelerin notlarını alır,
+        // yönetici rollerinde hiç gelmez (tasarım gereği)
+        // (sunucu rolü oturumsuzdur ve RLS'e takılmaz: belgeyi doğrudan okur)
+        const readPrivate = async (): Promise<{ data: unknown; version: number } | null> => {
+            if (cfg.service) {
+                const { data: row } = await client.from('workspace_private').select('data, version').eq('workspace_id', t.id).maybeSingle();
+                return row ? { data: row.data, version: row.version as number } : null;
+            }
+            const { data: view } = await client.rpc('read_planasistan_workspace', { p_workspace: t.id });
+            const priv = view as { private?: unknown; privateVersion?: number | null } | null;
+            return priv?.private && priv.privateVersion != null ? { data: priv.private, version: priv.privateVersion } : null;
+        };
+        const pData = await readPrivate();
 
         const rawCore = (data.core || {}) as Record<string, unknown>;
         const projectRows = ((rows || []) as { project_id: string; data: Project; version: number }[]);
@@ -290,12 +301,14 @@ export const supabaseSource = (cfg: SupabaseSourceConfig, client: SupabaseClient
 
         if (contentHash(a.privateDoc) !== contentHash(b.privateDoc)) {
             if (state.privateVersion === undefined) throw new SourceError('Notlar ve müşteri istekleri bu rol için yazılamaz.');
-            const { data, error } = await client.from('workspace_private')
-                .update({ data: b.privateDoc, version: state.privateVersion + 1 })
-                .eq('workspace_id', state.workspaceId).eq('version', state.privateVersion)
-                .select('version');
+            // Hesapla bağlanınca sunucu yalnız kişinin yazabileceği projelerin notlarını alır
+            const { data, error } = cfg.service
+                ? await client.from('workspace_private').update({ data: b.privateDoc, version: state.privateVersion + 1 })
+                    .eq('workspace_id', state.workspaceId).eq('version', state.privateVersion).select('version').maybeSingle()
+                : await client.rpc('save_planasistan_project_private',
+                    { p_workspace: state.workspaceId, p_version: state.privateVersion, p_private: b.privateDoc });
             if (error) throw new SourceError(`Notlar yazılamadı: ${error.message}`);
-            if (!data || data.length === 0) throw new ConflictError('Notlarda bulutta daha yeni bir sürüm var.');
+            if (data == null) throw new ConflictError('Notlarda bulutta daha yeni bir sürüm var.');
         }
     };
 

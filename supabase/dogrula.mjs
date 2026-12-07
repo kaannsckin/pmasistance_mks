@@ -91,10 +91,12 @@ const run = async () => {
         ok('E-posta ile kayıt açık');
     }
     if (settings.mailer_autoconfirm) {
-        ok('E-posta doğrulaması kapalı (autoconfirm) — üyeler anında giriş yapabilir');
+        // Doğrulama kapalıyken herkes başkasının e-postasıyla parolalı hesap açıp "doğrulanmış"
+        // sayılır; yönetici o e-postaya erişim verince hesabı açan kişi verilere ulaşır.
+        fail('E-posta doğrulaması KAPALI (autoconfirm): başkasının e-postasıyla hesap açılabilir. Authentication → Providers → Email → Confirm email seçeneğini açın');
+        errorCount++;
     } else {
-        info('E-posta doğrulaması AÇIK: her üye ilk kayıtta doğrulama e-postası almalı.');
-        info('Ekip içi kullanım için kapatabilirsiniz: Authentication → Providers → Email → Confirm email');
+        ok('E-posta doğrulaması açık: hesap yalnız e-postaya gelen kodla doğrulanır');
     }
 
     // ---- 2) Şema ----
@@ -140,9 +142,9 @@ const run = async () => {
         }
         const token = signup.access_token;
         if (!token) {
-            info('Kayıt alındı ama oturum dönmedi → e-posta doğrulaması açık.');
-            info('E2E devamı için doğrulamayı kapatıp yeniden çalıştırın (test kullanıcısını Users ekranından silebilirsiniz).');
-            process.exit(0);
+            info('Kayıt alındı ama oturum dönmedi → e-posta doğrulaması açık (önerilen ayar).');
+            info('Uçtan uca test yalnız geçici bir deneme projesinde, doğrulama kapatılarak çalıştırılır. Test kullanıcısını Users ekranından silebilirsiniz.');
+            process.exit(errorCount ? 1 : 0);
         }
         ok('Kayıt + otomatik giriş çalışıyor');
         const authed = { apikey: anonKey, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
@@ -156,6 +158,11 @@ const run = async () => {
             body: JSON.stringify({ p_id: wsId, p_name: 'E2E Test', p_core: { probe: true }, p_projects: [{ id: 'e2e-proje', name: 'E2E' }], p_private: { notes: {}, customerRequests: {} } }),
         });
         const wsBody = await wsRes.json();
+        if (!wsRes.ok && (wsBody?.code === '42501' || /row-level security/i.test(wsBody?.message || ''))) {
+            ok('Yeni kayıt olan hesap çalışma alanı açamıyor (yalnız ilk kurulum ve erişim yöneticileri açar)');
+            info('Uçtan uca testin devamı boş bir deneme projesinde çalıştırılabilir.');
+            process.exit(errorCount ? 1 : 0);
+        }
         if (!wsRes.ok || wsBody !== wsId) {
             fail(`Çalışma alanı oluşturulamadı: ${JSON.stringify(wsBody).slice(0, 160)}`);
             process.exit(1);

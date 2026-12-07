@@ -129,7 +129,7 @@ Asistan, serbest metin içeriğinde `bilgi_ara` aracıyla arama yapar ve yanıt�
 | `AI_BASE_URL` | azure'da ✔ | Uç nokta kökü. OpenAI-uyumlu kurum içi ağ geçitleri için de kullanılır |
 | `AI_ACCESS_TOKEN` | koruma* | Paylaşılan erişim kodu (token modu) |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | koruma* | Supabase oturumu + çalışma alanı üyeliği (supabase modu) |
-| `AI_AUTH_MODE` | — | `token` · `supabase` · `none` — verilmezse yukarıdakilerden otomatik seçilir |
+| `AI_AUTH_MODE` | — | `token` · `supabase` · `none` — verilmezse yukarıdakilerden otomatik seçilir. Supabase tanımlıyken entegrasyonlar (Jira, e-posta, Teams) kişi bazında yetkilendirilir; ortak erişim koduyla entegrasyon kullanımı yalnız `token` açıkça seçilince açılır |
 | `AI_ALLOWED_ORIGINS` | — | Proxy farklı bir adresteyse izinli uygulama kökenleri (virgülle) |
 | `PLANASISTAN_INTEGRATION_WORKSPACE_ID` | — | Supabase kimliğiyle korunan AI sunucusunda ilgili çalışma alanının UUID’si |
 | `AI_ALLOWED_UPSTREAM_ORIGINS` | — | Kurumsal AI için onaylanan sağlayıcıların HTTPS kökenleri (virgülle) |

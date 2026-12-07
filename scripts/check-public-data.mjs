@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, extname, join, relative } from 'node:path';
 
 const workbookTemplate = 'tests/fixtures/rc-plan/template.xlsx';
@@ -58,7 +58,8 @@ const inspect = (name, path = name) => {
 };
 
 for (const path of new Set(tracked.split('\0').filter(Boolean))) {
-    if (existsSync(path)) inspect(path);
+    // İç içe git çalışma kopyası (ör. araç klasörü) izlenmeyen dizin olarak listelenir: yalnız dosyalar taranır
+    if (existsSync(path) && statSync(path).isFile()) inspect(path);
 }
 if (!existsSync(workbookTemplate)) issues.push('Boş Excel şablonu eksik.');
 

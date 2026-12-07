@@ -56,6 +56,18 @@ describe('bildirim', () => {
         expect((await handleIntegrationRequest(post('notify', { subject: 'a', text: 'b' }), {}, { route: 'notify' })).status).toBe(503);
     });
 
+    it('Supabase yapılandırılmışsa ortak erişim kodu entegrasyonda geçmez; yalnız açıkça seçilince geçer', async () => {
+        const env = { ...BASE_ENV, SUPABASE_URL: 'https://proje.supabase.co', SUPABASE_ANON_KEY: 'anon', TEAMS_WEBHOOK_URL: 'https://hook' };
+        const supabase = vi.fn(async () => jsonRes(401, { msg: 'invalid JWT' }));
+        const denied = await handleIntegrationRequest(post('notify', { subject: 'a', text: 'b', teams: true }), env, { route: 'notify', fetchImpl: supabase });
+        expect(denied.status).toBe(401);
+        expect(supabase).toHaveBeenCalled();
+        const teams = vi.fn(async () => new Response('1', { status: 200 }));
+        const allowed = await handleIntegrationRequest(post('notify', { subject: 'a', text: 'b', teams: true }), { ...env, AI_AUTH_MODE: 'token' }, { route: 'notify', fetchImpl: teams });
+        expect(allowed.status).toBe(200);
+        expect(await allowed.json()).toMatchObject({ teams: 'sent' });
+    });
+
     it('Teams ve e-posta: yapılandırılmamışsa not_configured, yapılandırılmışsa gönderir', async () => {
         const r1 = await handleIntegrationRequest(post('notify', { subject: 'Rapor', text: 'Metin', teams: true, email: { to: ['m@kurum.gov.tr'] } }), BASE_ENV, { route: 'notify' });
         expect(await r1.json()).toEqual({ teams: 'not_configured', email: 'not_configured', rejected: [] });

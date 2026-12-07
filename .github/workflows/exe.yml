@@ -75,7 +75,8 @@ jobs:
         env:
           # Kurum ön ayarı (AI adresi, sertifika zinciri) depoda değil, depo gizli değişkenindedir.
           # Yalnız main ve sürüm derlemelerine gömülür; PR derlemeleri genel kalır.
-          PLANASISTAN_KURUM: ${{ github.event_name != 'pull_request' && secrets.PLANASISTAN_KURUM || '' }}
+          # Ön ayar yalnız özel depoda ve PR dışı derlemede gömülür: açık depoda çıktı ve sürüm dosyaları herkese açıktır
+          PLANASISTAN_KURUM: ${{ github.event.repository.private && github.event_name != 'pull_request' && secrets.PLANASISTAN_KURUM || '' }}
       - name: Görsel tarama araçlarını kur
         run: |
           sudo apt-get update

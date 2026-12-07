@@ -24,6 +24,7 @@ export const INTEGRATION_FIELDS = [
     { key: 'SMTP_HOST', group: 'email', label: 'SMTP sunucusu' },
     { key: 'SMTP_PORT', group: 'email', label: 'Port', placeholder: '587' },
     { key: 'SMTP_SECURE', group: 'email', label: 'TLS (465)', bool: true },
+    { key: 'SMTP_ALLOW_PLAIN', group: 'email', label: 'Şifresiz bağlantıya izin ver (önerilmez)', bool: true },
     { key: 'SMTP_USER', group: 'email', label: 'Kullanıcı' },
     { key: 'SMTP_PASS', group: 'email', label: 'Parola', secret: true },
     { key: 'SMTP_FROM', group: 'email', label: 'Gönderen adres' },

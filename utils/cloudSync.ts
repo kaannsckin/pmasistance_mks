@@ -336,7 +336,7 @@ export const listCloudMembers = async (workspaceId: string): Promise<{ members: 
     if (error) return { error: cloudError(error) };
     return { members: (data || []).map(row => ({
         id: row.user_id, email: row.email, role: row.role, personId: row.person_id, projectIds: row.project_ids,
-        accessAdmin: row.access_admin, owner: row.owner,
+        accessAdmin: row.access_admin, owner: row.owner, ...(row.all_roles ? { allRoles: true } : {}),
     })) };
 };
 
@@ -565,10 +565,8 @@ const pushOnce = async (ws: WorkspaceData): Promise<PushResult> => {
     // 3. Özel belge (notlar, istekler). RLS ile gizleniyorsa sürümü bilinmez.
     if (!conflict && !error && plan.privateChanged && (privateVersion !== undefined || config.privateHash !== undefined)) {
         const expectedPriv = privateVersion ?? 0;
-        const version = scoped
-            ? await c.rpc('save_planasistan_project_private', { p_workspace: workspaceId, p_version: expectedPriv, p_private: plan.privateDoc })
-            : await c.from('workspace_private').update({ data: plan.privateDoc, version: expectedPriv + 1 })
-                .eq('workspace_id', workspaceId).eq('version', expectedPriv).select('version').maybeSingle();
+        // Sunucu yalnız kişinin yazabileceği projelerin notlarını alır (veri sorumlusu ve demo hesabı tümünü)
+        const version = await c.rpc('save_planasistan_project_private', { p_workspace: workspaceId, p_version: expectedPriv, p_private: plan.privateDoc });
         if (version.error) error = cloudError(version.error);
         else if (version.data == null) conflict = 'Özel çalışma alanı verisinin buluttaki sürümü değişmiş.';
         else { privateVersion = expectedPriv + 1; privateHash = plan.privateHash; }

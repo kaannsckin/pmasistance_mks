@@ -39,6 +39,12 @@ Hesap izinleri örneği sentetik bir kullanıcı UUID’si kullanır. Kurulumda 
 {"11111111-1111-4111-8111-111111111111":{"read":["DEMO"],"write":["DEMO"]}}
 ```
 
+## Sunucu güvenliği varsayılanları
+
+- **Sayfa başlıkları:** Web sürümü ve yerel Windows uygulaması aynı güvenlik başlıklarını gönderir (`server/securityHeaders.ts`, `vercel.json`). Betik yalnız uygulamanın kendi dosyalarından çalışır; sayfa başka bir sitede çerçeve içinde açılamaz. `index.html` içindeki satır içi betik değişirse özeti `server/securityHeaders.ts` ve `vercel.json` içinde güncellenir; test eşleşmeyi denetler.
+- **E-posta:** SMTP bağlantısı 587 ya da 25 portunda STARTTLS ile şifrelenmek zorundadır. Kurum içi şifresiz bir aktarıcı kullanılacaksa entegrasyon panelindeki "Şifresiz bağlantıya izin ver" seçeneği ya da `SMTP_ALLOW_PLAIN=true` bilinçli olarak açılır. Bildirim e-postasının HTML gövdesinden bağlantı, görsel, form ve betik sunucuda atılır.
+- **Entegrasyon yetkisi:** Supabase tanımlıysa Jira, e-posta ve Teams istekleri oturum açmış kişinin rolüyle yetkilendirilir. Ortak erişim kodu (`AI_ACCESS_TOKEN`) bu durumda entegrasyonlarda geçmez; yalnız `AI_AUTH_MODE=token` açıkça yazılırsa geçer. Kişi bazında yetki için `PLANASISTAN_INTEGRATION_WORKSPACE_ID` tanımlanır.
+
 ## Yayın sırası
 
 1. Yetkili depoya bir çalışma alanı yedeği alın. Deneme ortamında [Supabase şemasını](../supabase/schema.sql) uygulayın. Şema mevcut kayıtları koruyarak tekrar uygulanabilir. Yeni AI sunucusu şemadaki politika sorgusuna ihtiyaç duyduğu için canlı geçişte önce şemayı, sonra uygulamayı güncelleyin.

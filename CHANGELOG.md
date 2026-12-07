@@ -19,6 +19,21 @@ buradan alır (`.github/workflows/exe.yml`).
 - Entegrasyon uçları (Jira, bildirim) başka sitelerden gelen istekleri reddeder; istek gövdesi yalnız JSON kabul edilir.
 - Masaüstü sürümünde yerel sunucu yalnız kendi sayfasından gelen API isteklerini kabul eder. Bozuk bir adres isteği sunucuyu artık kapatmaz.
 - Demo betiği (`supabase/demo_tum_roller.sql`) sabit yazılmış kişisel bir hesabı bütün çalışma alanlarında yönetici yapıyordu. Artık e-posta ve tek bir çalışma alanı elle girilir.
+- Bildirim e-postasının HTML gövdesinden bağlantı, görsel, form ve betik sunucuda atılır; yetkili bir hesap kurum içine gerçek görünümlü sahte e-posta gönderemez. Haftalık birleşik rapor değişmeden gider.
+- SMTP bağlantısı 587 ya da 25 portunda şifreli (STARTTLS) olmak zorundadır. Kurum içi şifresiz aktarıcı için entegrasyon panelinde "Şifresiz bağlantıya izin ver" açılır.
+- Supabase tanımlıyken Jira, e-posta ve Teams istekleri kişinin rolüyle yetkilendirilir. Ortak erişim kodu (`AI_ACCESS_TOKEN`) entegrasyonlarda yalnız `AI_AUTH_MODE=token` açıkça yazılırsa geçer. **Yayın notu:** Supabase ve erişim kodu birlikte tanımlı kurulumda entegrasyonlar için `PLANASISTAN_INTEGRATION_WORKSPACE_ID` tanımlanmalıdır.
+- Web sürümü ve masaüstü sürümü güvenlik başlıkları gönderir (içerik güvenliği politikası, çerçeveleme yasağı, `nosniff`): sayfaya dışarıdan betik eklenemez, sayfa başka bir sitede çerçeve içinde açılamaz.
+- Kurum ön ayarı exe'ye yalnız depo özel (private) iken gömülür.
+
+**Bulut veritabanı yetkileri** (`supabase/schema.sql` yeniden çalıştırılmalıdır)
+- Ortak çalışma alanı kaydında her alanı yalnız yetkili rol değiştirir. Müdür ve PYB Sorumlusu personel, tahsis, izin ve ayarları değiştiremez; plan onayı, beklenti ve görüşme kararlarını yazmaya devam eder. Rol yetkileri, AI, görünüm ve şema ayarlarını erişim yöneticisi; bölüm, rol kataloğu ve ünvanları veri havuzu yetkisi olan; rapor ayarlarını ve yayınlarını rapor denetçisi; PMO puanlarını sağlık puanı yetkisi olan değiştirir. PY tahsiste yalnız kendi projesinin, Bölüm Sorumlusu yalnız bölümünün satırlarını değiştirir; personel silemezler. İzinsiz değişen alan veritabanında eski hâlinde kalır.
+- Notlar ve müşteri istekleri: PY yalnız sahibi olduğu projelerinkini, Bölüm Sorumlusu bölümünün çalıştığı projelerinkini görür; PY yalnız kendi projesinin notunu yazar. Önceden tüm projelere erişen her PY bütün projelerin notlarını okuyup değiştirebiliyordu.
+- Yeni çalışma alanını yalnız kurulumdaki ilk kişi ya da bir çalışma alanının tüm kapsamlı erişim yöneticisi açar. Önceden kayıt olan her hesap alan açıp başkalarını e-postayla ekleyebiliyordu.
+- PY yeni projeyi yalnız kendi adına açar; proje açma yetkisi sunucuda da denetlenir. Uygulama yeni projenin sahibini buluttaki üyelikten alır.
+- Yeni üyeye sessizce tüm projeleri açan eski üye ekleme işlevi kaldırıldı. Demo hesabı (tüm roller) erişim ekranında işaretli görünür; kapsamı daraltılınca ya da yönetici erişimi kaldırılınca demo işareti de kalkar.
+- Whiteboard'da canlı içerik yayınını yalnız panoyu düzenleyebilenler yapar; görüntüleyen yalnız varlığını bildirir, oyu kaydedilince diğerleri sunucudan okur. Proje kanalından gelen içerik uygulanmaz.
+- `dogrula.mjs` e-posta doğrulaması kapalıyken hata verir: kapalıyken başkasının e-postasıyla hesap açılıp doğrulanmış sayılır.
+- CI, şemayı gerçek PostgreSQL'de iki kez çalıştırıp rol ve kapsam kurallarını denetler (`supabase/test/`).
 
 **Kurum ön ayarı (`PLANASISTAN_KURUM`)**
 - Kurumsal AI ağ geçidinin adresi ve kurum sertifika zinciri depoda değil, gizli bir ortam değişkenindedir. Web'de Vercel ortam değişkeninden okunur, exe'ye derlemede GitHub gizli değişkeninden gömülür. Ayrıntı: `docs/GUVENLIK_VE_KURUM_KURULUMU.md`.

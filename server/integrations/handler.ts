@@ -1,3 +1,4 @@
+import { sanitizeEmailHtml } from './emailHtml.js';
 import { createHash } from 'node:crypto';
 import { jiraLocalDay, JIRA_WORK_TIME_ZONE, summarizeJiraHistory, type JiraHistoryEntry, type JiraHistorySummary } from '../../utils/jiraHistory.js';
 import { authorize, safeEqual, type AuthResult } from '../ai/auth.js';
@@ -1256,10 +1257,13 @@ const smtpMailer = async (env: Env): Promise<Mailer> => {
     const host = clean(env.SMTP_HOST)!;
     const port = Number(clean(env.SMTP_PORT) || 587);
     const ca = extraCaFor(`https://${host}`, env);
+    const secure = clean(env.SMTP_SECURE) === 'true' || port === 465;
     return nodemailer.createTransport({
         host,
         port,
-        secure: clean(env.SMTP_SECURE) === 'true' || port === 465,
+        secure,
+        // 587 / 25: STARTTLS zorunlu; parola ve rapor şifresiz bağlantıda gönderilmez
+        requireTLS: !secure && clean(env.SMTP_ALLOW_PLAIN) !== 'true',
         auth: clean(env.SMTP_USER) ? { user: clean(env.SMTP_USER)!, pass: env.SMTP_PASS || '' } : undefined,
         ...(ca.length ? { tls: { ca } } : {}),
     }) as unknown as Mailer;
@@ -1315,7 +1319,11 @@ const sameOriginOrAllowed = (request: Request, env: Env): boolean => {
 export const handleIntegrationRequest = async (request: Request, rawEnv: Env, opts: IntegrationOptions): Promise<Response> => {
     // Yönetici panelinde girilen Jira / Teams / e-posta ayarları ortam değişkenlerinin üzerine
     let env = await withIntegrationSettings(rawEnv, { isDev: opts.isDev, fetchImpl: opts.fetchImpl });
-    const auth = resolveAuthMode(clean(env.PLANASISTAN_INTEGRATION_WORKSPACE_ID) ? { ...env, AI_AUTH_MODE: 'supabase' } : env, !!opts.isDev);
+    // Supabase yapılandırılmışsa entegrasyonlar kişi bazında yetkilendirilir: ortak erişim kodu
+    // (AI_ACCESS_TOKEN) Jira yazma ve e-posta için yalnız AI_AUTH_MODE=token açıkça seçilince geçer.
+    const hasSupabase = !!clean(env.SUPABASE_URL) && !!clean(env.SUPABASE_ANON_KEY);
+    const perUser = !!clean(env.PLANASISTAN_INTEGRATION_WORKSPACE_ID) || (hasSupabase && !clean(env.AI_AUTH_MODE));
+    const auth = resolveAuthMode(perUser ? { ...env, AI_AUTH_MODE: 'supabase' } : env, !!opts.isDev);
     const status = integrationStatus(env);
     const jiraLinkRequest = opts.route === 'health' && new URL(request.url).searchParams.get('view') === 'jira-link';
     // authMode gizli değildir: istemci hangi kimlik bilgisini göndereceğini bilmeli
@@ -1601,7 +1609,8 @@ export const handleIntegrationRequest = async (request: Request, rawEnv: Env, op
     // notify: Teams kanalına ve/veya e-posta ile bildirim
     const subject = String(body.subject || '').trim().slice(0, 200);
     const text = String(body.text || '').trim().slice(0, 50000);
-    const html = typeof body.html === 'string' ? body.html.slice(0, 200000) : undefined;
+    // HTML gövde yalnız biçim etiketleriyle geçer (bağlantı, görsel, form ve betik atılır)
+    const html = typeof body.html === 'string' ? sanitizeEmailHtml(body.html.slice(0, 200000)) : undefined;
     if (!subject || !text) return json(400, { error: 'Konu ve metin gerekli.', code: 'bad_request' });
     const result: { teams?: string; email?: string; slack?: string; notion?: string; rejected?: string[] } = {};
     // Rapor kanalları: Slack ve Notion (bölümlerle biçimlenir; yoksa metinden)

@@ -133,6 +133,11 @@ export const useWhiteboardCollab = (opts: {
         }
         // Pano listesi değiştiyse (açıldı, ad / erişim, silindi) projedekilere haber verilir
         if (ops.some(o => o.k === 'meta')) projectT.current?.send({ type: 'boards', from: client });
+        // Oy: görüntüleyen pano kanalına yayın yapamaz (sunucu kuralı). Kaydedilen oy satırını
+        // alıcılar sunucudan okur; bildirim içerik taşımaz.
+        const votes = new Map<string, string[]>();
+        ops.forEach(o => { if (o.k === 'vote') votes.set(o.board, [...(votes.get(o.board) || []), opItem(o)]); });
+        votes.forEach((items, board) => projectT.current?.send({ type: 'refetch', from: client, board, items }));
     }, [project.id, client]);
     const persist = useCallback((ops: WbOp[]) => {
         if (!cloud.current || !ops.length) return;
@@ -219,6 +224,10 @@ export const useWhiteboardCollab = (opts: {
 
     const handlers = useCallback((which: 'project' | 'board'): WbTransportHandlers => ({
         onMessage: (m: WbMessage) => {
+            // Bulutta proje kanalına projedeki herkes yazabilir: oradan içerik alınmaz, yalnız
+            // "sunucudan yeniden oku" bildirimleri. İçerik, sunucunun yalnız düzenleyenlere
+            // yayın izni verdiği pano kanalından gelir.
+            if (which === 'project' && cloud.current && (m.type === 'ops' || m.type === 'live' || m.type === 'cursor')) return;
             if (m.type === 'ops') applyIncoming(m.ops);
             else if (m.type === 'boards') { if (cloud.current) void reloadMeta(); }
             else if (m.type === 'cursor') setCursors(cs => ({ ...cs, [m.from]: { board: m.board, x: m.x, y: m.y, at: Date.now() } }));

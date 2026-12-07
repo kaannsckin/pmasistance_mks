@@ -880,8 +880,9 @@ const App: React.FC = () => {
     updateWorkspace(ws => {
       const project = createProject(name);
       project.settings.manMonthTableColor = THEME_COLORS[ws.settings.theme || 'classic'];
-      // Oluşturan PM ise projeyi ona sahiplendir (RBAC kapsamı)
-      if (ws.currentRole === 'py' && ws.currentPersonId) project.pmPersonId = ws.currentPersonId;
+      // Oluşturan PM ise projeyi ona sahiplendir (RBAC kapsamı; bulutta rol ve kişi üyelikten gelir)
+      const me = identityOf(ws);
+      if (me.role === 'py' && me.personId) project.pmPersonId = me.personId;
       const next = { ...ws, projects: [...ws.projects, project], activeProjectId: project.id };
       return appendAudit(next, 'project.create', `"${name}" projesi oluşturuldu`, project.id);
     });

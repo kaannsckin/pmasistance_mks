@@ -9,6 +9,7 @@ import { handleCloudConfig } from '../cloud/config';
 import { CLOUD_CONFIG_PATH } from '../../utils/cloudConnection';
 import { parseEnvFile } from './envFile';
 import { listLocalSounds, LOCAL_SOUNDS_PATH, prepareSoundDir, readLocalSound, SOUND_DIR_NAME } from './sounds';
+import { SECURITY_HEADERS } from '../securityHeaders';
 
 /**
  * PlanAsistan yerel sürümü: arayüz ve sunucu (AI vekili, Jira / Teams /
@@ -165,6 +166,7 @@ const serveStatic = (req: IncomingMessage, res: ServerResponse) => {
     res.setHeader('content-type', MIME[extname(rel).toLowerCase()] || 'application/octet-stream');
     // Adı özetli dosyalar değişmez; index.html her açılışta tazelenir
     res.setHeader('cache-control', rel.startsWith('assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
     res.end(req.method === 'HEAD' ? undefined : body);
 };
 
