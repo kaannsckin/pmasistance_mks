@@ -73,7 +73,62 @@ export interface RcPlan {
     tasks: Record<string, RcPlanTaskMeta>;
     poc: RcPlanPocItem[];
     snapshots?: RcPlanSnapshot[];
+    /** Son "Haftayı bitir"de Jira'dan okunan etiketler (anahtar → etiketler); sonrakinde "yeni eklenen etiket" bununla karşılaştırılır */
+    jiraLabels?: Record<string, string[]>;
+    /**
+     * Jira'da RC etiketi değişmeden yanına başka bir etiket eklendiği için bir sonraki RC'ye
+     * sarktığı varsayılan kayıtlar (anahtar → varsayılan bitiş RC'si). Jira'ya o RC etiketi
+     * eklenene dek sonraki geçişlerde "planı değişti" sayılmaz.
+     */
+    spills?: Record<string, string>;
+    /** Bitirilen haftalar (en yenisi sonda) */
+    transitions?: RcPlanTransitionLog[];
+    /**
+     * Haftayı bitir akışıyla başlatılan hafta (RC4 …): takvimde "bu hafta" budur. Yoksa
+     * bugünün tarihi belirler. Tarih ilerleyip hafta bitirilmediyse ekran hatırlatır.
+     */
+    activeWeek?: string;
+    /** Biten haftaların raporları (en yenisi sonda) */
+    reports?: RcWeekReport[];
 }
+
+/** Haftayı bitir akışının raporu: biten haftanın son durumu */
+export interface RcWeekReportRow { key: string; summary: string; assignee: string; status: string; rc: string; note?: string }
+export interface RcWeekReport {
+    id: string;
+    /** Biten hafta (RC3) ve başlatılan hafta (RC4) */
+    week: string;
+    next: string;
+    at: string;
+    by?: string;
+    /** Biten haftanın işleri (geçen hafta ya da öncesinde başlayıp bitmesi gereken) */
+    planned: number;
+    /** Sonuç → kayıtlar: closed, testing, resolved, carried, replanned, pool */
+    groups: Record<string, RcWeekReportRow[]>;
+    /** Test filtresinden plana eklenen yeni kayıtlar */
+    added: RcWeekReportRow[];
+    /** Test filtresindeki plan kayıtlarının sayısı (testing, closed, resolved, open) */
+    tests: Record<string, number>;
+    /** Yeni haftanın yük / kapasitesi (kişi başına) */
+    nextLoad: { person: string; team: string; load: number; cap: number }[];
+    /** Elle düzeltilen kayıt sayısı (Jira'dan farklı karar) */
+    edited: number;
+    note?: string;
+}
+
+export const MAX_RC_REPORTS = 26;
+
+/** Bitirilen haftanın özeti (RC3 bitti → RC4 başladı) */
+export interface RcPlanTransitionLog {
+    from: string;
+    to: string;
+    at: string;
+    by?: string;
+    /** Sonuç → kayıt sayısı (closed, testing, resolved, carried, replanned, pool, added, edited) */
+    counts: Record<string, number>;
+}
+
+export const MAX_RC_TRANSITIONS = 26;
 
 export const MAX_RC_SNAPSHOTS = 26;
 

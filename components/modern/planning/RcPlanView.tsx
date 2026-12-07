@@ -5,13 +5,16 @@ import { teamColor, teamLabel, teamsOf, weeklyCalendar, takeCalendarSnapshot, lo
 import type { PocPlanImportResult } from '../../../utils/export/pocPlan/importPlan';
 import { addSnapshot, RcCellStyle, RcPlan, RcSnapshotRow } from '../../../utils/planning/rcPlanStore';
 import { downloadPocPlanWorkbook } from '../../../utils/export/pocPlan/download';
+import { dateWeek, finishWeeks, reportCompletion, weekOverdue } from '../../../utils/planning/rcWeekTransition';
+import RcWeekFinishSheet from './RcWeekFinishSheet';
+import WeekReportView from './WeekReportView';
 import TaskKeyButton from '../TaskKeyButton';
 import JiraKeyLink from '../JiraKeyLink';
 import { Icon } from '../icons';
 import { Sheet } from '../ui';
 
-type Tab = 'ozet' | 'takvim' | 'plan' | 'test' | 'yuk' | 'poc' | 'goruntu';
-const TABS: [Tab, string][] = [['ozet', 'Özet'], ['takvim', 'Haftalık takvim'], ['plan', 'Plan'], ['test', 'Test'], ['yuk', 'Kişi yükü'], ['poc', 'PoC'], ['goruntu', 'Anlık görüntüler']];
+type Tab = 'ozet' | 'takvim' | 'plan' | 'test' | 'yuk' | 'poc' | 'rapor' | 'goruntu';
+const TABS: [Tab, string][] = [['ozet', 'Özet'], ['takvim', 'Haftalık takvim'], ['plan', 'Plan'], ['test', 'Test'], ['yuk', 'Kişi yükü'], ['poc', 'PoC'], ['rapor', 'Hafta raporları'], ['goruntu', 'Anlık görüntüler']];
 
 interface Props {
     project: Project;
@@ -23,6 +26,8 @@ interface Props {
     onApplyImport?: (project: Project, label: string) => void;
     /** Yalnız RC planını kaydeder (anlık görüntü) */
     onSaveRcPlan?: (plan: RcPlan, label: string) => void;
+    /** Proje ayarları › Jira (haftayı bitir filtresi) */
+    onOpenJiraSettings?: () => void;
 }
 
 const pct = (v: number) => `%${Math.round(v * 100)}`;
@@ -62,12 +67,15 @@ const CalendarGrid: React.FC<{ weeks: string[]; cur: string; teams: { team: stri
     </div>
 );
 
-const RcPlanView: React.FC<Props> = ({ project, workspace, canEdit, me, onViewTask, onApplyImport, onSaveRcPlan }) => {
+const RcPlanView: React.FC<Props> = ({ project, workspace, canEdit, me, onViewTask, onApplyImport, onSaveRcPlan, onOpenJiraSettings }) => {
     const [tab, setTab] = useState<Tab>('takvim');
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [preview, setPreview] = useState<{ result: PocPlanImportResult; file: string } | null>(null);
     const [snapId, setSnapId] = useState<string | null>(null);
+    const [finishOpen, setFinishOpen] = useState(false);
+    const [reportId, setReportId] = useState<string | null>(null);
+    const tasksByKey = useMemo(() => new Map(project.tasks.filter(t => t.jiraId).map(t => [t.jiraId!.trim().toUpperCase(), t] as const)), [project.tasks]);
     const fileRef = useRef<HTMLInputElement>(null);
     const plan = project.rcPlan;
 
@@ -108,6 +116,11 @@ const RcPlanView: React.FC<Props> = ({ project, workspace, canEdit, me, onViewTa
         return <div className="m-surface rounded-2xl p-5 m-text-3">Bu projede RC adlı sprint takvimi yok (Proje ayarları › sprint adları RC1, RC2 …). RC planı RC takvimiyle çalışır.</div>;
     }
     const { W, cur } = model;
+    const today = new Date();
+    const finish = finishWeeks(plan, model, today);
+    const overdue = !!plan && weekOverdue(plan, model, today);
+    const lastTransition = plan?.transitions?.[plan.transitions.length - 1];
+    const canFinish = canEdit && !!onApplyImport && !!plan && !!finish;
     const LW = W.slice(W.indexOf(cur));
     const lm = loadMatrix(model);
     const poc = pocRows(model);
@@ -127,9 +140,14 @@ const RcPlanView: React.FC<Props> = ({ project, workspace, canEdit, me, onViewTa
                     <h3 className="m-0 text-[19px] font-bold m-text">RC planı · {cur} haftası</h3>
                     <p className="m-0 mt-0.5 text-[14px] m-text-3">
                         {plan ? `Plan: ${plan.source} · ${new Date(plan.importedAt).toLocaleString('tr-TR')} · durumlar canlı (Jira)` : 'Plan içe aktarılmadı: haftalık yük kurallarla hesaplanıyor. Güncel plan Excel\'ini içe aktarın.'}
+                        {lastTransition && ` · ${lastTransition.from} haftası ${new Date(lastTransition.at).toLocaleDateString('tr-TR')} tarihinde bitirildi`}
                     </p>
+                    {overdue && finish && (
+                        <p className="m-0 mt-1 text-[14px] m-ink-warn">Takvim {finish.from} haftasında; bugün {dateWeek(model, today) === 'TEST' ? 'final test' : dateWeek(model, today)} haftası. {canFinish ? `"Haftayı bitir" ile ${finish.from} haftasının son durumunu Jira'dan okuyup raporlayın ve ${finish.to === 'TEST' ? 'final test' : finish.to} haftasını başlatın.` : 'Haftayı proje sorumlusu bitirir.'}</p>
+                    )}
                 </div>
                 <div className="flex flex-wrap gap-2">
+                    {canFinish && <button type="button" className={`m-btn ${overdue ? 'm-btn-primary' : 'm-btn-gray'}`} disabled={busy} onClick={() => setFinishOpen(true)} title="Haftanın son durumunu Jira'dan okur ve düzenletir, raporunu çıkarır, yeni haftayı başlatır"><Icon name="calendarCheck" size={18} />Haftayı bitir · {finish!.from}</button>}
                     {canEdit && onApplyImport && <button type="button" className="m-btn m-btn-gray" disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="upload" size={18} />Excel'den içe aktar</button>}
                     <button type="button" className="m-btn m-btn-gray" disabled={busy} onClick={() => void exportExcel()}><Icon name="download" size={18} />Excel'e aktar</button>
                     {canEdit && plan && onSaveRcPlan && <button type="button" className="m-btn m-btn-primary" onClick={snapshot} title="Haftalık takvimin bugünkü hâlini saklar"><Icon name="calendar" size={18} />Bu haftanın görüntüsünü al</button>}
@@ -180,7 +198,7 @@ const RcPlanView: React.FC<Props> = ({ project, workspace, canEdit, me, onViewTa
 
             {tab === 'takvim' && (
                 <>
-                    <p className="m-0 text-[13px] m-text-3">■ grup · • açık iş · ✓ tamamlandı · → sonraki haftaya devam · ▶ Destek testi · ◆ aktivite. Renk: yük/kapasite (yeşil &lt; %95 · sarı ≤ %100 · turuncu ≤ %150 · kırmızı &gt; %150); geçmiş haftalar gri.</p>
+                    <p className="m-0 text-[13px] m-text-3">■ grup · • açık iş · ✓ tamamlandı (· testte: Jira'da Testing) · → sonraki haftaya devam · ↪ önceki RC'den devreden · ▶ Destek testi · ◆ aktivite. Renk: yük/kapasite (yeşil &lt; %95 · sarı ≤ %100 · turuncu ≤ %150 · kırmızı &gt; %150); geçmiş haftalar gri.</p>
                     <CalendarGrid weeks={calendar.weeks} cur={cur} teams={calendar.teams} />
                 </>
             )}
@@ -297,6 +315,29 @@ const RcPlanView: React.FC<Props> = ({ project, workspace, canEdit, me, onViewTa
                 </div>
             )}
 
+            {tab === 'rapor' && (
+                <div className="flex flex-col gap-3">
+                    {!(plan?.reports || []).length
+                        ? <p className="m-0 m-text-3">Henüz hafta raporu yok. "Haftayı bitir" ile biten haftanın son durumu Jira'dan okunur, rapor burada saklanır.</p>
+                        : (() => {
+                            const reports = plan!.reports!;
+                            const sel = reports.find(x => x.id === reportId) || reports[reports.length - 1];
+                            return (
+                                <>
+                                    <div className="flex flex-wrap gap-2">
+                                        {[...reports].reverse().map(x => (
+                                            <button key={x.id} type="button" className="m-btn m-btn-gray" aria-pressed={sel.id === x.id} onClick={() => setReportId(x.id)}>
+                                                {x.week} · {new Date(x.at).toLocaleDateString('tr-TR')} · %{reportCompletion(x)} tamamlandı
+                                            </button>
+                                        ))}
+                                    </div>
+                                    <div className="m-surface rounded-2xl p-4"><WeekReportView report={sel} projectName={project.name} tasksByKey={tasksByKey} onViewTask={onViewTask} /></div>
+                                </>
+                            );
+                        })()}
+                </div>
+            )}
+
             {tab === 'goruntu' && (
                 <div className="flex flex-col gap-3">
                     {!(plan?.snapshots || []).length
@@ -323,6 +364,11 @@ const RcPlanView: React.FC<Props> = ({ project, workspace, canEdit, me, onViewTa
                             </>
                         )}
                 </div>
+            )}
+
+            {finishOpen && plan && onApplyImport && (
+                <RcWeekFinishSheet project={project} workspace={workspace} model={model} me={me} onViewTask={onViewTask} onOpenSettings={onOpenJiraSettings}
+                    onApply={(next, label) => { onApplyImport(next, label); setTab('takvim'); }} onClose={() => setFinishOpen(false)} />
             )}
 
             {preview && (

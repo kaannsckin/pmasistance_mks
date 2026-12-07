@@ -164,7 +164,7 @@ const ModernPlanning: React.FC<Props> = ({ project, workspace, me, visibleProjec
                     initialPeriod={period} onViewTask={onViewTask} onOpenFilteredList={onOpenFilteredList}
                     onSavePlan={onSaveReleasePlan} onDeletePlan={onDeleteReleasePlan} onCommit={onCommitReleasePlan} onOpenGoals={onOpenGoals} onSendToJira={sendToJira} />
             ) : mode === 'rc' ? (
-                <RcPlanView key={project.id} project={project} workspace={workspace} canEdit={canEdit} me={me} onViewTask={onViewTask} onApplyImport={canEdit ? onApplyRcImport : undefined} onSaveRcPlan={canEdit ? onSaveRcPlan : undefined} />
+                <RcPlanView key={project.id} project={project} workspace={workspace} canEdit={canEdit} me={me} onViewTask={onViewTask} onApplyImport={canEdit ? onApplyRcImport : undefined} onSaveRcPlan={canEdit ? onSaveRcPlan : undefined} onOpenJiraSettings={onOpenJiraSettings} />
             ) : mode === 'jira-sprints' ? (
                 <JiraSprintPlan project={project} onTransfer={canEdit ? onTransferJiraSprint : undefined} onOpenLocalSprint={onOpenLocalSprint} />
             ) : (

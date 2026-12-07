@@ -124,6 +124,17 @@ export const jiraStatusLabel = (s?: string): string | null => {
 const isBoardColumn = (s?: string) => !!s && !JIRA_STATUS[s.trim().toLocaleUpperCase('en-US')] && /[a-zçğıöşü]/i.test(s) && /[çğıİöşüÇĞÖŞÜ]|Devam|Yapılacak|Süren|Bloklandı|İncelemede|Tamamlandı/.test(s);
 const JMAP: Record<string, string> = { Closed: 'Tamamlandı', Resolved: 'Tamamlandı', Testing: 'Testte', 'In Progress': 'Devam ediyor', Reopened: 'Yeniden açıldı', Open: 'Yapılacak', 'In Review': 'İncelemede' };
 
+/**
+ * Jira'dan okunan durum → plan kaydındaki (RC planı `tasks`) durum alanları. EMS panosunun
+ * Türkçe kolonu pano durumu olarak, Jira iş akışı durumu Jira durumu olarak yazılır.
+ */
+export const planStatusFromJira = (status: string, category: 'new' | 'indeterminate' | 'done' | null): { status: string; jiraStatus?: string; boardStatus?: string } => {
+    const s = status.trim();
+    if (isBoardColumn(s)) return { status: category === 'done' ? 'Tamamlandı' : s, boardStatus: s };
+    const jira = jiraStatusLabel(s) || s;
+    return { status: JMAP[jira] || (category === 'done' ? 'Tamamlandı' : category === 'indeterminate' ? 'Devam ediyor' : 'Yapılacak'), jiraStatus: jira };
+};
+
 const statusTr = (t: Task, labels: Set<string>, jira: string | null, board: string | null): string => {
     if (labels.has('mutabik-kapatildi')) return 'Mutabık – kapatıldı';
     if (board) return t.status === TaskStatus.Done && board !== 'Tamamlandı' ? 'Tamamlandı' : board;
@@ -148,6 +159,11 @@ const teamOf = (t: Task, labels: Set<string>, ref?: TaskRef): string => {
 
 export interface BuildOptions {
     today?: Date;
+    /**
+     * "Bu hafta" sayılacak hafta kodu (RC3 …). Verilmezse RC planında başlatılan hafta
+     * (`rcPlan.activeWeek`, Haftayı bitir akışı), o da yoksa bugünün tarihi belirler.
+     */
+    week?: string;
     people?: Person[];
     leaves?: Leave[];
     reference?: PocPlanReference;
@@ -183,6 +199,8 @@ export const buildPocPlanModel = (project: Project, opts: BuildOptions = {}): Po
     const MON = new Map(weeks.map(w => [w.code, w.mon] as const));
     let curIdx = 0;
     weeks.forEach((w, i) => { if (today >= w.mon) curIdx = i; });
+    const fixedWeek = opts.week ?? plan?.activeWeek;
+    if (fixedWeek && WI.has(fixedWeek)) curIdx = WI.get(fixedWeek)!;
     const CUR = W[curIdx];
     const wi = (w: string | null | undefined) => (w && WI.has(w) ? WI.get(w)! : 99);
     const devWeeks = W.slice(0, -1); // RC1..RC6

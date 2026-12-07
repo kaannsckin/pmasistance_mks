@@ -3,7 +3,7 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
-## v3.27.0
+## v3.28.0
 
 **Kurumsal veri ve erişim güvenliği**
 - Kuruma ait plan dosyaları, örnek çıktılar ve test verileri depodan çıkarıldı. RC planı dışa aktarımı yalnız projeye içe aktarılan plandan beslenir; depoda boş bir Excel şablonu kalır. Gömülü referansa dayanan projelerde güncel plan Excel'i Planlama › RC planı › "Excel'den içe aktar" ile yeniden alınmalıdır. Bu yapılmazsa çıktıda faz planları, grup adları ve test doldurma yer almaz.
@@ -46,6 +46,18 @@ buradan alır (`.github/workflows/exe.yml`).
 - Sertifika zinciri yalnız ön ayardaki alan adlarına giden AI ve Jira isteklerinde kullanılır. Kurum ağındaki AI ve Jira bağlantıları ek ayar gerektirmeden çalışmaya devam eder.
 - Eski sürümlerin kaydettiği kurumsal sağlayıcı ayarı (sunucu ayarı, ortam değişkeni, tarayıcı bağlantısı) yeniden kurulum gerektirmeden **Kurumsal ağ geçidi** olarak okunur. Yönetici konsolundaki hızlı kurulumda adres boş bırakılabilir.
 - Müşteri toplantılarında kurum merkezi için eski sürümlerin sakladığı yer bilgisi "Kurum merkezi" olarak okunur.
+
+## v3.27.0
+
+**RC planı: Haftayı bitir (son durum → rapor → yeni hafta)**
+- Planlama › RC planı'nda "Haftayı bitir · RC3": haftanın sonunda üç adımlı akış açılır. Hafta bitirilmeden tarih ilerlediyse ekranın başında hatırlatma çıkar; biten hafta akışın içinde değiştirilebilir.
+- **1. Son durum:** biten haftanın işleri Jira'dan okunur ve her iş için karar önerilir; karar ve bitiş RC'si satırda düzeltilebilir (tamamlandı, testte, test bekliyor, yeni haftaya devrediyor, planı değişti, Havuz'a, plana uygun). Elle düzeltilen satır işaretlenir; Jira'dan farklı verilen durum plan kilidiyle korunur.
+- Jira etiketleri belirleyicidir: RC3 duruyorken yanına RC4 (ya da başka bir etiket) eklendiyse iş RC3'te başlayıp RC4'e **sarkmış** sayılır (RC3–RC4); RC3 yerine RC4 yazıldıysa **planlama değişmiş** sayılır (yalnız RC4). Yalnız RC3 kalan açık iş yeni haftaya devreder; RC etiketi kaldırılan iş Havuz'a önerilir.
+- Jira durumu: Closed → tamamlandı, Testing → test sürüyor, Resolved → geliştirme bitti, test bekliyor. Takvimde Testing'deki iş yeni haftaya geliştirme olarak devretmez; RC'sinde "✓ … · testte" görünür.
+- Testler ve yeni açılan kayıtlar Proje ayarları › Jira › **RC planı · haftayı bitir** filtresinden okunur (açık ve kapalı tüm kayıtlar). Planda olmayan kayıtlar listelenir, işaretli olanlar plana eklenir (RC etiketi varsa o haftaya, yoksa Havuz'a).
+- **2. Rapor:** tamamlanan / biten haftanın işi (oran), testte, devreden, planı değişen, Havuz'a alınan, yeni kayıtlar, test durumu ve yeni haftanın kişi yükü. Haftanın notu eklenir; rapor kopyalanır ya da Markdown olarak indirilir. Raporlar yeni "Hafta raporları" sekmesinde saklanır.
+- **3. Yeni hafta:** yeni haftanın işleri, devam eden işler, test atamaları ve yükü gösterilir; "Yeni haftayı başlat" ile uygulanır. Takvimde "bu hafta" artık başlatılan haftadır; biten haftanın takvimi kararlar öncesi hâliyle "Anlık görüntüler"e saklanır.
+- Yük: kapanan ya da teste geçen işin yeni hafta ve sonrasındaki geliştirme yükü silinir; devreden ve planı değişen işlerin kalan eforu yeni haftalarına taşınır. Plana uygun işlere dokunulmaz. Aynı hafta yeniden bitirilirse uygulanmış değişiklikler tekrarlanmaz.
 
 ## v3.26.0
 
