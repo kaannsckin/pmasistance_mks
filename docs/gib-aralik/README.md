@@ -26,3 +26,21 @@ Temel kurallar:
 4. **PoC skoru (güncel)**: kapatıldı/mutabık %100 · testte %50 · geliştirmede (içinde bulunulan RC dahil) %25 · başlanmadı 0; puan = MAX(PoC puanı, karşılanma). Oranlar girdi hücresi.
 5. **Kapsam**: %87,2 hedef listesi ile plan karşılaştırması; ek kapsam; Shared mailbox iş gücü (mevcut → plan → düşen).
 6. **Görevler / Yük / Kaynaklar / RC takvimi**: düz tablolar — Supabase tablolarıyla birebir.
+
+## Hafta geçişi (uygulamada)
+Planlama › RC planı › **Haftayı geçir** geçen haftanın planını Jira'dan okur ve takvimi bu haftaya geçirir
+(hesap `utils/planning/rcWeekTransition.ts`, ekran `components/modern/planning/RcWeekTransitionSheet.tsx`).
+
+| Jira'da | Anlamı | Plana etkisi |
+|---|---|---|
+| RC3 duruyor, yanına RC4 eklendi | RC3'te başladı, RC4'e sarktı | pencere RC3–RC4, kalan efor RC4'e |
+| RC3 duruyor, yanına başka bir etiket eklendi | bu haftaya sarktı | pencere RC3–bu hafta (Jira'ya RC eklenene dek varsayım) |
+| RC3 yerine RC4 yazıldı | planlama değişti | pencere yalnız RC4 |
+| Yalnız RC3, kayıt açık | etiket güncellenmedi | bu haftaya devreder |
+| RC etiketi yok | plandan çıktı | Havuz |
+| Testing | test sürüyor | geliştirme yükü silinir; takvimde "✓ · testte" |
+| Closed | tamamlandı | geliştirme yükü silinir |
+| Resolved | geliştirme bitti, test bekliyor | geliştirme yükü silinir |
+
+Testler ve yeni kayıtlar Proje ayarları › Jira › "RC planı · hafta geçişi" filtresinden (gib_test_aralık) okunur.
+Plan Excel'leri kişi adı içerdiği için depoya eklenmez; uygulamaya içe aktarılır.

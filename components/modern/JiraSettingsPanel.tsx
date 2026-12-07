@@ -11,7 +11,7 @@ import { Field } from './ui';
 /**
  * Proje ayarları › Jira: projenin bütün Jira ayarları tek yerde. Jira projesi,
  * alan bazında kaynak ve kayıtlı filtre (planlama ve eşitleme, testler, kayıt
- * geçmişi), eşitleme kipi, alan yönleri (uygulama ↔ Jira) ve kişi ekleme.
+ * geçmişi, RC planı hafta geçişi), eşitleme kipi, alan yönleri (uygulama ↔ Jira) ve kişi ekleme.
  * Planlama, pano, testler gibi ekranlar bu ayarı kullanır, yalnız "Güncelle"
  * düğmesi taşır. Değişiklik sayfanın "Kaydet" düğmesiyle yazılır.
  */
@@ -130,7 +130,7 @@ const JiraSettingsPanel: React.FC<Props> = ({ project, value, onChange, disabled
                     </div>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     <div className="rounded-xl m-fill-2 p-3.5 flex flex-col gap-2">
                         <span className="text-[14.5px] font-semibold m-text">Testler</span>
                         <Field label="Test panosu filtresi" htmlFor="pj-test-filter" hint={project.testBoard ? 'Açık ve kapalı tüm kayıtlar okunur; kolon kuralları Testler › Kolonlar\'da.' : 'Seçilince Testler sekmesi varsayılan kolonlarla kurulur.'}>
@@ -141,6 +141,12 @@ const JiraSettingsPanel: React.FC<Props> = ({ project, value, onChange, disabled
                         <span className="text-[14.5px] font-semibold m-text">Kayıt geçmişi (tahmin eğitimi)</span>
                         <Field label="Geçmiş aktarım filtresi" htmlFor="pj-history-filter" hint="Planlama › Jira'dan geçmiş. Boşsa Jira projesinin bütün kayıtları; seçilirse proje + filtre.">
                             <FilterPicker id="pj-history-filter" meta={meta} disabled={disabled} emptyLabel="— tüm proje —" value={sync.historyFilter} onChange={f => setSync({ historyFilter: f })} />
+                        </Field>
+                    </div>
+                    <div className="rounded-xl m-fill-2 p-3.5 flex flex-col gap-2">
+                        <span className="text-[14.5px] font-semibold m-text">RC planı · hafta geçişi</span>
+                        <Field label="Testler ve yeni kayıtlar filtresi" htmlFor="pj-rcplan-filter" hint="Planlama › RC planı › Haftayı geçir. Test durumları ve planda olmayan yeni kayıtlar bu filtreden okunur (ör. gib_test_aralık); açık ve kapalı tüm kayıtlar.">
+                            <FilterPicker id="pj-rcplan-filter" meta={meta} disabled={disabled} value={sync.rcPlanFilter} onChange={f => setSync({ rcPlanFilter: f })} />
                         </Field>
                     </div>
                 </div>

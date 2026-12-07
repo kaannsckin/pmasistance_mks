@@ -5,6 +5,8 @@ import { teamColor, teamLabel, teamsOf, weeklyCalendar, takeCalendarSnapshot, lo
 import type { GibImportResult } from '../../../utils/export/gibAralik/importPlan';
 import { addSnapshot, RcCellStyle, RcPlan, RcSnapshotRow } from '../../../utils/planning/rcPlanStore';
 import { downloadGibWorkbook } from '../../../utils/export/gibAralik/download';
+import { transitionWeeks } from '../../../utils/planning/rcWeekTransition';
+import RcWeekTransitionSheet from './RcWeekTransitionSheet';
 import TaskKeyButton from '../TaskKeyButton';
 import JiraKeyLink from '../JiraKeyLink';
 import { Icon } from '../icons';
@@ -23,6 +25,8 @@ interface Props {
     onApplyImport?: (project: Project, label: string) => void;
     /** Yalnız RC planını kaydeder (anlık görüntü) */
     onSaveRcPlan?: (plan: RcPlan, label: string) => void;
+    /** Proje ayarları › Jira (hafta geçişi filtresi) */
+    onOpenJiraSettings?: () => void;
 }
 
 const pct = (v: number) => `%${Math.round(v * 100)}`;
@@ -62,12 +66,13 @@ const CalendarGrid: React.FC<{ weeks: string[]; cur: string; teams: { team: stri
     </div>
 );
 
-const RcPlanView: React.FC<Props> = ({ project, workspace, canEdit, me, onViewTask, onApplyImport, onSaveRcPlan }) => {
+const RcPlanView: React.FC<Props> = ({ project, workspace, canEdit, me, onViewTask, onApplyImport, onSaveRcPlan, onOpenJiraSettings }) => {
     const [tab, setTab] = useState<Tab>('takvim');
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [preview, setPreview] = useState<{ result: GibImportResult; file: string } | null>(null);
     const [snapId, setSnapId] = useState<string | null>(null);
+    const [transitionOpen, setTransitionOpen] = useState(false);
     const fileRef = useRef<HTMLInputElement>(null);
     const plan = project.rcPlan;
 
@@ -108,6 +113,9 @@ const RcPlanView: React.FC<Props> = ({ project, workspace, canEdit, me, onViewTa
         return <div className="m-surface rounded-2xl p-5 m-text-3">Bu projede RC adlı sprint takvimi yok (Proje ayarları › sprint adları RC1, RC2 …). RC planı RC takvimiyle çalışır.</div>;
     }
     const { W, cur } = model;
+    const weeks = transitionWeeks(model);
+    const lastTransition = plan?.transitions?.[plan.transitions.length - 1];
+    const transitioned = !!weeks && lastTransition?.to === weeks.to;
     const LW = W.slice(W.indexOf(cur));
     const lm = loadMatrix(model);
     const poc = pocRows(model);
@@ -127,9 +135,14 @@ const RcPlanView: React.FC<Props> = ({ project, workspace, canEdit, me, onViewTa
                     <h3 className="m-0 text-[19px] font-bold m-text">RC planı · {cur} haftası</h3>
                     <p className="m-0 mt-0.5 text-[14px] m-text-3">
                         {plan ? `Plan: ${plan.source} · ${new Date(plan.importedAt).toLocaleString('tr-TR')} · durumlar canlı (Jira)` : 'Plan içe aktarılmadı: haftalık yük kurallarla hesaplanıyor. Güncel plan Excel\'ini içe aktarın.'}
+                        {lastTransition && ` · son hafta geçişi ${lastTransition.from} → ${lastTransition.to} (${new Date(lastTransition.at).toLocaleDateString('tr-TR')})`}
                     </p>
+                    {plan && weeks && !transitioned && canEdit && onApplyImport && (
+                        <p className="m-0 mt-1 text-[14px] m-ink-warn">Plan {weeks.from} haftasında kaldı: "Haftayı geçir" ile geçen haftanın sonucu Jira'dan okunup takvim {weeks.to} haftasına geçirilir.</p>
+                    )}
                 </div>
                 <div className="flex flex-wrap gap-2">
+                    {canEdit && onApplyImport && plan && weeks && <button type="button" className={`m-btn ${transitioned ? 'm-btn-gray' : 'm-btn-primary'}`} disabled={busy} onClick={() => setTransitionOpen(true)} title="Geçen haftanın planını Jira'dan okur (RC etiketleri, Closed / Testing, yeni kayıtlar) ve takvimi bu haftaya geçirir"><Icon name="refresh" size={18} />Haftayı geçir · {weeks.from} → {weeks.to}</button>}
                     {canEdit && onApplyImport && <button type="button" className="m-btn m-btn-gray" disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="upload" size={18} />Excel'den içe aktar</button>}
                     <button type="button" className="m-btn m-btn-gray" disabled={busy} onClick={() => void exportExcel()}><Icon name="download" size={18} />Excel'e aktar</button>
                     {canEdit && plan && onSaveRcPlan && <button type="button" className="m-btn m-btn-primary" onClick={snapshot} title="Haftalık takvimin bugünkü hâlini saklar"><Icon name="calendar" size={18} />Bu haftanın görüntüsünü al</button>}
@@ -180,7 +193,7 @@ const RcPlanView: React.FC<Props> = ({ project, workspace, canEdit, me, onViewTa
 
             {tab === 'takvim' && (
                 <>
-                    <p className="m-0 text-[13px] m-text-3">■ grup · • açık iş · ✓ tamamlandı · → sonraki haftaya devam · ▶ Destek testi · ◆ aktivite. Renk: yük/kapasite (yeşil &lt; %95 · sarı ≤ %100 · turuncu ≤ %150 · kırmızı &gt; %150); geçmiş haftalar gri.</p>
+                    <p className="m-0 text-[13px] m-text-3">■ grup · • açık iş · ✓ tamamlandı (· testte: Jira'da Testing) · → sonraki haftaya devam · ↪ önceki RC'den devreden · ▶ Destek testi · ◆ aktivite. Renk: yük/kapasite (yeşil &lt; %95 · sarı ≤ %100 · turuncu ≤ %150 · kırmızı &gt; %150); geçmiş haftalar gri.</p>
                     <CalendarGrid weeks={calendar.weeks} cur={cur} teams={calendar.teams} />
                 </>
             )}
@@ -323,6 +336,11 @@ const RcPlanView: React.FC<Props> = ({ project, workspace, canEdit, me, onViewTa
                             </>
                         )}
                 </div>
+            )}
+
+            {transitionOpen && plan && onApplyImport && (
+                <RcWeekTransitionSheet project={project} workspace={workspace} model={model} me={me} onViewTask={onViewTask} onOpenSettings={onOpenJiraSettings}
+                    onApply={(next, label) => { onApplyImport(next, label); setTab('takvim'); }} onClose={() => setTransitionOpen(false)} />
             )}
 
             {preview && (

@@ -134,6 +134,17 @@ export const jiraStatusLabel = (s?: string): string | null => {
 const isBoardColumn = (s?: string) => !!s && !JIRA_STATUS[s.trim().toLocaleUpperCase('en-US')] && /[a-zçğıöşü]/i.test(s) && /[çğıİöşüÇĞÖŞÜ]|Devam|Yapılacak|Süren|Bloklandı|İncelemede|Tamamlandı/.test(s);
 const JMAP: Record<string, string> = { Closed: 'Tamamlandı', Resolved: 'Tamamlandı', Testing: 'Testte', 'In Progress': 'Devam ediyor', Reopened: 'Yeniden açıldı', Open: 'Yapılacak', 'In Review': 'İncelemede' };
 
+/**
+ * Jira'dan okunan durum → plan kaydındaki (RC planı `tasks`) durum alanları. EMS panosunun
+ * Türkçe kolonu pano durumu olarak, Jira iş akışı durumu Jira durumu olarak yazılır.
+ */
+export const planStatusFromJira = (status: string, category: 'new' | 'indeterminate' | 'done' | null): { status: string; jiraStatus?: string; boardStatus?: string } => {
+    const s = status.trim();
+    if (isBoardColumn(s)) return { status: category === 'done' ? 'Tamamlandı' : s, boardStatus: s };
+    const jira = jiraStatusLabel(s) || s;
+    return { status: JMAP[jira] || (category === 'done' ? 'Tamamlandı' : category === 'indeterminate' ? 'Devam ediyor' : 'Yapılacak'), jiraStatus: jira };
+};
+
 const statusTr = (t: Task, labels: Set<string>, jira: string | null, board: string | null): string => {
     if (labels.has('mutabik-kapatildi')) return 'Mutabık – kapatıldı';
     if (board) return t.status === TaskStatus.Done && board !== 'Tamamlandı' ? 'Tamamlandı' : board;

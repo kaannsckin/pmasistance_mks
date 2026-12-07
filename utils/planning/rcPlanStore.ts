@@ -73,7 +73,29 @@ export interface RcPlan {
     tasks: Record<string, RcPlanTaskMeta>;
     poc: RcPlanPocItem[];
     snapshots?: RcPlanSnapshot[];
+    /** Son hafta geçişinde Jira'dan okunan etiketler (anahtar → etiketler); sonraki geçişte "yeni eklenen etiket" bununla karşılaştırılır */
+    jiraLabels?: Record<string, string[]>;
+    /**
+     * Jira'da RC etiketi değişmeden yanına başka bir etiket eklendiği için bir sonraki RC'ye
+     * sarktığı varsayılan kayıtlar (anahtar → varsayılan bitiş RC'si). Jira'ya o RC etiketi
+     * eklenene dek sonraki geçişlerde "planı değişti" sayılmaz.
+     */
+    spills?: Record<string, string>;
+    /** Yapılan hafta geçişleri (en yenisi sonda) */
+    transitions?: RcPlanTransitionLog[];
 }
+
+/** Hafta geçişinin özeti (RC3 → RC4) */
+export interface RcPlanTransitionLog {
+    from: string;
+    to: string;
+    at: string;
+    by?: string;
+    /** Kategori → kayıt sayısı (closed, testing, resolved, spilled, replanned, stale, removed, added) */
+    counts: Record<string, number>;
+}
+
+export const MAX_RC_TRANSITIONS = 26;
 
 export const MAX_RC_SNAPSHOTS = 26;
 
