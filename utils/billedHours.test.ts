@@ -19,11 +19,11 @@ const person = (id: string, first: string, last: string): Person => ({
 const PIVOT: unknown[][] = [
     ['Toplam Billed Hours', null, null, 'Period'],
     ['Project Name', 'Full name', 'Issue summary', 'Ocak', 'Şubat', 'Mart', 'Genel Toplam'],
-    ['MEB Posta Sistemi - 100654', 'Kadir KORKMAZ', null, 172, 152, 160.5, 484.5],
-    [null, 'Fatma AKARSU (BILGEM)', null, 92, 96, 100, 288],
-    [null, 'Zerda GÜL', null, 27, 135, 144, 306],
+    ['MEB Posta Sistemi - 100654', 'Ahmet YILDIZ', null, 172, 152, 160.5, 484.5],
+    [null, 'Deniz ÖRNEK (KURUM)', null, 92, 96, 100, 288],
+    [null, 'Elif TAŞ', null, 27, 135, 144, 306],
     ['Toplam MEB Posta Sistemi - 100654', null, null, 291, 383, 404.5, 1078.5],
-    ['T.Mesajlaşma - T100341', 'Kadir KORKMAZ', null, null, 8, 12, 20],
+    ['T.Mesajlaşma - T100341', 'Ahmet YILDIZ', null, null, 8, 12, 20],
     ['Toplam T.Mesajlaşma - T100341', null, null, null, 8, 12, 20],
     ['Genel Toplam', null, null, 291, 391, 416.5, 1098.5],
 ];
@@ -35,17 +35,17 @@ const buildWorkspace = (): WorkspaceData => {
         createProject('E-Posta Platformu', { code: '100654' }),
         createProject('T.Mesajlaşma - T100341', { code: 'T100341' }),
     ];
-    // Zerda GÜL bilerek havuzda yok → eşleşmeyen kişi
-    ws.people = [person('p-kadir', 'Kadir', 'KORKMAZ'), person('p-fatma', 'Fatma', 'AKARSU')];
+    // Elif TAŞ bilerek havuzda yok → eşleşmeyen kişi
+    ws.people = [person('p-ahmet', 'Ahmet', 'YILDIZ'), person('p-deniz', 'Deniz', 'ÖRNEK')];
     return ws;
 };
 
 describe('parseBilledHoursPivot', () => {
     it('proje adını aşağı taşır, alt toplam/genel toplam satırlarını atlar', () => {
         const recs = parseBilledHoursPivot(PIVOT);
-        // Kadir(MEB) 3 + Fatma(MEB) 3 + Zerda(MEB) 3 + Kadir(T.Mesaj) 2 = 11
+        // Ahmet(MEB) 3 + Deniz(MEB) 3 + Elif(MEB) 3 + Ahmet(T.Mesaj) 2 = 11
         expect(recs).toHaveLength(11);
-        const kadirMeb = recs.filter(r => r.personName === 'Kadir KORKMAZ' && r.projectName.startsWith('MEB'));
+        const kadirMeb = recs.filter(r => r.personName === 'Ahmet YILDIZ' && r.projectName.startsWith('MEB'));
         expect(kadirMeb.map(r => r.hours)).toEqual([172, 152, 160.5]);
         // "Toplam …" ve "Genel Toplam" satırları kayıt üretmemeli
         expect(recs.some(r => /toplam/i.test(r.personName))).toBe(false);
@@ -57,7 +57,7 @@ describe('parseBilledHoursPivot', () => {
         const tsv = PIVOT.map(r => r.map(c => (c == null ? '' : c)).join('\t')).join('\n');
         const recs = parseBilledHoursPivot(tsv.split('\n').map(l => l.split('\t')));
         expect(recs.length).toBe(11);
-        const kadirMart = recs.find(r => r.personName === 'Kadir KORKMAZ' && r.month === 3 && r.projectName.startsWith('MEB'));
+        const kadirMart = recs.find(r => r.personName === 'Ahmet YILDIZ' && r.month === 3 && r.projectName.startsWith('MEB'));
         expect(kadirMart?.hours).toBe(160.5);
         // Toplam saat pivotun gerçek toplamıyla aynı olmalı
         expect(Math.round(recs.reduce((s, r) => s + r.hours, 0) * 10) / 10).toBe(1098.5);
@@ -70,7 +70,7 @@ describe('suggestBilledHoursActuals', () => {
         const recs = parseBilledHoursPivot(PIVOT);
         const res = suggestBilledHoursActuals(ws, recs, { year: 2026, hoursPerDay: 8 });
 
-        const kadirMeb = res.rows.find(r => r.personId === 'p-kadir' && r.projectName === 'E-Posta Platformu');
+        const kadirMeb = res.rows.find(r => r.personId === 'p-ahmet' && r.projectName === 'E-Posta Platformu');
         expect(kadirMeb).toBeDefined();
         // Ocak: 172/8/21 = 1.0238 → 1.02
         expect(kadirMeb!.months[1]).toBeCloseTo(1.02, 2);
@@ -80,13 +80,13 @@ describe('suggestBilledHoursActuals', () => {
         expect(kadirMeb!.months[3]).toBeCloseTo(0.98, 2);
     });
 
-    it('projeyi koda göre, kişiyi (BILGEM) ekini yok sayarak eşler', () => {
+    it('projeyi koda göre, kişiyi (KURUM) ekini yok sayarak eşler', () => {
         const ws = buildWorkspace();
         const res = suggestBilledHoursActuals(ws, parseBilledHoursPivot(PIVOT), { year: 2026 });
-        // Kod 100654 → E-Posta Platformu; "Fatma AKARSU (BILGEM)" → Fatma AKARSU
-        expect(res.rows.some(r => r.personId === 'p-fatma' && r.projectName === 'E-Posta Platformu')).toBe(true);
-        // Zerda GÜL havuzda yok
-        expect(res.unmatchedPeople).toContain('Zerda GÜL');
+        // Kod 100654 → E-Posta Platformu; "Deniz ÖRNEK (KURUM)" → Deniz ÖRNEK
+        expect(res.rows.some(r => r.personId === 'p-deniz' && r.projectName === 'E-Posta Platformu')).toBe(true);
+        // Elif TAŞ havuzda yok
+        expect(res.unmatchedPeople).toContain('Elif TAŞ');
         expect(res.unmatchedProjects).toHaveLength(0);
         expect(res.matchedProjectCount).toBe(2);
     });
@@ -104,8 +104,8 @@ describe('applyBilledHoursActuals', () => {
         const res = suggestBilledHoursActuals(ws, parseBilledHoursPivot(PIVOT), { year: 2026 });
         const { workspace, summary } = applyBilledHoursActuals(ws, res, 'overwrite');
 
-        expect(summary.rowsApplied).toBe(3); // Kadir×2 proje + Fatma×1
-        const alloc = workspace.allocations.find(a => a.personId === 'p-kadir' && a.year === 2026 &&
+        expect(summary.rowsApplied).toBe(3); // Ahmet×2 proje + Deniz×1
+        const alloc = workspace.allocations.find(a => a.personId === 'p-ahmet' && a.year === 2026 &&
             workspace.projects.find(p => p.id === a.projectId)?.code === '100654');
         expect(alloc).toBeDefined();
         expect(alloc!.actual[1]).toBeCloseTo(1.02, 2);
@@ -114,10 +114,10 @@ describe('applyBilledHoursActuals', () => {
 
     it('fill modu dolu gerçekleşen ayı korur, boşları doldurur', () => {
         const ws = buildWorkspace();
-        // Kadir × E-Posta için Ocak gerçekleşen zaten dolu (elle girilmiş 0.5)
+        // Ahmet × E-Posta için Ocak gerçekleşen zaten dolu (elle girilmiş 0.5)
         const proj = ws.projects.find(p => p.code === '100654')!;
         ws.allocations = [{
-            id: 'a1', personId: 'p-kadir', projectId: proj.id, year: 2026,
+            id: 'a1', personId: 'p-ahmet', projectId: proj.id, year: 2026,
             plan: {}, actual: { 1: 0.5 },
         }];
         const res = suggestBilledHoursActuals(ws, parseBilledHoursPivot(PIVOT), { year: 2026 });
@@ -136,8 +136,8 @@ describe('havuza otomatik ekleme', () => {
         expect(parseProjectNameCode('Örnek Ürün Savnet - 100857.3')).toEqual({ name: 'Örnek Ürün Savnet', code: '100857.3' });
         expect(parseProjectNameCode('T.Mesajlaşma - T100341')).toEqual({ name: 'T.Mesajlaşma', code: 'T100341' });
         expect(parseProjectNameCode('Kodsuz Proje')).toEqual({ name: 'Kodsuz Proje' });
-        expect(parsePersonName('Cevher Cemal BOZKUR (BILGEM)')).toEqual({ firstName: 'Cevher Cemal', lastName: 'BOZKUR' });
-        expect(parsePersonName('Zerda GÜL')).toEqual({ firstName: 'Zerda', lastName: 'GÜL' });
+        expect(parsePersonName('Ali Rıza DENEME (KURUM)')).toEqual({ firstName: 'Ali Rıza', lastName: 'DENEME' });
+        expect(parsePersonName('Elif TAŞ')).toEqual({ firstName: 'Elif', lastName: 'TAŞ' });
     });
 
     it('boş havuzda eşleşmeyenleri planlar, ekleyince tümü eşleşir ve uygulanır', () => {

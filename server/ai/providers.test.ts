@@ -245,10 +245,10 @@ describe('araç çağrısı (tool calling)', () => {
 });
 
 describe('OpenAI-uyumlu ağ geçidi ayarları (ör. Örnek Merkez AI API)', () => {
-    const bilgem = { AI_PROVIDER: 'openai', AI_BASE_URL: 'https://ai.example.org/v1', AI_MODEL: 'general' };
+    const gateway = { AI_PROVIDER: 'openai', AI_BASE_URL: 'https://ai.example.org/v1', AI_MODEL: 'general' };
 
     it('reasoning_effort ve AI_EXTRA_BODY gövdeye eklenir; temel alanları ezemez', () => {
-        const c = cfg({ ...bilgem, AI_REASONING_EFFORT: 'Medium', AI_EXTRA_BODY: '{"chat_template_kwargs":{"enable_thinking":false},"model":"baska","stream":false}' });
+        const c = cfg({ ...gateway, AI_REASONING_EFFORT: 'Medium', AI_EXTRA_BODY: '{"chat_template_kwargs":{"enable_thinking":false},"model":"baska","stream":false}' });
         const r = buildUpstreamRequest(c, req);
         expect(r.url).toBe('https://ai.example.org/v1/chat/completions');
         const body = JSON.parse(r.body);
@@ -260,7 +260,7 @@ describe('OpenAI-uyumlu ağ geçidi ayarları (ör. Örnek Merkez AI API)', () =
     });
 
     it('geçersiz reasoning effort ve bozuk AI_EXTRA_BODY yapılandırma sorunu verir', () => {
-        const env = { ...bilgem, AI_API_KEY: 'k', AI_AUTH_MODE: 'none' };
+        const env = { ...gateway, AI_API_KEY: 'k', AI_AUTH_MODE: 'none' };
         expect(readAiConfig({ ...env, AI_REASONING_EFFORT: 'max' }).problem).toMatch(/AI_REASONING_EFFORT/);
         expect(readAiConfig({ ...env, AI_EXTRA_BODY: '{bozuk' }).problem).toMatch(/AI_EXTRA_BODY/);
         expect(readAiConfig({ ...env, AI_EXTRA_BODY: '[1]' }).problem).toMatch(/AI_EXTRA_BODY/);
@@ -272,7 +272,7 @@ describe('OpenAI-uyumlu ağ geçidi ayarları (ör. Örnek Merkez AI API)', () =
             'data: {"choices":[{"delta":{"reasoning_content":"önce verileri düşünüyorum"}}]}\n\n',
             'data: {"choices":[{"delta":{"content":"Yanıt"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
         );
-        const evs = await collect(parseUpstreamEvents(cfg(bilgem), parseSSE(s)));
+        const evs = await collect(parseUpstreamEvents(cfg(gateway), parseSSE(s)));
         expect(evs).toEqual([{ type: 'delta', text: 'Yanıt' }, { type: 'done', stopReason: 'stop' }]);
     });
 });

@@ -39,6 +39,14 @@ const loadSea = (): Sea | null => {
 };
 
 const sea = loadSea();
+/**
+ * Derlemede gömülen kurum ön ayarı (PLANASISTAN_KURUM, bkz. server/ai/corporatePreset.ts).
+ * Yalnız sunucu tarafında okunur; arayüz dosyaları (web/) arasında değildir, tarayıcıya sunulmaz.
+ */
+const EMBEDDED_PRESET = (() => {
+    if (!sea) return undefined;
+    try { return Buffer.from(sea.getAsset('kurum-on-ayari')).toString('utf8').trim() || undefined; } catch { return undefined; }
+})();
 /** exe ise exe'nin klasörü; değilse çalışma klasörü */
 const HOME = sea ? dirname(process.execPath) : process.cwd();
 const DATA_DIR = join(HOME, 'planasistan-veri');
@@ -85,6 +93,8 @@ const ENV_TEMPLATE = `# PlanAsistan yerel ayarları — değişiklikten sonra Pl
 # AI_CONFIG_SECRET=
 
 # ---- Kurum ağı ----
+# Kurum ön ayarı exe'ye gömülüdür. Başka bir değer kullanılacaksa (JSON ya da base64 JSON):
+# PLANASISTAN_KURUM=
 # Kurumsal ağda ek güvenilir sertifika gerekiyorsa
 # (Jira / AI adresinde TLS hatası) PEM dosyasının yolunu yazın:
 # AI_CA_CERTS_FILE=C:/kurum/kok-sertifika.pem
@@ -185,7 +195,7 @@ export const main = async (): Promise<void> => {
     const getEnv = (): Record<string, string | undefined> => {
         let file: Record<string, string> = {};
         try { file = parseEnvFile(readFileSync(ENV_FILE, 'utf8')); } catch { /* dosya yok */ }
-        const env: Record<string, string | undefined> = { ...defaults, ...process.env, ...file };
+        const env: Record<string, string | undefined> = { PLANASISTAN_KURUM: EMBEDDED_PRESET, ...defaults, ...process.env, ...file };
         if (env.AI_CA_CERTS_FILE && !env.AI_CA_CERTS) {
             try { env.AI_CA_CERTS = readFileSync(env.AI_CA_CERTS_FILE, 'utf8'); } catch { log(`Sertifika dosyası okunamadı: ${env.AI_CA_CERTS_FILE}`); }
         }

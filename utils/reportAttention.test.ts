@@ -26,7 +26,7 @@ const rep = (projectId: string, stage: WeeklyReport['stage'], extra: Partial<Wee
 });
 
 const meeting = (over: Partial<CustomerMeeting>): CustomerMeeting => ({
-    id: 'm1', title: 'Demo', customer: 'Örnek Hizmet Ofisi', date: '2026-10-06T10:00', locationType: 'bilgem', location: '', ourParticipants: 'PY', customerParticipants: '',
+    id: 'm1', title: 'Demo', customer: 'Örnek Hizmet Ofisi', date: '2026-10-06T10:00', locationType: 'kurum', location: '', ourParticipants: 'PY', customerParticipants: '',
     agenda: 'Demo', expectedOutcome: '', managementAttendance: true, status: 'pending', createdByRole: 'py', createdByPersonId: 'pm1', createdAt: '', updatedAt: '', ...over,
 });
 

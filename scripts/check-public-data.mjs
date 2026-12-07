@@ -6,7 +6,7 @@ import { basename, extname, join, relative } from 'node:path';
 const workbookTemplate = 'tests/fixtures/rc-plan/template.xlsx';
 // Yalnız boş, gözden geçirilmiş çalışma kitabı bu denetimden geçer.
 const workbookDigest = '377a83c76e65ba3231c9878879a80a7f24ab831f95c3988dd8eba983fc2e78d4';
-const institutionalData = /(?:tubitak\.gov\.tr|gib\.gov\.tr|Gelir\s+[İI]daresi\s+Ba[şs]kanl[ıi][ğg][ıi]|\bMPS[-–]\s*\d{3,}\b|\bLEE-LOCAL-\d+\b)/iu;
+const institutionalData = /(?:\bt[üu]b[iİı]tak\b|\bb[iİı]lgem\b|gib\.gov\.tr|Gelir\s+[İI]daresi\s+Ba[şs]kanl[ıi][ğg][ıi]|\bMPS[-–]\s*\d{3,}\b|\bLEE-LOCAL-\d+\b)/iu;
 const secret = /(?:-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----\s+[A-Za-z0-9+/]{24}|(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{45,}|sb_secret_[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{18,}|AKIA[A-Z0-9]{16}|AIza[A-Za-z0-9_-]{35}|sk-(?:proj-)?[A-Za-z0-9_-]{32,})\b)/;
 const inactivePaths = /^(docs\/gib-aralik|tests\/fixtures\/gib|kurum-ici|pilot-data|planasistan-veri)\//;
 const privateFile = /(?:\.(?:xlsx?|xlsm|xlsb|xltx|ods|numbers|docx?|docm|dotx|odt|pages|ppt[xm]?|odp|key|pdf|zip|7z|rar|tar|gz|bz2|xz|pem|crt|p12|pfx|sqlite3?|db|bak|dump|eml|msg|mbox|exe|dll|msi)$|^\.env(?:\.|$)|^planasistan\.env$)/i;

@@ -32,7 +32,7 @@ type Load =
     | { kind: 'error'; error: string }
     | { kind: 'ready'; state: AiAdminState };
 
-const PROVIDERS = ['tubitak', 'openai', 'azure', 'anthropic', 'gemini'];
+const PROVIDERS = ['kurum', 'openai', 'azure', 'anthropic', 'gemini'];
 const EMBED_PROVIDERS = ['openai', 'azure', 'gemini', 'voyage'];
 const EFFORTS = ['none', 'minimal', 'low', 'medium', 'high'];
 const sec = (ms?: number) => (ms === undefined ? '' : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} sn`);
@@ -60,9 +60,9 @@ const AiConnection: React.FC<Props> = ({ onChanged, status }) => {
     const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
     const [quickKey, setQuickKey] = useState('');
     const [quick, setQuick] = useState<{ running: boolean; ok?: boolean; text?: string }>({ running: false });
-    const [tubitakKey, setTubitakKey] = useState('');
+    const [corporateKey, setCorporateKey] = useState('');
     const [corporateBase, setCorporateBase] = useState('');
-    const [tubitakModel, setTubitakModel] = useState('general');
+    const [corporateModel, setCorporateModel] = useState('general');
     const [tq, setTq] = useState<{ running: boolean; ok?: boolean; text?: string }>({ running: false });
     const [models, setModels] = useState<{ list: string[]; recommended?: string; loading: boolean; error?: string }>({ list: [], loading: false });
 
@@ -119,9 +119,9 @@ const AiConnection: React.FC<Props> = ({ onChanged, status }) => {
     };
 
     /** Kurumsal hızlı kurulum: adres ve anahtar → test → (depo varsa) kayıt */
-    const tubitakSetup = async () => {
-        if (load.kind !== 'ready' || !tubitakKey.trim() || !corporateBase.trim()) return;
-        const values = corporateQuickValues(tubitakKey, corporateBase, tubitakModel);
+    const corporateSetup = async () => {
+        if (load.kind !== 'ready' || !corporateKey.trim() || (!corporateBase.trim() && !load.state.corporateDefault)) return;
+        const values = corporateQuickValues(corporateKey, corporateBase, corporateModel);
         setTq({ running: true });
         setTest(null);
         setMessage(null);
@@ -136,7 +136,7 @@ const AiConnection: React.FC<Props> = ({ onChanged, status }) => {
             }
             await saveAiAdmin(token, values);
             onChanged(`AI bağlantısı: kurumsal hızlı kurulum (${t.chat.model})`);
-            setTubitakKey('');
+            setCorporateKey('');
             await fetchState(token);
             setTq({ running: false, ok: true, text: `Kurumsal bağlantı hazır (${what}). Asistan kullanıma hazır.` });
         } catch (e) {
@@ -242,21 +242,21 @@ const AiConnection: React.FC<Props> = ({ onChanged, status }) => {
             {s.effective.problem && <p className="m-0 text-[13px] m-ink-warn">{s.effective.problem}</p>}
             {!s.store.available && <p className="m-0 text-[13px] m-ink-warn">Kaydetme kapalı: {s.store.problem} Test yine çalışır.</p>}
 
-            <details open={!s.effective.configured || s.effective.provider === 'tubitak'} className="rounded-xl p-3.5" style={{ background: 'var(--m-accent-tint)' }}>
+            <details open={!s.effective.configured || s.effective.provider === 'kurum'} className="rounded-xl p-3.5" style={{ background: 'var(--m-accent-tint)' }}>
                 <summary className="cursor-pointer text-[15px] font-semibold m-text min-h-[30px] flex items-center gap-2"><Icon name="sparkles" size={18} />Hızlı kurulum: Kurumsal AI bağlantısı</summary>
                 <div className="flex flex-col gap-2.5 mt-2">
                     <p className="m-0 text-[14px] m-text-2">Kurumunuzun API adresini, anahtarını ve modelini girin. Bağlantı sınanır ve anahtar sunucuda şifreli saklanır.</p>
                     <div className="flex flex-wrap items-end gap-2">
                         <Field label="Kurumsal API adresi" htmlFor="ai-corporate-base">
-                            <input id="ai-corporate-base" className="m-input" inputMode="url" placeholder="https://ai.example.org/v1" value={corporateBase} onChange={e => setCorporateBase(e.target.value)} />
+                            <input id="ai-corporate-base" className="m-input" inputMode="url" placeholder={s.corporateDefault ? 'Boş bırakın: sunucudaki kurum ayarı' : 'https://ai.example.org/v1'} value={corporateBase} onChange={e => setCorporateBase(e.target.value)} />
                         </Field>
-                        <Field label="Kurumsal API anahtarı" htmlFor="ai-tubitak-key">
-                            <input id="ai-tubitak-key" type="password" autoComplete="off" className="m-input !w-[300px] max-w-full" placeholder={s.effective.provider === 'tubitak' && s.panel.AI_API_KEY ? `Kayıtlı ${s.panel.AI_API_KEY} — değiştirmek için yazın` : 'Anahtarınız'} value={tubitakKey} onChange={e => setTubitakKey(e.target.value)} />
+                        <Field label="Kurumsal API anahtarı" htmlFor="ai-corporate-key">
+                            <input id="ai-corporate-key" type="password" autoComplete="off" className="m-input !w-[300px] max-w-full" placeholder={s.effective.provider === 'kurum' && s.panel.AI_API_KEY ? `Kayıtlı ${s.panel.AI_API_KEY} — değiştirmek için yazın` : 'Anahtarınız'} value={corporateKey} onChange={e => setCorporateKey(e.target.value)} />
                         </Field>
-                        <Field label="Model" htmlFor="ai-tubitak-model">
-                            <input id="ai-tubitak-model" className="m-input" value={tubitakModel} onChange={e => setTubitakModel(e.target.value)} />
+                        <Field label="Model" htmlFor="ai-corporate-model">
+                            <input id="ai-corporate-model" className="m-input" value={corporateModel} onChange={e => setCorporateModel(e.target.value)} />
                         </Field>
-                        <button type="button" className="m-btn m-btn-primary" disabled={!tubitakKey.trim() || !corporateBase.trim() || tq.running || quick.running || !!busy} onClick={tubitakSetup}><Icon name="sparkles" size={18} />{tq.running ? 'Kuruluyor…' : 'Kurumsal bağlantıyı kur'}</button>
+                        <button type="button" className="m-btn m-btn-primary" disabled={!corporateKey.trim() || (!corporateBase.trim() && !s.corporateDefault) || tq.running || quick.running || !!busy} onClick={corporateSetup}><Icon name="sparkles" size={18} />{tq.running ? 'Kuruluyor…' : 'Kurumsal bağlantıyı kur'}</button>
                     </div>
                     {tq.text && <p role={tq.ok ? 'status' : 'alert'} className={`m-0 text-[14px] ${tq.ok ? 'm-ink-ok' : 'm-ink-bad'}`}>{tq.text}</p>}
                     <p className="m-0 text-[12.5px] m-text-3">API yalnız kurum ağından erişilebiliyorsa uygulamanın sunucusu da kurum ağında çalışmalıdır (ör. bilgisayarınızdaki PlanAsistan.exe). Kurum API'sinde embedding olmadığından bilgi bankası anahtar kelimeyle aranır.</p>
@@ -298,7 +298,7 @@ const AiConnection: React.FC<Props> = ({ onChanged, status }) => {
                     <div className="flex flex-col gap-1.5">
                         <div className="flex gap-1.5">
                             <input id="ai-model" className="m-input flex-1 min-w-0" list="ai-model-list" placeholder={provider === 'gemini' ? 'auto' : s.env.AI_MODEL || 'Model adı'} value={form.AI_MODEL || ''} onChange={e => set('AI_MODEL', e.target.value)} />
-                            {(provider === 'gemini' || provider === 'openai' || provider === 'tubitak') && <button type="button" className="m-btn m-btn-plain !px-2 shrink-0" disabled={models.loading} onClick={loadModels}>{models.loading ? '…' : 'Listele'}</button>}
+                            {(provider === 'gemini' || provider === 'openai' || provider === 'kurum') && <button type="button" className="m-btn m-btn-plain !px-2 shrink-0" disabled={models.loading} onClick={loadModels}>{models.loading ? '…' : 'Listele'}</button>}
                         </div>
                         <datalist id="ai-model-list">{models.list.map(m => <option key={m} value={m}>{m === models.recommended ? 'önerilen' : undefined}</option>)}</datalist>
                         {models.list.length > 0 && <span className="text-[12.5px] m-text-3">{models.list.length} model bulundu{models.recommended ? ` · önerilen ${models.recommended}` : ''}; alana yazarken listeden seçin.</span>}

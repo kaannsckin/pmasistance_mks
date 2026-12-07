@@ -94,7 +94,8 @@ export const AI_BROWSER_CONNECTION_KEY = 'PLANASISTAN_AI_BROWSER_CONNECTION';
 /** Eski sürümün yalnız Gemini anahtarı (okunduğunda bağlantıya taşınır) */
 const LEGACY_GEMINI_KEY = 'PLANASISTAN_AI_GEMINI_TEST_KEY';
 
-export type BrowserAiProvider = 'tubitak' | 'gemini' | 'openai' | 'anthropic' | 'azure';
+export type BrowserAiProvider = 'kurum' | 'gemini' | 'openai' | 'anthropic' | 'azure';
+export const BROWSER_AI_PROVIDERS: BrowserAiProvider[] = ['kurum', 'gemini', 'openai', 'anthropic', 'azure'];
 
 export interface BrowserConnection {
     provider: BrowserAiProvider;
@@ -114,7 +115,10 @@ export const loadBrowserConnection = (): (BrowserConnection & { expiresAt: numbe
         }
     } catch { /* depolama kapalı */ }
     const e = readExpiring<BrowserConnection>(AI_BROWSER_CONNECTION_KEY, () => null);
-    return e && e.value?.apiKey ? { ...e.value, expiresAt: e.expiresAt } : null;
+    if (!e || !e.value?.apiKey) return null;
+    // Eski sürümler kurumsal bağlantıyı başka bir sağlayıcı adıyla saklamıştı
+    const provider = BROWSER_AI_PROVIDERS.includes(e.value.provider) ? e.value.provider : 'kurum';
+    return { ...e.value, provider, expiresAt: e.expiresAt };
 };
 
 export const saveBrowserConnection = (conn: BrowserConnection | null): void => writeExpiring(AI_BROWSER_CONNECTION_KEY, conn);

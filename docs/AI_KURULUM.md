@@ -141,6 +141,7 @@ Asistan, serbest metin içeriğinde `bilgi_ara` aracıyla arama yapar ve yanıt�
 | `AI_RATE_LIMIT_PER_MIN` | — | Kişi/IP başına dakikalık istek sınırı (varsayılan 60; araç kullanan bir soru 2-4 istek üretir) |
 | `AI_TIMEOUT_MS` | — | Sağlayıcı zaman aşımı (varsayılan 55000) |
 | `AI_CA_CERTS` | — | Kurumsal PEM zinciri. HTTPS alanlarını `AI_CA_HOSTS` ile sınırlandırabilirsiniz. |
+| `PLANASISTAN_KURUM` | — | Kurum ön ayarı: kurumsal ağ geçidi adresi, sertifika zinciri ve eski sağlayıcı adları. Depoda tutulmaz; bkz. [GUVENLIK_VE_KURUM_KURULUMU.md](GUVENLIK_VE_KURUM_KURULUMU.md). |
 | `AI_EMBEDDING_MODEL` | — | Anlamsal arama için embedding modeli; verilmezse yalnızca anahtar kelime araması |
 | `AI_EMBEDDING_PROVIDER` | Anthropic'te ✔ | `openai` · `azure` · `gemini` · `voyage`; varsayılan sohbet sağlayıcısı (Anthropic embedding sunmaz) |
 | `AI_EMBEDDING_API_KEY` | farklı sağlayıcıda ✔ | Aynı sağlayıcıda `AI_API_KEY` kullanılır |

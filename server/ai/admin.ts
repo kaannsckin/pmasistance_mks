@@ -11,6 +11,7 @@ import { applyIntegrationDraft, envIntegrationValues, IntegrationValues, loadInt
 import { fetchJiraMeta, integrationStatus, managedJiraEndpointProblem } from '../integrations/handler.js';
 import { integrationAdminAccess } from '../integrations/access.js';
 import { AI_UPSTREAM_DENIED, aiUpstreamAllowed } from './upstreamPolicy.js';
+import { corporatePreset, normalizeProviderName } from './corporatePreset.js';
 import { describeNetworkError, upstreamFetch } from './tls.js';
 
 /**
@@ -80,6 +81,9 @@ const reusesKeyAtNewOrigin = (previous: Env, next: Env) => {
 };
 
 const reuseProblem = 'Sağlayıcı adresi değişince yeni adrese ait farklı bir API anahtarı girin.';
+
+const currentProvider = <T extends Record<string, string | undefined>>(values: T, env: Env): T =>
+    values.AI_PROVIDER ? { ...values, AI_PROVIDER: normalizeProviderName(values.AI_PROVIDER, env) } : values;
 
 const masked = (values: Draft) => Object.fromEntries(EDITABLE_KEYS.flatMap(k => {
     const v = values[k];
@@ -189,8 +193,10 @@ export const handleAiAdmin = async (request: Request, env: Env, opts: AdminOptio
             store: { available: !!store, kind: store?.backend.kind, problem: storeProblem },
             source: eff.source,
             updatedAt,
-            panel: masked(stored),
-            env: masked(envValues(env)),
+            // Eski sürümlerin kaydettiği sağlayıcı adı formda güncel adıyla görünür
+            panel: masked(currentProvider(stored, env)),
+            env: masked(currentProvider(envValues(env), env)),
+            corporateDefault: !!corporatePreset(env)?.aiBaseUrl,
             effective: {
                 configured: !!chat.config, provider: chat.provider, model: chat.model, baseUrl: chat.config?.baseUrl,
                 problem: eff.problem && !chat.config ? eff.problem : chat.problem,
@@ -216,7 +222,7 @@ export const handleAiAdmin = async (request: Request, env: Env, opts: AdminOptio
         // Model önerileri (formdaki sağlayıcı ve anahtarla): Gemini model listesi ya da OpenAI uyumlu /models
         const e = geminiKeyAlias({ ...env, ...(body.values ? applyDraft(stored, body.values) : stored) });
         if (reusesKeyAtNewOrigin({ ...env, ...stored }, e)) return json(200, { models: [], error: reuseProblem }, cors);
-        const provider = (clean(e.AI_PROVIDER) || 'openai').toLowerCase();
+        const provider = normalizeProviderName(clean(e.AI_PROVIDER) || 'openai', e);
         const key = clean(e.AI_API_KEY);
         if (!key) return json(200, { models: [], error: 'API anahtarı gerekli.' }, cors);
         try {
@@ -225,8 +231,8 @@ export const handleAiAdmin = async (request: Request, env: Env, opts: AdminOptio
                 const chat = list.filter(m => m.methods.includes('generateContent')).map(m => m.id);
                 return json(200, { models: chat, recommended: pickGeminiChatModel(list) }, cors);
             }
-            if (provider === 'openai' || provider === 'tubitak') {
-                const base = (clean(e.AI_BASE_URL) || (provider === 'openai' ? 'https://api.openai.com/v1' : '')).replace(/\/+$/, '');
+            if (provider === 'openai' || provider === 'kurum') {
+                const base = (clean(e.AI_BASE_URL) || (provider === 'openai' ? 'https://api.openai.com/v1' : corporatePreset(e)?.aiBaseUrl || '')).replace(/\/+$/, '');
                 if (!originOf(base)) return json(200, { models: [], error: 'Geçerli bir API adresi gerekli.' }, cors);
                 if (!aiUpstreamAllowed(e, base)) return json(200, { models: [], error: AI_UPSTREAM_DENIED }, cors);
                 const res = await (opts.fetchImpl || upstreamFetch(base, e))(`${base}/models`, { headers: { authorization: `Bearer ${key}` }, redirect: 'error' });

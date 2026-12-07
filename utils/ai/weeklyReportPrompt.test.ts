@@ -68,7 +68,7 @@ describe('istem', () => {
     });
 
     it('girdi: yalnız bu haftanın notları, worklog, görüşmeler, riskler, geçen hafta planı', () => {
-        const meeting = { date: '2026-10-05T10:00', customer: 'Örnek Müşteri', locationType: 'bilgem', location: '', customerParticipants: '', ourParticipants: 'Ürün Yönetimi', agenda: 'Demo', title: 'Demo', decisions: 'Pilot', status: 'held' } as CustomerMeeting;
+        const meeting = { date: '2026-10-05T10:00', customer: 'Örnek Müşteri', locationType: 'kurum', location: '', customerParticipants: '', ourParticipants: 'Ürün Yönetimi', agenda: 'Demo', title: 'Demo', decisions: 'Pilot', status: 'held' } as CustomerMeeting;
         const prev = { nextWeek: [newItem('plan', 'Pilot sunucuları kurulacak.')] } as WeeklyReport;
         const input = buildReportInput({
             project: project(), year: 2026, week: 41,
@@ -95,7 +95,7 @@ describe('istem', () => {
 });
 
 describe('zengin girdi (proje kartı, kapanan işler, plan durumu, bütçe)', () => {
-    const meeting = { date: '2026-10-05T10:00', customer: 'Örnek Müşteri', locationType: 'bilgem', location: '', customerParticipants: '', ourParticipants: 'Ürün Yönetimi', agenda: 'Demo', title: 'Demo', decisions: 'Pilot', status: 'held' } as CustomerMeeting;
+    const meeting = { date: '2026-10-05T10:00', customer: 'Örnek Müşteri', locationType: 'kurum', location: '', customerParticipants: '', ourParticipants: 'Ürün Yönetimi', agenda: 'Demo', title: 'Demo', decisions: 'Pilot', status: 'held' } as CustomerMeeting;
     const base = (p: Project): ReportPromptInput => ({
         project: p, year: 2026, week: 41,
         worklog: [{ date: '2026-10-06', author: 'Kaan', issueKey: 'MKS-12', summary: 'Multi-domain', hours: 6, source: 'file' }],

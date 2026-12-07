@@ -1,6 +1,7 @@
 import { BROWSER_BASE_URL_HEADER, BROWSER_KEY_HEADER, BROWSER_MODEL_HEADER, BROWSER_PROVIDER_HEADER, LEGACY_BROWSER_KEY_HEADER } from '../../utils/ai/protocol.js';
 import { AiProvider, Env, resolveAuthMode, LEGACY_GATEWAY_DEFAULTS } from './config.js';
 import { GEMINI_BASE_URL } from './gemini.js';
+import { corporatePreset, normalizeProviderName } from './corporatePreset.js';
 
 /**
  * Tarayıcıdaki AI bağlantısı: yönetici konsolunda "Bu tarayıcıda kullan" ile
@@ -29,7 +30,7 @@ const MODEL_PATTERN = /^[A-Za-z0-9_.:/-]{1,120}$/;
 /** Azure OpenAI kaynağı: https://KAYNAK.openai.azure.com[/yol] */
 const AZURE_PATTERN = /^https:\/\/[a-z0-9][a-z0-9-]{0,62}\.openai\.azure\.com(\/[A-Za-z0-9._/-]*)?$/;
 
-export const BROWSER_PROVIDERS: AiProvider[] = ['tubitak', 'gemini', 'openai', 'anthropic', 'azure'];
+export const BROWSER_PROVIDERS: AiProvider[] = ['kurum', 'gemini', 'openai', 'anthropic', 'azure'];
 
 const FIXED_BASE_URLS: Partial<Record<AiProvider, string>> = {
     gemini: GEMINI_BASE_URL,
@@ -53,18 +54,18 @@ export const readBrowserKey = (request: Request, env: Env): { conn?: BrowserConn
     if (!key) return {};
     if (!browserKeyAllowed(env)) return { problem: `Bu sunucuda tarayıcı bağlantısı kapalı (AI_ALLOW_BROWSER_KEY=0); bağlantıyı ${WHERE} bölümünden kaldırın.` };
     if (!KEY_PATTERN.test(key)) return { problem: `Bu tarayıcıdaki API anahtarı geçersiz biçimde; ${WHERE} bölümünden yeniden girin.` };
-    const provider = (h(BROWSER_PROVIDER_HEADER) || 'gemini').toLowerCase() as AiProvider;
+    const provider = normalizeProviderName(h(BROWSER_PROVIDER_HEADER) || 'gemini', env) as AiProvider;
     if (!BROWSER_PROVIDERS.includes(provider)) return { problem: `Bu tarayıcıdaki sağlayıcı tanınmadı; ${WHERE} bölümünden yeniden girin.` };
     const model = h(BROWSER_MODEL_HEADER).replace(/^models\//, '');
     if (model && !MODEL_PATTERN.test(model)) return { problem: `Bu tarayıcıdaki model adı geçersiz; ${WHERE} bölümünden yeniden girin.` };
-    if (!model && provider !== 'gemini' && provider !== 'tubitak') return { problem: `Bu tarayıcıdaki bağlantıda model adı eksik; ${WHERE} bölümünden girin.` };
+    if (!model && provider !== 'gemini' && provider !== 'kurum') return { problem: `Bu tarayıcıdaki bağlantıda model adı eksik; ${WHERE} bölümünden girin.` };
     if (provider === 'azure') {
         const baseUrl = h(BROWSER_BASE_URL_HEADER).replace(/\/+$/, '');
         if (!AZURE_PATTERN.test(baseUrl)) return { problem: `Azure adresi https://KAYNAK.openai.azure.com/openai/v1 biçiminde olmalı; ${WHERE} bölümünden düzeltin.` };
         return { conn: { provider, key, model, baseUrl } };
     }
-    if (provider === 'tubitak') {
-        const baseUrl = env.AI_CORPORATE_BROWSER_BASE_URL?.trim();
+    if (provider === 'kurum') {
+        const baseUrl = env.AI_CORPORATE_BROWSER_BASE_URL?.trim() || corporatePreset(env)?.aiBaseUrl;
         if (!baseUrl) return { problem: 'Bu sunucuda kurumsal tarayıcı bağlantısı yapılandırılmamış.' };
         return { conn: { provider, key, model: model || undefined, baseUrl } };
     }
@@ -86,7 +87,7 @@ export const browserKeyEnv = (env: Env, input: BrowserConnection | string): Env 
         AI_PROVIDER: conn.provider,
         AI_BASE_URL: conn.baseUrl || FIXED_BASE_URLS[conn.provider],
         AI_API_KEY: conn.key,
-        AI_MODEL: conn.model || (conn.provider === 'gemini' ? 'auto' : conn.provider === 'tubitak' ? LEGACY_GATEWAY_DEFAULTS.model : ''),
+        AI_MODEL: conn.model || (conn.provider === 'gemini' ? 'auto' : conn.provider === 'kurum' ? LEGACY_GATEWAY_DEFAULTS.model : ''),
     });
     // Anlamsal arama: Gemini ve OpenAI'de aynı anahtarla; Anthropic ve Azure'da anahtar kelime araması
     if (conn.provider === 'gemini') Object.assign(next, { AI_EMBEDDING_PROVIDER: 'gemini', AI_EMBEDDING_BASE_URL: GEMINI_BASE_URL, AI_EMBEDDING_API_KEY: conn.key, AI_EMBEDDING_MODEL: 'auto' });

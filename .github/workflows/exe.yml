@@ -72,6 +72,10 @@ jobs:
           key: node-dist-${{ runner.os }}-v22
       - run: npm ci
       - run: npm run build:exe -- win-x64 linux-x64
+        env:
+          # Kurum ön ayarı (AI adresi, sertifika zinciri) depoda değil, depo gizli değişkenindedir.
+          # Yalnız main ve sürüm derlemelerine gömülür; PR derlemeleri genel kalır.
+          PLANASISTAN_KURUM: ${{ github.event_name != 'pull_request' && secrets.PLANASISTAN_KURUM || '' }}
       - name: Görsel tarama araçlarını kur
         run: |
           sudo apt-get update

@@ -1,14 +1,15 @@
 import { AiAuthMode } from '../../utils/ai/protocol.js';
 import { AI_UPSTREAM_DENIED, aiUpstreamAllowed } from './upstreamPolicy.js';
+import { corporatePreset, normalizeProviderName } from './corporatePreset.js';
 
 /**
  * AI proxy yapılandırması — YALNIZCA sunucu ortam değişkenlerinden okunur.
  * Hiçbir değer tarayıcı paketine girmez (bkz. docs/AI_KURULUM.md).
  */
 
-export type AiProvider = 'openai' | 'azure' | 'anthropic' | 'gemini' | 'tubitak';
+export type AiProvider = 'openai' | 'azure' | 'anthropic' | 'gemini' | 'kurum';
 
-export const AI_PROVIDERS: AiProvider[] = ['openai', 'azure', 'anthropic', 'gemini', 'tubitak'];
+export const AI_PROVIDERS: AiProvider[] = ['openai', 'azure', 'anthropic', 'gemini', 'kurum'];
 
 /** Varsayılanlar, daha önce kaydedilmiş kurum sağlayıcısıyla uyumluluk içindir. */
 export const LEGACY_GATEWAY_DEFAULTS = {
@@ -53,7 +54,7 @@ const DEFAULT_BASE_URLS: Record<AiProvider, string | undefined> = {
     azure: undefined, // kaynağa özel: https://KAYNAK.openai.azure.com/openai/v1
     anthropic: 'https://api.anthropic.com',
     gemini: 'https://generativelanguage.googleapis.com/v1beta',
-    tubitak: undefined,
+    kurum: undefined,
 };
 
 const REASONING_EFFORTS = ['none', 'minimal', 'low', 'medium', 'high'];
@@ -99,12 +100,12 @@ export const readAiConfig = (env: Env, opts: { isDev?: boolean } = {}): ConfigRe
     const isDev = !!opts.isDev;
     const auth = resolveAuthMode(env, isDev);
 
-    const providerRaw = (clean(env.AI_PROVIDER) || 'openai').toLowerCase();
+    const providerRaw = normalizeProviderName(clean(env.AI_PROVIDER) || 'openai', env);
     if (!AI_PROVIDERS.includes(providerRaw as AiProvider)) {
         return { authMode: auth.mode, problem: `Geçersiz AI_PROVIDER: "${providerRaw}" (${AI_PROVIDERS.join(' | ')}).` };
     }
     const provider = providerRaw as AiProvider;
-    const legacyGateway = provider === 'tubitak';
+    const legacyGateway = provider === 'kurum';
     const model = (clean(env.AI_MODEL) || (legacyGateway ? LEGACY_GATEWAY_DEFAULTS.model : undefined))?.replace(/^models\//, '');
     const base = { authMode: auth.mode, provider, model };
 
@@ -113,7 +114,7 @@ export const readAiConfig = (env: Env, opts: { isDev?: boolean } = {}): ConfigRe
     if (!model) return { ...base, problem: 'AI_MODEL tanımlı değil.' };
     if (model.toLowerCase() === 'auto') return { ...base, problem: 'Otomatik model seçimi (AI_MODEL=auto) yalnız Gemini sağlayıcısında var; model adını yazın.' };
 
-    const baseUrl = (clean(env.AI_BASE_URL) || DEFAULT_BASE_URLS[provider])?.replace(/\/+$/, '');
+    const baseUrl = (clean(env.AI_BASE_URL) || (legacyGateway ? corporatePreset(env)?.aiBaseUrl : DEFAULT_BASE_URLS[provider]))?.replace(/\/+$/, '');
     if (!baseUrl) return { ...base, problem: `${provider} sağlayıcısı için AI_BASE_URL tanımlanmalı.` };
     if (!/^https?:\/\//i.test(baseUrl)) return { ...base, problem: 'AI_BASE_URL http(s):// ile başlamalı.' };
     if (!aiUpstreamAllowed(env, baseUrl)) return { ...base, problem: AI_UPSTREAM_DENIED };

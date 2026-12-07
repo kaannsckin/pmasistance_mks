@@ -1,11 +1,14 @@
 import * as tls from 'node:tls';
 import { Agent, EnvHttpProxyAgent, fetch as undiciFetch } from 'undici';
 import { Env } from './config.js';
+import { corporateCaFor } from './corporatePreset.js';
 
 /**
  * Sağlayıcıya giden isteklerde ek güvenilir sertifikalar (kurumsal CA'lar).
  *
  * AI_CA_CERTS ile PEM zinciri, AI_CA_HOSTS ile güvenin uygulanacağı alan adları tanımlanabilir.
+ * Kurum ön ayarındaki zincir (PLANASISTAN_KURUM, bkz. corporatePreset.ts) yalnız
+ * ön ayarın alan adlarına giden isteklerde eklenir.
  *
  * Ek sertifikalar Node.js'in kendi güven listesinin YERİNE değil YANINA konur
  * ve yalnızca bu isteklerde kullanılır; doğrulama hiçbir koşulda kapatılmaz.
@@ -21,8 +24,8 @@ export const extraCaFor = (url: string, env: Env): string[] => {
     try {
         const { hostname, protocol } = new URL(url);
         if (protocol !== 'https:') return [];
-        if (allowed.length && !allowed.some(domain => hostname === domain || hostname.endsWith('.' + domain))) return [];
-        return [...new Set(splitPem(env.AI_CA_CERTS))];
+        const own = allowed.length && !allowed.some(domain => hostname === domain || hostname.endsWith('.' + domain)) ? [] : splitPem(env.AI_CA_CERTS);
+        return [...new Set([...own, ...corporateCaFor(url, env)])];
     } catch { return []; }
 };
 

@@ -12,26 +12,26 @@ const KEY = 'ornek-anahtar-0123456789abcdef';
 
 describe('Kurumsal ağ geçidi', () => {
     it('adres yapılandırılır ve eski sağlayıcı OpenAI biçiminde çalışır', () => {
-        const r = readAiConfig({ AI_PROVIDER: 'tubitak', AI_BASE_URL: GATEWAY_URL, AI_API_KEY: KEY, AI_AUTH_MODE: 'none' });
+        const r = readAiConfig({ AI_PROVIDER: 'kurum', AI_BASE_URL: GATEWAY_URL, AI_API_KEY: KEY, AI_AUTH_MODE: 'none' });
         expect(r.problem).toBeUndefined();
-        expect(r.config).toMatchObject({ provider: 'tubitak', baseUrl: GATEWAY_URL, model: 'general', reasoningEffort: 'medium', maxOutputTokens: 8192 });
+        expect(r.config).toMatchObject({ provider: 'kurum', baseUrl: GATEWAY_URL, model: 'general', reasoningEffort: 'medium', maxOutputTokens: 8192 });
         const req = buildUpstreamRequest(r.config!, { messages: [{ role: 'user', content: 'merhaba' }] });
         expect(req.url).toBe('https://ai.example.org/v1/chat/completions');
         expect(req.headers.authorization).toBe(`Bearer ${KEY}`);
         expect(JSON.parse(req.body)).toMatchObject({ model: 'general', stream: true, max_tokens: 8192, reasoning_effort: 'medium', messages: [{ role: 'user', content: 'merhaba' }] });
         // Ortam değişkeniyle ezilebilir
-        expect(readAiConfig({ AI_PROVIDER: 'tubitak', AI_BASE_URL: GATEWAY_URL, AI_API_KEY: KEY, AI_MODEL: 'code', AI_REASONING_EFFORT: 'low', AI_AUTH_MODE: 'none' }).config).toMatchObject({ model: 'code', reasoningEffort: 'low' });
-        expect(readAiConfig({ AI_PROVIDER: 'tubitak', AI_AUTH_MODE: 'none' }).problem).toBe('AI_API_KEY tanımlı değil.');
+        expect(readAiConfig({ AI_PROVIDER: 'kurum', AI_BASE_URL: GATEWAY_URL, AI_API_KEY: KEY, AI_MODEL: 'code', AI_REASONING_EFFORT: 'low', AI_AUTH_MODE: 'none' }).config).toMatchObject({ model: 'code', reasoningEffort: 'low' });
+        expect(readAiConfig({ AI_PROVIDER: 'kurum', AI_AUTH_MODE: 'none' }).problem).toBe('AI_API_KEY tanımlı değil.');
     });
 
     it('tarayıcı bağlantısı: model gerekmez, adres sabittir', () => {
-        const request = new Request('http://x/api/ai/chat', { headers: { [BROWSER_KEY_HEADER]: KEY, [BROWSER_PROVIDER_HEADER]: 'tubitak', 'x-ai-base-url': 'https://kotu.example/v1' } });
+        const request = new Request('http://x/api/ai/chat', { headers: { [BROWSER_KEY_HEADER]: KEY, [BROWSER_PROVIDER_HEADER]: 'kurum', 'x-ai-base-url': 'https://kotu.example/v1' } });
         expect(readBrowserKey(request, {}).problem).toBeTruthy();
         const { conn, problem } = readBrowserKey(request, { AI_CORPORATE_BROWSER_BASE_URL: GATEWAY_URL });
         expect(problem).toBeUndefined();
-        expect(conn).toEqual({ provider: 'tubitak', key: KEY, model: undefined, baseUrl: GATEWAY_URL });
+        expect(conn).toEqual({ provider: 'kurum', key: KEY, model: undefined, baseUrl: GATEWAY_URL });
         const env = browserKeyEnv({ AI_PROVIDER: 'openai', AI_BASE_URL: 'https://api.openai.com/v1', AI_MODEL: 'gpt-x', AI_EMBEDDING_MODEL: 'text-embedding-3-small' }, conn!);
-        expect(env).toMatchObject({ AI_PROVIDER: 'tubitak', AI_BASE_URL: GATEWAY_URL, AI_MODEL: 'general', AI_API_KEY: KEY });
+        expect(env).toMatchObject({ AI_PROVIDER: 'kurum', AI_BASE_URL: GATEWAY_URL, AI_MODEL: 'general', AI_API_KEY: KEY });
         expect(readEmbeddingConfig(env)).toEqual({}); // kurumun embedding ayarı taşınmaz
     });
 
@@ -39,7 +39,7 @@ describe('Kurumsal ağ geçidi', () => {
         const env = { AI_PROVIDER: 'openai', AI_BASE_URL: 'https://api.openai.com/v1', AI_MODEL: 'gpt-x', AI_API_KEY: 'eski', AI_EMBEDDING_MODEL: 'text-embedding-3-small', AI_AUTH_MODE: 'none' };
         const values = Object.fromEntries(Object.entries(corporateQuickValues(` ${KEY} `, GATEWAY_URL)).filter(([, v]) => v)); // panel boş alanları atar
         const merged = { ...env, ...values };
-        expect(readAiConfig(merged).config).toMatchObject({ provider: 'tubitak', baseUrl: GATEWAY_URL, model: 'general', apiKey: KEY });
+        expect(readAiConfig(merged).config).toMatchObject({ provider: 'kurum', baseUrl: GATEWAY_URL, model: 'general', apiKey: KEY });
         expect(readEmbeddingConfig(merged)).toEqual({});
         expect(corporateQuickValues(KEY, GATEWAY_URL, 'code').AI_MODEL).toBe('code');
     });

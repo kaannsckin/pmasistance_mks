@@ -3,6 +3,23 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## v3.26.0
+
+**Kurumsal veri ve erişim güvenliği**
+- Kuruma ait plan dosyaları, örnek çıktılar ve test verileri depodan çıkarıldı. RC planı dışa aktarımı yalnız projeye içe aktarılan plandan beslenir; depoda boş bir Excel şablonu kalır. Gömülü referansa dayanan projelerde güncel plan Excel'i Planlama › RC planı › "Excel'den içe aktar" ile yeniden alınmalıdır. Bu yapılmazsa çıktıda faz planları, grup adları ve test doldurma yer almaz.
+- AI erişimi sunucuda çalışma alanı üyeliği, rol izni (`ai.use`) ve çalışma alanının AI politikasıyla denetlenir. AI politikası ve rol izinleri yalnız tam kapsamlı erişim yöneticisi tarafından değiştirilebilir. Supabase'de bir kez `supabase/schema.sql` yeniden çalıştırılmalıdır.
+- Kurumsal kurulumda (`PLANASISTAN_INTEGRATION_WORKSPACE_ID`) AI yalnız onaylı HTTPS adreslerine bağlanır. Görsel gönderimi ve kişisel tarayıcı anahtarları varsayılan olarak kapalıdır. Jira için HTTPS ve proje izin listesi zorunludur; hesap bazında okuma ve yazma izni verilebilir. Sağlayıcı yönlendirmeleri izlenmez.
+- İstemci IP'si sahte `X-Forwarded-For` başlığından okunmaz, zamanlanmış görev anahtarı sabit zamanda karşılaştırılır.
+- Jira kayıt bağlantısının kökü yetkili oturuma sunucudan gelir. Jira sunucusu yapılandırılmamış kurulumlarda Jira bağlantı ikonları görünmez.
+- Herkese açık Wrapped bağlantıları varsayılan olarak kapalıdır (`VITE_ENABLE_PUBLIC_WRAPPED_SHARING=1` ile kişisel kurulumda açılır).
+- CI, depoyu ve derleme çıktılarını kurum adları, kurum tanımlayıcıları, anahtar kalıpları, belge ve arşiv dosyaları için tarar; görselleri OCR ile okur. Bağımlılıklar `npm audit` ile denetlenir.
+
+**Kurum ön ayarı (`PLANASISTAN_KURUM`)**
+- Kurumsal AI ağ geçidinin adresi ve kurum sertifika zinciri depoda değil, gizli bir ortam değişkenindedir. Web'de Vercel ortam değişkeninden okunur, exe'ye derlemede GitHub gizli değişkeninden gömülür. Ayrıntı: `docs/GUVENLIK_VE_KURUM_KURULUMU.md`.
+- Sertifika zinciri yalnız ön ayardaki alan adlarına giden AI ve Jira isteklerinde kullanılır. Kurum ağındaki AI ve Jira bağlantıları ek ayar gerektirmeden çalışmaya devam eder.
+- Eski sürümlerin kaydettiği kurumsal sağlayıcı ayarı (sunucu ayarı, ortam değişkeni, tarayıcı bağlantısı) yeniden kurulum gerektirmeden **Kurumsal ağ geçidi** olarak okunur. Yönetici konsolundaki hızlı kurulumda adres boş bırakılabilir.
+- Müşteri toplantılarında kurum merkezi için eski sürümlerin sakladığı yer bilgisi "Kurum merkezi" olarak okunur.
+
 ## v3.25.0
 
 **Pazartesi check-up'ı**

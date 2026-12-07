@@ -1991,7 +1991,7 @@ export interface ReportFlow {
 // ---------------------------------------------------------------------------
 
 export type MeetingStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'held' | 'cancelled';
-export type MeetingLocation = 'bilgem' | 'customer' | 'online' | 'other';
+export type MeetingLocation = 'kurum' | 'customer' | 'online' | 'other';
 
 export interface CustomerMeeting {
   id: string;

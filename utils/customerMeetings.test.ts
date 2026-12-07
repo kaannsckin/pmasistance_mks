@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CustomerMeeting, WorkspaceData } from '../types';
 import {
     awaitingOutcome, canEditMeeting, canPlanMeeting, canReviewMeeting, createMeeting, filterMeetings, markHeld, MeetingDraft, meetingsHeldInWeek,
-    meetingsPlannedInWeek, meetingToDetails, reviewMeeting, updateMeeting, visibleMeetings,
+    meetingLocation, meetingsPlannedInWeek, meetingToDetails, reviewMeeting, updateMeeting, visibleMeetings,
 } from './customerMeetings';
 import { meetingSentence } from './weeklyReport';
 import { createEmptyWorkspace, createProject } from './workspace';
@@ -26,7 +26,7 @@ const ws = (): WorkspaceData => {
 };
 
 const draft = (over: Partial<MeetingDraft> = {}): MeetingDraft => ({
-    title: ' Örnek Ürün tanıtım demosu ', customer: 'Örnek Müşteri', projectId: 'a', date: '2026-10-09T10:00', locationType: 'bilgem', location: '',
+    title: ' Örnek Ürün tanıtım demosu ', customer: 'Örnek Müşteri', projectId: 'a', date: '2026-10-09T10:00', locationType: 'kurum', location: '',
     ourParticipants: 'Ürün Yönetimi, Proje Yönetimi', customerParticipants: 'Bilgi İşlem Müdürü', agenda: 'Örnek Ürün tanıtım demosu',
     expectedOutcome: 'Pilot kurulum kararı', managementAttendance: true, ...over,
 });
@@ -88,5 +88,12 @@ describe('görünürlük ve süzme', () => {
         expect(details).toMatchObject({ date: '2026-10-05', place: 'Kurum merkezi', decisions: 'Pilot kararı' });
         expect(meetingSentence(details)).toContain("kurum merkezinde Örnek Ürün tanıtım demosu yapıldı");
         expect(meetingsPlannedInWeek(list, 'b', 2026, 43).map(m => m.id)).toEqual(['pm2-b']);
+    });
+
+    it('eski sürümün kurum merkezi için sakladığı yer adı kurum merkezi olarak okunur', () => {
+        const old = { ...list[0], locationType: 'eski-ad' as unknown as CustomerMeeting['locationType'], location: '' };
+        expect(meetingLocation(old)).toBe('kurum');
+        expect(meetingToDetails(old).place).toBe('Kurum merkezi');
+        expect(meetingLocation({ locationType: 'online' })).toBe('online');
     });
 });

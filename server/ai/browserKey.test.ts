@@ -165,7 +165,7 @@ describe('tarayıcıdaki AI bağlantısı', () => {
         const { calls, fetchImpl } = recorder();
         const ask = async (extra: Record<string, string>) => (await (await handleAiRequest(req('health', { key: KEY, extra }), SERVER, { fetchImpl })).json()).problem as string;
         expect(await ask({ [BROWSER_PROVIDER_HEADER]: 'anthropic' })).toMatch(/model adı eksik/);
-        expect(await ask({ [BROWSER_PROVIDER_HEADER]: 'kurum' })).toMatch(/sağlayıcı tanınmadı/);
+        expect(await ask({ [BROWSER_PROVIDER_HEADER]: 'bilinmeyen' })).toMatch(/sağlayıcı tanınmadı/);
         expect(await ask({ [BROWSER_PROVIDER_HEADER]: 'azure', [BROWSER_MODEL_HEADER]: 'gpt', [BROWSER_BASE_URL_HEADER]: 'https://ai-api.kurum.local/v1' })).toMatch(/Azure adresi/);
         expect(await ask({ [BROWSER_PROVIDER_HEADER]: 'azure', [BROWSER_MODEL_HEADER]: 'gpt', [BROWSER_BASE_URL_HEADER]: 'https://x.openai.azure.com.saldirgan.example/v1' })).toMatch(/Azure adresi/);
         expect(calls).toHaveLength(0);

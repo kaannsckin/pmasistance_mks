@@ -2,6 +2,29 @@
 
 Bulut kurulumunda işletim sorumlusu `PLANASISTAN_INTEGRATION_WORKSPACE_ID` değerini ilgili Supabase çalışma alanının UUID’sine ayarlar. Supabase oturumuyla korunan AI ve Jira bağlantıları bu çalışma alanının doğrulanmış üyelerine açıktır. Sunucudaki şifreli ayar deposu için `AI_CONFIG_SECRET` ve Supabase sunucu kimliği kullanılır.
 
+## Kurum ön ayarı (`PLANASISTAN_KURUM`)
+
+Kurumsal AI ağ geçidinin adresi, kurum sertifika zinciri ve eski sürümlerin kaydettiği sağlayıcı adları depoda tutulmaz. Hepsi tek bir gizli değişkende, `PLANASISTAN_KURUM` içinde durur. Değer JSON ya da base64 ile kodlanmış JSON olabilir:
+
+```json
+{
+  "aiBaseUrl": "https://ai.example.org/v1",
+  "caCerts": "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----",
+  "caHosts": ["example.org"],
+  "legacyProviders": ["eski-ad"]
+}
+```
+
+- `aiBaseUrl`: **Kurumsal ağ geçidi** (`kurum`) sağlayıcısının varsayılan adresidir, yalnız HTTPS kabul edilir. Bu adres onaylı AI kökenlerine kendiliğinden eklenir. Yönetici konsolundaki hızlı kurulumda adres boş bırakılabilir.
+- `caCerts` ve `caHosts`: Sertifika zinciri yalnız bu alan adlarına ve alt alanlarına giden HTTPS isteklerinde (AI ve Jira) Node.js güven listesine ek olarak kullanılır. Doğrulama kapatılmaz. Alan adı listesi boşsa zincir hiçbir isteğe uygulanmaz.
+- `legacyProviders`: Eski sürümlerin sunucu ayarında, ortam değişkeninde ya da tarayıcıda sakladığı sağlayıcı adları **Kurumsal ağ geçidi** sayılır. Böylece kayıtlı bağlantılar yeniden kurulmadan çalışır.
+
+Değerin kaynağı:
+
+- **Web (Vercel):** Proje › Settings › Environment Variables › `PLANASISTAN_KURUM`. Yalnız sunucu fonksiyonları okur, tarayıcıya gönderilmez.
+- **Masaüstü (exe):** Depo › Settings › Secrets and variables › Actions › `PLANASISTAN_KURUM`. Exe iş akışı main ve sürüm derlemelerinde değeri exe'nin içine gömer. Değer `dist/` ve `dist-local/` dizinlerine yazılmaz. PR derlemeleri ön ayarsız kalır. Gömülü değer exe'nin içinde yer aldığı için exe dosyasına erişebilen herkes onu okuyabilir; sürümler ve Actions artefaktları buna göre paylaşılmalıdır.
+- **Kendi sunucunuz ya da yerel çalışma:** `planasistan.env` dosyasına `PLANASISTAN_KURUM=...` satırı eklenir. Dosyadaki değer gömülü değerin önüne geçer.
+
 ## Uygulama içindeki ayarlar
 
 - **Yönetici konsolu → Entegrasyonlar.** Jira adresini, jetonunu ve genel proje izin listesini kaydedin. Kurumsal Jira için HTTPS adresi ve açık proje listesi zorunludur. Sunucu yönlendirme yanıtını izlemez. Proje kapsamı sınırlı bir kullanıcının okuyacağı ve proje yöneticisinin yazacağı Jira projelerini **Hesap bazında Jira yetkileri** alanına girin. Yazma izni ayrıca seçili projenin yöneticisi olmayı ve ilgili sunucu anahtarının etkin olmasını gerektirir. Jira kayıt bağlantısının kökü yetkili oturuma sunucudan gelir.
