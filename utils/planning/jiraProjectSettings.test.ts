@@ -30,6 +30,17 @@ describe('Proje ayarları › Jira', () => {
         expect(out.testBoard?.settings.columns.length).toBeGreaterThan(0);
     });
 
+    it('RC planı hafta geçişi filtresi eşitleme ayarında saklanır ve özette görünür', () => {
+        const p = base();
+        const d = jiraSettingsOf(p);
+        const draft = { ...d, sync: { ...d.sync, rcPlanFilter: { id: ' 400 ', name: 'test-aralik' } } };
+        expect(jiraSettingsChanged(p, draft)).toBe(true);
+        const out = applyJiraSettings(p, draft, NOW);
+        expect(out.jiraSync?.rcPlanFilter).toEqual({ id: '400', name: 'test-aralik' });
+        expect(jiraSettingsSummary(jiraSettingsOf(out))).toContain('RC planı: filtre test-aralik');
+        expect(jiraSettingsProblems({ ...draft, sync: { ...draft.sync, rcPlanFilter: { id: 'abc' } } })).toContain('Filtre numarası yalnız rakam olmalı.');
+    });
+
     it('test filtresi değişince eski kayıtlar bırakılır, kolonlar korunur', () => {
         const p = applyJiraSettings(base(), { ...jiraSettingsOf(base()), testFilter: { id: '200', name: 'eski' } }, NOW);
         const withItems: Project = { ...p, testBoard: { ...p.testBoard!, items: [], fetchedAt: '2026-11-29T00:00:00Z', settings: { ...p.testBoard!.settings, columns: [{ id: 'c', name: 'Tek', when: [] }] } } };

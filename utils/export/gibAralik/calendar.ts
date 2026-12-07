@@ -1,7 +1,7 @@
 /**
  * Haftalık takvim (kişi × hafta): Excel'in "Haftalık takvim" sayfası, uygulamadaki RC planı
  * ekranı ve haftalık anlık görüntüler aynı hücre içeriğini buradan alır.
- * Hücre: ■ grup başlığı, • açık iş, ✓ biten, → devam eden, ▶ test, ◆ aktivite; renk yük/kapasite.
+ * Hücre: ■ grup başlığı, • açık iş, ✓ biten (Jira'da Testing ise "· testte"), → devam eden, ▶ test, ◆ aktivite; renk yük/kapasite.
  */
 import type { RcCellStyle, RcPlanSnapshot, RcSnapshotRow } from '../../planning/rcPlanStore';
 import { currentPocScore, GibModel, GTask, TEAMS } from './model';
@@ -41,7 +41,8 @@ export const weeklyCalendar = (m: GibModel): WeeklyCalendar => {
     const push = (p: string, w: string, x: [Sym, GTask]) => { if (!byPerson.has(p)) byPerson.set(p, new Map()); const mm = byPerson.get(p)!; mm.set(w, [...(mm.get(w) || []), x]); };
     tasks.forEach(t => {
         if (!WI.has(t.rc) || !t.assignee || spamKeys.has(t.key) || shKeys.has(t.key)) return;
-        if (t.done) { push(t.assignee, t.rc, ['✓', t]); return; }
+        // Jira'da Testing: geliştirme bitti, test sürüyor → RC'sinde ✓ (bu haftaya geliştirme olarak devretmez)
+        if (t.done || t.status === 'Testte') { push(t.assignee, t.rc, ['✓', t]); return; }
         let wsx = W.slice(WI.get(t.startRc || t.rc)!, WI.get(t.rc)! + 1);
         if (WI.get(t.rc)! < curI) wsx = [t.rc, m.cur];
         wsx.forEach(w => push(t.assignee, w, [WI.get(w)! < WI.get(t.rc)! ? '→' : WI.get(w)! > WI.get(t.rc)! ? '↪' : '•', t]));
@@ -57,7 +58,7 @@ export const weeklyCalendar = (m: GibModel): WeeklyCalendar => {
         if (!gweeks.has(k)) { gweeks.set(k, new Set()); gcount.set(k, new Set()); }
         gweeks.get(k)!.add(w); gcount.get(k)!.add(t.key);
     })));
-    const tLine = (sym: Sym, t: GTask) => `${sym} ${t.key} ${t.summary.slice(0, 34)}${t.remaining && sym !== '✓' ? ` · ${t.remaining.toFixed(1)} g` : ''}${sym === '→' ? ` (→${t.rc})` : sym === '↪' ? ` (${t.rc}'den)` : ''}`;
+    const tLine = (sym: Sym, t: GTask) => `${sym} ${t.key} ${t.summary.slice(0, 34)}${t.remaining && sym !== '✓' ? ` · ${t.remaining.toFixed(1)} g` : ''}${sym === '→' ? ` (→${t.rc})` : sym === '↪' ? ` (${t.rc}'den)` : sym === '✓' && !t.done ? ' · testte' : ''}`;
     const cellLines = (p: string, w: string): [string, RcCellStyle][] => {
         const out: [string, RcCellStyle][] = [];
         const capx = capOf(p, w), ld = L.get(`${p}|${w}`) || 0;

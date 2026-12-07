@@ -3,7 +3,8 @@ import { defaultTestSettings } from '../testBoard';
 
 /**
  * Projenin Jira ayarlarının tamamı (Proje ayarları › Jira): Jira projesi,
- * alan bazında kaynak / filtre (planlama ve eşitleme, testler, kayıt geçmişi),
+ * alan bazında kaynak / filtre (planlama ve eşitleme, testler, kayıt geçmişi,
+ * RC planı · haftayı bitir),
  * eşitleme kipi ve alan yönleri. Diğer ekranlar bu ayarı okur, yalnız
  * "Güncelle" düğmesi taşır.
  */
@@ -42,6 +43,7 @@ export const cleanJiraSettings = (s: JiraProjectSettings): JiraProjectSettings =
     const labels = [...new Set((sync.labels || []).map(l => l.trim()).filter(Boolean))];
     const filterId = sync.filterId?.trim();
     const history = cleanFilter(sync.historyFilter);
+    const rcPlan = cleanFilter(sync.rcPlanFilter);
     const test = cleanFilter(s.testFilter);
     return {
         projectKey: s.projectKey.trim().toUpperCase(),
@@ -54,6 +56,7 @@ export const cleanJiraSettings = (s: JiraProjectSettings): JiraProjectSettings =
             ...(sync.fields ? { fields: sync.fields } : {}),
             ...(sync.autoPeople ? { autoPeople: true } : {}),
             ...(history ? { historyFilter: history } : {}),
+            ...(rcPlan ? { rcPlanFilter: rcPlan } : {}),
         },
         ...(test ? { testFilter: test } : {}),
     };
@@ -66,7 +69,7 @@ export const jiraSettingsProblems = (s: JiraProjectSettings): string[] => {
         c.projectKey && !KEY_RE.test(c.projectKey) ? 'Jira proje anahtarı geçersiz (ör. MKS).' : '',
         c.sync.projectKey && !KEY_RE.test(c.sync.projectKey) ? 'Eşitleme kaynağındaki proje anahtarı geçersiz.' : '',
         (c.sync.labels || []).some(l => !LABEL_RE.test(l)) ? 'Etiket boşluk, tırnak, virgül ya da parantez içeremez.' : '',
-        [c.sync.filterId, c.sync.historyFilter?.id, c.testFilter?.id].some(id => id && !FILTER_RE.test(id)) ? 'Filtre numarası yalnız rakam olmalı.' : '',
+        [c.sync.filterId, c.sync.historyFilter?.id, c.sync.rcPlanFilter?.id, c.testFilter?.id].some(id => id && !FILTER_RE.test(id)) ? 'Filtre numarası yalnız rakam olmalı.' : '',
         c.sync.discover && !c.sync.projectKey && !c.sync.labels?.length && !c.sync.filterId ? 'Yeni kayıt eklemek için planlama kaynağında proje, etiket ya da filtre seçin.' : '',
     ].filter(Boolean);
 };
@@ -107,6 +110,7 @@ export const jiraSettingsSummary = (draft: JiraProjectSettings): string => {
         `planlama: ${src || 'yalnız bağlı kayıtlar'}`,
         s.testFilter ? `testler: filtre ${s.testFilter.name || `#${s.testFilter.id}`}` : '',
         s.sync.historyFilter ? `geçmiş: filtre ${s.sync.historyFilter.name || `#${s.sync.historyFilter.id}`}` : '',
+        s.sync.rcPlanFilter ? `RC planı: filtre ${s.sync.rcPlanFilter.name || `#${s.sync.rcPlanFilter.id}`}` : '',
         s.sync.autoMinutes ? `otomatik ${s.sync.autoMinutes} dk` : 'otomatik kapalı',
     ].filter(Boolean).join(' · ');
 };

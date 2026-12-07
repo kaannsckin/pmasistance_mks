@@ -971,6 +971,11 @@ export interface JiraSyncSettings {
    * ayarları › Jira'dan seçilir.
    */
   historyFilter?: JiraFilterRef;
+  /**
+   * RC planı "Haftayı bitir" akışında testlerin ve yeni açılan kayıtların okunduğu kayıtlı
+   * filtre (ör. gib_test_aralık). Açık ve kapalı bütün kayıtları okunur.
+   */
+  rcPlanFilter?: JiraFilterRef;
 }
 
 /** Kayıtlı Jira filtresi (numara ve okunabilir adı) */
