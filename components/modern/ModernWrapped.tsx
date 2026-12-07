@@ -16,7 +16,8 @@ import { taskJokes, YearSong } from '../../utils/wrappedFun';
 import { songForPerson } from '../../utils/wrappedSongs';
 import { arrangeSlides, CUSTOM_PREFIX, fillTemplate, slideVars } from '../../utils/wrappedSlides';
 import { downloadShareCard, recordShareVideo, SHARE_THEMES, shareCardContent, videoSupported } from '../../utils/wrappedShareCard';
-import { getSongSound, playSong, stopSong } from '../../utils/wrappedSounds';
+import { getSongSound, isLocalApp, playSong, stopSong } from '../../utils/wrappedSounds';
+import { cloudSoundsReachable } from '../../utils/cloudSounds';
 import { requestTabCapture, startStoryRecording, storyCaptureSupported, StoryRecorder } from '../../utils/wrappedStoryVideo';
 import { sampleWrappedRows } from '../../utils/wrappedSample';
 import { buildShareLink, sharePayloadFor } from '../../utils/wrappedShareLink';
@@ -51,13 +52,21 @@ interface Props {
  * açılınca başlar, sonraki slaytlarda yöneticinin süresi kadar sürer (çal / süre düğmesi yok).
  */
 const SongMissingNote: React.FC<{ song: YearSong }> = ({ song }) => {
-    const [missing, setMissing] = useState(false);
+    const [missing, setMissing] = useState<'absent' | 'offline'>();
     useEffect(() => {
         let alive = true;
-        if (song.managed) void getSongSound(song).then(c => { if (alive) setMissing(!c); });
+        setMissing(undefined);
+        // bulut oturumu yoksa dosya bulutta olsa da okunamaz: nedeni ayrı söylenir
+        if (song.managed) void getSongSound(song).then(async c => {
+            const why = c ? undefined : (await cloudSoundsReachable()) ? 'absent' : 'offline';
+            if (alive) setMissing(why);
+        });
         return () => { alive = false; };
     }, [song.id, song.file]); // eslint-disable-line react-hooks/exhaustive-deps
-    return missing ? <p className="text-[13px] opacity-80 m-0">🎵 {song.file} ses klasöründe ve bulutta yok; kısa bir ton çaldı.</p> : null;
+    if (!missing) return null;
+    return <p className="text-[13px] opacity-80 m-0">🎵 {missing === 'offline'
+        ? `${song.file} buluttan okunamadı: bu uygulamada bulut çalışma alanına bağlanıp oturum açın; o zamana kadar kısa bir ton çalar.`
+        : `${song.file} ${isLocalApp() ? 'ses klasöründe ve bulutta' : 'bulutta'} yok; kısa bir ton çaldı.`}</p>;
 };
 
 /** Sunum kaydı: hikâye baştan sona kendiliğinden oynar, kutusu videoya kaydedilir */

@@ -9,8 +9,8 @@ import { rowSep } from '../ui';
 const kb = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} MB` : `${Math.round(bytes / 1024)} KB`);
 
 /**
- * Yönetici konsolu › Wrapped şarkıları: ses dosyaları (exe'nin yanındaki `planasistan-sesler`
- * klasörü ve web sürümü için buluta yüklenenler, utils/cloudSounds.ts), şarkı listesi ve kişi
+ * Yönetici konsolu › Wrapped şarkıları: ses dosyaları (buluta yüklenenler — web ve masaüstü,
+ * utils/cloudSounds.ts — ve exe'nin yanındaki `planasistan-sesler` klasörü), şarkı listesi ve kişi
  * atamaları. Ses dosyası çalışma alanına yazılmaz; yalnız şarkının adı ve dosya adı saklanır,
  * atama bulut üzerinden herkese uygulanır.
  */
@@ -57,7 +57,7 @@ const WrappedSongsAdmin: React.FC<{ workspace: WorkspaceData; onSave: (cfg: Wrap
     };
     const removeCloud = async (name: string) => {
         const n = draft.songs.filter(s => s.file === name).length;
-        if (!window.confirm(`${name} buluttan silinsin mi?${n ? ` Bu dosyayı kullanan ${n} şarkı web sürümünde kısa bir tonla çalar.` : ''}`)) return;
+        if (!window.confirm(`${name} buluttan silinsin mi?${n ? ` Bu dosyayı kullanan ${n} şarkı, ses klasöründe de yoksa kısa bir tonla çalar.` : ''}`)) return;
         setBusy(`Siliniyor: ${name}`);
         const err = await deleteCloudSound(name);
         setBusy(undefined);
@@ -88,7 +88,7 @@ const WrappedSongsAdmin: React.FC<{ workspace: WorkspaceData; onSave: (cfg: Wrap
                     <div className="max-w-[70ch]">
                         <h2 className="m-0 text-[17px] font-semibold m-text">Ses dosyaları</h2>
                         <p className="m-0 mt-0.5 text-[14px] m-text-3">
-                            Sesler uygulamaya gömülmez. Web sürümü için mp3 / m4a / ogg / wav dosyasını aşağıdan <b>buluta yükleyin</b>; exe'de sesler yanındaki <b>planasistan-sesler</b> klasöründen okunur, klasörde olmayan dosya buluttan gelir.
+                            Sesler uygulamaya gömülmez. mp3 / m4a / ogg / wav dosyasını aşağıdan <b>buluta yükleyin</b>: web ve masaüstü sürümü (bulut oturumu açıkken) aynı dosyayı çalar. Masaüstünde yanındaki <b>planasistan-sesler</b> klasörüne konan dosya buluttakinden önce gelir.
                             Burada şarkı olarak tanımlayıp kişilere atayın; kaçıncı saniyeden ve ne kadar çalacağını buradan ayarlayın. Şarkı, kişinin Wrapped'ında şarkı slaytı açılınca kendiliğinden başlar, sonraki slaytlarda süresi dolana dek çalar (varsayılan 25 sn ≈ 3–4 slayt) ve sunum videosuna girer. Atama herkese uygulanır;
                             dosya bulunamazsa kısa bir ton çalar.
                         </p>
@@ -98,14 +98,14 @@ const WrappedSongsAdmin: React.FC<{ workspace: WorkspaceData; onSave: (cfg: Wrap
 
                 <div className="flex flex-col gap-2" aria-label="Bulut">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="m-0 text-[15px] font-semibold m-text flex items-center gap-1.5"><Icon name="cloud" size={16} />Bulut (web sürümü){cloudList && <span className="m-text-3 font-normal m-tabular">{cloudList.length}</span>}</h3>
+                        <h3 className="m-0 text-[15px] font-semibold m-text flex items-center gap-1.5"><Icon name="cloud" size={16} />Bulut (web ve masaüstü){cloudList && <span className="m-text-3 font-normal m-tabular">{cloudList.length}</span>}</h3>
                         {cloud !== undefined && cloud !== 'loading' && <>
                             <input ref={fileInput} type="file" multiple hidden accept=".mp3,.m4a,.aac,.ogg,.oga,.wav,.webm,audio/*" onChange={e => { void upload(e.target.files); e.target.value = ''; }} />
                             <button type="button" className="m-btn m-btn-primary" disabled={!!busy || !canUpload} onClick={() => fileInput.current?.click()} title={canUpload ? `En çok ${MAX_CLOUD_SOUND_BYTES / 1024 / 1024} MB` : 'Ses yüklemek için tüm projelere erişen bulut üyeliği gerekir'}><Icon name="upload" size={16} />Ses yükle</button>
                         </>}
                     </div>
                     {cloud === 'loading' && <p className="m-0 text-[14px] m-text-3">Bulut okunuyor…</p>}
-                    {cloud === undefined && <p className="m-0 text-[14px] m-ink-warn">Bulut çalışma alanına bağlı değilsiniz. Sesleri web sürümünde çalmak için Bulut veritabanı ekranından bağlanıp oturum açın, sonra Yenile'ye basın.</p>}
+                    {cloud === undefined && <p className="m-0 text-[14px] m-ink-warn">Bulut çalışma alanına bağlı değilsiniz. Buluttaki sesleri yüklemek ve çalmak için Bulut veritabanı ekranından bağlanıp oturum açın, sonra Yenile'ye basın.</p>}
                     {cloud && cloud !== 'loading' && 'error' in cloud && <p className="m-0 text-[14px] m-ink-bad">{cloud.error}</p>}
                     {busy && <p className="m-0 text-[14px] m-text-3" role="status">{busy}…</p>}
                     {cloudErrors.map(e => <p key={e} className="m-0 text-[14px] m-ink-bad">{e}</p>)}
@@ -124,9 +124,9 @@ const WrappedSongsAdmin: React.FC<{ workspace: WorkspaceData; onSave: (cfg: Wrap
                         : <p className="m-0 text-[14px] m-text-3">Bulutta ses yok. "Ses yükle" ile ekleyin; yüklenen ses şarkı listesine de eklenir.</p>)}
                 </div>
 
-                <h3 className="m-0 text-[15px] font-semibold m-text">Klasör (exe)</h3>
+                <h3 className="m-0 text-[15px] font-semibold m-text">Klasör (masaüstü)</h3>
                 {folder === undefined && <p className="m-0 text-[14px] m-text-3">Klasör okunuyor…</p>}
-                {folder === null && <p className="m-0 text-[14px] m-text-3">Klasör yalnız yerel sürümde (exe) okunabilir. Web sürümünde sesleri buluta yükleyin.</p>}
+                {folder === null && <p className="m-0 text-[14px] m-text-3">Klasör yalnız masaüstü sürümünde (exe) okunabilir. Web sürümünde sesler buluttan gelir.</p>}
                 {folder && <>
                     <p className="m-0 text-[13px] m-text-3 break-all">{folder.folder} · {folder.files.length} ses dosyası</p>
                     {unadded.length > 0
