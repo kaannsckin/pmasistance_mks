@@ -1280,6 +1280,8 @@ export const reminderMessage = (appUrl: string | undefined, now: Date): { subjec
 const limiter = createRateLimiter(20);
 // Geçmiş aktarımı ve Jira'ya gönderme küçük parçalarla ilerler; ayrı ve daha geniş sınır
 const jiraPageLimiter = createRateLimiter(60);
+// Worklog okuma da parça parça ilerler (Wrapped: proje × ay, zaman çizelgesi: hafta hafta); kendi sınırı
+const worklogLimiter = createRateLimiter(60);
 
 export const handleIntegrationRequest = async (request: Request, rawEnv: Env, opts: IntegrationOptions): Promise<Response> => {
     // Yönetici panelinde girilen Jira / Teams / e-posta ayarları ortam değişkenlerinin üzerine
@@ -1330,7 +1332,7 @@ export const handleIntegrationRequest = async (request: Request, rawEnv: Env, op
         supabaseAnonKey: clean(env.SUPABASE_ANON_KEY),
     }, opts.fetchImpl || fetch);
     if (who.ok === false) return json(who.status, { error: who.message, code: 'auth' });
-    const wait = (opts.route === 'jira-issues' || opts.route === 'jira-create' || opts.route === 'jira-sync' ? jiraPageLimiter : limiter).hit(who.subject);
+    const wait = (opts.route === 'jira-worklogs' ? worklogLimiter : opts.route === 'jira-issues' || opts.route === 'jira-create' || opts.route === 'jira-sync' ? jiraPageLimiter : limiter).hit(who.subject);
     if (wait > 0) {
         const res = json(429, { error: 'Çok fazla istek; biraz sonra tekrar deneyin.', code: 'rate_limited' });
         res.headers.set('retry-after', String(wait));
