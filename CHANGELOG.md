@@ -3,6 +3,19 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## v3.25.0
+
+**Pazartesi check-up'ı**
+- Pazartesi 09.00–12.00 arasında projeye girildiğinde "Haftalık check-up" kendiliğinden açılır (proje başına haftada bir kez). Proje menüsünden (⋯ › Haftalık check-up) her zaman açılabilir.
+- Geçen haftanın RC planı Jira'dan okunur: o RC etiketini taşıyan bütün kayıtlar. Üstte tek cümlelik durum (RC sürüyor / bitti, kaç kayıt açık), ilerleme çubuğu ve dört sayı: planlı, geçen hafta kapanan, plan dışı yeni, açık (RC bittiyse devreden).
+- Altında üç kısa liste: geçen hafta kapananlar, plan dışı yeni kayıtlar (RC başladıktan sonra açılıp RC etiketine girenler) ve açık / devreden kayıtlar (önce sürenler). Uzun listeler 8 kayıtta kısalır. Bu haftanın RC'si ayrıca tek satırla gösterilir.
+- Kayıt kodu projede bir göreve karşılık geliyorsa görev ayrıntısını açar, değilse Jira'daki kaydına gider.
+- Sprint adları (RC1, RC2 …) ve projenin Jira anahtarı tanımlı projelerde çalışır.
+
+**Wrapped**
+- Buluttaki şarkılar masaüstü sürümünde (exe) de çalar. Atanmamış şarkılar da (postman, ring …) bulutta aranır; ses klasöründeki dosya önce gelir. Bulut oturumu kapalıysa slayttaki not bunu söyler.
+- Jira'dan yılın çalışma kayıtları okunurken hız sınırına takılınca istek bekleyip yeniden denenir; çalışma kaydı okumanın sunucuda kendi sınırı var (dakikada 60). "Çok fazla istek" yüzünden saklanan kayıtlara düşülmez.
+
 ## v3.24.0
 
 **Wrapped şarkıları web sürümünde de çalar**
