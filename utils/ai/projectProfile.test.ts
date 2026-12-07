@@ -8,7 +8,7 @@ describe('proje kartı', () => {
     it('sınırlar, boşluk sadeleştirme, tekrar terimler ve boş kart', () => {
         const c = cleanProjectProfile({
             summary: `  ${'a'.repeat(700)}  `,
-            customers: 'Gebze   Belediyesi',
+            customers: 'Örnek   Hizmet Ofisi',
             product: '',
             glossary: [
                 { term: 'KYS', explanation: 'Kurumsal Yazışma Sistemi' },
@@ -18,7 +18,7 @@ describe('proje kartı', () => {
             ],
         }, NOW)!;
         expect(c.summary).toHaveLength(PROFILE_LIMITS.summary);
-        expect(c.customers).toBe('Gebze Belediyesi');
+        expect(c.customers).toBe('Örnek Hizmet Ofisi');
         expect(c.product).toBeUndefined();
         expect(c.glossary).toHaveLength(PROFILE_LIMITS.terms);
         expect(c.glossary![0]).toEqual({ term: 'KYS', explanation: 'Kurumsal Yazışma Sistemi' });

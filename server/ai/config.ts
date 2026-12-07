@@ -1,4 +1,5 @@
 import { AiAuthMode } from '../../utils/ai/protocol.js';
+import { AI_UPSTREAM_DENIED, aiUpstreamAllowed } from './upstreamPolicy.js';
 
 /**
  * AI proxy yapılandırması — YALNIZCA sunucu ortam değişkenlerinden okunur.
@@ -9,13 +10,8 @@ export type AiProvider = 'openai' | 'azure' | 'anthropic' | 'gemini' | 'tubitak'
 
 export const AI_PROVIDERS: AiProvider[] = ['openai', 'azure', 'anthropic', 'gemini', 'tubitak'];
 
-/**
- * TÜBİTAK BİLGEM AI API: OpenAI uyumlu kurum ağ geçidi. Yalnız anahtar yeter;
- * adres, model ve önerilen üretim ayarları buradan gelir (hepsi ortam
- * değişkeniyle ezilebilir). Sertifika zinciri tls.ts'te hazırdır.
- */
-export const TUBITAK_AI_BASE_URL = 'https://ai-api.bilgem.tubitak.gov.tr/v1';
-export const TUBITAK_DEFAULTS = {
+/** Varsayılanlar, daha önce kaydedilmiş kurum sağlayıcısıyla uyumluluk içindir. */
+export const LEGACY_GATEWAY_DEFAULTS = {
     model: 'general', // Qwen tabanlı genel model; alternatif: code
     reasoningEffort: 'medium', // varsayılan "en yüksek" her araç adımını yavaşlatır
     maxOutputTokens: 8192, // akıl yürütme token'ları da bu sınıra dahil
@@ -57,7 +53,7 @@ const DEFAULT_BASE_URLS: Record<AiProvider, string | undefined> = {
     azure: undefined, // kaynağa özel: https://KAYNAK.openai.azure.com/openai/v1
     anthropic: 'https://api.anthropic.com',
     gemini: 'https://generativelanguage.googleapis.com/v1beta',
-    tubitak: TUBITAK_AI_BASE_URL,
+    tubitak: undefined,
 };
 
 const REASONING_EFFORTS = ['none', 'minimal', 'low', 'medium', 'high'];
@@ -108,8 +104,8 @@ export const readAiConfig = (env: Env, opts: { isDev?: boolean } = {}): ConfigRe
         return { authMode: auth.mode, problem: `Geçersiz AI_PROVIDER: "${providerRaw}" (${AI_PROVIDERS.join(' | ')}).` };
     }
     const provider = providerRaw as AiProvider;
-    const tubitak = provider === 'tubitak';
-    const model = (clean(env.AI_MODEL) || (tubitak ? TUBITAK_DEFAULTS.model : undefined))?.replace(/^models\//, '');
+    const legacyGateway = provider === 'tubitak';
+    const model = (clean(env.AI_MODEL) || (legacyGateway ? LEGACY_GATEWAY_DEFAULTS.model : undefined))?.replace(/^models\//, '');
     const base = { authMode: auth.mode, provider, model };
 
     const apiKey = clean(env.AI_API_KEY);
@@ -120,12 +116,13 @@ export const readAiConfig = (env: Env, opts: { isDev?: boolean } = {}): ConfigRe
     const baseUrl = (clean(env.AI_BASE_URL) || DEFAULT_BASE_URLS[provider])?.replace(/\/+$/, '');
     if (!baseUrl) return { ...base, problem: `${provider} sağlayıcısı için AI_BASE_URL tanımlanmalı.` };
     if (!/^https?:\/\//i.test(baseUrl)) return { ...base, problem: 'AI_BASE_URL http(s):// ile başlamalı.' };
+    if (!aiUpstreamAllowed(env, baseUrl)) return { ...base, problem: AI_UPSTREAM_DENIED };
 
     if (auth.problem) return { ...base, problem: auth.problem };
 
     const temperature = clean(env.AI_TEMPERATURE) !== undefined ? Number(env.AI_TEMPERATURE) : undefined;
 
-    const reasoningEffort = (clean(env.AI_REASONING_EFFORT) || (tubitak ? TUBITAK_DEFAULTS.reasoningEffort : undefined))?.toLowerCase();
+    const reasoningEffort = (clean(env.AI_REASONING_EFFORT) || (legacyGateway ? LEGACY_GATEWAY_DEFAULTS.reasoningEffort : undefined))?.toLowerCase();
     if (reasoningEffort && !REASONING_EFFORTS.includes(reasoningEffort)) {
         return { ...base, problem: `Geçersiz AI_REASONING_EFFORT: "${reasoningEffort}" (${REASONING_EFFORTS.join(' | ')}).` };
     }
@@ -147,7 +144,7 @@ export const readAiConfig = (env: Env, opts: { isDev?: boolean } = {}): ConfigRe
             apiKey,
             model,
             baseUrl,
-            maxOutputTokens: positiveInt(env.AI_MAX_OUTPUT_TOKENS, tubitak ? TUBITAK_DEFAULTS.maxOutputTokens : 4096),
+            maxOutputTokens: positiveInt(env.AI_MAX_OUTPUT_TOKENS, legacyGateway ? LEGACY_GATEWAY_DEFAULTS.maxOutputTokens : 4096),
             temperature: temperature !== undefined && Number.isFinite(temperature) ? temperature : undefined,
             reasoningEffort,
             extraBody,

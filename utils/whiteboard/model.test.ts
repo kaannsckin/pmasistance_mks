@@ -16,10 +16,10 @@ const task = (id: string, over: Partial<Task> = {}): Task => ({
 const project = () => ({
     ...createProject('Safir'),
     tasks: [
-        task('t1', { jiraId: 'MPS-101', name: 'Parola politikası', version: 1, workPackageId: 'wp1', fixVersion: 'R1' }),
-        task('t2', { jiraId: 'MPS-102', name: 'Hesap kilitleme', version: 1, status: TaskStatus.Done }),
+        task('t1', { jiraId: 'DEMO-101', name: 'Parola politikası', version: 1, workPackageId: 'wp1', fixVersion: 'R1' }),
+        task('t2', { jiraId: 'DEMO-102', name: 'Hesap kilitleme', version: 1, status: TaskStatus.Done }),
         task('t3', { name: 'Adres defteri', version: 2, priority: 'High' as const }),
-        task('t4', { jiraId: 'MPS-104', name: 'Yedekleme', version: 0 }),
+        task('t4', { jiraId: 'DEMO-104', name: 'Yedekleme', version: 0 }),
     ],
     workPackages: [{ id: 'wp1', name: 'EP-01 · Kimlik', description: '' }],
     risks: [{ id: 'r1', title: 'Jira erişimi gecikir', probability: 4 as const, impact: 4 as const, status: 'open' as const, createdAt: '2026-11-01' }],
@@ -72,7 +72,7 @@ describe('whiteboard: "/" araması ve referanslar', () => {
     const p = project();
 
     it('görev anahtarı, ad, sprint, iş paketi, risk ve sürüm bulunur; tam anahtar en üstte', () => {
-        expect(searchProject(p, 'mps-102')[0]).toMatchObject({ kind: 'task', ref: 't2', token: 'MPS-102' });
+        expect(searchProject(p, 'demo-102')[0]).toMatchObject({ kind: 'task', ref: 't2', token: 'DEMO-102' });
         expect(searchProject(p, 'parola').map(h => h.ref)).toEqual(['t1']);
         expect(searchProject(p, 'kapanış')).toEqual([expect.objectContaining({ kind: 'sprint', ref: '3', label: 'Kapanış' })]);
         expect(searchProject(p, 'kimlik').map(h => h.kind)).toEqual(['workPackage']);
@@ -96,7 +96,7 @@ describe('whiteboard: "/" araması ve referanslar', () => {
     });
 
     it('metindeki görev anahtarları ve #kimlik görev parçası olur; bilinmeyen anahtar metin kalır', () => {
-        const seg = textSegments('Önce MPS-101, sonra #t3 ve ABC-9 bakılacak', p.tasks);
+        const seg = textSegments('Önce DEMO-101, sonra #t3 ve ABC-9 bakılacak', p.tasks);
         expect(seg.map(s => ('task' in s ? `[${s.task.id}]` : s.text))).toEqual(['Önce ', '[t1]', ', sonra ', '[t3]', ' ve ABC-9 bakılacak']);
     });
 
@@ -106,7 +106,7 @@ describe('whiteboard: "/" araması ve referanslar', () => {
         expect(wantsReference('satır\n//', 8)).toBe(true);
         expect(wantsReference('http://', 7)).toBe(false);
         expect(wantsReference('///', 3)).toBe(false);
-        expect(insertToken('bağlı: // sonra', 9, 'MPS-101')).toEqual({ text: 'bağlı: MPS-101  sonra', caret: 15 });
+        expect(insertToken('bağlı: // sonra', 9, 'DEMO-101')).toEqual({ text: 'bağlı: DEMO-101  sonra', caret: 16 });
     });
 });
 
@@ -147,7 +147,7 @@ describe('whiteboard: oylama, zamanlayıcı, göreve dönüştürme', () => {
         const p = project();
         const sec = makeNode('section', 0, 0, { w: 600, h: 400, text: 'Aksiyonlar' });
         const b = addNodes(createBoard('Retro'), [sec, makeNode('sticky', 20, 40, { text: 'Testi hızlandır', votes: { a: 2 } }), makeNode('task', 300, 40, { ref: 't1' }), makeNode('sticky', 900, 0, { text: 'Serbest not' })]);
-        expect(boardOutline(b, p)).toBe('# Retro\n\n## Aksiyonlar\n- Testi hızlandır (2 oy)\n- MPS-101 Parola politikası (Yapılacak)\n\n## Diğer\n- Serbest not');
+        expect(boardOutline(b, p)).toBe('# Retro\n\n## Aksiyonlar\n- Testi hızlandır (2 oy)\n- DEMO-101 Parola politikası (Yapılacak)\n\n## Diğer\n- Serbest not');
     });
 });
 

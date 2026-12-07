@@ -40,7 +40,7 @@ describe('Jira → tahsis', () => {
         const w = (date: string, author: string, issueKey: string, hours: number): WorklogEntry => ({ date, author, issueKey, hours, summary: '', source: 'jira' });
         const r = worklogsToBilled([
             w('2026-11-03', 'Ayşe Yılmaz', 'MPS-1', 6), w('2026-11-04', 'Ayşe Yılmaz', 'MPS-2', 2), w('2026-10-30', 'Ayşe Yılmaz', 'MPS-1', 4),
-            w('2026-11-05', 'Ayşe Yılmaz', 'MPS-999', 8), // başka işin kaydı
+            w('2026-11-05', 'Ayşe Yılmaz', 'DEMO-999', 8), // başka işin kaydı
             w('2025-12-30', 'Ayşe Yılmaz', 'MPS-1', 8), // başka yıl
         ], project, 2026);
         expect(r.records).toEqual([

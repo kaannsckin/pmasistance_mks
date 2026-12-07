@@ -88,8 +88,8 @@ describe('düzeltme örnekleri', () => {
     it('belirgin farklı çiftler; önce aynı bölüm; en çok 3; geleceği görmez', () => {
         const w = ws([
             rep('o', { project: 'c', dept: 'U320', week: 39, items: [], patch: { thisWeek: [ai('Bazı çalışmalar yapıldı.', 'Kocaeli Valiliği için kabul testleri 7 Ekim 2026 tarihinde tamamlandı.')] } }),
-            rep('d1', { project: 'b', dept: 'U310', week: 38, items: [], patch: { thisWeek: [ai('Geliştirmelere devam edildi.', 'Safir Posta arşiv modülü geliştirmesine devam edildi.'), ai('Aynı kaldı.', 'Aynı kaldı.')] } }),
-            rep('d2', { project: 'b', dept: 'U310', week: 40, items: [], patch: { thisWeek: [ai('Toplantı yapıldı.', '6 Ekim 2026 tarihinde Gebze Belediyesi ile pilot toplantısı yapıldı.')] } }),
+            rep('d1', { project: 'b', dept: 'U310', week: 38, items: [], patch: { thisWeek: [ai('Geliştirmelere devam edildi.', 'Örnek Ürün arşiv modülü geliştirmesine devam edildi.'), ai('Aynı kaldı.', 'Aynı kaldı.')] } }),
+            rep('d2', { project: 'b', dept: 'U310', week: 40, items: [], patch: { thisWeek: [ai('Toplantı yapıldı.', '6 Ekim 2026 tarihinde Örnek Hizmet Ofisi ile pilot toplantısı yapıldı.')] } }),
             rep('fut', { project: 'b', dept: 'U310', week: 43, items: [], patch: { thisWeek: [ai('Gelecek.', 'Gelecekte onaylanan çok farklı bir madde.')] } }),
         ]);
         const pairs = correctionPairs({ ws: w, report: target });

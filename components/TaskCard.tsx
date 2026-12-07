@@ -1,7 +1,7 @@
 
-import React from 'react';
+import React, { useContext } from 'react';
 import { Task, TaskStatus } from '../types';
-import { jiraIssueUrl } from '../utils/jiraLink';
+import { JiraBrowseContext, jiraIssueUrl } from '../utils/jiraLink';
 import { STATUS_LABELS } from '../constants';
 
 interface TaskCardProps {
@@ -22,7 +22,7 @@ const PRIORITY_STYLES = {
 
 const TaskCard: React.FC<TaskCardProps> = ({ task, onView, onEdit, onNotify, onDelete, onStatusChange }) => {
     const isDataMissing = task.time.avg === 0;
-    const jiraUrl = jiraIssueUrl(task.jiraId) || '#';
+    const jiraUrl = jiraIssueUrl(task.jiraId, useContext(JiraBrowseContext));
 
     return (
         <div className={`bg-white dark:bg-gray-800 rounded-xl shadow-sm hover:shadow-md border border-gray-200 dark:border-gray-700 flex flex-col h-full transition-all duration-300 group`}>
@@ -34,7 +34,7 @@ const TaskCard: React.FC<TaskCardProps> = ({ task, onView, onEdit, onNotify, onD
                     <span className={`px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide rounded border ${PRIORITY_STYLES[task.priority]}`}>
                         {task.priority}
                     </span>
-                    {task.jiraId && (
+                    {jiraUrl ? (
                          <a 
                             href={jiraUrl} 
                             target="_blank" 
@@ -45,7 +45,7 @@ const TaskCard: React.FC<TaskCardProps> = ({ task, onView, onEdit, onNotify, onD
                             {task.jiraId}
                             <i aria-hidden="true" className="fa-solid fa-external-link-alt text-[9px] ml-1 opacity-50"></i>
                         </a>
-                    )}
+                    ) : task.jiraId && <span className="font-mono text-xs">{task.jiraId}</span>}
                 </div>
 
                 <h3 className="font-semibold text-gray-800 dark:text-gray-100 text-base leading-tight mb-2 line-clamp-2" title={task.name}>

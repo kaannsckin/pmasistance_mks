@@ -40,7 +40,7 @@ Panolar **eş zamanlı düzenlenir**: aynı panodaki herkes birbirinin imlecini,
 
 | Nasıl | Ne olur |
 |---|---|
-| Tuvalde `/` (ya da alttaki **Ekle**) | Komut paleti açılır. Görev anahtarı (`MPS-123`), görev adı, sprint adı, iş paketi, risk ya da sürüm yazın. Seçilen kayıt imlecin olduğu yere kart olarak eklenir. |
+| Tuvalde `/` (ya da alttaki **Ekle**) | Komut paleti açılır. Görev anahtarı (`DEMO-12`), görev adı, sprint adı, iş paketi, risk ya da sürüm yazın. Seçilen kayıt imlecin olduğu yere kart olarak eklenir. |
 | Palette `görev …`, `sprint …`, `risk …`, `epic …`, `sürüm …` | Arama o türle sınırlanır. |
 | **Shift+Enter** | Ekler ve palet açık kalır (birden çok kartı arka arkaya ekleyin). |
 | **Alt+Enter** ya da **+ görevleri** | Sprint, iş paketi ya da sürüm, görevleriyle birlikte bir bölüm içinde eklenir. |

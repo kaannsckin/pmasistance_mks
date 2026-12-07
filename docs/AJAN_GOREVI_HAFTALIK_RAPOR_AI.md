@@ -25,7 +25,7 @@ Belirsizlikte makul varsayılanı seç; varsayımı plana ve commit mesajına ya
 
 ## 1. Proje bağlamı
 
-- **PlanAsistan:** TÜBİTAK BİLGEM için proje, program ve portföy yönetimi web uygulaması.
+- **PlanAsistan:** kurumsal proje, program ve portföy yönetimi web uygulaması.
 - **Teknoloji:**
   - React 19, Vite 6, TypeScript 5.8.
   - Sunucusuz uçlar `api/` altında (Vercel). AI vekil sunucusu `server/ai/` altında; OpenAI, Azure, Anthropic ve Gemini destekli, OpenAI uyumlu kurum içi uçlar (vLLM, Ollama, LiteLLM) da bağlanabiliyor.
@@ -89,7 +89,7 @@ Belirsizlikte makul varsayılanı seç; varsayımı plana ve commit mesajına ya
    - Reddedilen öneri iz bırakmıyor.
    - `aiDraft` her uygulamada üzerine yazılıyor. "Sonuna ekle" kipinde AI maddeleriyle insan maddeleri ayırt edilemiyor; `source: 'ai'` alanı var, ama özgün AI metni saklanmıyor.
 2. **Kılavuz koda gömülü.**
-   - `REPORT_SYSTEM` içinde "TÜBİTAK BİLGEM" sabit yazılı.
+   - `REPORT_SYSTEM` içinde kurum adı sabit yazılı.
    - Kurum ya da bölüm kılavuzu düzenleyemiyor; sürüm tutulmuyor.
    - `ReportSettings` içinde kılavuz alanı yok.
 3. **Proje bağlamı yok.** `Project` tipinde proje tanımı, müşteri, ürün ya da terim alanı yok. Model, "konuya hâkim olmayan biri anlayabilmeli" kuralını veriyle karşılayamıyor.

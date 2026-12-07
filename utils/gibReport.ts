@@ -1,10 +1,10 @@
 import type { Project, Task } from '../types';
 import {
-    categoryName, computePocScores, importanceKey, IMPORTANCE_ORDER, pocCategoryRows, PocCategoryRow, pocDistribution, PocDistribution, PocScores, scopeTaskIds,
+    AWAITING_LABEL, canonicalPocLabel, categoryName, computePocScores, importanceKey, IMPORTANCE_ORDER, pocCategoryRows, PocCategoryRow, pocDistribution, PocDistribution, PocScores, scopeTaskIds,
 } from './gibPoc';
 
 /**
- * GİB Planlama Raporu (aylık sunum) verisi: sunumdaki göstergeler proje
+ * Planlama raporu (aylık sunum) verisi: sunumdaki göstergeler proje
  * verisinden üretilir. Dashboard, zamanlanmış rapor ve sunum aynı hesabı
  * (gibPoc) kullanır. Saf; PowerPoint çizimi gibReportPpt.ts'de.
  */
@@ -23,7 +23,7 @@ export interface GibReportData {
     period: string;
     generatedAt: string;
     scores: PocScores;
-    /** Sonuç dağılımı (tüm testler, GİB ilk değerlendirmesi) */
+    /** Sonuç dağılımı (tüm testler, müşterinin ilk değerlendirmesi) */
     distribution: PocDistribution;
     mandatoryDistribution: PocDistribution;
     /** Takipteki madde (görevi olan test) sayısı */
@@ -64,14 +64,15 @@ export const buildGibReport = (project: Project, opts: { now?: Date; scope?: str
         if (t.status === 'Done') h.done++;
         heads.set(name, h);
     }
-    const awaiting = opts.awaitingLabel || 'GİB yanıtı bekleniyor';
+    const awaiting = canonicalPocLabel(opts.awaitingLabel || AWAITING_LABEL);
     const scopeSet = new Set(scores.scope);
     const categories = pocCategoryRows(project).filter(c => !scopeSet.has(c.label)).map(c => {
+        const categoryTasks = scopeTaskIds(project.tasks, [c.label]);
         const contrib = scores.contributions.find(x => x.label === c.label);
         return {
             ...c,
             ...(contrib ? { contribution: contrib.value, alone: contrib.alone } : {}),
-            awaiting: project.tasks.filter(t => (t.labels || []).includes(c.label) && (t.labels || []).includes(awaiting)).length,
+            awaiting: project.tasks.filter(t => categoryTasks.has(t.id) && (t.labels || []).some(label => canonicalPocLabel(label) === awaiting)).length,
         };
     });
     return {

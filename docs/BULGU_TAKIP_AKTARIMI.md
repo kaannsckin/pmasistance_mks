@@ -1,13 +1,13 @@
 # PoC Bulgu Takip Excel'i → PlanAsistan projesi
 
-GİB PoC'si için hazırlanan "PoC Bulgu Takip" çalışma kitabı (Genel Liste, CR / Epic listeleri, EMS planı, Test Kalemleri) uygulamaya tek adımda aktarılır. Excel'de elle tutulan takip; panoya, yol haritasına, iş paketlerine, sprint planlayıcıya, haftalık rapor AI'sına ve buluta taşınmış olur.
+müşteri PoC'si için hazırlanan "PoC Bulgu Takip" çalışma kitabı (Genel Liste, CR / Epic listeleri, EMS planı, Test Kalemleri) uygulamaya tek adımda aktarılır. Excel'de elle tutulan takip; panoya, yol haritasına, iş paketlerine, sprint planlayıcıya, haftalık rapor AI'sına ve buluta taşınmış olur.
 
 ## Nasıl kullanılır
 
 1. **PYB Destek** (ya da Admin) profiliyle açın. Bu profil yeni PY'yi (ör. **MKS**) Veri Havuzu'na ekleyebilir. Proje Yöneticisi profiliyle de aktarılabilir; o zaman PY havuzdaki bir kişi olmalıdır.
 2. **Portföy → Excel'den aktar.** Klasik arayüzde bu bağlantı "Yeni Proje Ekle" kartının altındadır.
 3. Dosyayı seçin. Önizlemede bulgu sayısı, milestone dağılımı, ekip eforu, PoC skoru ve zorunlu açık görünür.
-4. **Hedef proje** için "Yeni proje oluştur"u seçip adı girin (varsayılan: GİB). **Proje yöneticisi (PY)** için havuzdan bir kişi seçin ya da yeni kişi ekleyin (varsayılan: MKS). Havuzda "MKS" adlı ya da baş harfleri M-K-S olan biri varsa o kişi kullanılır.
+4. **Hedef proje** için "Yeni proje oluştur"u seçip adı girin (varsayılan: Yeni PoC Projesi). **Proje yöneticisi (PY)** için havuzdan bir kişi seçin ya da yeni kişi ekleyin. Havuzda "MKS" adlı ya da baş harfleri M-K-S olan biri varsa o kişi kullanılır.
 5. **Projeyi oluştur.** Bulut bağlıysa değişiklik birkaç saniye içinde Supabase'e gönderilir.
 
 Excel güncellendikçe aynı dosyayı yeniden aktarın ve hedef olarak mevcut projeyi seçin. Bulgular **Test No** ile eşleşir ve Excel'den gelen alanlar güncellenir. Görev durumu yalnız Excel'de "Durum" yazılıysa değişir. Uygulamada eklenen görevler, yorumlar, sürüm planı, proje kartı ve notlar korunur.
@@ -30,27 +30,27 @@ Excel güncellendikçe aynı dosyayı yeniden aktarın ve hedef olarak mevcut pr
 | EMS → Kişi havuzu (kaynak %) | Proje kaynakları (EMS birimi) |
 | EMS Çalışması → "Neyin öncülü" | Görev öncülü |
 | Milestone → Başlangıç tarihi | Proje başlangıcı |
-| GİB rapor ve toplantı çıktıları | Müşteri istekleri (PY'ye özel alan; görevlere dönüştürülebilir) |
+| Müşteri toplantısı ve rapor çıktıları | Müşteri istekleri (PY'ye özel alan; görevlere dönüştürülebilir) |
 | Giriş (MS0/MS1, öncelik tanımları) | Proje kartı sözlüğü (haftalık rapor AI'sının bağlamı) |
 | Test Kalemleri | Projenin PoC test listesi (tamamı, göreve dönüşmeyenler dahil). Skor bundan ve görevlerin Jira durumundan her an hesaplanır. |
 | Öncelikli Bulgular → Olası Etki | Görev notu ("Olası etki") |
-| Aralık Teslimi · Aralık Sonrası Teslim · GİB'den Yanıt Beklenenler | Planlama kategorisi etiketi (aşağıda) ve not: alt küme, karar kaynağı, sunumdaki başlık, toplantı notu, yanıt durumu |
-| GİB'den Yanıt Beklenenler | Ayrıca "GİB yanıtı bekleniyor" etiketi |
+| İlk Teslim · İlk Teslim Sonrası · Müşteriden Yanıt Beklenenler | Planlama kategorisi etiketi (aşağıda) ve not: alt küme, karar kaynağı, sunumdaki başlık, toplantı notu, yanıt durumu |
+| Müşteriden Yanıt Beklenenler | Ayrıca "müşteri yanıtı bekleniyor" etiketi |
 
 **Planlama kategorileri** ("Planlama:" etiket ailesi; yalnız etiket ve filtre, sıraları yoktur):
 
 | Etiket | Kural |
 |---|---|
-| Planlama: Aralık 2026 | "Aralık Teslimi" sayfası; alt kümesi "Dahil edilmeye çalışılacak" olanlar hariç |
-| Planlama: GİB netleştirme | "Aralık Sonrası Teslim" alt kümesi 3 (Müşteri ile iletişime geçilecek) + "GİB'den Yanıt Beklenenler" (Aralık planında olmayanlar) |
-| Planlama: Müşteri sonrası | "Aralık Sonrası Teslim" alt kümesi 2 (GİB'in ilk teslimat sonrası talebi) |
-| Planlama: Proje ekibi | "Aralık Sonrası Teslim" alt kümesi 1 (Proje ekibi kısıtı) + Aralık "Dahil edilmeye çalışılacak" |
+| Planlama: İlk teslim | "İlk Teslim" sayfası; alt kümesi "Dahil edilmeye çalışılacak" olanlar hariç |
+| Planlama: Müşteri netleştirmesi | "İlk Teslim Sonrası" alt kümesi 3 (Müşteri ile iletişime geçilecek) + "Müşteriden Yanıt Beklenenler" (ilk teslim planında olmayanlar) |
+| Planlama: Müşteri sonrası | "İlk Teslim Sonrası" alt kümesi 2 (müşterinin ilk teslimat sonrası talebi) |
+| Planlama: Proje ekibi | "İlk Teslim Sonrası" alt kümesi 1 (Proje ekibi kısıtı) + İlk Teslim sayfasında "Dahil edilmeye çalışılacak" |
 
 Excel'deki formül sütunlarının (Sorumlu, Epic, İş Kodu, İlerleme) değerleri dosyada kayıtlı olmayabilir. Bu yüzden aktarım bunları ham girdilerden yeniden hesaplar. Sütunlar başlık adıyla bulunur; yerleri değişse de okunur. Dashboard, Milestone (başlangıç tarihi dışında), Rehber, EMS Sprintler ve Sayfa1 sayfaları aktarılmaz: bunlar türetilmiş görünümler ya da karalama notlarıdır. Uygulama aynı bilgiyi kendi ekranlarında hesaplar.
 
 ## Jira ile eşitleme
 
-Aktarımda proje, Jira / CR No sütunundaki anahtarların önekiyle (ör. **MPS**) Jira'ya bağlanır ve hazır bir eşitleme ayarı alır. **Planlama → Jira eşitleme → Şimdi eşitle** ile Excel'deki her Jira No'nun güncel hâli Jira'dan çekilir (50'şer anahtarlık isteklerle; tüm Jira taranmaz). Jira'da bulunamayan anahtarlar bildirilir.
+Aktarımda proje, Jira / CR No sütunundaki anahtarların önekiyle (ör. **DEMO**) Jira'ya bağlanır ve hazır bir eşitleme ayarı alır. **Planlama → Jira eşitleme → Şimdi eşitle** ile Excel'deki her Jira No'nun güncel hâli Jira'dan çekilir (50'şer anahtarlık isteklerle; tüm Jira taranmaz). Jira'da bulunamayan anahtarlar bildirilir.
 
 Her alan için yön seçilir:
 
@@ -71,9 +71,9 @@ Eşitleme elle ya da proje ayarındaki aralıkla otomatik çalışır (uygulama 
 
 ## PoC skoru
 
-Skor Excel aktarımında bir kez değil, proje verisinden her an hesaplanır. Dashboard bileşeni, zamanlanmış rapor ve GİB raporu sunumu aynı hesabı kullanır ([`utils/gibPoc.ts`](../utils/gibPoc.ts)).
+Skor Excel aktarımında bir kez değil, proje verisinden her an hesaplanır. Dashboard bileşeni, zamanlanmış rapor ve müşteri raporu sunumu aynı hesabı kullanır ([`utils/gibPoc.ts`](../utils/gibPoc.ts)).
 
-Her test GİB puanından başlar ve kalan açığı, bağlı görevin (`gib-<Test No>`) son Jira eşitlemesindeki durumuna PY'nin girdiği katsayı (k) kadar kapatır:
+Her test müşteri puanından başlar ve kalan açığı, bağlı görevin (`gib-<Test No>`) son Jira eşitlemesindeki durumuna PY'nin girdiği katsayı (k) kadar kapatır:
 
 - Test puanı: p = b + (1 − b) · k
 - Skor = 100 · Σ w·p / Σ w (w: Zorunlu 3, Olması beklenen 2, İsteğe bağlı 1)
@@ -82,8 +82,8 @@ Her test GİB puanından başlar ve kalan açığı, bağlı görevin (`gib-<Tes
 
 | Skor | Başlangıç | Katsayı | Ne için |
 |---|---|---|---|
-| İlk | Yalnız GİB PoC sonucu | 0 | GİB raporundaki referans |
-| Doğrulanmış | Güncel Sonuç, yoksa PoC sonucu | 0 | GİB'in yeniden test edip kabul ettiği durum |
+| İlk | Yalnız müşteri PoC sonucu | 0 | müşteri raporundaki referans |
+| Doğrulanmış | Güncel Sonuç, yoksa PoC sonucu | 0 | müşterinin yeniden test edip kabul ettiği durum |
 | Bugün | Doğrulanmış ile aynı | Son Jira durumu × k | Sunumdaki "Bugün" |
 | Olası | Bugün ile aynı | Seçilen kapsamdaki maddeler 1 | "Aralık sonrası" gibi senaryolar |
 
@@ -91,30 +91,24 @@ Her test GİB puanından başlar ve kalan açığı, bağlı görevin (`gib-<Tes
 
 **Ayarlar** (Proje ayarları › PoC skoru):
 - **Süreç katsayısı**: her Jira durum kategorisine ya da ayrıntılı duruma 0–100 (k × 100). Ayrıntılı durum kategoriden önce gelir. Boşsa yalnız Tamamlandı = 1. İptal edilen madde 0 sayılır.
-- **Değerlendirilmemiş testler**: tamamlanınca paydaya girer (varsayılan) ya da GİB yeniden değerlendirene kadar girmez.
-- **Olası skorun kapsamı**: bir ya da birden çok planlama kategorisi (varsayılan: Aralık 2026).
+- **Değerlendirilmemiş testler**: tamamlanınca paydaya girer (varsayılan) ya da müşteri yeniden değerlendirene kadar girmez.
+- **Olası skorun kapsamı**: bir ya da birden çok planlama kategorisi (varsayılan: İlk teslim).
 
 **Güncel kalma**: her Jira eşitlemesinde (elle, otomatik ya da asistandan) son eşitleme zamanı, "PoC skoru" ve "Zorunlu açık madde" göstergelerinin günlük ölçümü ve günlük ilerleme ölçümündeki PoC skoru yazılır. Raporlar "Bugün" skorunun hangi tarihteki Jira verisine dayandığını gösterir. Excel yeniden aktarılınca test listesi yenilenir; PY'nin skor ayarları korunur.
 
 **Çıktılar**:
 - Dashboard › **PoC skoru ve katkılar**: İlk, Doğrulanmış, Bugün, Olası ve katkı köprüsü. Kategoriye tıklayınca maddeler açılır.
 - Rapor otomasyonu › **PoC skoru** bölümü: dört skor, önceki ölçüme göre fark, Jira verisinin tarihi, katkılar, dönemde durumu değişen maddeler.
-- **GİB raporu (PPTX)** (PoC bileşeninde): kapak, ilk değerlendirme ve sonuç dağılımı, bugün ve olası skor, başlık bazında kapsam maddeleri, kategoriler ve katkılar, yöntem.
+- **müşteri raporu (PPTX)** (PoC bileşeninde): kapak, ilk değerlendirme ve sonuç dağılımı, bugün ve olası skor, başlık bazında kapsam maddeleri, kategoriler ve katkılar, yöntem.
 
-Kontrol değerleri (İlk %40,51 · Doğrulanmış %45,76 · Olası (Aralık 2026) %87,06 · katkılar +6,17 / +3,32 / +3,45) gerçek Excel ile [`utils/gibPoc.control.test.ts`](../utils/gibPoc.control.test.ts) testinde denetlenir:
-
-```bash
-GIB_XLSX=/yol/GIB_PoC_Bulgu_Takip_lv.xlsx npx vitest run utils/gibPoc.control.test.ts
-```
-
-Kapsam dışı: Başkanlık (TÜBİTAK) gereksinim seti ayrı faza bırakıldı.
+PoC hesabı ve eski etiketlerle uyumluluk sentetik verilerle sınanır. Eski Excel sayfa adları aktarım sırasında tanınmaya devam eder.
 
 ## Ekip tahsisi ve Jira
 
 **Ekip ve tahsis → Tahsis tablosu**'nda hücreler AA (adam-ay, 1 = tam zamanlı) ya da **%** olarak girilir. Tablonun üstündeki **Birim** düğmesiyle seçilir; %100, 1 AA'dır. Seçim bu cihazda hatırlanır.
 
 Hücre kapalıysa nedeni projenin başlığında ve hücrenin üzerine gelince yazar:
-- **PY başka biri:** Tahsisi yalnız projenin PY'si (ve kişinin bölüm sorumlusu) girer. Rol seçiminde projenin PY'si olan kişiyi seçin ya da proje kartından PY'yi değiştirin. Excel aktarımında PY olarak yeni bir kişi (ör. MKS) açıldıysa, rol seçiminde o kişi seçilmelidir.
+- **PY başka biri:** Tahsisi yalnız projenin PY'si (ve kişinin bölüm sorumlusu) girer. Rol seçiminde projenin PY'si olan kişiyi seçin ya da proje kartından PY'yi değiştirin. Excel aktarımında PY olarak yeni bir kişi (ör. Proje Yöneticisi) açıldıysa, rol seçiminde o kişi seçilmelidir.
 - **Plan onaya gönderildi ya da kilitlendi:** Plan değiştirilemez, gerçekleşen girilebilir. Kilidi müdür / PYB sorumlusu açar.
 
 **Jira'dan** düğmeleri (Jira anahtarlı görevleri olan projeler için):
@@ -125,9 +119,9 @@ Hücre kapalıysa nedeni projenin başlığında ve hücrenin üzerine gelince y
 
 Asistan (sağ alttaki AI düğmesi) bu işleri onaylı öneriyle ya da raporla yapar. Öneriler sohbetteki kartta "Uygula" denmeden uygulanmaz; uygulananlar denetim günlüğüne yazılır ve geri alınabilir.
 
-- **Tahsis aralığı:** "Ayşe'yi Aralık–Mart %50 GİB'e ata" tek kart üretir (yıl geçebilir, en çok 24 ay). Kart her ayın şu anki değerini ve kapasite aşımını gösterir. Aralıktaki bir yılın planı kilitliyse öneri reddedilir.
-- **Jira eşitle:** "GİB'i Jira ile eşitle" kartı, Jira'dan alınacak ve Jira'ya yazılacak alanları gösterir. Onaylanınca Planlama › Jira eşitleme'deki "Şimdi eşitle" ile aynı iş çalışır. Uygulamadaki değişiklik geri alınabilir; Jira'ya yazılan değer geri alınmaz.
-- **Worklog raporu:** "GİB, ATL ve MPS'nin kasım worklog raporunu getir" proje başına saat ve gün, kişi × proje ve istenirse kayıt, gün ya da hafta kırılımı verir (en çok 92 gün, 10 proje). Uygulama projesi verilirse yalnız o projenin görevlerine bağlı Jira kayıtları sayılır; aynı Jira projesindeki başka işler "kapsam dışı" olarak ayrıca gösterilir. Jira anahtarı (MPS) verilirse Jira projesinin tamamı sayılır. Kaynak Jira worklog'larıdır; Jira Server/DC'de Tempo'nun yazdığı süreler de bunlara dahildir. Tempo'ya özgü alanlar (faturalanabilir süre, hesap) okunmaz.
+- **Tahsis aralığı:** "Ayşe'yi Aralık–Mart %50 Örnek Proje’ye ata" tek kart üretir (yıl geçebilir, en çok 24 ay). Kart her ayın şu anki değerini ve kapasite aşımını gösterir. Aralıktaki bir yılın planı kilitliyse öneri reddedilir.
+- **Jira eşitle:** "Örnek Proje’yi Jira ile eşitle" kartı, Jira'dan alınacak ve Jira'ya yazılacak alanları gösterir. Onaylanınca Planlama › Jira eşitleme'deki "Şimdi eşitle" ile aynı iş çalışır. Uygulamadaki değişiklik geri alınabilir; Jira'ya yazılan değer geri alınmaz.
+- **Worklog raporu:** "Örnek A, Örnek B ve Örnek C'nin kasım worklog raporunu getir" proje başına saat ve gün, kişi × proje ve istenirse kayıt, gün ya da hafta kırılımı verir (en çok 92 gün, 10 proje). Uygulama projesi verilirse yalnız o projenin görevlerine bağlı Jira kayıtları sayılır; aynı Jira projesindeki başka işler "kapsam dışı" olarak ayrıca gösterilir. Jira anahtarı (MPS) verilirse Jira projesinin tamamı sayılır. Kaynak Jira worklog'larıdır; Jira Server/DC'de Tempo'nun yazdığı süreler de bunlara dahildir. Tempo'ya özgü alanlar (faturalanabilir süre, hesap) okunmaz.
 
 Jira araçları yalnız Jira bağlıyken sunulur. Jira eşitlemesi ve tahsis önerisi yalnız projenin PY'sine sunulur; worklog raporu, kullanıcının görebildiği projelerle sınırlıdır.
 

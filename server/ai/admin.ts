@@ -1,5 +1,5 @@
 import { clientIp, safeEqual } from './auth.js';
-import { Env, readAiConfig, TUBITAK_AI_BASE_URL } from './config.js';
+import { Env, readAiConfig } from './config.js';
 import { buildEmbedRequest, parseEmbedResponse, readEmbeddingConfig } from './embeddings.js';
 import { upstreamErrorMessage } from './errors.js';
 import { buildUpstreamRequest, extractUpstreamError, parseUpstreamEvents } from './providers.js';
@@ -8,7 +8,9 @@ import { GEMINI_BASE_URL, geminiKeyAlias, listGeminiModels, pickGeminiChatModel 
 import { EDITABLE_KEYS, EditableKey, effectiveEnv, loadSettings, prepareEnv, resolveSettingsStore, saveSettings, SECRET_KEYS, secretHint } from './settingsStore.js';
 import { parseSSE } from './sse.js';
 import { applyIntegrationDraft, envIntegrationValues, IntegrationValues, loadIntegrationSettings, maskIntegration, resolveIntegrationStore, saveIntegrationSettings, validateIntegration } from '../integrations/settings.js';
-import { fetchJiraMeta, integrationStatus } from '../integrations/handler.js';
+import { fetchJiraMeta, integrationStatus, managedJiraEndpointProblem } from '../integrations/handler.js';
+import { integrationAdminAccess } from '../integrations/access.js';
+import { AI_UPSTREAM_DENIED, aiUpstreamAllowed } from './upstreamPolicy.js';
 import { describeNetworkError, upstreamFetch } from './tls.js';
 
 /**
@@ -55,6 +57,30 @@ const check = (env: Env) => {
     return { chat, emb };
 };
 
+const originOf = (value: string | undefined): string | undefined => {
+    try {
+        const url = new URL(value || '');
+        return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.origin : undefined;
+    } catch { return undefined; }
+};
+
+const endpoints = (env: Env) => {
+    const { chat, emb } = check(geminiKeyAlias({
+        ...env, AI_MODEL: 'probe', PLANASISTAN_INTEGRATION_WORKSPACE_ID: undefined, AI_ALLOWED_UPSTREAM_ORIGINS: undefined,
+        ...(env.AI_EMBEDDING_MODEL === 'auto' ? { AI_EMBEDDING_MODEL: 'probe' } : {}),
+    }));
+    return [chat.config, emb.config].flatMap(config => config ? [{ key: config.apiKey, origin: originOf(config.baseUrl) }] : []);
+};
+
+/** Sunucuda kayıtlı bir anahtar ilk tanımlandığı uç dışında yeniden kullanılmaz. */
+const reusesKeyAtNewOrigin = (previous: Env, next: Env) => {
+    const active = endpoints(previous);
+    return endpoints(next).some(candidate => active.some(current => current.key === candidate.key)
+        && !active.some(current => current.key === candidate.key && current.origin && current.origin === candidate.origin));
+};
+
+const reuseProblem = 'Sağlayıcı adresi değişince yeni adrese ait farklı bir API anahtarı girin.';
+
 const masked = (values: Draft) => Object.fromEntries(EDITABLE_KEYS.flatMap(k => {
     const v = values[k];
     if (!v) return [];
@@ -83,7 +109,7 @@ const testChat = async (env: Env, fetchImpl?: typeof fetch) => {
     try {
         let res: Response;
         try {
-            res = await (fetchImpl || upstreamFetch(up.url, env))(up.url, { method: 'POST', headers: up.headers, body: up.body, signal: abort.signal });
+            res = await (fetchImpl || upstreamFetch(up.url, env))(up.url, { method: 'POST', headers: up.headers, body: up.body, signal: abort.signal, redirect: 'error' });
         } catch (e) {
             return { ok: false, error: abort.signal.aborted ? 'Sağlayıcı zamanında yanıt vermedi.' : `Sağlayıcıya ulaşılamadı: ${describeNetworkError(e)}. Adresi (AI_BASE_URL) ve ağ erişimini kontrol edin.` };
         }
@@ -112,7 +138,7 @@ const testEmbed = async (env: Env, fetchImpl?: typeof fetch) => {
     const timer = setTimeout(() => abort.abort(), TEST_TIMEOUT_MS);
     const t0 = Date.now();
     try {
-        const res = await (fetchImpl || upstreamFetch(up.url, env))(up.url, { method: 'POST', headers: up.headers, body: up.body, signal: abort.signal });
+        const res = await (fetchImpl || upstreamFetch(up.url, env))(up.url, { method: 'POST', headers: up.headers, body: up.body, signal: abort.signal, redirect: 'error' });
         const text = await res.text().catch(() => '');
         if (!res.ok) return { ok: false, status: res.status, error: forPanel(upstreamErrorMessage(res.status, extractUpstreamError(text)).replace('AI_API_KEY', 'AI_EMBEDDING_API_KEY').replace('AI_MODEL', 'AI_EMBEDDING_MODEL')) };
         const [vec] = parseEmbedResponse(emb.config, JSON.parse(text), 1);
@@ -127,17 +153,24 @@ const testEmbed = async (env: Env, fetchImpl?: typeof fetch) => {
 export const handleAiAdmin = async (request: Request, env: Env, opts: AdminOptions, cors: Record<string, string>): Promise<Response> => {
     if (request.method !== 'POST') return json(405, { error: 'Yalnızca POST.', code: 'bad_request' }, cors);
     const adminToken = clean(env.AI_ADMIN_TOKEN);
-    if (!adminToken && !opts.isDev) {
+    const workspaceBound = !!clean(env.PLANASISTAN_INTEGRATION_WORKSPACE_ID);
+    if (!workspaceBound && !adminToken && !opts.isDev) {
         return json(503, { error: 'Panelden AI yapılandırması kapalı: sunucuda AI_ADMIN_TOKEN tanımlanmalı.', code: 'config' }, cors);
     }
     const wait = limiter.hit(`admin:${clientIp(request)}`);
     if (wait > 0) return json(429, { error: `Çok fazla deneme; ${wait} sn sonra tekrar deneyin.`, code: 'rate_limited' }, { ...cors, 'retry-after': String(wait) });
-    if (adminToken && !safeEqual(request.headers.get('x-admin-token') || '', adminToken)) {
+    if (workspaceBound) {
+        const access = await integrationAdminAccess(request, env, opts.fetchImpl || fetch);
+        if (access.ok === false) return json(access.status, { error: access.error, code: 'auth' }, cors);
+    } else if (adminToken && !safeEqual(request.headers.get('x-admin-token') || '', adminToken)) {
         return json(401, { error: 'Yönetici anahtarı hatalı.', code: 'auth' }, cors);
     }
 
     let body: Record<string, unknown>;
     try { body = await request.json() as Record<string, unknown>; } catch { return json(400, { error: 'İstek gövdesi JSON değil.', code: 'bad_request' }, cors); }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        return json(400, { error: 'İstek gövdesi bir JSON nesnesi olmalı.', code: 'bad_request' }, cors);
+    }
     const action = body.action;
     if (typeof action === 'string' && action.startsWith('integrations-')) return handleIntegrationAdmin(action, body, env, opts, cors);
     const { store, problem: storeProblem } = resolveSettingsStore(env, opts);
@@ -171,7 +204,9 @@ export const handleAiAdmin = async (request: Request, env: Env, opts: AdminOptio
     if (action === 'test') {
         // Taslak verildiyse kaydetmeden onunla; yoksa etkin ayarla. Gemini'de model verilmediyse otomatik seçilir.
         const draft = body.values ? applyDraft(stored, body.values) : stored;
-        const prepared = await prepareEnv({ ...env, ...draft }, opts.fetchImpl);
+        const nextEnv = { ...env, ...draft };
+        if (reusesKeyAtNewOrigin({ ...env, ...stored }, nextEnv)) return json(200, { chat: { ok: false, error: reuseProblem }, embed: null }, cors);
+        const prepared = await prepareEnv(nextEnv, opts.fetchImpl);
         if (prepared.problem && !clean(prepared.env.AI_MODEL)) return json(200, { chat: { ok: false, error: prepared.problem }, embed: null, auto: prepared.auto }, cors);
         const [chat, embed] = await Promise.all([testChat(prepared.env, opts.fetchImpl), testEmbed(prepared.env, opts.fetchImpl)]);
         return json(200, { chat, embed, auto: prepared.auto }, cors);
@@ -180,6 +215,7 @@ export const handleAiAdmin = async (request: Request, env: Env, opts: AdminOptio
     if (action === 'models') {
         // Model önerileri (formdaki sağlayıcı ve anahtarla): Gemini model listesi ya da OpenAI uyumlu /models
         const e = geminiKeyAlias({ ...env, ...(body.values ? applyDraft(stored, body.values) : stored) });
+        if (reusesKeyAtNewOrigin({ ...env, ...stored }, e)) return json(200, { models: [], error: reuseProblem }, cors);
         const provider = (clean(e.AI_PROVIDER) || 'openai').toLowerCase();
         const key = clean(e.AI_API_KEY);
         if (!key) return json(200, { models: [], error: 'API anahtarı gerekli.' }, cors);
@@ -190,8 +226,10 @@ export const handleAiAdmin = async (request: Request, env: Env, opts: AdminOptio
                 return json(200, { models: chat, recommended: pickGeminiChatModel(list) }, cors);
             }
             if (provider === 'openai' || provider === 'tubitak') {
-                const base = (clean(e.AI_BASE_URL) || (provider === 'tubitak' ? TUBITAK_AI_BASE_URL : 'https://api.openai.com/v1')).replace(/\/+$/, '');
-                const res = await (opts.fetchImpl || upstreamFetch(base, e))(`${base}/models`, { headers: { authorization: `Bearer ${key}` } });
+                const base = (clean(e.AI_BASE_URL) || (provider === 'openai' ? 'https://api.openai.com/v1' : '')).replace(/\/+$/, '');
+                if (!originOf(base)) return json(200, { models: [], error: 'Geçerli bir API adresi gerekli.' }, cors);
+                if (!aiUpstreamAllowed(e, base)) return json(200, { models: [], error: AI_UPSTREAM_DENIED }, cors);
+                const res = await (opts.fetchImpl || upstreamFetch(base, e))(`${base}/models`, { headers: { authorization: `Bearer ${key}` }, redirect: 'error' });
                 if (!res.ok) return json(200, { models: [], error: forPanel(upstreamErrorMessage(res.status, extractUpstreamError(await res.text().catch(() => '')))) }, cors);
                 const j = await res.json().catch(() => ({})) as { data?: { id?: string }[] };
                 return json(200, { models: (j.data || []).map(m => m.id || '').filter(Boolean).sort() }, cors);
@@ -206,7 +244,9 @@ export const handleAiAdmin = async (request: Request, env: Env, opts: AdminOptio
         if (!store) return json(503, { error: storeProblem, code: 'config' }, cors);
         const next = action === 'clear' ? {} : applyDraft(stored, body.values);
         if (action === 'save') {
-            const prepared = await prepareEnv({ ...env, ...next }, opts.fetchImpl);
+            const nextEnv = { ...env, ...next };
+            if (reusesKeyAtNewOrigin({ ...env, ...stored }, nextEnv)) return json(400, { error: reuseProblem, code: 'bad_request' }, cors);
+            const prepared = await prepareEnv(nextEnv, opts.fetchImpl);
             if (prepared.problem && !clean(prepared.env.AI_MODEL)) return json(400, { error: `Kaydedilmedi: ${prepared.problem}`, code: 'bad_request' }, cors);
             const { chat, emb } = check(prepared.env);
             if (!chat.config) return json(400, { error: `Kaydedilmedi: ${chat.problem}`, code: 'bad_request' }, cors);
@@ -236,6 +276,14 @@ const handleIntegrationAdmin = async (action: string, body: Record<string, unkno
         }
     }
     const statusOf = (v: IntegrationValues) => integrationStatus({ ...env, ...v });
+    const jiraOriginProblem = (draft: IntegrationValues) => {
+        const previous = { ...env, ...stored };
+        const next = { ...env, ...draft };
+        const newKey = clean(next.JIRA_TOKEN) || clean(next.JIRA_API_TOKEN);
+        return newKey && [clean(previous.JIRA_TOKEN), clean(previous.JIRA_API_TOKEN)].includes(newKey)
+            && originOf(previous.JIRA_BASE_URL) !== originOf(next.JIRA_BASE_URL)
+            ? 'Jira adresi değişince yeni adrese ait farklı bir jeton girin.' : null;
+    };
 
     if (action === 'integrations-get') {
         return json(200, {
@@ -250,7 +298,7 @@ const handleIntegrationAdmin = async (action: string, body: Record<string, unkno
     if (action === 'integrations-test') {
         // Taslakla (kaydetmeden) Jira bağlantısı: jeton sahibi ve izinli projeler
         const draft = body.values ? applyIntegrationDraft(stored, body.values) : stored;
-        const bad = validateIntegration(draft);
+        const bad = validateIntegration(draft) || managedJiraEndpointProblem({ ...env, ...draft }) || jiraOriginProblem(draft);
         if (bad) return json(200, { jira: { ok: false, error: bad } }, cors);
         const e = { ...env, ...draft };
         if (!statusOf(draft).jira) return json(200, { jira: { ok: false, error: 'Jira adresi ve jeton (ya da e-posta + API jetonu) gerekli.' } }, cors);
@@ -265,7 +313,7 @@ const handleIntegrationAdmin = async (action: string, body: Record<string, unkno
     if (action === 'integrations-save' || action === 'integrations-clear') {
         if (!backend || !secret) return json(503, { error: problem, code: 'config' }, cors);
         const next = action === 'integrations-clear' ? {} : applyIntegrationDraft(stored, body.values);
-        const bad = validateIntegration(next);
+        const bad = validateIntegration(next) || (action === 'integrations-save' ? managedJiraEndpointProblem({ ...env, ...next }) || jiraOriginProblem(next) : null);
         if (bad) return json(400, { error: `Kaydedilmedi: ${bad}`, code: 'bad_request' }, cors);
         try { await saveIntegrationSettings(backend, secret, next); } catch (e) {
             return json(502, { error: (e as Error).message, code: 'upstream' }, cors);

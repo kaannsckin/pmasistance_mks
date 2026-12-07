@@ -22,7 +22,7 @@ describe('metin karşılaştırma', () => {
     it('terim F1: aynı 1, ayrık 0, kısmi arada', () => {
         expect(tokenF1('Pilot kurulum yapıldı', 'Pilot kurulum yapıldı')).toBe(1);
         expect(tokenF1('Fatura kesildi', 'Demo sunuldu')).toBe(0);
-        const f = tokenF1('Gebze Belediyesi pilot kurulumu tamamlandı', 'Gebze Belediyesi pilot kurulumu 12 Ekim tarihinde tamamlandı');
+        const f = tokenF1('Örnek Hizmet Ofisi pilot kurulumu tamamlandı', 'Örnek Hizmet Ofisi pilot kurulumu 12 Ekim tarihinde tamamlandı');
         expect(f).toBeGreaterThan(0.6);
         expect(f).toBeLessThan(1);
         expect(tokenF1('', '')).toBe(1);
@@ -36,7 +36,7 @@ describe('kabul oranı', () => {
     });
 
     it('sonuna ekle: aynen kalan, düzenlenen, silinen ve insan eklemesi', () => {
-        const a1 = ai('Sürüm 2 Gebze Belediyesine teslim edildi.', 'a1', 'delivery');
+        const a1 = ai('Sürüm 2 Örnek Hizmet Ofisine teslim edildi.', 'a1', 'delivery');
         const a2 = { ...ai('Pilot kurulum yapıldı.', 'a2'), text: 'Pilot kurulum 12 Ekim 2026 tarihinde yapıldı.' };
         const human = newItem('invoice', '2. hakediş faturası kesildi (450.000 TL).', { source: 'manual' });
         const r = report({
@@ -94,7 +94,7 @@ describe('günlük', () => {
 
 describe('gruplu ölçüler', () => {
     const ws = (): WorkspaceData => {
-        const a = createProject('Safir Posta'); a.id = 'a'; a.pmPersonId = 'pm1';
+        const a = createProject('Örnek Ürün'); a.id = 'a'; a.pmPersonId = 'pm1';
         const b = createProject('Portal'); b.id = 'b'; b.pmPersonId = 'pm2';
         const base = (o: Partial<ReportAiLogEntry>): ReportAiLogEntry => ({ at: '2026-10-07T09:00:00Z', reportId: 'r1', projectId: 'a', departmentCode: 'U310', promptVersion: 'v1', outcome: 'applied_append', nThis: 2, nNext: 1, lintErrors: 0, lintWarnings: 0, ...o });
         const returned = report({ id: 'r2', projectId: 'b', departmentCode: 'U320', aiDraft: { generatedAt: '', input: '', output: '', promptVersion: 'v2', itemIds: ['x'] } });
@@ -133,7 +133,7 @@ describe('gruplu ölçüler', () => {
     it('süzgeçsiz eski kayıt da sayılır; PY, proje ve istem sürümü gruplaması', () => {
         expect(reportAiStats(ws(), { by: 'department' }).find(r => r.key === 'U310')!.suggestions).toBe(3);
         expect(reportAiStats(ws(), { by: 'pm', from: '2026-10-01' }).map(r => r.label).sort()).toEqual(['Ali Veli', 'Ayşe Yılmaz']);
-        expect(reportAiStats(ws(), { by: 'project', from: '2026-10-01' }).map(r => r.label).sort()).toEqual(['Portal', 'Safir Posta']);
+        expect(reportAiStats(ws(), { by: 'project', from: '2026-10-01' }).map(r => r.label).sort()).toEqual(['Portal', 'Örnek Ürün']);
         const byVer = reportAiStats(ws(), { by: 'promptVersion', from: '2026-10-01' });
         expect(byVer.map(r => r.key).sort()).toEqual(['v1', 'v2']);
         expect(byVer.find(r => r.key === 'v2')!.returnRate).toBe(1);

@@ -1,5 +1,6 @@
 import { Env } from '../ai/config.js';
 import { decryptSecret, encryptSecret, fileBackend, resolveSettingsStore, SettingsBackend, supabaseBackend } from '../ai/settingsStore.js';
+import { parseJiraAccountAccess } from './access.js';
 
 /**
  * Yönetici panelinden girilen entegrasyon ayarları (Jira, Teams, e-posta) — YALNIZ SUNUCUDA.
@@ -13,7 +14,7 @@ import { decryptSecret, encryptSecret, fileBackend, resolveSettingsStore, Settin
  */
 
 export const INTEGRATION_KEYS = [
-    'JIRA_BASE_URL', 'JIRA_TOKEN', 'JIRA_EMAIL', 'JIRA_API_TOKEN', 'JIRA_ALLOWED_PROJECTS', 'JIRA_ALLOW_UPDATE', 'JIRA_ALLOW_CREATE', 'JIRA_STORY_POINTS_FIELD', 'JIRA_EPIC_LINK_FIELD',
+    'JIRA_BASE_URL', 'JIRA_TOKEN', 'JIRA_EMAIL', 'JIRA_API_TOKEN', 'JIRA_ALLOWED_PROJECTS', 'JIRA_ACCOUNT_ACCESS', 'JIRA_ALLOW_UPDATE', 'JIRA_ALLOW_CREATE', 'JIRA_STORY_POINTS_FIELD', 'JIRA_EPIC_LINK_FIELD',
     'TEAMS_WEBHOOK_URL', 'SLACK_WEBHOOK_URL', 'NOTION_TOKEN', 'NOTION_PARENT_PAGE_ID',
     'SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM', 'SMTP_SECURE', 'NOTIFY_ALLOWED_DOMAINS', 'REPORT_REMINDER_TO',
 ] as const;
@@ -31,11 +32,17 @@ export const validateIntegration = (v: IntegrationValues): string | null => {
         if (x === undefined) continue;
         if (x.length > MAX_LEN || /[\r\n]/.test(x)) return `${k} geçersiz (tek satır, en çok ${MAX_LEN} karakter).`;
     }
-    if (v.JIRA_BASE_URL && !/^https?:\/\/[^\s/]+/i.test(v.JIRA_BASE_URL)) return 'Jira adresi http(s):// ile başlamalı.';
+    if (v.JIRA_BASE_URL) {
+        try {
+            const url = new URL(v.JIRA_BASE_URL);
+            if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error();
+        } catch { return 'Jira adresi kullanıcı bilgisi, sorgu veya parça içermeyen bir HTTP(S) adresi olmalı.'; }
+    }
     if (v.TEAMS_WEBHOOK_URL && !/^https:\/\//i.test(v.TEAMS_WEBHOOK_URL)) return 'Teams webhook adresi https:// ile başlamalı.';
     if (v.SLACK_WEBHOOK_URL && !/^https:\/\/hooks\.slack\.com\//i.test(v.SLACK_WEBHOOK_URL)) return 'Slack webhook adresi https://hooks.slack.com/ ile başlamalı.';
     if (v.NOTION_PARENT_PAGE_ID && !/^[0-9a-f]{32}$/i.test(v.NOTION_PARENT_PAGE_ID.replace(/-/g, ''))) return 'Notion sayfa kimliği 32 haneli olmalı (sayfa bağlantısının sonundaki kimlik).';
-    if (v.JIRA_ALLOWED_PROJECTS && !/^\s*[A-Za-z][A-Za-z0-9_]{1,19}(\s*,\s*[A-Za-z][A-Za-z0-9_]{1,19})*\s*$/.test(v.JIRA_ALLOWED_PROJECTS)) return 'İzinli Jira projeleri virgülle ayrılmış proje anahtarları olmalı (ör. MKS, MPS).';
+    if (v.JIRA_ALLOWED_PROJECTS && !/^\s*[A-Za-z][A-Za-z0-9_]{1,19}(\s*,\s*[A-Za-z][A-Za-z0-9_]{1,19})*\s*$/.test(v.JIRA_ALLOWED_PROJECTS)) return 'İzinli Jira projeleri virgülle ayrılmış proje anahtarları olmalı (ör. DEMO, EXAMPLE).';
+    if (v.JIRA_ACCOUNT_ACCESS && !parseJiraAccountAccess(v.JIRA_ACCOUNT_ACCESS)) return 'Jira izinleri hesap UUID’si ve read/write proje listeleri içeren JSON olmalı.';
     if (v.SMTP_PORT && !/^\d{1,5}$/.test(v.SMTP_PORT)) return 'SMTP portu sayı olmalı.';
     return null;
 };

@@ -18,14 +18,14 @@ export { REPORT_PROMPT_VERSION, REPORT_SYSTEM, reportConfigVersion } from './rep
 
 /** Az örnekli (few-shot) gösterim: kılavuza uygun bir girdi → çıktı */
 export const REPORT_EXAMPLE = {
-    input: `Proje: Safir Posta (P-100)
+    input: `Proje: Örnek Ürün (P-100)
 Hafta: 37. hafta (7–11 Eylül 2026)
 Haftalık notlar:
 - 10.09: Gebze Bld. demo yapıldı, Ürün Yön + PY + Mesajlaşma katıldı. 50 kişilik on-prem pilot konuşuldu, onaylandı.
 - multi-domain geliştirmesine devam
 - iç sprint planlama yapıldı, 14 bug kapatıldı
 Worklog (konu bazında): MKS-12 Multi-domain desteği 22 sa; MKS-31 Hata düzeltmeleri 9 sa`,
-    output: `{"buHafta":[{"tur":"meeting","metin":"10 Eylül 2026 tarihinde BİLGEM'de Gebze Belediyesi'ne Ürün Yönetimi, Proje Yönetimi ve Mesajlaşma birimlerinin katılımıyla Safir Posta tanıtım demosu yapıldı. Belediyede on-prem 50 kişilik bir pilot kurulum yapılması kararlaştırıldı."},{"tur":"ongoing","metin":"Bu hafta Safir Posta'da multi-domain (birden fazla alan adını tek kurulumda yönetme) özelliğinin geliştirilmesine devam edildi."}],"gelecekHafta":["Gebze Belediyesi pilot kurulumunun takvimi ve sunucu ihtiyacı belediye ile netleştirilecek."],"kisaltmalar":[],"eksikBilgi":["Pilot kurulumun başlangıç tarihi nedir?"]}`,
+    output: `{"buHafta":[{"tur":"meeting","metin":"10 Eylül 2026 tarihinde yönetim merkezinde Örnek Müşteri'ne Ürün Yönetimi, Proje Yönetimi ve Mesajlaşma birimlerinin katılımıyla Örnek Ürün tanıtım demosu yapıldı. Belediyede on-prem 50 kişilik bir pilot kurulum yapılması kararlaştırıldı."},{"tur":"ongoing","metin":"Bu hafta Örnek Ürün'da multi-domain (birden fazla alan adını tek kurulumda yönetme) özelliğinin geliştirilmesine devam edildi."}],"gelecekHafta":["Örnek Müşteri pilot kurulumunun takvimi ve sunucu ihtiyacı belediye ile netleştirilecek."],"kisaltmalar":[],"eksikBilgi":["Pilot kurulumun başlangıç tarihi nedir?"]}`,
 };
 
 const clip = (s: string | undefined, n: number) => {

@@ -30,7 +30,7 @@ export interface WorkPackage {
   id: string;
   name: string;
   description: string;
-  /** Jira'daki epic kaydının anahtarı (ör. MPS-6386); görevin Epic Link'i bununla eşleşir */
+  /** Jira'daki epic kaydının anahtarı (ör. DEMO-6386); görevin Epic Link'i bununla eşleşir */
   jiraKey?: string;
 }
 
@@ -1098,14 +1098,14 @@ export interface ProjectKpi {
   higherIsBetter?: boolean;
   /** Ölçüm geçmişi; en yeni sonda */
   points: ProjectKpiPoint[];
-  /** Hedefe ulaşılması beklenen tarih ya da teslim (ör. "Aralık 2026 teslimatı") */
+  /** Hedefe ulaşılması beklenen tarih ya da teslim (ör. "ilk teslim") */
   targetLabel?: string;
   source?: 'manual' | 'import';
   note?: string;
 }
 
 /**
- * Müşteri PoC test kalemi (ör. GİB "Test Kalemleri" sayfası). Göreve
+ * Müşteri PoC test kalemi (ör. "Test Kalemleri" sayfası). Göreve
  * dönüşmeyen (karşılanmış, değerlendirme dışı) testler de saklanır; skorun
  * paydası ve sonuç dağılımları bunlardan yeniden hesaplanır. Test, görevine
  * `gib-<Test No>` kimliğiyle bağlanır.
@@ -1343,7 +1343,7 @@ export interface Project {
   dashboard?: DashboardLayout;
   /** Projeye özel göstergeler (ör. PoC skoru): elle girilir ya da aktarımla güncellenir, geçmişiyle */
   kpis?: ProjectKpi[];
-  /** Müşteri PoC test listesi ve skor modeli (GİB PoC skoru) */
+  /** Müşteri PoC test listesi ve skor modeli */
   poc?: ProjectPoc;
   /** FigJam tarzı panolar (fikir, planlama, retro, inceleme) */
   whiteboards?: Whiteboard[];

@@ -38,7 +38,7 @@ const KIND_ICON: Record<WbRefKind, IconName> = { task: 'check', sprint: 'rocket'
 
 const fold = (s: string) => s.toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').normalize('NFKD').replace(/[̀-ͯ]/g, '');
 
-/** "görev mps" → tür süzgeci + sorgu */
+/** "görev demo" → tür süzgeci + sorgu */
 const KIND_WORDS: [string, WbRefKind][] = [['gorev', 'task'], ['task', 'task'], ['sprint', 'sprint'], ['epic', 'workPackage'], ['is paketi', 'workPackage'], ['risk', 'risk'], ['surum', 'version'], ['version', 'version']];
 export const parseQuery = (q: string): { kinds?: WbRefKind[]; text: string } => {
     const f = fold(q.trim());

@@ -1,5 +1,6 @@
 import { Env } from './config.js';
 import { describeNetworkError, upstreamFetch } from './tls.js';
+import { AI_UPSTREAM_DENIED, aiUpstreamAllowed } from './upstreamPolicy.js';
 
 /**
  * Google Gemini API (Google AI Studio anahtarı) ile "yalnız anahtar" kurulum.
@@ -94,13 +95,14 @@ export const pickGeminiEmbeddingModel = (models: GeminiModel[]): string | undefi
 /** Anahtarın görebildiği modeller (sayfalı; en çok 5 sayfa) */
 export const listGeminiModels = async (apiKey: string, baseUrl: string, env: Env, fetchImpl?: typeof fetch): Promise<GeminiModel[]> => {
     const base = baseUrl.replace(/\/+$/, '');
+    if (!aiUpstreamAllowed(env, base)) throw new Error(AI_UPSTREAM_DENIED);
     const f = fetchImpl || upstreamFetch(base, env);
     const out: GeminiModel[] = [];
     let token: string | undefined;
     for (let page = 0; page < 5; page++) {
         let res: Response;
         try {
-            res = await f(`${base}/models?pageSize=1000${token ? `&pageToken=${encodeURIComponent(token)}` : ''}`, { headers: { 'x-goog-api-key': apiKey } });
+            res = await f(`${base}/models?pageSize=1000${token ? `&pageToken=${encodeURIComponent(token)}` : ''}`, { headers: { 'x-goog-api-key': apiKey }, redirect: 'error' });
         } catch (e) {
             throw new Error(`Gemini API'ye ulaşılamadı: ${describeNetworkError(e)}.`);
         }
@@ -152,6 +154,7 @@ export const withGeminiDefaults = async (env: Env, fetchImpl?: typeof fetch): Pr
     const needEmb = isAuto(env.AI_EMBEDDING_MODEL) && (!embProvider || embProvider === 'gemini');
     if (!needModel && !needEmb) return { env, auto: {} };
     const base = (clean(env.AI_BASE_URL) || GEMINI_BASE_URL).replace(/\/+$/, '');
+    if (!aiUpstreamAllowed(env, base)) return { env, auto: {}, problem: AI_UPSTREAM_DENIED };
     const id = await keyId(apiKey, base);
     let hit = cache.get(id);
     if (!hit || Date.now() - hit.at > hit.ttl) {

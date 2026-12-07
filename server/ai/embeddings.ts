@@ -1,5 +1,6 @@
 import { AI_LIMITS, EmbedRequestBody } from '../../utils/ai/protocol.js';
 import { AiProvider, Env } from './config.js';
+import { AI_UPSTREAM_DENIED, aiUpstreamAllowed } from './upstreamPolicy.js';
 
 /**
  * Embedding yapılandırması ve sağlayıcı adaptörleri (RAG anlamsal arama).
@@ -52,6 +53,7 @@ export const readEmbeddingConfig = (env: Env): { config?: EmbeddingConfig; probl
     if (!apiKey) return { problem: 'Embedding için AI_EMBEDDING_API_KEY tanımlanmalı.' };
     const baseUrl = (clean(env.AI_EMBEDDING_BASE_URL) || (sameAsChat ? clean(env.AI_BASE_URL) : undefined) || DEFAULT_BASE[provider])?.replace(/\/+$/, '');
     if (!baseUrl) return { problem: `${provider} embedding için AI_EMBEDDING_BASE_URL tanımlanmalı.` };
+    if (!aiUpstreamAllowed(env, baseUrl)) return { problem: AI_UPSTREAM_DENIED };
     const dims = Number(env.AI_EMBEDDING_DIMENSIONS);
     const rate = Number(env.AI_EMBED_RATE_LIMIT_PER_MIN);
     return {

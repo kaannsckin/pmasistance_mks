@@ -137,7 +137,7 @@ describe('eklentiler', () => {
     });
 
     it('bağlantı yalnız http(s)', () => {
-        expect(safeUrl('intranet.tubitak.gov.tr/belge')).toBe('https://intranet.tubitak.gov.tr/belge');
+        expect(safeUrl('intranet.example.org/belge')).toBe('https://intranet.example.org/belge');
         expect(safeUrl('http://ornek.com')).toBe('http://ornek.com/');
         expect(safeUrl('javascript:alert(1)')).toBeNull();
         expect(safeUrl('  ')).toBeNull();

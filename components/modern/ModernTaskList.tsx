@@ -18,7 +18,7 @@ import { JiraOpenLink } from './JiraKeyLink';
 import { BoardColumn, celebrationFor, COLUMN_META, columnOf, daysLate, initialsOf, missingEstimate, PRIORITY_META, shortDate, sprintLabel, uniq } from './taskMeta';
 
 interface ModernTaskListProps {
-    /** "Excel'e aktar (GİB şablonu)": RC takvimli projelerde şablonlu plan dosyası */
+    /** "Excel'e aktar (RC plan şablonu)": RC takvimli projelerde şablonlu plan dosyası */
     onExportGib?: () => Promise<void> | void;
     projectId: string;
     initialQuery?: string;
@@ -276,7 +276,7 @@ const ModernTaskList: React.FC<ModernTaskListProps> = ({ projectId, initialQuery
                                 ))}
                                 <div className="border-t m-sep my-1"></div>
                                 <p className="px-3.5 pt-1 pb-1 text-[13px] font-semibold m-text-3">Dışa aktar</p>
-                                {([['Excel', () => exportToExcel(tasks, resources)], ...(onExportGib ? [["Excel'e aktar (GİB şablonu)", () => { void onExportGib(); }]] : []), ['Jira CSV', () => exportToJiraCsv(tasks)], ['MS Project CSV', () => exportToMsProjectCsv(tasks)]] as [string, () => void][]).map(([label, run]) => (
+                                {([['Excel', () => exportToExcel(tasks, resources)], ...(onExportGib ? [["Excel'e aktar (RC plan şablonu)", () => { void onExportGib(); }]] : []), ['Jira CSV', () => exportToJiraCsv(tasks)], ['MS Project CSV', () => exportToMsProjectCsv(tasks)]] as [string, () => void][]).map(([label, run]) => (
                                     <button key={label} type="button" role="menuitem" onClick={() => { run(); setIoOpen(false); }} className="m-row-link w-full flex items-center gap-3 min-h-[44px] px-3.5 text-[15px]">
                                         <span className="m-text-3"><Icon name="download" size={18} /></span>{label}
                                     </button>

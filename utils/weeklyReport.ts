@@ -447,8 +447,6 @@ export const reminderText = (year: number, week: number, weekday: number, projec
 // ---------------------------------------------------------------- kısaltmalar
 
 export const DEFAULT_ABBREVIATIONS: Abbreviation[] = [
-    { abbr: 'TÜBİTAK', expansion: 'Türkiye Bilimsel ve Teknolojik Araştırma Kurumu' },
-    { abbr: 'BİLGEM', expansion: 'Bilişim ve Bilgi Güvenliği İleri Teknolojiler Araştırma Merkezi' },
     { abbr: 'İG', expansion: 'İş Geliştirme' },
     { abbr: 'PY', expansion: 'Proje Yöneticisi' },
     { abbr: 'PYB', expansion: 'Proje Yönetim Birimi' },
@@ -531,7 +529,7 @@ export const lintReport = (r: Pick<WeeklyReport, 'thisWeek' | 'nextWeek' | 'abbr
             if (re.test(t)) issues.push({ itemId: item.id, level: 'warn', code: 'vague', message: `Belirsiz ifade (${what}): tarih, rakam, kişi/kurum adıyla netleştirin.` });
         });
         if (GENERIC.test(t) || (words(t).length < 6 && /devam/iu.test(t))) {
-            issues.push({ itemId: item.id, level: 'warn', code: 'generic', message: 'Hangi konuda çalışıldığını yazın: ör. “Bu hafta Safir Posta’da multi-domain özelliğinin geliştirilmesine devam edildi.”' });
+            issues.push({ itemId: item.id, level: 'warn', code: 'generic', message: 'Hangi konuda çalışıldığını yazın: ör. “Bu hafta Örnek Ürün’da multi-domain özelliğinin geliştirilmesine devam edildi.”' });
         }
         if (ROUTINE.test(t)) issues.push({ itemId: item.id, level: 'warn', code: 'routine', message: 'Rutin iç çalışma gibi görünüyor; müşteriye doğrudan etkisi yoksa çıkarın.' });
         const ss = sentences(t);
@@ -567,7 +565,7 @@ const BACK = 'aıouAIOU';
 const VOWELS = 'aeıioöuüAEIİOÖUÜ';
 const HARD = 'çfhkpsştÇFHKPSŞT';
 
-/** Türkçe bulunma eki: BİLGEM'de, Ankara'da, Paris'te, Gebze Belediyesi'nde; zaten ekliyse dokunmaz */
+/** Türkçe bulunma eki: yönetim merkezinde, Ankara'da, Paris'te, Örnek Müşteri'nde; zaten ekliyse dokunmaz */
 export const locative = (word: string): string => {
     const w = word.trim();
     if (!w) return w;
@@ -590,12 +588,12 @@ const longDate = (iso: string) => {
 
 /**
  * Kısa toplantı özeti (kılavuzdaki örneğe yakın): "10 Eylül 2026 tarihinde
- * BİLGEM'de Safir Posta tanıtım demosu yapıldı (katılımcılar: …). Pilot
+ * yönetim merkezinde Örnek Ürün tanıtım demosu yapıldı (katılımcılar: …). Pilot
  * kurulum kararlaştırıldı."
  */
 export const meetingSentence = (m: MeetingDetails): string => {
     const agenda = m.agenda.trim().replace(/\.$/, '');
-    const head = [m.date ? `${longDate(m.date)} tarihinde` : '', m.place.trim() ? locative(m.place) : '', agenda].filter(Boolean).join(' ');
+    const head = [m.date ? `${longDate(m.date)} tarihinde` : '', m.place === 'Kurum merkezi' ? 'kurum merkezinde' : m.place.trim() ? locative(m.place) : '', agenda].filter(Boolean).join(' ');
     const verb = /(yapıldı|gerçekleştirildi|düzenlendi|sunuldu|katılındı)$/iu.test(agenda) ? '' : ' yapıldı';
     const who = m.participants.trim() ? ` (katılımcılar: ${m.participants.trim()})` : '';
     const decision = m.decisions.trim() ? ` ${m.decisions.trim().replace(/\.?$/, '.')}` : '';

@@ -73,11 +73,11 @@ const MeetingForm: React.FC<{
             </>}
         >
             <Field label="Konu / amaç" htmlFor="mt-title">
-                <input id="mt-title" className="m-input" autoFocus value={d.title} placeholder="Ör. Safir Posta tanıtım demosu" onChange={e => set({ title: e.target.value })} />
+                <input id="mt-title" className="m-input" autoFocus value={d.title} placeholder="Ör. Örnek Ürün tanıtım demosu" onChange={e => set({ title: e.target.value })} />
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Müşteri / paydaş kurum" htmlFor="mt-customer">
-                    <input id="mt-customer" className="m-input" value={d.customer} placeholder="Ör. Gebze Belediyesi" onChange={e => set({ customer: e.target.value })} />
+                    <input id="mt-customer" className="m-input" value={d.customer} placeholder="Ör. Örnek Müşteri" onChange={e => set({ customer: e.target.value })} />
                 </Field>
                 <Field label="Proje" htmlFor="mt-project">
                     <select id="mt-project" className="m-input" value={d.projectId || ''} onChange={e => set({ projectId: e.target.value })}>
@@ -95,7 +95,7 @@ const MeetingForm: React.FC<{
                 </Field>
             </div>
             <Field label={d.locationType === 'online' ? 'Bağlantı / platform' : 'Adres / salon'} htmlFor="mt-loc">
-                <input id="mt-loc" className="m-input" value={d.location} placeholder={d.locationType === 'online' ? 'Ör. Teams' : d.locationType === 'bilgem' ? 'Ör. BİLGEM A Blok toplantı salonu' : 'Ör. Gebze Belediyesi hizmet binası'} onChange={e => set({ location: e.target.value })} />
+                <input id="mt-loc" className="m-input" value={d.location} placeholder={d.locationType === 'online' ? 'Ör. Teams' : d.locationType === 'bilgem' ? 'Ör. Yönetim merkezi toplantı salonu' : 'Ör. Örnek Müşteri hizmet binası'} onChange={e => set({ location: e.target.value })} />
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Katılımcılarımız" htmlFor="mt-ours">
@@ -106,7 +106,7 @@ const MeetingForm: React.FC<{
                 </Field>
             </div>
             <Field label="Gündem" htmlFor="mt-agenda">
-                <textarea id="mt-agenda" className="m-input py-2.5" rows={2} value={d.agenda} placeholder="Ör. Safir Posta tanıtım demosu, pilot kurulum kapsamı" onChange={e => set({ agenda: e.target.value })} />
+                <textarea id="mt-agenda" className="m-input py-2.5" rows={2} value={d.agenda} placeholder="Ör. Örnek Ürün tanıtım demosu, pilot kurulum kapsamı" onChange={e => set({ agenda: e.target.value })} />
             </Field>
             <Field label="Beklenen karar / çıktı" htmlFor="mt-outcome">
                 <textarea id="mt-outcome" className="m-input py-2.5" rows={2} value={d.expectedOutcome} placeholder="Ör. 50 kişilik on-prem pilot kurulum kararı" onChange={e => set({ expectedOutcome: e.target.value })} />

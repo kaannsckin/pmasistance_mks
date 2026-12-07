@@ -26,7 +26,7 @@ interface Props {
 }
 
 const PROVIDERS: { id: BrowserAiProvider; label: string; keyHint: string; modelHint: string }[] = [
-    { id: 'tubitak', label: 'TÜBİTAK BİLGEM', keyHint: 'BİLGEM AI API anahtarı', modelHint: 'Boş bırakın: general (kod için: code)' },
+    { id: 'tubitak', label: 'Kurumsal ağ geçidi', keyHint: 'Kurumsal API anahtarı', modelHint: 'Boş bırakın: general (kod için: code)' },
     { id: 'gemini', label: 'Google Gemini', keyHint: 'AIza…', modelHint: 'Boş bırakın: en güncel kararlı Flash modeli seçilir' },
     { id: 'openai', label: 'OpenAI', keyHint: 'sk-…', modelHint: 'ör. gpt-4.1-mini' },
     { id: 'anthropic', label: 'Anthropic', keyHint: 'sk-ant-…', modelHint: 'ör. claude-sonnet-5-5' },
@@ -40,7 +40,7 @@ const BrowserAiConnection: React.FC<Props> = ({ status, onChanged, open }) => {
     const [active, setActive] = useState(loadBrowserConnection);
     const [expired] = useState(() => !active && browserSettingsExpired());
     const [form, setForm] = useState<{ provider: BrowserAiProvider; apiKey: string; model: string; baseUrl: string; accessToken: string }>(() => ({
-        provider: active?.provider || 'tubitak', apiKey: '', model: active?.model || '', baseUrl: active?.baseUrl || '', accessToken: '',
+        provider: active?.provider || 'gemini', apiKey: '', model: active?.model || '', baseUrl: active?.baseUrl || '', accessToken: '',
     }));
     const [editing, setEditing] = useState(false);
     const [running, setRunning] = useState(false);

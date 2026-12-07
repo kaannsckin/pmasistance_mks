@@ -9,7 +9,7 @@ const t = (o: Partial<Task>): Task => ({
 
 describe('zaman çizelgesi filtre ve kulvarları', () => {
     const tasks = [
-        t({ id: 'a', jiraId: 'MPS-1', resourceName: 'Ali', unit: 'EMS', jiraIssueType: 'Bug', jiraStatus: 'IN PROGRESS', labels: ['RC3', 'spam'], jiraEpicKey: 'MPS-100', jiraParentKey: 'MPS-50' }),
+        t({ id: 'a', jiraId: 'MPS-1', resourceName: 'Ali', unit: 'EMS', jiraIssueType: 'Bug', jiraStatus: 'IN PROGRESS', labels: ['RC3', 'spam'], jiraEpicKey: 'DEMO-100', jiraParentKey: 'MPS-50' }),
         t({ id: 'b', jiraId: 'MPS-2', resourceName: 'Ayşe', unit: 'İstemci', issueType: 'task', status: TaskStatus.Done }),
         t({ id: 'c', jiraId: 'MPS-3', resourceName: '', unit: 'EMS', jiraIssueType: 'Task', labels: ['RC4'] }),
     ];
@@ -29,7 +29,7 @@ describe('zaman çizelgesi filtre ve kulvarları', () => {
     });
     it('kulvarlar: kişi, epic, üst kayıt, etiket', () => {
         expect(buildSwimlanes(tasks, 'assignee').map(l => l.label)).toEqual(['Ali', 'Ayşe', 'Atanmamış']);
-        expect(buildSwimlanes(tasks, 'epic', { epics: [{ id: 'wp1', name: 'EP-01 Kimlik', description: '', jiraKey: 'MPS-100' }] }).map(l => l.label)).toEqual(['EP-01 Kimlik', 'Epic yok']);
+        expect(buildSwimlanes(tasks, 'epic', { epics: [{ id: 'wp1', name: 'EP-01 Kimlik', description: '', jiraKey: 'DEMO-100' }] }).map(l => l.label)).toEqual(['EP-01 Kimlik', 'Epic yok']);
         expect(buildSwimlanes(tasks, 'parent', { parents: new Map([['MPS-50', 'Test bulguları']]) })[0].label).toBe('MPS-50 · Test bulguları');
         const byLabel = buildSwimlanes(tasks, 'label');
         expect(byLabel.find(l => l.key === 'RC3')!.tasks.map(x => x.id)).toEqual(['a']);

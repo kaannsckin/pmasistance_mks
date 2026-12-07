@@ -218,7 +218,7 @@ describe('parseGibWorkbook', () => {
 
     it('etiketler, tarihler ve atananlar', () => {
         const t = byId.get('gib-I-01')!;
-        expect(t.labels).toEqual(['MS0', 'Rapor 5.1', 'Zorunlu', 'PoC: Karşılanmadı', 'Hızlı aksiyon', 'EMS', 'İstemci', 'Planlama: Aralık 2026', 'Kademe: 1', 'Öncelik puanı: 10', 'CR: CR-01']);
+        expect(t.labels).toEqual(['MS0', 'Rapor 5.1', 'Zorunlu', 'PoC: Karşılanmadı', 'Hızlı aksiyon', 'EMS', 'İstemci', 'Planlama: İlk teslim', 'Kademe: 1', 'Öncelik puanı: 10', 'CR: CR-01']);
         // Öncelik puanı 8 ile 7,5 ayrı değerler olarak kalır (görev önceliğinde ikisi de Orta)
         expect(byId.get('gib-D-04')!.labels).toContain('Öncelik puanı: 8');
         expect(byId.get('gib-D-05')!.labels).toContain('Öncelik puanı: 7,5');
@@ -287,17 +287,17 @@ describe('parseGibWorkbook', () => {
     it('teslim planı, GİB yanıtı ve olası etki: etiket + not; Genel Liste\'de olmayan madde bildirilir', () => {
         const i01 = pkg.tasks.find(t => t.id === 'gib-I-01')!;
         const d04 = pkg.tasks.find(t => t.id === 'gib-D-04')!;
-        expect(i01.labels).toContain('Planlama: Aralık 2026');
-        expect(i01.labels).not.toContain('Aralık teslimi');
+        expect(i01.labels).toContain('Planlama: İlk teslim');
+        expect(i01.labels).not.toContain('İlk teslim');
         expect(i01.notes).toContain('Olası etki: Kaba kuvvet saldırısına açık.');
-        expect(i01.notes).toContain('Aralık teslimi: Aralık planı · karar: Geliştirme planı (MS0) · Slayt 4 · Parola');
+        expect(i01.notes).toContain('İlk teslim: Aralık planı · karar: Geliştirme planı (MS0) · Slayt 4 · Parola');
         expect(i01.notes).toContain('Toplantı notu: Aralık teslimatında.');
-        expect(d04.labels).toContain('GİB yanıtı bekleniyor');
-        expect(d04.labels).toContain('Planlama: GİB netleştirme'); // Aralık planında değil → GİB netleştirme
-        expect(d04.notes).toContain('GİB yanıtı: Bekleniyor');
-        expect(pkg.summary.plans).toEqual({ 'Planlama: Aralık 2026': 1, 'Planlama: GİB netleştirme': 1, 'GİB yanıtı bekleniyor': 1 });
+        expect(d04.labels).toContain('Müşteri yanıtı bekleniyor');
+        expect(d04.labels).toContain('Planlama: Müşteri netleştirmesi'); // Aralık planında değil → Müşteri netleştirmesi
+        expect(d04.notes).toContain('Müşteri yanıtı: Bekleniyor');
+        expect(pkg.summary.plans).toEqual({ 'Planlama: İlk teslim': 1, 'Planlama: Müşteri netleştirmesi': 1, 'Müşteri yanıtı bekleniyor': 1 });
         expect(pkg.warnings.some(w => w.includes('Z-99'))).toBe(true);
-        expect(pkg.tagColors['Planlama: Aralık 2026']).toBeDefined();
+        expect(pkg.tagColors['Planlama: İlk teslim']).toBeDefined();
     });
 
     it('Jira eşitleme önerisi: Jira No önekinden proje, Excel alanlarını ezmeyen alan seçimi, kişiler otomatik', () => {
@@ -457,7 +457,7 @@ describe('planlama kategorileri ve PoC test listesi', () => {
     ];
     const yanit = [['Yanıt'], ['Test No', 'Başlık', 'Alt küme', 'Yanıt durumu'],
         ['L-01', null, 'Yanıta bağlı', 'Bekleniyor'],
-        ['L-02', null, 'Yanıta bağlı', 'Bekleniyor'], // Aralık planında: Aralık 2026 kalır
+        ['L-02', null, 'Yanıta bağlı', 'Bekleniyor'], // Aralık planında: İlk teslim kalır
     ];
     const tests = [['PoC Test Prosedürü'], ['Test No', 'Alan', 'Önem', 'Ağırlık', 'Adımlar', 'Beklenen', 'PoC Sonucu'],
         ['A-01', 'A', 'Zorunlu', 3, '', '', 'Karşılanmadı'],
@@ -476,19 +476,19 @@ describe('planlama kategorileri ve PoC test listesi', () => {
     const pkg = parseGibWorkbook(wb, { now: NOW });
     const cat = (id: string) => pkg.tasks.find(t => t.id === `gib-${id}`)!.labels!.filter(l => l.startsWith('Planlama:'));
 
-    it('Aralık 2026: Aralık sayfası, "Dahil edilmeye çalışılacak" hariç; GİB yanıtı beklense de Aralık planında kalır', () => {
-        expect(cat('A-01')).toEqual(['Planlama: Aralık 2026']);
-        expect(cat('L-02')).toEqual(['Planlama: Aralık 2026']);
-        expect(pkg.tasks.find(t => t.id === 'gib-L-02')!.labels).toContain('GİB yanıtı bekleniyor');
+    it('İlk teslim: Aralık sayfası, "Dahil edilmeye çalışılacak" hariç; GİB yanıtı beklense de Aralık planında kalır', () => {
+        expect(cat('A-01')).toEqual(['Planlama: İlk teslim']);
+        expect(cat('L-02')).toEqual(['Planlama: İlk teslim']);
+        expect(pkg.tasks.find(t => t.id === 'gib-L-02')!.labels).toContain('Müşteri yanıtı bekleniyor');
     });
 
-    it('Proje ekibi: alt küme 1 ve Aralık "Dahil edilmeye çalışılacak"; Müşteri sonrası: 2; GİB netleştirme: 3 ve yanıt beklenenler', () => {
+    it('Proje ekibi: alt küme 1 ve Aralık "Dahil edilmeye çalışılacak"; Müşteri sonrası: 2; Müşteri netleştirmesi: 3 ve yanıt beklenenler', () => {
         expect(cat('A-02')).toEqual(['Planlama: Proje ekibi']);
         expect(cat('B-01')).toEqual(['Planlama: Proje ekibi']);
         expect(cat('B-02')).toEqual(['Planlama: Müşteri sonrası']);
-        expect(cat('B-03')).toEqual(['Planlama: GİB netleştirme']);
-        expect(cat('L-01')).toEqual(['Planlama: GİB netleştirme']);
-        expect(pkg.summary.plans).toMatchObject({ 'Planlama: Aralık 2026': 2, 'Planlama: Proje ekibi': 2, 'Planlama: Müşteri sonrası': 1, 'Planlama: GİB netleştirme': 2 });
+        expect(cat('B-03')).toEqual(['Planlama: Müşteri netleştirmesi']);
+        expect(cat('L-01')).toEqual(['Planlama: Müşteri netleştirmesi']);
+        expect(pkg.summary.plans).toMatchObject({ 'Planlama: İlk teslim': 2, 'Planlama: Proje ekibi': 2, 'Planlama: Müşteri sonrası': 1, 'Planlama: Müşteri netleştirmesi': 2 });
     });
 
     it('Test Kalemleri saklanır: göreve dönüşmeyenler dahil, Güncel Sonuç ile', () => {
@@ -511,9 +511,9 @@ describe('planlama kategorileri ve PoC test listesi', () => {
         // İlk = (3 + 1) / 19
         expect(kpi.baseline).toBeCloseTo(100 * 4 / 19, 1);
 
-        const ws = { ...first.workspace, projects: first.workspace.projects.map(p => (p.id === project.id ? { ...p, poc: { ...p.poc!, settings: { scopeLabels: ['Planlama: Aralık 2026'] } } } : p)) };
+        const ws = { ...first.workspace, projects: first.workspace.projects.map(p => (p.id === project.id ? { ...p, poc: { ...p.poc!, settings: { scopeLabels: ['Planlama: İlk teslim'] } } } : p)) };
         const again = applyGibImport(ws, pkg, { projectId: project.id, projectName: 'GİB', pmPersonId: first.pmPersonId, now });
         project = again.workspace.projects.find(p => p.id === project.id)!;
-        expect(project.poc!.settings).toEqual({ scopeLabels: ['Planlama: Aralık 2026'] });
+        expect(project.poc!.settings).toEqual({ scopeLabels: ['Planlama: İlk teslim'] });
     });
 });

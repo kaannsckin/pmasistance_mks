@@ -14,7 +14,7 @@ export const GIB_KPI_IDS = { score: 'gib-kpi-poc', mandatory: 'gib-kpi-zorunlu' 
 // Gösterge 1 ondalıkla saklanır: kartta ve PoC bileşeninde aynı değer görünür
 const round1 = (v: number) => Math.round(v * 10) / 10;
 
-export const POC_SCORE_NOTE = 'Bugün skoru: GİB sonucu (Güncel Sonuç varsa o) + görevin son Jira durumundaki süreç katsayısı. Ağırlık Zorunlu 3, Olması beklenen 2, İsteğe bağlı 1.';
+export const POC_SCORE_NOTE = 'Bugün skoru: müşteri sonucu (Güncel Sonuç varsa o) + görevin son Jira durumundaki süreç katsayısı. Ağırlık Zorunlu 3, Olması beklenen 2, İsteğe bağlı 1.';
 
 export const withPocKpis = (project: Project, day: string, source = 'Jira eşitlemesi'): Project => {
     const s = computePocScores(project);

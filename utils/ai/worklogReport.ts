@@ -11,7 +11,7 @@ import { resolveProject, ToolContext, ToolError } from './scope';
  * süreler de Jira worklog'u olarak durur). Uygulamadaki bir proje verilirse
  * yalnız o projenin görevlerine bağlı Jira kayıtlarına yazılan süre sayılır
  * (aynı Jira projesindeki başka işler "kapsam dışı" olarak ayrıca bildirilir);
- * doğrudan Jira proje anahtarı (ör. MPS) verilirse o Jira projesinin tamamı.
+ * doğrudan Jira proje anahtarı (ör. DEMO) verilirse o Jira projesinin tamamı.
  */
 
 export const MAX_REPORT_DAYS = 92;
@@ -82,7 +82,7 @@ const mainKeyOf = (p: Project): string => {
     return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] || '';
 };
 
-/** "GİB, ATL, MPS" → hedefler (kapsam kuralı: yalnız görünür projeler; Jira anahtarı yalnız görünür bir projenin anahtarıysa ya da portföyün tamamını gören rolde) */
+/** "Örnek Proje, DEMO" → hedefler (kapsam kuralı: yalnız görünür projeler; Jira anahtarı yalnız görünür bir projenin anahtarıysa ya da portföyün tamamını gören rolde) */
 export const resolveTargets = (ctx: ToolContext, raw: unknown): ReportTarget[] => {
     const list = (Array.isArray(raw) ? raw.map(String) : typeof raw === 'string' ? raw.split(/[,;\n]| ve /) : []).map(s => s.trim()).filter(Boolean);
     if (!list.length) list.push('');
@@ -169,7 +169,7 @@ export const buildWorklogReport = async (o: WorklogReportInput) => {
     }
     if (o.groups.includes('gun')) result.gunler = [...sumBy(w => w.date.slice(0, 10))].sort((a, b) => a[0].localeCompare(b[0])).map(([tarih, s]) => ({ tarih, saat: r1(s) }));
     if (o.groups.includes('hafta')) result.haftalar = [...sumBy(w => weekOf(w.date.slice(0, 10)))].sort((a, b) => a[0].localeCompare(b[0])).map(([hafta, s]) => ({ hafta, saat: r1(s) }));
-    if (projects.some(p => p.kapsam_disi_saat)) result.not = 'kapsam_disi_saat: aynı Jira projesinde bu uygulama projesinin görevlerine bağlı olmayan kayıtlara yazılan süre. Jira projesinin tamamı için proje yerine Jira anahtarını (ör. MPS) verin.';
+    if (projects.some(p => p.kapsam_disi_saat)) result.not = 'kapsam_disi_saat: aynı Jira projesinde bu uygulama projesinin görevlerine bağlı olmayan kayıtlara yazılan süre. Jira projesinin tamamı için proje yerine Jira anahtarını (ör. DEMO) verin.';
     if (!rows.length) result.not = `Bu aralıkta ${who ? `"${o.person}" için ` : ''}worklog bulunamadı.`;
     return result;
 };

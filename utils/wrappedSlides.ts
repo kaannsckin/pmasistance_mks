@@ -56,7 +56,7 @@ export const SLIDE_FIELDS: { key: string; label: string; sample: string }[] = [
     { key: 'seri', label: 'En uzun seri (gün)', sample: '12' },
     { key: 'enYoğunAy', label: 'En yoğun ay', sample: 'Haziran' },
     { key: 'persona', label: 'Persona', sample: 'Romancı' },
-    { key: 'yılınGörevi', label: 'Yılın görevi (kod)', sample: 'MPS-6608' },
+    { key: 'yılınGörevi', label: 'Yılın görevi (kod)', sample: 'DEMO-6608' },
 ];
 
 const num = (n: number) => Math.round(n).toLocaleString('tr-TR');

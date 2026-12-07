@@ -54,12 +54,12 @@ describe('denetim günlüğü süzme ve CSV', () => {
         { id: '1', at: '2026-10-07T08:00:00Z', actorRole: 'py', actorName: 'Ayşe Yılmaz', action: 'report.submit', summary: 'Safir; rapor "gönderildi"', projectId: 'a' },
         { id: '2', at: '2026-10-06T08:00:00Z', actorRole: 'mudur', action: 'meeting.approve', summary: 'Demo onaylandı' },
     ] as AuditEntry[];
-    const name = (id: string) => (id === 'a' ? 'Safir Posta' : undefined);
+    const name = (id: string) => (id === 'a' ? 'Örnek Ürün' : undefined);
 
     it('grup, proje ve metin (proje adı dahil)', () => {
         expect(filterAudit(entries, { group: 'report' }).map(e => e.id)).toEqual(['1']);
         expect(filterAudit(entries, { projectId: 'a' }).map(e => e.id)).toEqual(['1']);
-        expect(filterAudit(entries, { query: 'safir posta' }, name).map(e => e.id)).toEqual(['1']);
+        expect(filterAudit(entries, { query: 'örnek ürün' }, name).map(e => e.id)).toEqual(['1']);
         expect(filterAudit(entries, { query: 'MÜDÜR' }).map(e => e.id)).toEqual([]);
         expect(filterAudit(entries, { query: 'görüşmesi' }).map(e => e.id)).toEqual(['2']);
     });
@@ -74,6 +74,6 @@ describe('denetim günlüğü süzme ve CSV', () => {
         const csv = auditToCsv(entries, name);
         expect(csv.startsWith('﻿Tarih;Eylem;Özet;Kişi / rol;Proje')).toBe(true);
         expect(csv).toContain('"Safir; rapor ""gönderildi"""');
-        expect(csv).toContain('Proje Yöneticisi · Ayşe Yılmaz;Safir Posta');
+        expect(csv).toContain('Proje Yöneticisi · Ayşe Yılmaz;Örnek Ürün');
     });
 });

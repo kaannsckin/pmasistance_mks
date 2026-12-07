@@ -1,0 +1,77 @@
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { basename, extname, join, relative } from 'node:path';
+
+const workbookTemplate = 'tests/fixtures/rc-plan/template.xlsx';
+// Yalnız boş, gözden geçirilmiş çalışma kitabı bu denetimden geçer.
+const workbookDigest = '377a83c76e65ba3231c9878879a80a7f24ab831f95c3988dd8eba983fc2e78d4';
+const institutionalData = /(?:tubitak\.gov\.tr|gib\.gov\.tr|Gelir\s+[İI]daresi\s+Ba[şs]kanl[ıi][ğg][ıi]|\bMPS[-–]\s*\d{3,}\b|\bLEE-LOCAL-\d+\b)/iu;
+const secret = /(?:-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----\s+[A-Za-z0-9+/]{24}|(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{45,}|sb_secret_[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{18,}|AKIA[A-Z0-9]{16}|AIza[A-Za-z0-9_-]{35}|sk-(?:proj-)?[A-Za-z0-9_-]{32,})\b)/;
+const inactivePaths = /^(docs\/gib-aralik|tests\/fixtures\/gib|kurum-ici|pilot-data|planasistan-veri)\//;
+const privateFile = /(?:\.(?:xlsx?|xlsm|xlsb|xltx|ods|numbers|docx?|docm|dotx|odt|pages|ppt[xm]?|odp|key|pdf|zip|7z|rar|tar|gz|bz2|xz|pem|crt|p12|pfx|sqlite3?|db|bak|dump|eml|msg|mbox|exe|dll|msi)$|^\.env(?:\.|$)|^planasistan\.env$)/i;
+const image = /\.(?:png|jpe?g|webp|tiff?|bmp|gif|ico|avif|heic)$/i;
+const binaryContainer = /^(?:PK\x03\x04|%PDF-|SQLite format 3\x00|\xD0\xCF\x11\xE0|\x1F\x8B|7z\xBC\xAF\x27\x1C|Rar!\x1A\x07)/;
+const args = process.argv.slice(2);
+const ocr = args.includes('--ocr');
+const roots = args.filter(arg => arg !== '--ocr');
+const languages = process.env.PLANASISTAN_OCR_LANGUAGES || 'tur+eng';
+const issues = [];
+const reviewedImages = new Map();
+const tracked = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8' });
+
+const inspect = (name, path = name) => {
+    if (name === workbookTemplate) {
+        if (createHash('sha256').update(readFileSync(path)).digest('hex') !== workbookDigest) {
+            issues.push('Boş Excel şablonu değişti. Arşiv içeriğini ve şablon verilerini doğrulayın.');
+        }
+        return;
+    }
+    if (inactivePaths.test(name) || (name !== '.env.example' && privateFile.test(basename(path)))) {
+        issues.push('Yayın kapsamı dışındaki dosya: ' + path);
+        return;
+    }
+    if (name === 'scripts/check-public-data.mjs') return;
+    const content = readFileSync(path);
+    if (binaryContainer.test(content.subarray(0, 16).toString('latin1'))) {
+        issues.push('Yayın kapsamı dışındaki belge veya arşiv: ' + path);
+        return;
+    }
+    const source = content.toString('utf8');
+    if (institutionalData.test(name) || institutionalData.test(source)) issues.push('Kurumsal tanımlayıcı: ' + path);
+    if (secret.test(source)) issues.push('Olası gizli anahtar: ' + path);
+    if (ocr && image.test(path)) {
+        try {
+            const digest = createHash('sha256').update(content).digest('hex');
+            if (!reviewedImages.has(digest)) {
+                const recognized = execFileSync('tesseract', [path, 'stdout', '-l', languages], {
+                    encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 60_000,
+                    env: { ...process.env, OMP_THREAD_LIMIT: process.env.OMP_THREAD_LIMIT || '1' },
+                });
+                reviewedImages.set(digest, institutionalData.test(recognized) || secret.test(recognized));
+            }
+            if (reviewedImages.get(digest)) issues.push('Görselde korumalı içerik: ' + path);
+        } catch {
+            issues.push('Görsel taranamadı: ' + path);
+        }
+    }
+};
+
+for (const path of new Set(tracked.split('\0').filter(Boolean))) {
+    if (existsSync(path)) inspect(path);
+}
+if (!existsSync(workbookTemplate)) issues.push('Boş Excel şablonu eksik.');
+
+for (const root of roots) {
+    for (const file of readdirSync(root, { recursive: true, withFileTypes: true })) {
+        const path = join(file.parentPath, file.name);
+        if (file.isFile()) inspect(relative(root, path), path);
+    }
+}
+
+if (issues.length) {
+    console.error(issues.join('\n'));
+    process.exitCode = 1;
+} else {
+    console.log('Kaynak, Excel şablonu ve verilen derleme çıktıları yayın taramasından geçti.' + (ocr ? ' Görseller OCR ile denetlendi.' : ''));
+}

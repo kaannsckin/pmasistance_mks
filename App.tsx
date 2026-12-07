@@ -39,7 +39,8 @@ import { buildReport, isReportDue, previousSnapshot, progressSnapshot, trClock, 
 import { canTransition, DEFAULT_WORKFLOW, resolveTransition, taskStatusLabel, taskWorkflow, workflowKey, workflowOptions, WorkflowStatus } from './utils/workflow';
 import { applyTransition, conditionProblem, needsInput, ruleFor, TransitionActor, TransitionEffect, TransitionInput, TransitionNeeds, transitionNeeds } from './utils/transitions';
 import TransitionDialog from './components/modern/TransitionDialog';
-import { describeNotify, fetchIntegrationHealth, fetchJiraSyncPage, JiraIssueRecord, JiraIssueWorklog, sendNotification, updateJiraIssue } from './utils/integrations';
+import { describeNotify, fetchIntegrationHealth, fetchJiraBrowseBase, fetchJiraSyncPage, JiraIssueRecord, JiraIssueWorklog, sendNotification, updateJiraIssue } from './utils/integrations';
+import { JiraBrowseContext } from './utils/jiraLink';
 import { boardForProject, DEFAULT_SCHEME_ID, effectiveScheme, migrateTasksToWorkflow, schemeOf, schemeUsage, validateProjectWorkflow, validateScheme } from './utils/projectScheme';
 import ProjectWorkflowSheet from './components/modern/ProjectWorkflowSheet';
 import ProjectListsSheet, { ProjectSettingsTab } from './components/modern/ProjectListsSheet';
@@ -216,6 +217,19 @@ const App: React.FC = () => {
   const [planningEntry, setPlanningEntry] = useState<{ projectId: string; query?: string; jiraPeriod?: DayRange; releaseTasks?: string[]; sprintTasks?: string[]; sprint?: number; planningMode?: 'plan' | 'record' | 'release' | 'simulate' | 'jira-sprints' } | null>(null);
   useEffect(() => { if (planningEntry) setPlanningEntry(null); }, [planningEntry]);
   const [workspace, setWorkspace] = useState<WorkspaceData | null>(null);
+  const [jiraBrowse, setJiraBrowse] = useState<{ scope?: string; base: string }>();
+  const [integrationRevision, setIntegrationRevision] = useState(0);
+  const jiraBrowseScope = workspace?.cloudWorkspaceId;
+  const workspaceReady = workspace !== null;
+  useEffect(() => {
+    if (!workspaceReady) return;
+    const controller = new AbortController();
+    setJiraBrowse(undefined);
+    void fetchJiraBrowseBase(controller.signal).then(base => {
+      if (base && !controller.signal.aborted) setJiraBrowse({ scope: jiraBrowseScope, base });
+    }).catch(() => undefined);
+    return () => controller.abort();
+  }, [workspaceReady, jiraBrowseScope, integrationRevision]);
 
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
@@ -1403,6 +1417,7 @@ const App: React.FC = () => {
   }, [updateWorkspace]);
   // ---- Yönetici: AI bağlantısı panelden değişti (ayar sunucuda; burada yalnız denetim kaydı) ----
   const handleAiConnectionChanged = useCallback((label: string) => {
+    setIntegrationRevision(revision => revision + 1);
     updateWorkspace(ws => (can(identityOf(ws), 'screen.admin') ? appendAudit(ws, 'config.update', label) : ws));
   }, [updateWorkspace]);
   // ---- Yönetici: tahmin kalitesi (altın set ve AI değerlendirme koşuları) ----
@@ -2404,6 +2419,7 @@ const App: React.FC = () => {
           people={workspace.people}
           identity={identity}
           leaves={workspace.leaves || []}
+          personalWorkspace={!workspace.cloudWorkspaceId && !loadCloudConfig()?.workspaceId}
           wrappedSongs={workspace.wrappedSongs}
           wrappedSlides={workspace.wrappedSlides}
           onOpenTask={(projectId: string, taskId: string) => {
@@ -2899,7 +2915,7 @@ const App: React.FC = () => {
           resources={resources}
           onExportGib={gibTemplateApplicable(activeProject) ? async () => {
             try { await downloadGibWorkbook(activeProject, workspace); }
-            catch (e) { alert(`GİB şablonlu Excel üretilemedi: ${e instanceof Error ? e.message : String(e)}`); }
+            catch (e) { alert(`RC planı için Excel üretilemedi: ${e instanceof Error ? e.message : String(e)}`); }
           } : undefined}
           bulkEdit={canEditProjectContent(workspace, identity, activeProject.id) ? {
             people: workspace.people,
@@ -3247,6 +3263,7 @@ const App: React.FC = () => {
 
   const updateAvailable = useAppUpdate();
   return (
+    <JiraBrowseContext.Provider value={jiraBrowse?.scope === jiraBrowseScope ? jiraBrowse?.base : undefined}>
     <AssistantProvider enabled={isAIEnabled && !consoleMode}
       sessionScope={activeCloudId ? JSON.stringify([activeCloudId, loadCloudConfig()?.linkedUserId, workspace?.cloudMembership]) : undefined}
       chat={aiPolicy.chat} embedded={aiPolicy.embedded} getWorkspace={getAssistantWorkspace} getView={getAssistantView} getFocus={getAssistantFocus} onNavigate={handleAssistantNavigate} onApplyAction={handleApplyAiAction} onApplyActions={handleApplyAiActions} onUiCommand={handleAssistantUiCommand}>
@@ -3657,6 +3674,7 @@ const App: React.FC = () => {
       )}
     </div>
     </AssistantProvider>
+    </JiraBrowseContext.Provider>
   );
 };
 

@@ -22,7 +22,7 @@ const SERVER = {
     AI_REASONING_EFFORT: 'low', AI_EXTRA_BODY: '{"chat_template_kwargs":{"enable_thinking":false}}', AI_MAX_OUTPUT_TOKENS: '512',
     AI_ACCESS_TOKEN: 'erisim-kodu-123',
 };
-const KEY = 'AIzaSyTarayiciTestAnahtari_0123456789';
+const KEY = 'AIza' + 'a'.repeat(33);
 const BASE = 'https://app.local/api/ai';
 
 const req = (path: string, opts: { key?: string; token?: string; body?: unknown; extra?: Record<string, string> } = {}) => new Request(`${BASE}/${path}`, {
@@ -147,7 +147,7 @@ describe('tarayıcıdaki AI bağlantısı', () => {
         for (const k of ['AI_REASONING_EFFORT', 'AI_EXTRA_BODY', 'AI_MAX_OUTPUT_TOKENS', 'AI_EMBEDDING_DIMENSIONS']) expect(env[k]).toBeUndefined();
     });
     it('OpenAI: sabit adres, aynı anahtarla anlamsal arama; kurum adresi ve anahtarı kullanılmaz', async () => {
-        const oai = 'sk-proj-TarayiciAnahtari_0123456789';
+        const oai = 'sk-' + 'a'.repeat(32);
         const { calls, fetchImpl } = recorder(url => (url.endsWith('/chat/completions') ? new Response(streamOf('data: {"choices":[{"delta":{"content":"tamam"}}]}\n\ndata: [DONE]\n\n'), { status: 200 }) : undefined));
         const extra = { [BROWSER_PROVIDER_HEADER]: 'openai', [BROWSER_MODEL_HEADER]: 'gpt-4.1-mini' };
         const h = await (await handleAiRequest(req('health', { key: oai, extra }), SERVER, { fetchImpl })).json();

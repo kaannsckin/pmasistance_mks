@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import { jiraLocalDay, JIRA_WORK_TIME_ZONE, summarizeJiraHistory, type JiraHistoryEntry, type JiraHistorySummary } from '../../utils/jiraHistory.js';
-import { authorize, type AuthResult } from '../ai/auth.js';
+import { authorize, safeEqual, type AuthResult } from '../ai/auth.js';
 import { Env, resolveAuthMode } from '../ai/config.js';
 import { createRateLimiter } from '../ai/rateLimit.js';
 import { describeNetworkError, extraCaFor, upstreamFetch } from '../ai/tls.js';
 import { withIntegrationSettings } from './settings.js';
+import { integrationAccess, supabaseAuthConfig } from './access.js';
 import { channelFetch, parseSections, reportCronConfigured, runReportCron, sendNotion, sendSlack, type ReportChannels } from './reports.js';
 import { reportText, type ReportSection } from '../../utils/reportAutomation.js';
 import { addDays, DayRange, isDayRange, isIsoDay } from '../../utils/calendarRange.js';
@@ -66,6 +67,24 @@ export interface IntegrationStatus {
 }
 
 const jiraConfigured = (env: Env) => !!clean(env.JIRA_BASE_URL) && (!!clean(env.JIRA_TOKEN) || (!!clean(env.JIRA_EMAIL) && !!clean(env.JIRA_API_TOKEN)));
+
+export const managedJiraEndpointProblem = (env: Env): string | undefined => {
+    const base = clean(env.JIRA_BASE_URL);
+    if (!clean(env.PLANASISTAN_INTEGRATION_WORKSPACE_ID) || !base) return;
+    try {
+        const url = new URL(base);
+        if (url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash) return;
+    } catch { /* Yapılandırılmamış veya geçersiz adres. */ }
+    return 'Kurumsal Jira bağlantısı için geçerli bir HTTPS adresi gerekli.';
+};
+
+const jiraFetch = (base: string, env: Env, fetchImpl?: typeof fetch): typeof fetch => {
+    const problem = managedJiraEndpointProblem(env);
+    if (problem) throw new Error(problem);
+    const send = fetchImpl || upstreamFetch(base, env);
+    if (!clean(env.PLANASISTAN_INTEGRATION_WORKSPACE_ID)) return send;
+    return (input, init) => send(input, { ...init, redirect: 'error' });
+};
 
 export const integrationStatus = (env: Env): IntegrationStatus => ({
     jira: jiraConfigured(env),
@@ -177,7 +196,7 @@ export const searchJiraPage = async <T,>(
 /** Projedeki, tarih aralığındaki worklog kayıtları (Jira Server/DC ve Cloud REST v2) */
 export const fetchJiraWorklogs = async (env: Env, projectKey: string, from: string, to: string, fetchImpl?: typeof fetch, timeZone?: string): Promise<JiraWorklog[]> => {
     const base = clean(env.JIRA_BASE_URL)!.replace(/\/+$/, '');
-    const f = fetchImpl || upstreamFetch(base, env);
+    const f = jiraFetch(base, env, fetchImpl);
     const headers = { authorization: jiraAuth(env), accept: 'application/json' };
     const get = async (path: string) => {
         const res = await jiraReadWithRetry(f, `${base}${path}`, { headers });
@@ -339,7 +358,7 @@ export const fetchJiraIssueWorklogs = async (
     env: Env, keys: string[], fetchImpl?: typeof fetch, timeZone?: string, incremental = false,
 ): Promise<{ entries: JiraWorklog[]; missing: string[] }> => {
     const base = clean(env.JIRA_BASE_URL)!.replace(/\/+$/, '');
-    const f = fetchImpl || upstreamFetch(base, env);
+    const f = jiraFetch(base, env, fetchImpl);
     const auth = jiraAuth(env);
     const get: WorklogReader = (path, init) => jiraReadWithRetry(f, base + path, {
         ...init, headers: { ...init?.headers, authorization: auth, accept: 'application/json' },
@@ -560,7 +579,7 @@ export const fetchJiraHistory = async (env: Env, key: string, fetchImpl?: typeof
     if (!ISSUE_KEY_RE.test(normalized)) throw Object.assign(new Error('Geçersiz Jira kayıt anahtarı.'), { status: 400 });
     if (!jiraProjectAllowed(env, normalized.split('-')[0])) throw Object.assign(new Error("Bu proje sunucuda Jira erişimine açık değil."), { status: 403 });
     const base = clean(env.JIRA_BASE_URL)!.replace(/\/+$/, '');
-    const f = fetchImpl || upstreamFetch(base, env);
+    const f = jiraFetch(base, env, fetchImpl);
     const headers = { authorization: jiraAuth(env), accept: 'application/json' };
     const get = async (path: string) => {
         const res = await jiraReadWithRetry(f, base + path, { headers });
@@ -689,7 +708,7 @@ export const fetchIssuesByJql = async (
     fetchImpl?: typeof fetch,
 ): Promise<{ issues: JiraIssueRecord[]; total: number | null; next: string | null }> => {
     const base = clean(env.JIRA_BASE_URL)!.replace(/\/+$/, '');
-    const f = fetchImpl || upstreamFetch(base, env);
+    const f = jiraFetch(base, env, fetchImpl);
     const headers = { authorization: jiraAuth(env), accept: 'application/json' };
     const get = async (path: string) => {
         const res = await f(`${base}${path}`, { headers });
@@ -806,7 +825,7 @@ const agileId = (value: unknown): number | undefined => {
 
 const agileList = async <T extends { id: number }>(env: Env, path: string, normalize: (row: Record<string, unknown>) => T | undefined, fetchImpl?: typeof fetch): Promise<JiraAgileList<T>> => {
     const base = clean(env.JIRA_BASE_URL)!.replace(/\/+$/, '');
-    const f = fetchImpl || upstreamFetch(base, env);
+    const f = jiraFetch(base, env, fetchImpl);
     const headers = { authorization: jiraAuth(env), accept: 'application/json' };
     const values = new Map<number, T>();
     const separator = path.includes('?') ? '&' : '?';
@@ -892,7 +911,7 @@ export interface JiraMeta {
 /** Bağlantı sınaması ve kaynak seçenekleri: jeton sahibi, erişilebilen projeler, sık kullanılan (kayıtlı) filtreler */
 export const fetchJiraMeta = async (env: Env, fetchImpl?: typeof fetch): Promise<JiraMeta> => {
     const base = clean(env.JIRA_BASE_URL)!.replace(/\/+$/, '');
-    const f = fetchImpl || upstreamFetch(base, env);
+    const f = jiraFetch(base, env, fetchImpl);
     const headers = { authorization: jiraAuth(env), accept: 'application/json' };
     const get = async (path: string) => {
         const res = await f(`${base}${path}`, { headers });
@@ -970,7 +989,7 @@ const jiraErrorText = (body: { errors?: Record<string, unknown>; errorMessages?:
  */
 export const updateJiraIssue = async (env: Env, key: string, changes: JiraUpdateChanges, fetchImpl?: typeof fetch): Promise<JiraUpdateResult> => {
     const base = clean(env.JIRA_BASE_URL)!.replace(/\/+$/, '');
-    const f = fetchImpl || upstreamFetch(base, env);
+    const f = jiraFetch(base, env, fetchImpl);
     const headers = { authorization: jiraAuth(env), accept: 'application/json', 'content-type': 'application/json' };
     const call = async (method: string, path: string, body?: unknown): Promise<{ status: number; ok: boolean; body: { errors?: Record<string, unknown>; errorMessages?: unknown[] } & Record<string, unknown> }> => {
         const res = await f(`${base}${path}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
@@ -1117,7 +1136,7 @@ const OPTIONAL_FIELDS = ['description', 'priority', 'components', 'timetracking'
 /** Kayıtları sırayla açar; ekranda olmayan isteğe bağlı alan hatasında o alan çıkarılıp bir kez yeniden denenir */
 export const createJiraIssues = async (env: Env, projectKey: string, inputs: JiraCreateInput[], fetchImpl?: typeof fetch): Promise<JiraCreateResult[]> => {
     const base = clean(env.JIRA_BASE_URL)!.replace(/\/+$/, '');
-    const f = fetchImpl || upstreamFetch(base, env);
+    const f = jiraFetch(base, env, fetchImpl);
     const headers = { authorization: jiraAuth(env), accept: 'application/json', 'content-type': 'application/json' };
     const get = async (path: string) => {
         const res = await f(`${base}${path}`, { headers });
@@ -1285,16 +1304,18 @@ const worklogLimiter = createRateLimiter(60);
 
 export const handleIntegrationRequest = async (request: Request, rawEnv: Env, opts: IntegrationOptions): Promise<Response> => {
     // Yönetici panelinde girilen Jira / Teams / e-posta ayarları ortam değişkenlerinin üzerine
-    const env = await withIntegrationSettings(rawEnv, { isDev: opts.isDev, fetchImpl: opts.fetchImpl });
+    let env = await withIntegrationSettings(rawEnv, { isDev: opts.isDev, fetchImpl: opts.fetchImpl });
+    const auth = resolveAuthMode(clean(env.PLANASISTAN_INTEGRATION_WORKSPACE_ID) ? { ...env, AI_AUTH_MODE: 'supabase' } : env, !!opts.isDev);
     const status = integrationStatus(env);
+    const jiraLinkRequest = opts.route === 'health' && new URL(request.url).searchParams.get('view') === 'jira-link';
     // authMode gizli değildir: istemci hangi kimlik bilgisini göndereceğini bilmeli
-    if (opts.route === 'health') return json(200, { ...status, authMode: resolveAuthMode(env, !!opts.isDev).mode });
+    if (opts.route === 'health' && !jiraLinkRequest) return json(200, { ...status, authMode: auth.mode });
 
     // Zamanlanmış görev (Vercel cron): yalnız CRON_SECRET ile
     if (opts.route === 'cron-reminder') {
         const secret = clean(env.CRON_SECRET);
         if (!secret) return json(503, { error: 'CRON_SECRET tanımlı değil.', code: 'config' });
-        if ((request.headers.get('authorization') || '') !== `Bearer ${secret}`) return json(401, { error: 'Yetkisiz.', code: 'auth' });
+        if (!safeEqual(request.headers.get('authorization') || '', `Bearer ${secret}`)) return json(401, { error: 'Yetkisiz.', code: 'auth' });
         const msg = reminderMessage(clean(env.APP_URL), opts.now || new Date());
         const result: Record<string, string> = {};
         if (status.teams) {
@@ -1311,7 +1332,7 @@ export const handleIntegrationRequest = async (request: Request, rawEnv: Env, op
     if (opts.route === 'cron-report') {
         const secret = clean(env.CRON_SECRET);
         if (!secret) return json(503, { error: 'CRON_SECRET tanımlı değil.', code: 'config' });
-        if ((request.headers.get('authorization') || '') !== `Bearer ${secret}`) return json(401, { error: 'Yetkisiz.', code: 'auth' });
+        if (!safeEqual(request.headers.get('authorization') || '', `Bearer ${secret}`)) return json(401, { error: 'Yetkisiz.', code: 'auth' });
         const r = await runReportCron(env, {
             now: opts.now || new Date(), fetchImpl: opts.fetchImpl,
             deliver: (ch, subject, text, sections) => deliverReport(env, status, ch, subject, text, sections, opts),
@@ -1320,18 +1341,42 @@ export const handleIntegrationRequest = async (request: Request, rawEnv: Env, op
     }
 
     if (request.method === 'OPTIONS') return new Response(null, { status: 204 });
-    const method = opts.route === 'jira-history' ? 'GET' : 'POST';
+    const method = opts.route === 'jira-history' || jiraLinkRequest ? 'GET' : 'POST';
     if (request.method !== method) return json(405, { error: `Yalnızca ${method}.`, code: 'bad_request' });
 
-    const auth = resolveAuthMode(env, !!opts.isDev);
     if (auth.problem) return json(503, { error: auth.problem, code: 'config' });
     const who = await authorize(request, {
+        ...supabaseAuthConfig(env),
         authMode: auth.mode,
         accessToken: clean(env.AI_ACCESS_TOKEN),
-        supabaseUrl: clean(env.SUPABASE_URL)?.replace(/\/+$/, ''),
-        supabaseAnonKey: clean(env.SUPABASE_ANON_KEY),
     }, opts.fetchImpl || fetch);
     if (who.ok === false) return json(who.status, { error: who.message, code: 'auth' });
+    let scoped = false;
+    let writeKeys: Set<string> | undefined;
+    if (auth.mode === 'supabase') {
+        if (!who.userId) return json(401, { error: 'Oturum açmanız gerekiyor.', code: 'auth' });
+        const jira = (jiraLinkRequest || opts.route.startsWith('jira-')) && status.jira;
+        const access = await integrationAccess(request, env, who.userId, opts.fetchImpl || fetch, jira);
+        if (access.ok === false) return json(access.status, { error: access.error, code: 'auth' });
+        scoped = access.readKeys !== null;
+        writeKeys = access.writeKeys;
+        const endpointProblem = jira ? managedJiraEndpointProblem(env) : undefined;
+        if (endpointProblem) return json(503, { error: endpointProblem, code: 'config' });
+        if (jira && !allowedProjects(env).length) {
+            return json(503, { error: 'Kurumsal Jira bağlantısı için izinli proje listesi yapılandırılmalı.', code: 'config' });
+        }
+        if (jira && access.readKeys) {
+            const keys = [...access.readKeys].filter(key => jiraProjectAllowed(env, key));
+            if (!keys.length) return json(403, { error: 'Jira için izinli bir projeniz yok.', code: 'forbidden' });
+            env = { ...env, JIRA_ALLOWED_PROJECTS: keys.join(',') };
+        }
+        if (opts.route === 'notify' && (scoped || !['py', 'pyb_destek', 'bolum_sorumlu'].includes(access.member.role))) {
+            return json(403, { error: 'Bu bildirim için çalışma alanı yetkiniz yok.', code: 'forbidden' });
+        }
+    }
+    if (jiraLinkRequest) {
+        return json(200, { base: status.jira ? clean(env.JIRA_BASE_URL)?.replace(/\/+$/, '') + '/browse' : null });
+    }
     const wait = (opts.route === 'jira-worklogs' ? worklogLimiter : opts.route === 'jira-issues' || opts.route === 'jira-create' || opts.route === 'jira-sync' ? jiraPageLimiter : limiter).hit(who.subject);
     if (wait > 0) {
         const res = json(429, { error: 'Çok fazla istek; biraz sonra tekrar deneyin.', code: 'rate_limited' });
@@ -1356,6 +1401,7 @@ export const handleIntegrationRequest = async (request: Request, rawEnv: Env, op
     } catch {
         return json(400, { error: 'Geçersiz istek gövdesi.', code: 'bad_request' });
     }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return json(400, { error: 'Geçersiz istek gövdesi.', code: 'bad_request' });
 
     const timezone = body.timeZone === undefined ? JIRA_WORK_TIME_ZONE : String(body.timeZone);
     if (opts.route === 'jira-worklogs') {
@@ -1432,7 +1478,10 @@ export const handleIntegrationRequest = async (request: Request, rawEnv: Env, op
         const op = String(body.op || '');
         try {
             // Bağlantı sınaması ve kaynak seçenekleri
-            if (op === 'meta') return json(200, await fetchJiraMeta(env, opts.fetchImpl));
+            if (op === 'meta') {
+                const meta = await fetchJiraMeta(env, opts.fetchImpl);
+                return json(200, scoped ? { ...meta, filters: [] } : meta);
+            }
 
             if (op === 'sprintBoards' || op === 'boardSprints' || op === 'sprintIssues') {
                 const projectKey = String(body.projectKey || '').trim().toUpperCase();
@@ -1478,6 +1527,7 @@ export const handleIntegrationRequest = async (request: Request, rawEnv: Env, op
                 const key = String(body.key || '').trim().toUpperCase();
                 if (!ISSUE_KEY_RE.test(key)) return json(400, { error: 'Geçersiz Jira anahtarı.', code: 'bad_request' });
                 if (!keyAllowed(key)) return json(403, { error: `${key.split('-')[0]} projesi bu sunucuda Jira erişimine açık değil.`, code: 'forbidden' });
+                if (writeKeys && !writeKeys.has(key.split('-')[0])) return json(403, { error: 'Jira kaydını yalnız proje sahibi güncelleyebilir.', code: 'forbidden' });
                 const c = (body.changes && typeof body.changes === 'object' ? body.changes : {}) as Record<string, unknown>;
                 const hours = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.min(v, max) : undefined);
                 if ('worklogHours' in c) return json(403, { error: 'Jira çalışma kayıtları salt okunurdur.', code: 'forbidden' });
@@ -1510,6 +1560,7 @@ export const handleIntegrationRequest = async (request: Request, rawEnv: Env, op
         const key = String(body.projectKey || '');
         if (!KEY_RE.test(key)) return json(400, { error: 'Geçersiz proje anahtarı.', code: 'bad_request' });
         if (!jiraProjectAllowed(env, key)) return json(403, { error: `${key.toUpperCase()} projesi bu sunucuda Jira erişimine açık değil.`, code: 'forbidden' });
+        if (writeKeys && !writeKeys.has(key.toUpperCase())) return json(403, { error: 'Jira kaydını yalnız proje sahibi oluşturabilir.', code: 'forbidden' });
         const raw = Array.isArray(body.issues) ? body.issues as Record<string, unknown>[] : [];
         if (!raw.length || raw.length > JIRA_CREATE_MAX) return json(400, { error: `Bir istekte 1–${JIRA_CREATE_MAX} kayıt gönderilebilir.`, code: 'bad_request' });
         const inputs: JiraCreateInput[] = raw.map(r => ({

@@ -12,8 +12,8 @@ const build = (role: UserRole = 'py', personId: string | null = 'pm'): Workspace
     const gib = createProject('GİB');
     gib.id = 'gib';
     gib.pmPersonId = 'pm';
-    gib.jiraProjectKey = 'MPS';
-    gib.tasks = ['6608', '6609'].map((n, i) => ({ id: `t${i}`, name: `Bulgu ${n}`, availability: true, priority: 'High' as const, version: 0, predecessor: null, unit: 'EMS', resourceName: 'Ayşe Kaya', time: { best: 2, avg: 2, worst: 2 }, jiraId: `MPS-${n}`, notes: '', status: TaskStatus.ToDo }));
+    gib.jiraProjectKey = 'DEMO';
+    gib.tasks = ['6608', '6609'].map((n, i) => ({ id: `t${i}`, name: `Bulgu ${n}`, availability: true, priority: 'High' as const, version: 0, predecessor: null, unit: 'EMS', resourceName: 'Ayşe Kaya', time: { best: 2, avg: 2, worst: 2 }, jiraId: `DEMO-${n}`, notes: '', status: TaskStatus.ToDo }));
     const atl = createProject('ATL');
     atl.id = 'atl';
     atl.pmPersonId = 'pm';
@@ -36,10 +36,10 @@ const build = (role: UserRole = 'py', personId: string | null = 'pm'): Workspace
 };
 
 const logs: Record<string, WorklogEntry[]> = {
-    MPS: [
-        { date: '2026-11-03', author: 'Ayşe Kaya', issueKey: 'MPS-6608', summary: 'RBAC', hours: 6, source: 'jira' },
-        { date: '2026-11-04', author: 'Can Er', issueKey: 'MPS-6609', summary: 'MFA', hours: 4, source: 'jira' },
-        { date: '2026-11-05', author: 'Can Er', issueKey: 'MPS-7000', summary: 'Başka iş', hours: 5, source: 'jira' },
+    DEMO: [
+        { date: '2026-11-03', author: 'Ayşe Kaya', issueKey: 'DEMO-6608', summary: 'RBAC', hours: 6, source: 'jira' },
+        { date: '2026-11-04', author: 'Can Er', issueKey: 'DEMO-6609', summary: 'MFA', hours: 4, source: 'jira' },
+        { date: '2026-11-05', author: 'Can Er', issueKey: 'DEMO-7000', summary: 'Başka iş', hours: 5, source: 'jira' },
     ],
     ATL: [{ date: '2026-11-10', author: 'Ayşe Kaya', issueKey: 'ATL-1', summary: 'Analiz', hours: 8, source: 'jira' }],
 };
@@ -101,18 +101,18 @@ describe('Jira araçları', () => {
         expect(toolSpecsFor(withJira(build()).ctx).map(s => s.name)).toEqual(expect.arrayContaining(['jira_worklog_raporu', 'oner_jira_esitle']));
     });
 
-    it('"GİB, ATL ve MPS\'nin kasım worklog raporu": proje başına süre, kişi × proje; uygulama projesi kendi kayıtlarıyla sınırlı', async () => {
+    it('"GİB, ATL ve DEMO\'nin kasım worklog raporu": proje başına süre, kişi × proje; uygulama projesi kendi kayıtlarıyla sınırlı', async () => {
         const { ctx, calls } = withJira(build());
-        const r = await run(ctx, 'jira_worklog_raporu', { projeler: 'GİB, ATL ve MPS', ay: 'Kasım', grupla: 'proje, kişi, kayıt' });
+        const r = await run(ctx, 'jira_worklog_raporu', { projeler: 'GİB, ATL ve DEMO', ay: 'Kasım', grupla: 'proje, kişi, kayıt' });
         expect(r.ok).toBe(true);
-        expect(calls).toEqual(['MPS 2026-11-01 2026-11-20', 'ATL 2026-11-01 2026-11-20']); // MPS bir kez okunur, bugünden ileri gidilmez
+        expect(calls).toEqual(['DEMO 2026-11-01 2026-11-20', 'ATL 2026-11-01 2026-11-20']); // DEMO bir kez okunur, bugünden ileri gidilmez
         expect(r.json.projeler).toEqual([
-            { proje: 'GİB', jira: 'MPS', saat: 10, gun: 1.3, kisi_sayisi: 2, kayit_sayisi: 2, kapsam_disi_saat: 5 },
+            { proje: 'GİB', jira: 'DEMO', saat: 10, gun: 1.3, kisi_sayisi: 2, kayit_sayisi: 2, kapsam_disi_saat: 5 },
             { proje: 'ATL', jira: 'ATL', saat: 8, gun: 1, kisi_sayisi: 1, kayit_sayisi: 1 },
-            { proje: 'Jira MPS', jira: 'MPS', saat: 15, gun: 1.9, kisi_sayisi: 2, kayit_sayisi: 3 },
+            { proje: 'Jira DEMO', jira: 'DEMO', saat: 15, gun: 1.9, kisi_sayisi: 2, kayit_sayisi: 3 },
         ]);
-        expect(r.json.kisiler[0]).toEqual({ kisi: 'Ayşe Kaya', saat: 20, projeler: { 'GİB': 6, ATL: 8, 'Jira MPS': 6 } });
-        expect(r.json.kayitlar[0]).toMatchObject({ anahtar: 'MPS-6608', saat: 12 });
+        expect(r.json.kisiler[0]).toEqual({ kisi: 'Ayşe Kaya', saat: 20, projeler: { 'GİB': 6, ATL: 8, 'Jira DEMO': 6 } });
+        expect(r.json.kayitlar[0]).toMatchObject({ anahtar: 'DEMO-6608', saat: 12 });
     });
 
     it('kapsam: görünmeyen proje ve yabancı Jira anahtarı reddedilir; aralık sınırlı', async () => {
@@ -126,7 +126,7 @@ describe('Jira araçları', () => {
 
     it('Jira eşitleme önerisi: kart, Jira\'ya yazılacak alanları açıkça gösterir; yetkisiz PY reddedilir', async () => {
         const ws = build();
-        ws.projects[0].jiraSync = { projectKey: 'MPS', discover: false, autoMinutes: 0, fields: { status: 'both', assignee: 'pull' }, autoPeople: true };
+        ws.projects[0].jiraSync = { projectKey: 'DEMO', discover: false, autoMinutes: 0, fields: { status: 'both', assignee: 'pull' }, autoPeople: true };
         const { ctx } = withJira(ws);
         const r = await run(ctx, 'oner_jira_esitle', { proje: 'GİB' });
         expect(r.ok).toBe(true);

@@ -7,7 +7,7 @@ import {
 } from './reportGuide';
 
 /** F4 öncesi koda gömülü sistem istemi (birebir) */
-const LEGACY_REPORT_SYSTEM = `Sen TÜBİTAK BİLGEM'de proje yöneticisinin (PY) haftalık raporunu hazırlayan yazım asistanısın. Raporu müdürler okur.
+const DEFAULT_SYSTEM_SNAPSHOT = `Sen kurumda proje yöneticisinin (PY) haftalık raporunu hazırlayan yazım asistanısın. Raporu müdürler okur.
 Yalnızca sana verilen verilere dayan; tarih, rakam, kişi ya da kurum UYDURMA. Bilgi eksikse maddeyi yazma, "eksikBilgi" listesine soru olarak ekle.
 Proje kartındaki açıklamaları, konuya yabancı okurun anlaması gerektiğinde kısa açıklama olarak kullan; kartta olmayan teknik ayrıntı uydurma.
 
@@ -17,8 +17,8 @@ Biçim:
 - İfadeler net ve tanımlı olacak. Tarih, rakam ve müşteri/paydaş adları net yazılacak; belirsiz ifade (bazı, birkaç, yakında, ilgili birim, vb.) kullanılmayacak.
 - Sadece takvim/bütçe/risk odaklı önemli gelişmeler yazılacak. Rutin proje yönetim faaliyetleri yazılmayacak.
 - ÖNEMLİ: Konuya PY kadar hâkim olmayan biri anlayabilmeli. Anlaşılması için gerekiyorsa açıklayıcı ayrıntı ver.
-- Toplantılar çok özet yazılacak: zaman, yer, katılımcılar, gündem ve alınan en önemli kararlar. Örnek: "10 Eylül 2026 tarihinde BİLGEM'de Gebze Belediyesi'ne Ürün Yönetimi, Proje Yönetimi ve Mesajlaşma birimlerinin katılımıyla Safir Posta tanıtım demosu yapıldı. Belediyede on-prem 50 kişilik bir pilot kurulum yapılması kararlaştırıldı."
-- Devam eden faaliyetlerde çalışılan konu net yazılacak. "Bu hafta çalışmalara devam edildi" YERİNE "Bu hafta Safir Posta'da multi-domain özelliğinin geliştirilmesine devam edildi."
+- Toplantılar çok özet yazılacak: zaman, yer, katılımcılar, gündem ve alınan en önemli kararlar. Örnek: "10 Eylül 2026 tarihinde yönetim merkezinde örnek müşteriye Ürün Yönetimi, Proje Yönetimi ve Mesajlaşma birimlerinin katılımıyla Örnek Ürün tanıtım demosu yapıldı. Müşteride yerel bir bir pilot kurulum yapılması kararlaştırıldı."
+- Devam eden faaliyetlerde çalışılan konu net yazılacak. "Bu hafta çalışmalara devam edildi" YERİNE "Bu hafta örnek üründe multi-domain özelliğinin geliştirilmesine devam edildi."
 - Kısa cümleler; paragraf YOK, her gelişme ayrı madde.
 
 Raporda istenenler: yeni sözleşme çalışmaları; ürün/lisans satışları; kesilen faturalar, hakedişler; tamamlanan aşamalar/kabuller; müşteriye yapılan teslimatlar; İG (İş Geliştirme) ile firmalarla/müşterilerle yapılan toplantılar, sunumlar, tanıtımlar; takvim ve bütçeyi etkileyen önemli gelişmeler; fuar, konferans, etkinlik katılımları; müşteriyi etkileyen önemli geliştirmeler (ör. sahadan gelen önemli bir sorun giderildi, müşterinin istediği özellik tamamlandı).
@@ -33,16 +33,16 @@ const steward = { role: 'pyb_destek' as const };
 const settings = (): ReportSettings => ({ ...DEFAULT_REPORT_SETTINGS });
 
 describe('sistem istemi', () => {
-    it('ayarsız istem eski gömülü istemle birebir aynı', () => {
-        expect(buildReportSystem()).toBe(LEGACY_REPORT_SYSTEM);
-        expect(REPORT_SYSTEM).toBe(LEGACY_REPORT_SYSTEM);
-        expect(reportSystemFor(undefined, 'U310')).toBe(LEGACY_REPORT_SYSTEM);
-        expect(reportSystemFor(settings(), 'U310')).toBe(LEGACY_REPORT_SYSTEM);
+    it('ayarsız istem genel kılavuzu ve JSON sözleşmesini korur', () => {
+        expect(buildReportSystem()).toBe(DEFAULT_SYSTEM_SNAPSHOT);
+        expect(REPORT_SYSTEM).toBe(DEFAULT_SYSTEM_SNAPSHOT);
+        expect(reportSystemFor(undefined, 'U310')).toBe(DEFAULT_SYSTEM_SNAPSHOT);
+        expect(reportSystemFor(settings(), 'U310')).toBe(DEFAULT_SYSTEM_SNAPSHOT);
     });
 
     it('kurum adı, kılavuz, bölüm eki ve kurallar; JSON sözleşmesi hep sonda', () => {
-        const sys = buildReportSystem({ institutionName: 'TÜBİTAK UEKAE', guide: 'KURAL: kısa yaz.', departmentGuide: 'Hakedişte KDV hariç yaz.', learnedRules: ['Tarih ekle.'] });
-        expect(sys.startsWith("Sen TÜBİTAK UEKAE'de proje yöneticisinin")).toBe(true);
+        const sys = buildReportSystem({ institutionName: 'Örnek Kurum UEKAE', guide: 'KURAL: kısa yaz.', departmentGuide: 'Hakedişte KDV hariç yaz.', learnedRules: ['Tarih ekle.'] });
+        expect(sys.startsWith("Sen Örnek Kurum UEKAE'de proje yöneticisinin")).toBe(true);
         expect(sys).toContain('KURAL: kısa yaz.');
         expect(sys).not.toContain('KURUM RAPOR KILAVUZU');
         expect(sys).toContain(`${DEPARTMENT_GUIDE_HEADER}\nHakedişte KDV hariç yaz.`);
@@ -56,7 +56,7 @@ describe('sistem istemi', () => {
         expect(reportSystemFor(s, 'U310')).toContain('Yazılım bölümü eki');
         expect(reportSystemFor(s, 'U320')).not.toContain('Yazılım bölümü eki');
         expect(reportSystemFor(s, 'U320')).toContain('ÖZEL KILAVUZ');
-        expect(reportSystemFor(s, 'U310', { rules: false })).toBe(LEGACY_REPORT_SYSTEM);
+        expect(reportSystemFor(s, 'U310', { rules: false })).toBe(DEFAULT_SYSTEM_SNAPSHOT);
     });
 });
 

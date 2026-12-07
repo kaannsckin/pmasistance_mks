@@ -244,13 +244,13 @@ describe('araç çağrısı (tool calling)', () => {
     });
 });
 
-describe('OpenAI-uyumlu ağ geçidi ayarları (ör. BİLGEM AI API)', () => {
-    const bilgem = { AI_PROVIDER: 'openai', AI_BASE_URL: 'https://ai-api.bilgem.tubitak.gov.tr/v1', AI_MODEL: 'general' };
+describe('OpenAI-uyumlu ağ geçidi ayarları (ör. Örnek Merkez AI API)', () => {
+    const bilgem = { AI_PROVIDER: 'openai', AI_BASE_URL: 'https://ai.example.org/v1', AI_MODEL: 'general' };
 
     it('reasoning_effort ve AI_EXTRA_BODY gövdeye eklenir; temel alanları ezemez', () => {
         const c = cfg({ ...bilgem, AI_REASONING_EFFORT: 'Medium', AI_EXTRA_BODY: '{"chat_template_kwargs":{"enable_thinking":false},"model":"baska","stream":false}' });
         const r = buildUpstreamRequest(c, req);
-        expect(r.url).toBe('https://ai-api.bilgem.tubitak.gov.tr/v1/chat/completions');
+        expect(r.url).toBe('https://ai.example.org/v1/chat/completions');
         const body = JSON.parse(r.body);
         expect(body.reasoning_effort).toBe('medium');
         expect(body.chat_template_kwargs).toEqual({ enable_thinking: false });

@@ -48,7 +48,7 @@ const task = (o: Partial<Task>): Task => ({
 });
 
 const project = () => {
-    const p = createProject('Safir Posta');
+    const p = createProject('Örnek Ürün');
     p.code = 'P-100';
     p.ragNote = 'Pilot hazırlığı sürüyor';
     p.notes = [
@@ -68,7 +68,7 @@ describe('istem', () => {
     });
 
     it('girdi: yalnız bu haftanın notları, worklog, görüşmeler, riskler, geçen hafta planı', () => {
-        const meeting = { date: '2026-10-05T10:00', customer: 'Gebze Belediyesi', locationType: 'bilgem', location: '', customerParticipants: '', ourParticipants: 'Ürün Yönetimi', agenda: 'Demo', title: 'Demo', decisions: 'Pilot', status: 'held' } as CustomerMeeting;
+        const meeting = { date: '2026-10-05T10:00', customer: 'Örnek Müşteri', locationType: 'bilgem', location: '', customerParticipants: '', ourParticipants: 'Ürün Yönetimi', agenda: 'Demo', title: 'Demo', decisions: 'Pilot', status: 'held' } as CustomerMeeting;
         const prev = { nextWeek: [newItem('plan', 'Pilot sunucuları kurulacak.')] } as WeeklyReport;
         const input = buildReportInput({
             project: project(), year: 2026, week: 41,
@@ -79,7 +79,7 @@ describe('istem', () => {
         expect(input).toContain('Gebze demo yapıldı');
         expect(input).not.toContain('eski hafta notu');
         expect(input).toContain('MKS-12 Multi-domain: 6 sa');
-        expect(input).toContain("BİLGEM'de Demo yapıldı");
+        expect(input).toContain("kurum merkezinde Demo yapıldı");
         expect(input).toContain('Yüksek riskler: Sunucu tedariki gecikebilir');
         expect(input).toContain('Geçen hafta planlananlar: Pilot sunucuları kurulacak.');
         expect(input).toContain('İG=İş Geliştirme');
@@ -95,7 +95,7 @@ describe('istem', () => {
 });
 
 describe('zengin girdi (proje kartı, kapanan işler, plan durumu, bütçe)', () => {
-    const meeting = { date: '2026-10-05T10:00', customer: 'Gebze Belediyesi', locationType: 'bilgem', location: '', customerParticipants: '', ourParticipants: 'Ürün Yönetimi', agenda: 'Demo', title: 'Demo', decisions: 'Pilot', status: 'held' } as CustomerMeeting;
+    const meeting = { date: '2026-10-05T10:00', customer: 'Örnek Müşteri', locationType: 'bilgem', location: '', customerParticipants: '', ourParticipants: 'Ürün Yönetimi', agenda: 'Demo', title: 'Demo', decisions: 'Pilot', status: 'held' } as CustomerMeeting;
     const base = (p: Project): ReportPromptInput => ({
         project: p, year: 2026, week: 41,
         worklog: [{ date: '2026-10-06', author: 'Kaan', issueKey: 'MKS-12', summary: 'Multi-domain', hours: 6, source: 'file' }],
@@ -157,11 +157,11 @@ describe('bölüm eklemesi önerisi', () => {
         const meeting = { date: '2026-10-06T10:00', customer: 'Kocaeli Valiliği', locationType: 'customer', location: '', customerParticipants: '', ourParticipants: 'İG', agenda: 'İşbirliği görüşmesi', title: 'İşbirliği', decisions: 'Protokol hazırlanacak', status: 'held' } as CustomerMeeting;
         const input = buildDepartmentInput({
             departmentName: 'Yazılım', departmentCode: 'U310', year: 2026, week: 41,
-            projectReports: [{ name: 'Safir Posta', code: 'P-100', report: { thisWeek: [newItem('delivery', 'Sürüm 3.2 teslim edildi.')], nextWeek: [newItem('plan', 'Kabul yapılacak.')] } }],
+            projectReports: [{ name: 'Örnek Ürün', code: 'P-100', report: { thisWeek: [newItem('delivery', 'Sürüm 3.2 teslim edildi.')], nextWeek: [newItem('plan', 'Kabul yapılacak.')] } }],
             heldMeetings: [meeting],
         });
         expect(input.split('\n').slice(0, 2)).toEqual(['Bölüm: Yazılım (U310)', 'Hafta: 41. hafta (5–9 Ekim 2026)']);
-        expect(input).toContain('- Safir Posta (P-100): Sürüm 3.2 teslim edildi. | Plan: Kabul yapılacak.');
+        expect(input).toContain('- Örnek Ürün (P-100): Sürüm 3.2 teslim edildi. | Plan: Kabul yapılacak.');
         expect(input).toContain('Bu hafta yapılan bölüm görüşmeleri (kayıtlı):');
         expect(buildDepartmentInput({ departmentName: 'Yazılım', departmentCode: 'U310', year: 2026, week: 41, projectReports: [] })).toContain('(henüz gönderilmiş rapor yok)');
         const req = buildDepartmentRequest({ ws: { projects: [] }, report: { departmentCode: 'U310' }, input });

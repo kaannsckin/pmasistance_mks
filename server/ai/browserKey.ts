@@ -1,5 +1,5 @@
 import { BROWSER_BASE_URL_HEADER, BROWSER_KEY_HEADER, BROWSER_MODEL_HEADER, BROWSER_PROVIDER_HEADER, LEGACY_BROWSER_KEY_HEADER } from '../../utils/ai/protocol.js';
-import { AiProvider, Env, resolveAuthMode, TUBITAK_AI_BASE_URL, TUBITAK_DEFAULTS } from './config.js';
+import { AiProvider, Env, resolveAuthMode, LEGACY_GATEWAY_DEFAULTS } from './config.js';
 import { GEMINI_BASE_URL } from './gemini.js';
 
 /**
@@ -9,16 +9,19 @@ import { GEMINI_BASE_URL } from './gemini.js';
  * ayar gerekmez: o istek için sunucu ayarı yerine bu bağlantı kullanılır,
  * sunucudaki anahtar kullanılmaz.
  *
- * Adresler sabittir (TÜBİTAK BİLGEM, Gemini, OpenAI, Anthropic); yalnız Azure'da kaynağa özel
+ * Kurumsal adres sunucuda tanımlanır. Gemini, OpenAI ve Anthropic adresleri sabittir. Azure'da kaynağa özel
  * *.openai.azure.com adresi verilebilir — başlıkla başka bir adrese istek
  * gönderilemez. Hız sınırı ve izinli kökenler aynen geçerlidir; sunucuda erişim
  * koruması (AI_ACCESS_TOKEN / Supabase) tanımlıysa o da geçerlidir. Tanımlı
  * değilse koruma aranmaz: istek kurumun değil, isteği gönderenin anahtarıyla
- * gider. Kurum kapatmak isterse: AI_ALLOW_BROWSER_KEY=0.
+ * gider. Kurumsal çalışma alanına bağlı kurulumda varsayılan olarak kapalıdır.
  */
 
-export const browserKeyAllowed = (env: Env): boolean =>
-    !/^(0|false|no|off|hayır|hayir)$/i.test(env.AI_ALLOW_BROWSER_KEY?.trim() || '');
+export const browserKeyAllowed = (env: Env): boolean => {
+    const value = env.AI_ALLOW_BROWSER_KEY?.trim() || '';
+    if (env.PLANASISTAN_INTEGRATION_WORKSPACE_ID?.trim()) return /^(1|true|yes|on)$/i.test(value);
+    return !/^(0|false|no|off|hayır|hayir)$/i.test(value);
+};
 
 /** API anahtarı biçimi (başlıkta yalnız URL güvenli karakterler) */
 const KEY_PATTERN = /^[A-Za-z0-9_.-]{20,200}$/;
@@ -32,7 +35,6 @@ const FIXED_BASE_URLS: Partial<Record<AiProvider, string>> = {
     gemini: GEMINI_BASE_URL,
     openai: 'https://api.openai.com/v1',
     anthropic: 'https://api.anthropic.com',
-    tubitak: TUBITAK_AI_BASE_URL,
 };
 
 const WHERE = 'Yönetici konsolu › Yapay zekâ';
@@ -61,6 +63,11 @@ export const readBrowserKey = (request: Request, env: Env): { conn?: BrowserConn
         if (!AZURE_PATTERN.test(baseUrl)) return { problem: `Azure adresi https://KAYNAK.openai.azure.com/openai/v1 biçiminde olmalı; ${WHERE} bölümünden düzeltin.` };
         return { conn: { provider, key, model, baseUrl } };
     }
+    if (provider === 'tubitak') {
+        const baseUrl = env.AI_CORPORATE_BROWSER_BASE_URL?.trim();
+        if (!baseUrl) return { problem: 'Bu sunucuda kurumsal tarayıcı bağlantısı yapılandırılmamış.' };
+        return { conn: { provider, key, model: model || undefined, baseUrl } };
+    }
     return { conn: { provider, key, model: model || undefined } };
 };
 
@@ -77,9 +84,9 @@ export const browserKeyEnv = (env: Env, input: BrowserConnection | string): Env 
     for (const k of DROP) delete next[k];
     Object.assign(next, {
         AI_PROVIDER: conn.provider,
-        AI_BASE_URL: conn.provider === 'azure' ? conn.baseUrl : FIXED_BASE_URLS[conn.provider],
+        AI_BASE_URL: conn.baseUrl || FIXED_BASE_URLS[conn.provider],
         AI_API_KEY: conn.key,
-        AI_MODEL: conn.model || (conn.provider === 'gemini' ? 'auto' : conn.provider === 'tubitak' ? TUBITAK_DEFAULTS.model : ''),
+        AI_MODEL: conn.model || (conn.provider === 'gemini' ? 'auto' : conn.provider === 'tubitak' ? LEGACY_GATEWAY_DEFAULTS.model : ''),
     });
     // Anlamsal arama: Gemini ve OpenAI'de aynı anahtarla; Anthropic ve Azure'da anahtar kelime araması
     if (conn.provider === 'gemini') Object.assign(next, { AI_EMBEDDING_PROVIDER: 'gemini', AI_EMBEDDING_BASE_URL: GEMINI_BASE_URL, AI_EMBEDDING_API_KEY: conn.key, AI_EMBEDDING_MODEL: 'auto' });
