@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Leave, Person, Project, WrappedSlidesConfig, WrappedSongsConfig } from '../../types';
 import { effectiveCapacity } from '../../utils/availability';
 import { isIsoDay, parseIsoDay } from '../../utils/calendarRange';
@@ -15,10 +15,11 @@ import {
 import { taskJokes, YearSong } from '../../utils/wrappedFun';
 import { songForPerson } from '../../utils/wrappedSongs';
 import { arrangeSlides, CUSTOM_PREFIX, fillTemplate, slideVars } from '../../utils/wrappedSlides';
-import { downloadShareCard, recordShareVideo, SHARE_THEMES, shareCardContent, videoSupported } from '../../utils/wrappedShareCard';
-import { getSongSound, isLocalApp, playSong, stopSong } from '../../utils/wrappedSounds';
+import { getFontEmbedCSS, toCanvas } from 'html-to-image';
+import { downloadShareCard, SHARE_THEMES, shareCardContent, videoSupported } from '../../utils/wrappedShareCard';
+import { audioContextCtor, fadeOutSong, getSongSound, isLocalApp, playSong, stopSong } from '../../utils/wrappedSounds';
 import { cloudSoundsReachable } from '../../utils/cloudSounds';
-import { requestTabCapture, startStoryRecording, storyCaptureSupported, StoryRecorder } from '../../utils/wrappedStoryVideo';
+import { PRESENTATION_H, PRESENTATION_W, PresentationFrame, recordPresentationVideo } from '../../utils/wrappedPresentationVideo';
 import { sampleWrappedRows } from '../../utils/wrappedSample';
 import { buildShareLink, sharePayloadFor } from '../../utils/wrappedShareLink';
 import { Icon } from './icons';
@@ -49,7 +50,7 @@ interface Props {
 
 /**
  * Atanmış şarkının dosyası ne ses klasöründe ne bulutta varsa slaytta not. Şarkıyı hikâye çalar: şarkı slaytı
- * açılınca başlar, sonraki slaytlarda yöneticinin süresi kadar sürer (çal / süre düğmesi yok).
+ * açılınca başlar ve sunumun sonuna dek sürer (çal / süre düğmesi yok).
  */
 const SongMissingNote: React.FC<{ song: YearSong }> = ({ song }) => {
     const [missing, setMissing] = useState<'absent' | 'offline'>();
@@ -70,7 +71,6 @@ const SongMissingNote: React.FC<{ song: YearSong }> = ({ song }) => {
 };
 
 /** Sunum kaydı: hikâye baştan sona kendiliğinden oynar, kutusu videoya kaydedilir */
-interface StoryRecording { display: MediaStream; onDone: (r: { blob: Blob; ext: 'mp4' | 'webm' } | { error: string }) => void }
 
 const fmtNum = (n: number, digits = 0) => n.toLocaleString('tr-TR', { maximumFractionDigits: digits });
 const fmtH = (n: number) => `${fmtNum(n, n < 10 ? 1 : 0)} saat`;
@@ -91,10 +91,14 @@ const clockMeaningful = (s: WrappedSummary) => {
 };
 
 /** Sayıyı sıfırdan sayarak gösterir (hareket azaltma tercihinde doğrudan) */
+/** Sunum videosunun kareleri çiziliyor: sayaçlar saymadan son değeriyle görünür */
+const StillFrame = createContext(false);
+
 const CountUp: React.FC<{ value: number; digits?: number; duration?: number }> = ({ value, digits = 0, duration = 1200 }) => {
+    const still = useContext(StillFrame);
     const [shown, setShown] = useState(value);
     useEffect(() => {
-        if (typeof window === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setShown(value); return; }
+        if (still || typeof window === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setShown(value); return; }
         let frame = 0;
         const start = performance.now();
         const tick = (now: number) => {
@@ -104,7 +108,7 @@ const CountUp: React.FC<{ value: number; digits?: number; duration?: number }> =
         };
         frame = requestAnimationFrame(tick);
         return () => cancelAnimationFrame(frame);
-    }, [value, duration]);
+    }, [value, duration, still]);
     return <span className="m-tabular">{fmtNum(shown, digits)}</span>;
 };
 
@@ -154,6 +158,9 @@ const WrappedDeco: React.FC<{ variant: keyof typeof DECO }> = ({ variant }) => (
     </div>
 );
 
+/** Hareketli ekolayzır çubukları (şarkı çalarken) */
+const Equalizer: React.FC = () => <span className="wr-eq" aria-hidden="true"><i /><i /><i /><i /><i /></span>;
+
 interface Slide { id: string; theme: number; body: React.ReactNode; /** slaytın süresi (varsayılan SLIDE_MS) */ ms?: number }
 
 const buildSlides = (s: WrappedSummary, name: string, firstName: string, tasks: Map<string, WrappedTaskInfo>, open: (info: WrappedTaskInfo) => void, song: YearSong): Slide[] => {
@@ -162,7 +169,9 @@ const buildSlides = (s: WrappedSummary, name: string, firstName: string, tasks: 
     const key = (k: string, title: string) => <IssueKey issueKey={k} title={title} tasks={tasks} onOpen={open} light />;
     slides.push({ id: 'intro', theme: 0, body: <>
         <p className="wr-kicker">{s.year} Wrapped</p>
-        <h2 className="wr-display">{firstName},<br />{s.year} senin yılındı.</h2>
+        <p className="wr-lead">Bu yıl Spotify listeni Instagram'da paylaşamadıysan ya da liste beklediğin gibi gelmediyse…</p>
+        <h2 className="wr-display">Üzülme {firstName}, daha kötü haberim var:</h2>
+        <p className="wr-word is-long">Jira Wrapped seninle!</p>
         <p className="wr-lead">{fmtNum(s.entries)} çalışma kaydının içinden en iyi anları seçtik. Hazır mısın?</p>
     </> });
     const nc = s.newcomer;
@@ -210,13 +219,13 @@ const buildSlides = (s: WrappedSummary, name: string, firstName: string, tasks: 
             ))}
         </ol>
     </> });
-    // Şarkı bu slaytta başlar ve sonraki slaytlarda da (yöneticinin süresi kadar) çalmaya devam eder
+    // Şarkı bu slaytta başlar ve sunumun sonuna dek çalar
     slides.push({ id: 'song', theme: 8, body: <>
-        <p className="wr-kicker">Yılın en çok çalan şarkısı</p>
-        <p className="wr-emoji" aria-hidden="true">{song.emoji}</p>
-        <h2 className="wr-display">{song.title}</h2>
+        <div className="wr-np-head"><Equalizer /><span>Bu yıl senin şarkın</span></div>
+        <div className="wr-vinyl" aria-hidden="true"><i className="wr-vinyl-disc" /><span>{song.emoji}</span></div>
+        <h2 className="wr-song-title">{song.title}</h2>
         <p className="wr-title">{song.artist}</p>
-        <p className="wr-lead"><b>{fmtNum(song.plays)} kez</b> çalındı. {song.line}</p>
+        <p className="wr-song-line">{song.line}</p>
         <SongMissingNote song={song} />
     </> });
     if (s.genres.length && s.genres[0].name !== 'Diğer') slides.push({ id: 'genres', theme: 5, body: <>
@@ -435,47 +444,32 @@ const SummaryCard: React.FC<{ s: WrappedSummary; name: string }> = ({ s, name })
 
 const SLIDE_MS = 7000;
 
-const WrappedStory: React.FC<{ slides: Slide[]; name: string; song: YearSong; onClose: () => void; recording?: StoryRecording }> = ({ slides, name, song, onClose, recording }) => {
+const WrappedStory: React.FC<{ slides: Slide[]; name: string; song: YearSong; onClose: () => void }> = ({ slides, name, song, onClose }) => {
     const [index, setIndex] = useState(0);
     const [paused, setPaused] = useState(false);
     const [held, setHeld] = useState(false);
     const ref = useRef<HTMLDivElement>(null);
     const last = slides.length - 1;
-    const rec = !!recording;
-    const go = (to: number) => { if (!rec) setIndex(Math.max(0, Math.min(last, to))); };
-    // Şarkı, şarkı slaytı açılınca başlar ve sonraki slaytlarda sürer; şarkı slaytının gerisine dönülünce ya da hikâye kapanınca durur
+    const go = (to: number) => setIndex(Math.max(0, Math.min(last, to)));
+    // Şarkı, şarkı slaytı açılınca başlar ve sunumun sonuna dek çalar: son slayt süresini doldurunca
+    // kısılarak biter. Şarkı slaytının gerisine dönülünce ya da hikâye kapanınca durur.
     const songIndex = slides.findIndex(x => x.id === 'song');
     const prevIndex = useRef(-1);
+    /** Sunum bitti, şarkı kısıldı: geri dönülürse şarkı yeniden başlar */
+    const [ended, setEnded] = useState(false);
     useEffect(() => {
         const prev = prevIndex.current;
         prevIndex.current = index;
         if (songIndex < 0) return;
-        if (index === songIndex && prev !== songIndex) void playSong(song);
-        else if (index < songIndex && prev >= songIndex) stopSong();
-    }, [index, songIndex, song]);
-    // Kayıt: hikâye kutusu görünür olunca başlar, son slayt da ekranda kaldıktan sonra biter
-    const recorder = useRef<StoryRecorder | null>(null);
-    const [recReady, setRecReady] = useState(!rec);
+        if (index >= songIndex && (prev < songIndex || (ended && index < last))) { setEnded(false); void playSong(song, true); }
+        else if (index < songIndex && prev >= songIndex) { setEnded(false); stopSong(); }
+    }, [index, songIndex, song]); // eslint-disable-line react-hooks/exhaustive-deps
+    const songOn = songIndex >= 0 && index >= songIndex;
     useEffect(() => {
-        if (!recording || !ref.current) return;
-        let alive = true;
-        const fail = (error: string) => { if (alive) { alive = false; recording.onDone({ error }); } };
-        startStoryRecording(recording.display, ref.current, () => fail('Sekme paylaşımı durduruldu; video kaydedilmedi.'))
-            .then(r => { if (!alive) { r.cancel(); return; } recorder.current = r; setRecReady(true); })
-            .catch(e => fail(e instanceof Error ? e.message : String(e)));
-        return () => { alive = false; recorder.current?.cancel(); recorder.current = null; };
-    }, []); // eslint-disable-line react-hooks/exhaustive-deps
-    useEffect(() => {
-        if (!rec || !recReady || index !== last) return;
-        const t = window.setTimeout(() => {
-            const r = recorder.current;
-            recorder.current = null;
-            if (!r) return;
-            r.finish().then(v => recording!.onDone(v), e => recording!.onDone({ error: e instanceof Error ? e.message : String(e) }));
-        }, slides[last]?.ms || SLIDE_MS);
+        if (!songOn || index !== last || paused || ended) return;
+        const t = window.setTimeout(() => { fadeOutSong(2); setEnded(true); }, slides[last]?.ms || SLIDE_MS);
         return () => window.clearTimeout(t);
-    }, [rec, recReady, index, last]); // eslint-disable-line react-hooks/exhaustive-deps
-
+    }, [songOn, index, last, paused, ended]); // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => {
         const back = document.activeElement as HTMLElement | null;
         ref.current?.focus();
@@ -484,15 +478,14 @@ const WrappedStory: React.FC<{ slides: Slide[]; name: string; song: YearSong; on
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             if (e.key === 'Escape') onClose();
-            else if (rec) return; // kayıtta hikâye kendi akışında oynar
             else if (e.key === 'ArrowRight') setIndex(i => Math.min(last, i + 1));
             else if (e.key === 'ArrowLeft') setIndex(i => Math.max(0, i - 1));
             else if (e.key === ' ' && e.target === ref.current) { e.preventDefault(); setPaused(p => !p); }
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [last, onClose, rec]);
-    const running = recReady && (rec || (!paused && !held)) && index < last;
+    }, [last, onClose]);
+    const running = !paused && !held && index < last;
     useEffect(() => {
         if (!running) return;
         const t = window.setTimeout(() => setIndex(i => Math.min(last, i + 1)), slides[index]?.ms || SLIDE_MS);
@@ -508,15 +501,9 @@ const WrappedStory: React.FC<{ slides: Slide[]; name: string; song: YearSong; on
         go(e.clientX - box.left < box.width / 3 ? index - 1 : index + 1);
     };
     return (
-        <div className="wr-overlay fixed inset-0 z-[85] flex items-center justify-center" onClick={rec ? undefined : onClose}>
-            {rec && (
-                <div className="wr-rec-badge" role="status">
-                    <span aria-hidden="true" className="wr-rec-dot" />{recReady ? `Video kaydediliyor · ${index + 1} / ${slides.length}` : 'Kayıt hazırlanıyor…'}
-                    <button type="button" className="wr-rec-cancel" onClick={onClose}>İptal (Esc)</button>
-                </div>
-            )}
+        <div className="wr-overlay fixed inset-0 z-[85] flex items-center justify-center" onClick={onClose}>
             <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-roledescription="hikâye" aria-label={`${name} · Wrapped`}
-                className={`wr-story wr-theme-${slide.theme}${rec ? ' is-recording' : ''}`} onClick={e => e.stopPropagation()}>
+                className={`wr-story wr-theme-${slide.theme}`} onClick={e => e.stopPropagation()}>
                 <WrappedDeco key={slide.id} variant={index % 5} />
                 <div className="wr-progress" aria-hidden="true">
                     {slides.map((s, i) => <span key={s.id} className={i < index ? 'is-done' : i === index ? `is-now ${running ? 'is-running' : ''}` : ''}><i style={i === index ? { animationDuration: `${s.ms || SLIDE_MS}ms` } : undefined} key={`${i}-${index}`} /></span>)}
@@ -533,13 +520,68 @@ const WrappedStory: React.FC<{ slides: Slide[]; name: string; song: YearSong; on
                 </div>
                 <div className="wr-nav">
                     <button type="button" className="wr-icon" aria-label="Önceki" disabled={index === 0} onClick={() => go(index - 1)}><Icon name="chevronLeft" size={22} /></button>
-                    <span className="wr-count m-tabular">{index + 1} / {slides.length}</span>
+                    {songOn && !ended
+                        ? <span className="wr-now" title={`${index + 1} / ${slides.length}`}><Equalizer /><span>{song.title}{song.artist ? ` — ${song.artist}` : ''}</span></span>
+                        : <span className="wr-count m-tabular">{index + 1} / {slides.length}</span>}
                     {index < last
                         ? <button type="button" className="wr-icon" aria-label="Sonraki" onClick={() => go(index + 1)}><Icon name="chevronRight" size={22} /></button>
                         : <button type="button" className="wr-icon" aria-label="Baştan oynat" onClick={() => go(0)}><Icon name="refresh" size={18} /></button>}
                 </div>
             </div>
         </div>
+    );
+};
+
+/** Sunum videosu için slaytın çizildiği boyut: masaüstündeki hikâye kutusuyla aynı */
+const EXPORT_W = 440, EXPORT_H = 820;
+const nextPaint = () => new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+
+/**
+ * Sunum videosunun kareleri: slaytlar ekran dışında, hikâyedeki görünümüyle (denetimler ve
+ * giriş animasyonları olmadan) sırayla çizilir ve görüntüleri alınır (html-to-image).
+ * İlerleme çubuğunun yeri de kaydedilir; çubuğu ve şarkı etiketini video çizer.
+ */
+const StoryExportStage: React.FC<{ slides: Slide[]; name: string; signal: AbortSignal; onProgress: (done: number, total: number) => void; onDone: (frames: PresentationFrame[]) => void; onError: (e: unknown) => void }> = ({ slides, name, signal, onProgress, onDone, onError }) => {
+    const [index, setIndex] = useState(0);
+    const ref = useRef<HTMLDivElement>(null);
+    const frames = useRef<PresentationFrame[]>([]);
+    const fontCss = useRef<Promise<string>>();
+    useEffect(() => {
+        let alive = true;
+        (async () => {
+            if (document.fonts?.ready) await document.fonts.ready;
+            await nextPaint();
+            const el = ref.current;
+            if (!alive || !el) return;
+            if (signal.aborted) throw new DOMException('İptal edildi', 'AbortError');
+            fontCss.current ??= getFontEmbedCSS(el).catch(() => '');
+            const sx = PRESENTATION_W / EXPORT_W, sy = PRESENTATION_H / EXPORT_H;
+            const image = await toCanvas(el, { pixelRatio: sx, fontEmbedCSS: await fontCss.current, skipAutoScale: true });
+            const style = getComputedStyle(el);
+            const box = el.getBoundingClientRect();
+            const bar = el.querySelectorAll('.wr-progress span')[index]?.getBoundingClientRect();
+            frames.current[index] = {
+                image, ms: slides[index].ms || SLIDE_MS, ink: style.color, bg: style.backgroundColor,
+                ...(bar ? { bar: { x: (bar.left - box.left) * sx, y: (bar.top - box.top) * sy, w: bar.width * sx, h: Math.max(4, bar.height * sy) } } : {}),
+            };
+            if (!alive) return;
+            onProgress(index + 1, slides.length);
+            if (index < slides.length - 1) setIndex(index + 1); else onDone(frames.current);
+        })().catch(e => { if (alive) onError(e); });
+        return () => { alive = false; };
+    }, [index]); // eslint-disable-line react-hooks/exhaustive-deps
+    const slide = slides[index];
+    return (
+        <StillFrame.Provider value={true}><div aria-hidden="true" style={{ position: 'fixed', left: -10000, top: 0, pointerEvents: 'none' }}>
+            <div ref={ref} className={`wr-story wr-theme-${slide.theme} is-exporting`} style={{ width: EXPORT_W, height: EXPORT_H }}>
+                <WrappedDeco key={slide.id} variant={index % 5} />
+                <div className="wr-progress">{slides.map((s, i) => <span key={s.id} className={i < index ? 'is-done' : ''}><i /></span>)}</div>
+                {/* Denetimlerin yeri boş kalır: yerleşim uygulamadaki hikâyeyle aynı */}
+                <div className="wr-top-bar"><span className="wr-who">{name}</span><span className="wr-icon" style={{ visibility: 'hidden' }} /></div>
+                <div className="wr-stage"><div className="wr-slide">{slide.body}</div></div>
+                <div className="wr-nav"><span className="wr-icon" style={{ visibility: 'hidden' }} /></div>
+            </div>
+        </div></StillFrame.Provider>
     );
 };
 
@@ -618,54 +660,65 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
         }));
     }, [summary, current, firstName, tasks, song, wrappedSlides]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const [videoProgress, setVideoProgress] = useState<number>();
-    const [video, setVideo] = useState<{ url: string; file: File; withAudio: boolean }>();
+    /** Video hazırlığı: önce slaytların görüntüsü, sonra gerçek zamanlı kayıt */
+    const [videoJob, setVideoJob] = useState<{ step: 'frames' | 'record'; p: number }>();
+    const [video, setVideo] = useState<{ url: string; file: File }>();
     const [videoError, setVideoError] = useState('');
     useEffect(() => () => { if (video) URL.revokeObjectURL(video.url); }, [video]);
-    // Sunum videosu: hikâyenin tamamı, oynarken sekmeden kaydedilir (şarkıyla)
-    const [recording, setRecording] = useState<StoryRecording>();
-    const closeStory = () => {
-        recording?.display.getTracks().forEach(t => t.stop());
-        setRecording(undefined);
-        setStory(false);
-    };
+    const [capture, setCapture] = useState<{ signal: AbortSignal; resolve: (f: PresentationFrame[]) => void; reject: (e: unknown) => void }>();
+    const abortVideo = useRef<AbortController>();
+    useEffect(() => () => abortVideo.current?.abort(), []);
+    const closeStory = () => setStory(false);
+    const presentationSeconds = Math.round(slides.reduce((t, x) => t + (x.ms || SLIDE_MS), 0) / 1000);
+    // Sunum videosu: bütün slaytlar uygulamadaki sırası ve süresiyle; şarkı, şarkı slaytından videonun sonuna dek
     const exportVideo = async () => {
-        if (!summary || !current || !song || videoProgress !== undefined || recording) return;
-        const theme = SHARE_THEMES[PERSONA_THEME[summary.persona.id]] || SHARE_THEMES[0];
+        if (!summary || !current || !song || videoJob) return;
         const base = `Wrapped-${summary.year}-${current.name.replace(/[^\p{L}\p{N}]+/gu, '-')}`;
-        const content = shareCardContent(summary, current.name, song);
         setVideoError('');
-        if (storyCaptureSupported()) {
-            let display: MediaStream;
-            try { display = await requestTabCapture(); } catch (e) { setVideoError(e instanceof Error ? e.message : String(e)); return; }
-            stopSong();
-            setRecording({
-                display,
-                onDone: r => {
-                    display.getTracks().forEach(t => t.stop());
-                    setRecording(undefined);
-                    setStory(false);
-                    if ('error' in r) { setVideoError(`Video üretilemedi: ${r.error}`); return; }
-                    const file = new File([r.blob], `${base}.${r.ext}`, { type: r.blob.type });
-                    setVideo({ url: URL.createObjectURL(r.blob), file, withAudio: true });
-                },
-            });
-            setStory(true);
+        const Ctx = audioContextCtor();
+        if (!videoSupported() || !Ctx) {
+            const theme = SHARE_THEMES[PERSONA_THEME[summary.persona.id]] || SHARE_THEMES[0];
+            await downloadShareCard(shareCardContent(summary, current.name, song), theme, `${base}.png`).catch(() => undefined);
+            setVideoError('Bu tarayıcı video kaydedemiyor; kartın görseli (PNG) indirildi. Video için Chrome, Edge ya da Firefox kullanın.');
             return;
         }
-        // Sekme kaydı yoksa (ör. Firefox, Safari): yalnız özet kartının kısa videosu
+        // Ses bağlamı tıklamayla açılır: tarayıcı sonradan açılanı susturabilir
+        const audio = new Ctx();
+        void audio.resume().catch(() => undefined);
+        const ac = new AbortController();
+        abortVideo.current = ac;
+        stopSong();
+        setStory(false);
+        let shown = -1;
+        const progress = (step: 'frames' | 'record', p: number) => {
+            const pct = Math.floor(p * 100);
+            if (pct !== shown) { shown = pct; setVideoJob({ step, p }); }
+        };
         try {
-            if (!videoSupported()) { await downloadShareCard(content, theme, `${base}.png`); setVideoError('Bu tarayıcı video kaydedemiyor; kartın görseli (PNG) indirildi. Video için Chrome ya da Edge kullanın.'); return; }
-            stopSong();
-            setVideoProgress(0);
-            const { blob, ext, withAudio } = await recordShareVideo(content, theme, { sound: song.sound, custom: await getSongSound(song) }, setVideoProgress);
-            const file = new File([blob], `${base}.${ext}`, { type: blob.type });
-            setVideo({ url: URL.createObjectURL(blob), file, withAudio });
-            setVideoError('Bu tarayıcı sunumu kaydedemiyor; yalnız özet kartının videosu hazırlandı. Sunumun tamamı için Chrome ya da Edge kullanın.');
+            const custom = getSongSound(song);
+            progress('frames', 0);
+            const frames = await new Promise<PresentationFrame[]>((resolve, reject) => setCapture({ signal: ac.signal, resolve, reject }));
+            setCapture(undefined);
+            shown = -1;
+            progress('record', 0);
+            const { blob, ext } = await recordPresentationVideo({
+                frames, songIndex: slides.findIndex(x => x.id === 'song'),
+                song: { sound: song.sound, custom: await custom },
+                songLabel: song.managed && song.artist === 'Yöneticinin seçimi' ? song.title : `${song.title} — ${song.artist}`,
+                audio, signal: ac.signal, onProgress: p => progress('record', p),
+            });
+            setVideo({ url: URL.createObjectURL(blob), file: new File([blob], `${base}.${ext}`, { type: blob.type }) });
         } catch (e) {
-            console.warn('Wrapped videosu üretilemedi', e);
-            setVideoError(`Video üretilemedi: ${e instanceof Error ? e.message : String(e)}`);
-        } finally { setVideoProgress(undefined); }
+            if ((e as Error)?.name !== 'AbortError') {
+                console.warn('Wrapped videosu üretilemedi', e);
+                setVideoError(`Video üretilemedi: ${e instanceof Error ? e.message : String(e)}`);
+            }
+        } finally {
+            setCapture(undefined);
+            setVideoJob(undefined);
+            if (abortVideo.current === ac) abortVideo.current = undefined;
+            if (audio.state !== 'closed') void audio.close().catch(() => undefined);
+        }
     };
     const shareVideo = async () => {
         if (!video) return;
@@ -792,11 +845,15 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
                                     <button type="button" className="wr-ghost" onClick={() => setShareOpen(true)} title="Yalnız kartı gösteren bağlantı; açan kişi uygulamaya giremez">
                                         <Icon name="send" size={16} /> Bağlantıyla paylaş
                                     </button>
-                                    <button type="button" className="wr-ghost" onClick={() => void exportVideo()} disabled={videoProgress !== undefined || !!recording} aria-busy={videoProgress !== undefined || !!recording}
-                                        title={`Hikâyenin tamamı (${slides.length} slayt, ~${Math.max(1, Math.round(slides.reduce((t, x) => t + (x.ms || SLIDE_MS), 0) / 60000))} dk) yılın şarkısıyla videoya kaydedilir; tarayıcı bu sekmeyi paylaşmak için bir kez izin ister`}>
-                                        <Icon name="download" size={16} /> {videoProgress !== undefined ? `Video hazırlanıyor… %${Math.round(videoProgress * 100)}` : recording ? 'Sunum kaydediliyor…' : 'Sunumu video olarak indir'}
+                                    <button type="button" className="wr-ghost" onClick={() => void exportVideo()} disabled={!!videoJob} aria-busy={!!videoJob}
+                                        title={`Hikâyenin tamamı (${slides.length} slayt, ~${presentationSeconds} sn) uygulamadaki gibi videoya dökülür; şarkı, şarkı slaytından videonun sonuna dek çalar. Hazırlık videonun süresi kadar sürer.`}>
+                                        <Icon name="download" size={16} /> {!videoJob ? 'Sunumu video olarak indir'
+                                            : videoJob.step === 'frames' ? `Slaytlar hazırlanıyor… %${Math.round(videoJob.p * 100)}`
+                                                : `Video kaydediliyor… %${Math.round(videoJob.p * 100)}`}
                                     </button>
+                                    {videoJob && <button type="button" className="wr-ghost" onClick={() => abortVideo.current?.abort()}><Icon name="x" size={16} /> İptal</button>}
                                 </div>
+                                {videoJob?.step === 'record' && <p role="status" className="wr-lead !m-0 !text-[14px]">Video gerçek zamanlı kaydediliyor (~{presentationSeconds} sn). Bu sekme açık kalsın; arka plana alınırsa geçişler takılabilir.</p>}
                                 {videoError && <p role="alert" className="wr-lead !m-0 !text-[14px] font-bold">{videoError}</p>}
                             </div>
                             <div className="wr-hero-num" aria-hidden="true"><CountUp value={Math.round(summary.totalHours)} /><small>saat</small></div>
@@ -839,7 +896,9 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
                 </>
             )}
 
-            {story && summary && current && song && <WrappedStory key={recording ? 'rec' : 'play'} slides={slides} name={current.name} song={song} recording={recording} onClose={closeStory} />}
+            {story && summary && current && song && <WrappedStory slides={slides} name={current.name} song={song} onClose={closeStory} />}
+            {capture && current && <StoryExportStage slides={slides} name={current.name} signal={capture.signal}
+                onProgress={(done, total) => setVideoJob({ step: 'frames', p: done / total })} onDone={capture.resolve} onError={capture.reject} />}
             {shareOpen && summary && (
                 <div className="fixed inset-0 z-[86] flex items-center justify-center p-4 bg-black/60" role="dialog" aria-modal="true" aria-labelledby="wr-share-title" onClick={() => setShareOpen(false)}>
                     <div className="m-surface m-pop rounded-2xl p-5 flex flex-col gap-3 max-w-[480px] w-full" onClick={e => e.stopPropagation()}>

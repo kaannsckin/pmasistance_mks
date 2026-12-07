@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { WrappedSongDef, WrappedSongsConfig, WorkspaceData } from '../../../types';
-import { addSong, assignSong, cleanWrappedSongs, MAX_SONG_SECONDS, MIN_SONG_SECONDS, removeSong, SONG_SECONDS, songFromFileName, updateSong, validSoundFileName } from '../../../utils/wrappedSongs';
+import { addSong, assignSong, cleanWrappedSongs, removeSong, SONG_SECONDS, songFromFileName, updateSong, validSoundFileName } from '../../../utils/wrappedSongs';
 import { CloudSoundList, deleteCloudSound, listCloudSounds, MAX_CLOUD_SOUND_BYTES, uploadCloudSound } from '../../../utils/cloudSounds';
 import { listFolderSounds, playSong, stopSong } from '../../../utils/wrappedSounds';
 import { Icon } from '../icons';
@@ -74,7 +74,7 @@ const WrappedSongsAdmin: React.FC<{ workspace: WorkspaceData; onSave: (cfg: Wrap
 
     const add = (file: string) => setDraft(d => addSong(d, { file, ...songFromFileName(file) }));
     const patch = (id: string, p: Partial<Omit<WrappedSongDef, 'id'>>) => setDraft(d => updateSong(d, id, p));
-    const preview = (s: WrappedSongDef) => { stopSong(); void playSong({ id: `custom:${s.id}`, file: s.file, start: s.start || 0, duration: s.duration || SONG_SECONDS, managed: true, sound: 'doorbell' }); };
+    const preview = (s: WrappedSongDef) => { stopSong(); void playSong({ id: `custom:${s.id}`, file: s.file, start: s.start || 0, duration: SONG_SECONDS, managed: true, sound: 'doorbell' }); };
     const sizeOf = (name: string) => folder?.files.find(f => f.name === name)?.size ?? cloudList?.find(f => f.name === name)?.size;
     const whereOf = (name: string) => {
         const inFolder = folderFiles.includes(name), inCloud = cloudFiles.includes(name);
@@ -89,7 +89,7 @@ const WrappedSongsAdmin: React.FC<{ workspace: WorkspaceData; onSave: (cfg: Wrap
                         <h2 className="m-0 text-[17px] font-semibold m-text">Ses dosyaları</h2>
                         <p className="m-0 mt-0.5 text-[14px] m-text-3">
                             Sesler uygulamaya gömülmez. mp3 / m4a / ogg / wav dosyasını aşağıdan <b>buluta yükleyin</b>: web ve masaüstü sürümü (bulut oturumu açıkken) aynı dosyayı çalar. Masaüstünde yanındaki <b>planasistan-sesler</b> klasörüne konan dosya buluttakinden önce gelir.
-                            Burada şarkı olarak tanımlayıp kişilere atayın; kaçıncı saniyeden ve ne kadar çalacağını buradan ayarlayın. Şarkı, kişinin Wrapped'ında şarkı slaytı açılınca kendiliğinden başlar, sonraki slaytlarda süresi dolana dek çalar (varsayılan 25 sn ≈ 3–4 slayt) ve sunum videosuna girer. Atama herkese uygulanır;
+                            Burada şarkı olarak tanımlayıp kişilere atayın; kaçıncı saniyeden başlayacağını buradan ayarlayın. Şarkı, kişinin Wrapped'ında "Bu yıl senin şarkın" slaytı açılınca kendiliğinden başlar ve sunumun sonuna dek çalar (parça daha kısaysa parçanın sonuna dek); sunum videosunda da öyle. Slayttaki satır şarkının altında vurgulu görünür. Atama herkese uygulanır;
                             dosya bulunamazsa kısa bir ton çalar.
                         </p>
                     </div>
@@ -171,12 +171,9 @@ const WrappedSongsAdmin: React.FC<{ workspace: WorkspaceData; onSave: (cfg: Wrap
                                     <label className="flex items-center gap-1" title="Parçanın kaçıncı saniyesinden çalsın">
                                         <input type="number" min={0} step={1} className="m-input !px-2 w-16 text-right" aria-label="Başlangıç saniyesi" value={s.start || 0} onChange={e => patch(s.id, { start: Math.max(0, Number(e.target.value) || 0) })} />sn'den
                                     </label>
-                                    <label className="flex items-center gap-1" title={`Kaç saniye çalsın (${MIN_SONG_SECONDS}–${MAX_SONG_SECONDS})`}>
-                                        <input type="number" min={MIN_SONG_SECONDS} max={MAX_SONG_SECONDS} step={1} className="m-input !px-2 w-16 text-right" aria-label="Çalma süresi (saniye)" value={s.duration || SONG_SECONDS} onChange={e => patch(s.id, { duration: Number(e.target.value) || SONG_SECONDS })} />sn
-                                    </label>
                                 </span>
                                 <span className="flex items-center gap-1 justify-end">
-                                    <button type="button" className="m-btn m-btn-plain !min-h-[36px]" onClick={() => preview(s)} disabled={!sourcesKnown} title={sourcesKnown ? 'Dinle (slaytta çalacağı gibi)' : 'Önizleme için exe ya da bulut bağlantısı gerekir'}><Icon name="play" size={16} />Dinle</button>
+                                    <button type="button" className="m-btn m-btn-plain !min-h-[36px]" onClick={() => preview(s)} disabled={!sourcesKnown} title={sourcesKnown ? `Dinle (başlangıç saniyesinden ${SONG_SECONDS} sn)` : 'Önizleme için exe ya da bulut bağlantısı gerekir'}><Icon name="play" size={16} />Dinle</button>
                                     <button type="button" className="m-btn m-btn-plain !min-h-[36px]" onClick={() => setDraft(d => removeSong(d, s.id))} aria-label={`${s.title} şarkısını sil`}><Icon name="trash" size={16} /></button>
                                 </span>
                                 <input className="m-input md:col-start-2 md:col-span-4 col-span-2" aria-label="Slayttaki satır" placeholder="Slayttaki satır (boşsa: Bu yıl kulaklarından hiç çıkmadı.)" value={s.line || ''} onChange={e => patch(s.id, { line: e.target.value })} />

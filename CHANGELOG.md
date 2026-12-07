@@ -3,6 +3,19 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## v3.26.0
+
+**Wrapped: sunumun tamamı video olarak iner, şarkı sona dek çalar**
+- "Sunumu video olarak indir" artık ekran paylaşımı istemez: kurum tarayıcısında ekran paylaşımı kapalı olsa da video üretilir.
+- Videoda bütün slaytlar uygulamadaki sırası ve süresiyle yer alır; üstte ilerleme çubuğu dolar, slaytlar arasında yumuşak geçiş olur. Oynat/kapat düğmeleri videoya girmez.
+- Şarkı, şarkı slaytı açılınca yöneticinin seçtiği saniyeden başlar ve videonun sonuna dek çalar (parça daha kısaysa parçanın sonuna dek); sonda yavaşça kısılır. Şarkının çaldığı yer videoda bellidir: şarkı slaytından sonra altta "♪ Şarkı — Sanatçı" etiketi durur.
+- Hazırlık iki adımdır: önce slaytlar hazırlanır, sonra video gerçek zamanlı kaydedilir (sunum ~3 dakikaysa ~3 dakika). İlerleme düğmede görünür; "İptal" ile durdurulabilir. Kayıt sürerken sekme açık kalmalıdır.
+- Video 1080×2012 (hikâye oranı); tarayıcı MP4 kaydedebiliyorsa MP4, değilse WebM iner. WebM'e süre bilgisi yazılır, oynatıcıda ileri sarılabilir. Video tarayıcıda üretilir, hiçbir yere gönderilmez.
+- Uygulama içinde oynatılan hikâyede de şarkı, şarkı slaytından sunumun sonuna dek çalar; son slayt süresini doldurunca yavaşça kısılır. Şarkı slaytının gerisine dönülürse durur, yeniden gelinince baştan başlar. Yönetici ekranındaki "kaç saniye çalsın" ayarı kalktı; başlangıç saniyesi duruyor.
+- Şarkı slaytı yeniden tasarlandı: başlık "Bu yıl senin şarkın", dönen plak, oynayan ekolayzır, büyük şarkı adı; yöneticinin yazdığı satır şarkının altında vurgulu bir kartta. "… kez çalındı" sayısı kalktı.
+- Şarkı çalarken hikâyenin altında, sayfa sayacının yerinde ekolayzırlı "şimdi çalıyor" etiketi durur. Videodaki etiketin ekolayzırı şarkının sesiyle oynar.
+- Açılış slaytı yenilendi: "Bu yıl Spotify listeni Instagram'da paylaşamadıysan ya da liste beklediğin gibi gelmediyse… Üzülme, daha kötü haberim var: Jira Wrapped seninle!"
+
 ## v3.25.0
 
 **Pazartesi check-up'ı**
