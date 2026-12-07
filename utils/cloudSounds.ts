@@ -2,11 +2,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { getClient, loadCloudConfig } from './cloudSync';
 
 /**
- * Wrapped şarkı sesleri, web sürümü: Supabase Storage'daki gizli `wrapped-sounds`
+ * Wrapped şarkı sesleri bulutta: Supabase Storage'daki gizli `wrapped-sounds`
  * bucket'ı (bkz. supabase/schema.sql). Yönetici dosyayı Yönetici konsolu › Wrapped
- * ekranından yükler; çalışma alanının her üyesi oturumuyla indirip dinler.
- * exe'de ses önce `planasistan-sesler` klasöründe aranır, yoksa buradan gelir
- * (utils/wrappedSounds.ts).
+ * ekranından (web ya da masaüstü) yükler; çalışma alanının her üyesi oturumuyla
+ * indirip dinler. Masaüstünde (exe) ses önce `planasistan-sesler` klasöründe aranır,
+ * yoksa buradan gelir (utils/wrappedSounds.ts).
  *
  * Nesne yolu `<çalışma alanı>/<dosya adının base64url hâli>`: Storage anahtarları
  * Türkçe harf ve bazı işaretleri kabul etmez; ad böylece olduğu gibi geri okunur.
@@ -54,6 +54,9 @@ const resolveSoundCloud = async (): Promise<SoundCloud | null> => {
         return data.session ? { client, workspaceId: config.workspaceId } : null;
     } catch { return null; }
 };
+
+/** Buluttaki seslere erişilebiliyor mu (bulut çalışma alanı bağlı ve oturum açık) */
+export const cloudSoundsReachable = async (): Promise<boolean> => !!(await resolveSoundCloud());
 
 const BUCKET_MISSING = "Supabase'de ses deposu (wrapped-sounds) yok. supabase/schema.sql dosyasını SQL Editor'da yeniden çalıştırın.";
 const cloudSoundError = (e: { message?: string; statusCode?: string | number } | null | undefined): string => {
@@ -111,7 +114,8 @@ export const deleteCloudSound = async (fileName: string): Promise<string | null>
 };
 
 const downloads = new Map<string, Promise<{ name: string; type: string; data: ArrayBuffer } | undefined>>();
-const forgetCloudSound = (fileName: string) => { downloads.delete(fileName); };
+let listing: Promise<CloudSoundList> | undefined;
+const forgetCloudSound = (fileName: string) => { downloads.delete(fileName); listing = undefined; };
 
 /** Buluttaki sesi indirir (oturum boyunca önbellekte); yoksa ya da bulut bağlı değilse undefined */
 export const fetchCloudSound = (fileName: string): Promise<{ name: string; type: string; data: ArrayBuffer } | undefined> => {
@@ -129,4 +133,17 @@ export const fetchCloudSound = (fileName: string): Promise<{ name: string; type:
         void p.then(hit => { if (!hit && downloads.get(fileName) === p) downloads.delete(fileName); });
     }
     return p;
+};
+
+/**
+ * Şarkı kimliğine (postman, ring …) karşılık gelen buluttaki dosyanın adı (`postman.mp3`, `Ring.m4a` …).
+ * Liste oturum boyunca bir kez okunur; bulunamazsa sonraki istekte yeniden okunur.
+ */
+export const findCloudSoundById = async (id: string): Promise<string | undefined> => {
+    if (!/^[a-z0-9_-]+$/i.test(id)) return undefined;
+    const p = listing ??= listCloudSounds().catch(() => undefined);
+    const list = await p;
+    const name = list && 'files' in list ? list.files.find(f => f.name.slice(0, f.name.lastIndexOf('.')).toLowerCase() === id.toLowerCase())?.name : undefined;
+    if (!name && listing === p) listing = undefined;
+    return name;
 };
