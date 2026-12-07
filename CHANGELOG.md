@@ -35,6 +35,12 @@ buradan alır (`.github/workflows/exe.yml`).
 - `dogrula.mjs` e-posta doğrulaması kapalıyken hata verir: kapalıyken başkasının e-postasıyla hesap açılıp doğrulanmış sayılır.
 - CI, şemayı gerçek PostgreSQL'de iki kez çalıştırıp rol ve kapsam kurallarını denetler (`supabase/test/`).
 
+**Müşteri ve iç tanımlayıcılar**
+- Müşteri kısaltması ve kurum içi Jira proje anahtarları kaynak koddan, testlerden ve belgelerden çıkarıldı; örneklerde `DEMO` / `ORNEK` kullanılır. PoC bulgu takip içe aktarımı ve plan Excel'i modülleri yeni adlarla (`utils/pocFindings.ts`, `utils/pocProject.ts`, `utils/export/pocPlan/`) çalışır.
+- Daha önce içe aktarılmış projeler yeniden içe aktarımda aynı görevlerle eşleşir; eski kimlikler korunur, yeni kayıtlar `poc-` önekiyle açılır. MCP `export_excel` aracı `rc-plan` şablonunu ve eski şablon adını kabul eder.
+- Üst bilgideki alt başlık "PLANLAMA", Kanban rozeti "PLAN SİSTEMİ", kenar çubuğu metni "Ekip çalışma alanı" oldu.
+- Yayın taraması müşteri kısaltmasını ve iç Jira anahtar biçimlerini de yakalar. `npm audit` uyarısı kalmadı.
+
 **Kurum ön ayarı (`PLANASISTAN_KURUM`)**
 - Kurumsal AI ağ geçidinin adresi ve kurum sertifika zinciri depoda değil, gizli bir ortam değişkenindedir. Web'de Vercel ortam değişkeninden okunur, exe'ye derlemede GitHub gizli değişkeninden gömülür. Ayrıntı: `docs/GUVENLIK_VE_KURUM_KURULUMU.md`.
 - Sertifika zinciri yalnız ön ayardaki alan adlarına giden AI ve Jira isteklerinde kullanılır. Kurum ağındaki AI ve Jira bağlantıları ek ayar gerektirmeden çalışmaya devam eder.
@@ -338,7 +344,7 @@ buradan alır (`.github/workflows/exe.yml`).
 ## v3.8.0
 
 **Testler: kayıtlı Jira filtresinden test panosu**
-- Projede yeni **Testler** sekmesi (modern arayüz; kurulana kadar "Daha fazla" menüsünde). Kayıtlı bir Jira filtresindeki (ör. gib_testset) açık ve kapalı tüm kayıtlar okunur.
+- Projede yeni **Testler** sekmesi (modern arayüz; kurulana kadar "Daha fazla" menüsünde). Kayıtlı bir Jira filtresindeki (ör. test_seti) açık ve kapalı tüm kayıtlar okunur.
 - Kolonları kurallar belirler: durum, durum kategorisi, kayıt türü, atanan (rolü ya da bileşen lideri olması), açan (rolü), öncelik, bileşen, etiket ve yeniden açılmış olma birleştirilir. Kart sıradaki ilk uyan kolona düşer; hiçbirine uymayan "Eşleşmeyen"de görünür. Varsayılan kolonlar: Açılan hatalar (test ekibinin açtığı), Değişiklik talepleri, Geliştirmede, Yeniden açıldı, Test bekliyor (Resolved + bileşen lideri), Testte, Test edildi/kapandı.
 - Her Cuma 20:00'de (Türkiye) pano kayıt kayıt saklanır; o saatte uygulama kapalıysa ilk açılışta "geç alındı" işaretiyle alınır. "Görüntü al" ile ara görüntü de saklanır.
 - Haftalık rapor: iki Cuma görüntüsü ve aradaki Jira geçişleri karşılaştırılır. Test edilip onaylanan, açılan hata (öncelik dağılımı, test ekibinden olanlar), açılan değişiklik talebi, yeniden açılan, test bekleyen kuyruk (değişim ve en uzun bekleyenler) ve kolon farkları; metin kopyalanabilir.
