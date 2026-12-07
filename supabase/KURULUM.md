@@ -38,7 +38,7 @@ Kurulumu komut satırından denetlemek için Node.js ile `node supabase/dogrula.
 Bulutta her kullanıcının rolü üyelikten gelir ve uygulamada değiştirilemez. Demo ya da eğitim için bir hesabın tüm rollere ve kişilere geçebilmesi gerekiyorsa üyeliğinde `all_roles` işaretlenir. İşaretli hesapta "Profil değiştir" bulutta da açılır; seçilen rol ve kişi o cihazda uygulanır. Sunucu tarafında bu hesap erişim yöneticisi gibi tam yetkilidir.
 
 1. Hesap uygulamada e-posta koduyla bir kez giriş yapar.
-2. SQL Editor'de [demo_tum_roller.sql](./demo_tum_roller.sql) çalıştırılır (dosyadaki e-postayı gerekirse değiştirin).
+2. SQL Editor'de [demo_tum_roller.sql](./demo_tum_roller.sql) açılır, başındaki `demo_email` ve `demo_workspace` değerleri doldurulup çalıştırılır. Betik yalnız verilen çalışma alanında yetki verir; kurumsal veri taşıyan çalışma alanında ve kişisel e-posta hesaplarında kullanılmaz.
 3. Uygulamada çalışma alanı yeniden açılır (Bulut › çalışma alanını aç) ya da sayfa yenilenir.
 
 Gerçek kullanıcı hesaplarında bu işaret açılmamalıdır: hesap tüm projeleri görür ve düzenler.
