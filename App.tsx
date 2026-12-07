@@ -174,6 +174,10 @@ import ModernDashboard from './components/modern/dashboard/ModernDashboard';
 import DataHealthSheet from './components/modern/sheets/DataHealthSheet';
 import AuditLogSheet from './components/modern/sheets/AuditLogSheet';
 import StatusReportSheet from './components/modern/sheets/StatusReportSheet';
+import WeeklyCheckupSheet from './components/modern/sheets/WeeklyCheckupSheet';
+import { jiraSettingsOf } from './utils/planning/jiraProjectSettings';
+import { projectJiraKey } from './components/modern/useJiraTimesheet';
+import { checkupWeeks, isCheckupTime, markCheckupSeen, wasCheckupSeen } from './utils/weeklyCheckup';
 import {
   actorOf, canEditReport, isReportSteward, lintDictionary, markWeekEmailed, publishWeek, reportDictionary, reportFlowOf, reportSettingsOf, returnReportIn, saveReport, setReportAiAssessment, STAGE_LABELS, unpublishWeek, weekLabel,
 } from './utils/weeklyReport';
@@ -227,6 +231,7 @@ const App: React.FC = () => {
   const [isCloudModalOpen, setIsCloudModalOpen] = useState(false);
   const [viewingPersonId, setViewingPersonId] = useState<string | null>(null);
   const [isStatusReportOpen, setIsStatusReportOpen] = useState(false);
+  const [checkupProjectId, setCheckupProjectId] = useState<string | null>(null);
   const [isHealthModalOpen, setIsHealthModalOpen] = useState(false);
   const [isAuditModalOpen, setIsAuditModalOpen] = useState(false);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
@@ -2223,6 +2228,23 @@ const App: React.FC = () => {
   const inProjectView = !!activeProject && MODERN_PROJECT_VIEWS.includes(currentView) &&
     !notesBlocked;
 
+  // Pazartesi 09.00–12.00 projeye girilince haftalık check-up bir kez kendiliğinden açılır
+  const checkupCandidate = inProjectView && isModern && activeProject && !isManagementRole(identity.role) ? activeProject : null;
+  useEffect(() => {
+    if (!checkupCandidate) return;
+    const now = new Date();
+    if (!isCheckupTime(now) || wasCheckupSeen(checkupCandidate.id, now) || !checkupWeeks(checkupCandidate, now).rc) return;
+    if (!(jiraSettingsOf(checkupCandidate).projectKey || projectJiraKey(checkupCandidate))) return;
+    let alive = true;
+    void fetchIntegrationHealth().then(h => {
+      if (!alive || !h.jira) return;
+      markCheckupSeen(checkupCandidate.id, now);
+      setCheckupProjectId(checkupCandidate.id);
+    });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkupCandidate?.id]);
+
   const renderView = () => {
     if (!isInitialized || !workspace) {
       return <div className="h-[60vh] flex items-center justify-center"><i aria-hidden="true" className="fa-solid fa-spinner fa-spin text-4xl text-blue-500"></i></div>;
@@ -3296,6 +3318,7 @@ const App: React.FC = () => {
                   exec={isManagementRole(identity.role)}
                   aiEnabled={isAIChatEnabled}
                   onStatusReport={() => setIsStatusReportOpen(true)}
+                  onWeeklyCheckup={() => setCheckupProjectId(activeProject.id)}
                   onNewTask={canEditProjectContent(workspace, identity, activeProject.id) ? () => { setEditingTask(null); setIsFormModalOpen(true); } : undefined}
                   onOpenWorkPackages={() => setIsWpManagerOpen(true)}
                   onOpenAutomation={() => setAutomationSheetProject(activeProject.id)}
@@ -3616,6 +3639,11 @@ const App: React.FC = () => {
           </button>
           <button aria-label="Kapat" onClick={() => setUndo(null)} className="text-gray-400 hover:text-white transition-colors" title="Kapat"><i aria-hidden="true" className="fa-solid fa-xmark text-xs"></i></button>
         </div>
+      )}
+      {checkupProjectId && activeProject?.id === checkupProjectId && isModern && (
+        <WeeklyCheckupSheet project={activeProject} onClose={() => setCheckupProjectId(null)}
+          onViewTask={t => { setViewingTask(t); setIsDetailModalOpen(true); }}
+          onOpenSettings={can(identity, 'screen.admin') || (workspace && canEditProjectContent(workspace, identity, activeProject.id)) ? () => { setCheckupProjectId(null); openProjectSettings(activeProject.id, 'jira'); } : undefined} />
       )}
       {isStatusReportOpen && workspace && activeProject && isModern && (
         <StatusReportSheet workspace={workspace} projectId={activeProject.id} onClose={() => setIsStatusReportOpen(false)} />
