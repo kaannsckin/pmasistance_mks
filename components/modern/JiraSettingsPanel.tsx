@@ -79,7 +79,7 @@ const JiraSettingsPanel: React.FC<Props> = ({ project, value, onChange, disabled
                 {meta.projects.map(p => <option key={p.key} value={p.key}>{p.key} · {p.name}</option>)}
             </select>
         ) : (
-            <input id={id} className="m-input uppercase" value={cur} maxLength={20} placeholder="Ör. MKS" disabled={disabled} onChange={e => onPick(e.target.value.replace(/\s/g, ''))} />
+            <input id={id} className="m-input uppercase" value={cur} maxLength={20} placeholder="Ör. DEMO" disabled={disabled} onChange={e => onPick(e.target.value.replace(/\s/g, ''))} />
         )
     );
 
@@ -120,7 +120,7 @@ const JiraSettingsPanel: React.FC<Props> = ({ project, value, onChange, disabled
                             {projectSelect('pj-sync-project', sync.projectKey || '', k => setSync({ projectKey: k || undefined }))}
                         </Field>
                         <Field label="Etiket(ler)" htmlFor="pj-sync-labels" hint="Virgülle ayırın; herhangi biri eşleşir">
-                            <input id="pj-sync-labels" className="m-input" value={labelText} placeholder="Ör. mks-takip" disabled={disabled}
+                            <input id="pj-sync-labels" className="m-input" value={labelText} placeholder="Ör. demo-takip" disabled={disabled}
                                 onChange={e => { setLabelText(e.target.value); const l = parseLabels(e.target.value); setSync({ labels: l.length ? l : undefined }); }} />
                         </Field>
                         <Field label="Kayıtlı filtre" htmlFor="pj-sync-filter">

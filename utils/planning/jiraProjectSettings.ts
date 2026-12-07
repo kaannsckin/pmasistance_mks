@@ -63,7 +63,7 @@ export const cleanJiraSettings = (s: JiraProjectSettings): JiraProjectSettings =
 export const jiraSettingsProblems = (s: JiraProjectSettings): string[] => {
     const c = cleanJiraSettings(s);
     return [
-        c.projectKey && !KEY_RE.test(c.projectKey) ? 'Jira proje anahtarı geçersiz (ör. MKS).' : '',
+        c.projectKey && !KEY_RE.test(c.projectKey) ? 'Jira proje anahtarı geçersiz (ör. DEMO).' : '',
         c.sync.projectKey && !KEY_RE.test(c.sync.projectKey) ? 'Eşitleme kaynağındaki proje anahtarı geçersiz.' : '',
         (c.sync.labels || []).some(l => !LABEL_RE.test(l)) ? 'Etiket boşluk, tırnak, virgül ya da parantez içeremez.' : '',
         [c.sync.filterId, c.sync.historyFilter?.id, c.testFilter?.id].some(id => id && !FILTER_RE.test(id)) ? 'Filtre numarası yalnız rakam olmalı.' : '',

@@ -132,14 +132,14 @@ describe('altın set ve kalite kapısı', () => {
     });
 
     it('aynı Jira kaydı iki projeye aktarılmışsa: altın set proje + kimlikle eşlenir, ikiz bağlama girmez', () => {
-        const tasks = weekly(12).map(t => ({ ...t, jiraId: `MKS-${t.id}` }));
+        const tasks = weekly(12).map(t => ({ ...t, jiraId: `DEMO-${t.id}` }));
         const a = createProject('A', { tasks }), b = createProject('B', { tasks: tasks.map(t => ({ ...t, priority: 'Low' as const })) });
         const h = buildHistory([a, b]);
         const recB = h.records.find(r => r.projectId === b.id && r.id === 'k11')!;
         const cases = goldCases([goldenFromRecord(recB)], h);
         expect(cases).toHaveLength(1);
         expect(cases[0].record).toBe(recB);
-        expect(cases[0].ref.matches.some(m => m.record.jiraId === 'MKS-k11')).toBe(false);
+        expect(cases[0].ref.matches.some(m => m.record.jiraId === 'DEMO-k11')).toBe(false);
         // Eklenen kaydın yalnız kendisi adaylardan düşer
         const left = goldenCandidates(h, [goldenFromRecord(recB)]);
         expect(left.filter(r => r.id === 'k11').map(r => r.projectId)).toEqual([a.id]);

@@ -2,21 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { PocTestItem, Project, Task, TaskStatus } from '../types';
 import {
     computePocScores, importanceLine, pct, pocCategories, pocCategoryRows, pocCoefficient, pocDistribution, resultClass, signedPoints,
-} from './gibPoc';
+} from './pocProject';
 import { createProject } from './workspace';
-import { GIB_KPI_IDS, refreshPocKpis, withPocKpis } from './gibPocKpi';
+import { POC_KPI_IDS, refreshPocKpis, withPocKpis } from './pocKpi';
 import { buildReport, progressSnapshot } from './reportAutomation';
-import { buildGibReport } from './gibReport';
+import { buildPocReport } from './pocReport';
+import { LEGACY_POC_LABELS } from './legacyIds';
 
 const task = (id: string, status: TaskStatus, labels: string[], jiraStatus?: string, extra: Partial<Task> = {}): Task => ({
-    id: `gib-${id}`, name: `${id} · madde`, availability: true, priority: 'Medium', version: 0, predecessor: null, unit: 'EMS', resourceName: 'Ayşe',
-    time: { best: 1, avg: 1, worst: 1 }, jiraId: `MPS-${id}`, notes: '', status, labels, ...(jiraStatus ? { jiraStatus } : {}), ...extra,
+    id: `poc-${id}`, name: `${id} · madde`, availability: true, priority: 'Medium', version: 0, predecessor: null, unit: 'EMS', resourceName: 'Ayşe',
+    time: { best: 1, avg: 1, worst: 1 }, jiraId: `DEMO-${id}`, notes: '', status, labels, ...(jiraStatus ? { jiraStatus } : {}), ...extra,
 });
 const test = (testNo: string, importance: string, weight: number, pocResult: string, currentResult?: string): PocTestItem =>
     ({ testNo, importance, weight, pocResult, ...(currentResult ? { currentResult } : {}) });
 
 const ARALIK = 'Planlama: Aralık 2026';
-const GIB = 'Planlama: GİB netleştirme';
+// Eski etiket adları (müşteri netleştirmesi ve yanıtı) bugünkü kategoriye eşlenir
+const ESKI_NET = LEGACY_POC_LABELS.clarify;
 const MUSTERI = 'Planlama: Müşteri sonrası';
 const EKIP = 'Planlama: Proje ekibi';
 
@@ -32,7 +34,7 @@ const TESTS: PocTestItem[] = [
 const TASKS: Task[] = [
     task('T1', TaskStatus.InProgress, ['Zorunlu', ARALIK], 'Testte'),
     task('T2', TaskStatus.InProgress, ['Zorunlu', ARALIK], 'TESTTE'),
-    task('T3', TaskStatus.ToDo, ['Zorunlu', GIB, 'Planlama: Müşteri netleştirmesi', 'GİB yanıtı bekleniyor']),
+    task('T3', TaskStatus.ToDo, ['Zorunlu', ESKI_NET, 'Planlama: Müşteri netleştirmesi', LEGACY_POC_LABELS.awaiting]),
     task('T4', TaskStatus.ToDo, ['Olması beklenen', MUSTERI]),
     task('T5', TaskStatus.ToDo, ['İsteğe bağlı', EKIP]),
 ];
@@ -116,14 +118,14 @@ describe('PoC skor modeli', () => {
     });
 
     it('birden çok kapsam etiketi; tüm kategoriler kapsamdaysa Olası %100', () => {
-        const s = computePocScores(make(), [ARALIK, GIB, MUSTERI, EKIP])!;
+        const s = computePocScores(make(), [ARALIK, ESKI_NET, MUSTERI, EKIP])!;
         expect(s.possible).toBeCloseTo(100);
         expect(s.contributions).toEqual([]);
         expect(computePocScores(make({ poc: { tests: TESTS, settings: { coefficients: COEFF, scopeLabels: [MUSTERI] } } }))!.scope).toEqual([MUSTERI]);
     });
 
     it('değerlendirilmemiş testler için "hiç girmez" kuralı', () => {
-        const s = computePocScores(make({ poc: { tests: TESTS, settings: { coefficients: COEFF, unevaluated: 'never' } } }), [ARALIK, GIB])!;
+        const s = computePocScores(make({ poc: { tests: TESTS, settings: { coefficients: COEFF, unevaluated: 'never' } } }), [ARALIK, ESKI_NET])!;
         expect(s.possible).toBeCloseTo(100 * 10 / 12); // T3 tamamlansa da paydaya girmez
     });
 
@@ -154,14 +156,14 @@ describe('PoC skor modeli', () => {
 describe('PoC göstergeleri, günlük ölçüm ve rapor', () => {
     it('gösterge: Bugün skoru ölçülür, başlangıç İlk skor; aynı değer tekrar yazılmaz', () => {
         const p = withPocKpis(make(), '2026-11-26');
-        const k = p.kpis!.find(x => x.id === GIB_KPI_IDS.score)!;
+        const k = p.kpis!.find(x => x.id === POC_KPI_IDS.score)!;
         expect(k.baseline).toBeCloseTo(37.5);
         expect(k.points).toEqual([{ date: '2026-11-26', value: 72.1, note: expect.stringContaining('Jira verisi') }]);
-        expect(p.kpis!.find(x => x.id === GIB_KPI_IDS.mandatory)!.points[0].value).toBe(2);
+        expect(p.kpis!.find(x => x.id === POC_KPI_IDS.mandatory)!.points[0].value).toBe(2);
         expect(refreshPocKpis(p, '2026-11-26')).toBe(p);
         // Jira'da T4 tamamlandı → yeni değer
-        const moved = { ...p, tasks: p.tasks.map(t => (t.id === 'gib-T4' ? { ...t, status: TaskStatus.Done } : t)) };
-        expect(refreshPocKpis(moved, '2026-11-26').kpis!.find(x => x.id === GIB_KPI_IDS.score)!.points.at(-1)!.value).toBeCloseTo(100 * 10.65 / 12, 1);
+        const moved = { ...p, tasks: p.tasks.map(t => (t.id === 'poc-T4' ? { ...t, status: TaskStatus.Done } : t)) };
+        expect(refreshPocKpis(moved, '2026-11-26').kpis!.find(x => x.id === POC_KPI_IDS.score)!.points.at(-1)!.value).toBeCloseTo(100 * 10.65 / 12, 1);
     });
 
     it('günlük ölçüm PoC skorunu ve eşitleme zamanını taşır', () => {
@@ -184,8 +186,8 @@ describe('PoC göstergeleri, günlük ölçüm ve rapor', () => {
         expect(r.sections.map(s => s.title)).toEqual(['İlerleme', 'PoC skoru']);
     });
 
-    it('GİB raporu verisi: kapsam, başlık bazında, kategoriler ve yanıt beklenenler', () => {
-        const d = buildGibReport(make({ tasks: TASKS.map(t => (t.id === 'gib-T1' ? { ...t, workPackageId: 'wp1' } : t)) }), { now: new Date('2026-11-26T09:00:00Z') })!;
+    it('PoC raporu verisi: kapsam, başlık bazında, kategoriler ve yanıt beklenenler', () => {
+        const d = buildPocReport(make({ tasks: TASKS.map(t => (t.id === 'poc-T1' ? { ...t, workPackageId: 'wp1' } : t)) }), { now: new Date('2026-11-26T09:00:00Z') })!;
         expect(d.period).toBe('Kasım 2026');
         expect([d.tracked, d.scopeItems]).toEqual([5, 2]);
         expect(d.scopeByImportance).toEqual({ 'Zorunlu': 2 });

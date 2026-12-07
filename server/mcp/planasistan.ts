@@ -23,7 +23,7 @@ import {
     REPORT_WRITE_TOOLS, ReportOp, reportToolsFor,
 } from './reports.js';
 import { ConflictError, LoadedWorkspace, SourceError, WorkspaceSource } from './source.js';
-import { addLeave, applyPlanPatchToProject, BackupStore, FieldDiff, PLAN_READ_TOOLS, PLAN_TOOL_NAMES, PLAN_TOOL_SPECS, PlanPatch, setResourceCapacity, stamp, writeGibExcel } from './planTools.js';
+import { addLeave, applyPlanPatchToProject, BackupStore, FieldDiff, PLAN_READ_TOOLS, PLAN_TEMPLATE_ID, PLAN_TEMPLATE_IDS, PLAN_TOOL_NAMES, PLAN_TOOL_SPECS, PlanPatch, setResourceCapacity, stamp, writePocPlanExcel } from './planTools.js';
 
 /**
  * PlanAsistan MCP sunucusu: uygulamadaki AI asistanının araç kataloğunu
@@ -594,9 +594,9 @@ export const createPlanAsistanMcp = (o: PlanAsistanMcpOptions): McpServerOptions
             }
             if (name === 'export_excel') {
                 const p = projectOf(args.projectId);
-                if ((args.template || 'gib-aralik') !== 'gib-aralik') return fail('Yalnız "gib-aralik" şablonu var.');
+                if (!PLAN_TEMPLATE_IDS.includes(String(args.template || PLAN_TEMPLATE_ID))) return fail(`Yalnız "${PLAN_TEMPLATE_ID}" şablonu var.`);
                 const day = typeof args.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(args.today) ? new Date(`${args.today}T00:00:00`) : now();
-                const out = await writeGibExcel(p, base, day);
+                const out = await writePocPlanExcel(p, base, day);
                 const where = o.saveExport ? await o.saveExport(out.name, out.bytes) : null;
                 return text({
                     proje: p.id, dosya: out.name, ...(where ? { indirme: where } : { not: 'Dışa aktarım klasörü yapılandırılmamış (PLANASISTAN_EXPORT_DIR); dosya yazılmadı.' }),

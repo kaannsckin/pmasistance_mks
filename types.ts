@@ -1108,7 +1108,7 @@ export interface ProjectKpi {
  * Müşteri PoC test kalemi (ör. "Test Kalemleri" sayfası). Göreve
  * dönüşmeyen (karşılanmış, değerlendirme dışı) testler de saklanır; skorun
  * paydası ve sonuç dağılımları bunlardan yeniden hesaplanır. Test, görevine
- * `gib-<Test No>` kimliğiyle bağlanır.
+ * `poc-<Test No>` kimliğiyle bağlanır (eski önekli kimlikler de tanınır).
  */
 export interface PocTestItem {
   testNo: string;
@@ -1121,7 +1121,7 @@ export interface PocTestItem {
   pocResult: string;
   /** Müşterinin yeniden test edip verdiği güncel sonuç (Genel Liste "Güncel Sonuç") */
   currentResult?: string;
-  /** Bağlı görevin kimliği; verilmezse `gib-<Test No>` */
+  /** Bağlı görevin kimliği; verilmezse `poc-<Test No>` (ya da eski önekli karşılığı) */
   taskId?: string;
 }
 
@@ -1250,7 +1250,7 @@ export interface TestBoardColumn {
   meaning?: TestColumnMeaning;
 }
 export interface TestBoardSettings {
-  /** Jira kayıtlı filtre kimliği (ör. gib_testset) */
+  /** Jira kayıtlı filtre kimliği (ör. demo_testset) */
   filterId: string;
   filterName?: string;
   columns: TestBoardColumn[];
@@ -1323,7 +1323,7 @@ export interface Project {
   rag?: RagStatus;
   ragNote?: string; // Haftalık durum açıklaması (PM girer)
   pmPersonId?: string; // Proje Yöneticisi (havuzdaki kişi) — RBAC sahipliği
-  jiraProjectKey?: string; // Jira proje anahtarı (worklog çekmek için, ör. MKS)
+  jiraProjectKey?: string; // Jira proje anahtarı (worklog çekmek için, ör. DEMO)
   jiraSync?: JiraSyncSettings; // Jira canlı eşitleme kaynağı ve otomatik eşitleme aralığı
   boardConfig?: BoardConfig; // Projeye özel pano (şema izin veriyorsa; yoksa şemanın panosu)
   schemeId?: string; // Admin'in atadığı yapılandırma şeması (yoksa varsayılan)

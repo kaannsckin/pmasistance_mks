@@ -1446,7 +1446,7 @@ export const handleIntegrationRequest = async (request: Request, rawEnv: Env, op
         if (!status.jira) return json(501, { error: "Jira bağlantısı yapılandırılmadı (kurum içi izin ve sunucu ayarı gerekir).", code: 'config' });
         const keys = [...new Set(body.keys.map(k => String(k).trim().toUpperCase()))];
         if (!keys.length || keys.length > MAX_WORKLOG_KEYS || keys.some(k => !ISSUE_KEY_RE.test(k))) {
-            return json(400, { error: `1–${MAX_WORKLOG_KEYS} geçerli Jira kayıt anahtarı gerekir (ör. MKS-12).`, code: 'bad_request' });
+            return json(400, { error: `1–${MAX_WORKLOG_KEYS} geçerli Jira kayıt anahtarı gerekir (ör. DEMO-12).`, code: 'bad_request' });
         }
         const blocked = [...new Set(keys.map(k => k.split('-')[0]))].filter(p => !jiraProjectAllowed(env, p));
         if (blocked.length) return json(403, { error: `${blocked.join(', ')} projesi bu sunucuda Jira erişimine açık değil.`, code: 'forbidden' });

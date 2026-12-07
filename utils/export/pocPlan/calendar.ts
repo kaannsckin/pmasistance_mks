@@ -4,14 +4,14 @@
  * Hücre: ■ grup başlığı, • açık iş, ✓ biten, → devam eden, ▶ test, ◆ aktivite; renk yük/kapasite.
  */
 import type { RcCellStyle, RcPlanSnapshot, RcSnapshotRow } from '../../planning/rcPlanStore';
-import { currentPocScore, GibModel, GTask, TEAMS } from './model';
+import { currentPocScore, PocPlanModel, GTask, TEAMS } from './model';
 
 export const TEAM_LABEL: Record<string, string> = { EMS: 'EMS takımı', İstemci: 'İstemci takımı', Destek: 'Destek (test) takımı', Genel: 'Genel / takımı belirsiz', DSS: 'DSS takımı' };
 export const TEAM_COLOR: Record<string, [string, string]> = { EMS: ['2E75B6', '9DC3E6'], İstemci: ['548235', 'A9D18E'], Destek: ['C55A11', 'F4B183'], Genel: ['7030A0', 'C9B3E3'], DSS: ['1F8E8E', '9FD6D6'] };
 export const teamLabel = (t: string) => TEAM_LABEL[t] || t;
 export const teamColor = (t: string): [string, string] => TEAM_COLOR[t] || ['7F7F7F', 'D9D9D9'];
 /** Takım sırası: bilinen takımlar, sonra görev ve kişilerde geçen diğerleri */
-export const teamsOf = (m: GibModel): string[] => [...new Set([...TEAMS, ...m.resources.map(r => r[1]), ...m.tasks.map(t => t.team)])];
+export const teamsOf = (m: PocPlanModel): string[] => [...new Set([...TEAMS, ...m.resources.map(r => r[1]), ...m.tasks.map(t => t.team)])];
 
 /** Yük / kapasite rengi (Excel ile aynı) */
 export const loadFill = (load: number, cap: number, past: boolean, leave: boolean): string | null =>
@@ -21,7 +21,7 @@ export interface WeeklyCalendar { weeks: string[]; teams: { team: string; rows: 
 
 type Sym = '✓' | '•' | '→' | '↪';
 
-export const weeklyCalendar = (m: GibModel): WeeklyCalendar => {
+export const weeklyCalendar = (m: PocPlanModel): WeeklyCalendar => {
     const { W, tasks, tests } = m;
     const WI = new Map(W.map((w, i) => [w, i] as const));
     const curI = WI.get(m.cur)!;
@@ -126,7 +126,7 @@ export const weeklyCalendar = (m: GibModel): WeeklyCalendar => {
 };
 
 /** Bu haftanın haftalık takvim anlık görüntüsü */
-export const takeCalendarSnapshot = (m: GibModel, o: { id: string; now: Date; by?: string; note?: string }): RcPlanSnapshot => {
+export const takeCalendarSnapshot = (m: PocPlanModel, o: { id: string; now: Date; by?: string; note?: string }): RcPlanSnapshot => {
     const cal = weeklyCalendar(m);
     return {
         id: o.id, week: m.cur, takenAt: o.now.toISOString(), ...(o.by ? { takenBy: o.by } : {}), ...(o.note ? { note: o.note } : {}),

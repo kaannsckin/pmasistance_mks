@@ -24,7 +24,7 @@ Haftalık notlar:
 - 10.09: Gebze Bld. demo yapıldı, Ürün Yön + PY + Mesajlaşma katıldı. 50 kişilik on-prem pilot konuşuldu, onaylandı.
 - multi-domain geliştirmesine devam
 - iç sprint planlama yapıldı, 14 bug kapatıldı
-Worklog (konu bazında): MKS-12 Multi-domain desteği 22 sa; MKS-31 Hata düzeltmeleri 9 sa`,
+Worklog (konu bazında): DEMO-12 Multi-domain desteği 22 sa; DEMO-31 Hata düzeltmeleri 9 sa`,
     output: `{"buHafta":[{"tur":"meeting","metin":"10 Eylül 2026 tarihinde yönetim merkezinde Örnek Müşteri'ne Ürün Yönetimi, Proje Yönetimi ve Mesajlaşma birimlerinin katılımıyla Örnek Ürün tanıtım demosu yapıldı. Belediyede on-prem 50 kişilik bir pilot kurulum yapılması kararlaştırıldı."},{"tur":"ongoing","metin":"Bu hafta Örnek Ürün'da multi-domain (birden fazla alan adını tek kurulumda yönetme) özelliğinin geliştirilmesine devam edildi."}],"gelecekHafta":["Örnek Müşteri pilot kurulumunun takvimi ve sunucu ihtiyacı belediye ile netleştirilecek."],"kisaltmalar":[],"eksikBilgi":["Pilot kurulumun başlangıç tarihi nedir?"]}`,
 };
 

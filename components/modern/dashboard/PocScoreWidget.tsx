@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { DashboardWidget, Task } from '../../../types';
-import { categoryName, computePocScores, pct, scopeTaskIds, signedPoints, syncLabel } from '../../../utils/gibPoc';
+import { categoryName, computePocScores, pct, scopeTaskIds, signedPoints, syncLabel } from '../../../utils/pocProject';
 import type { WidgetEnv } from './DashboardWidgets';
 
 /**
@@ -27,8 +27,8 @@ export const PocScoreWidget: React.FC<{ w: DashboardWidget; env: WidgetEnv }> = 
     const exportPpt = async () => {
         setExporting('Sunum hazırlanıyor…');
         try {
-            const { exportGibReportToPpt } = await import('../../../utils/gibReportPpt');
-            await exportGibReportToPpt(project, { scope: w.config?.pocScope });
+            const { exportPocReportToPpt } = await import('../../../utils/pocReportPpt');
+            await exportPocReportToPpt(project, { scope: w.config?.pocScope });
             setExporting(null);
         } catch (e) {
             setExporting(`Sunum oluşturulamadı: ${e instanceof Error ? e.message : String(e)}`);

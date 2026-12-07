@@ -415,7 +415,7 @@ export const AI_TOOLS: ToolDef[] = [
                 kisi: S.str('Atanan kişinin adı (kısmi olabilir).'),
                 geciken: S.bool('Yalnızca bitiş tarihi geçmiş ve tamamlanmamış görevler.'),
                 oncelik: S.str('Öncelik.', ['Blocker', 'High', 'Medium', 'Low']),
-                metin: S.str('Görev adında / açıklamasında ya da Jira anahtarında (ör. MKS-12) geçen metin.'),
+                metin: S.str('Görev adında / açıklamasında ya da Jira anahtarında (ör. DEMO-12) geçen metin.'),
                 limit: P.limit,
             }),
         },
@@ -1537,9 +1537,9 @@ const JIRA_TOOLS: ToolDef[] = [
         requires: 'jira',
         spec: {
             name: 'jira_kayit_getir',
-            description: 'Anahtarı bilinen Jira kayıtlarının Jira\'daki GÜNCEL hâlini getirir (durum, atanan, öncelik, termin, sürüm, story point, tahmin/harcanan süre, açıklama, durum geçmişi) ve uygulamadaki karşılık gelen görevi gösterir. Değişikliklerin kim tarafından ne zaman yapıldığını görmek için gecmis seçeneğini kullan. Örn. "MKS-123 ne durumda?".',
+            description: 'Anahtarı bilinen Jira kayıtlarının Jira\'daki GÜNCEL hâlini getirir (durum, atanan, öncelik, termin, sürüm, story point, tahmin/harcanan süre, açıklama, durum geçmişi) ve uygulamadaki karşılık gelen görevi gösterir. Değişikliklerin kim tarafından ne zaman yapıldığını görmek için gecmis seçeneğini kullan. Örn. "DEMO-123 ne durumda?".',
             parameters: S.obj({
-                anahtarlar: S.str('Jira anahtarları, virgülle ayrılmış (en çok 20). Örn. "MKS-12, MKS-15".'),
+                anahtarlar: S.str('Jira anahtarları, virgülle ayrılmış (en çok 20). Örn. "DEMO-12, DEMO-15".'),
                 gecmis: S.bool('Tek kayıt için değişiklik geçmişini getirir.'),
                 gecmis_sayfa: S.int('Geçmiş sayfası (en yeni ilk, her sayfa 20 değişiklik).'),
             }, ['anahtarlar']),
@@ -1548,7 +1548,7 @@ const JIRA_TOOLS: ToolDef[] = [
             if (!ctx.jira) throw new ToolError('Jira bağlantısı bu oturumda kullanılamıyor.');
             const raw = Array.isArray(a.anahtarlar) ? a.anahtarlar.map(String) : str(a.anahtarlar).split(/[\s,;]+/);
             const keys = [...new Set(raw.map(k => k.trim().toUpperCase()).filter(Boolean))];
-            if (!keys.length) throw new ToolError('En az bir Jira anahtarı verin (örn. MKS-12).');
+            if (!keys.length) throw new ToolError('En az bir Jira anahtarı verin (örn. DEMO-12).');
             if (keys.length > 20) throw new ToolError('Bir seferde en çok 20 anahtar sorgulanabilir.');
             const bad = keys.filter(k => !JIRA_KEY_RE.test(k));
             if (bad.length) throw new ToolError(`Geçersiz Jira anahtarı: ${bad.join(', ')} (biçim: PROJE-123).`);
@@ -1584,7 +1584,7 @@ const JIRA_TOOLS: ToolDef[] = [
             name: 'jira_kayit_ara',
             description: 'Jira\'da kayıt arar: bir Jira projesi, etiket ya da kayıtlı (sık kullanılan) filtre içinde; isteğe bağlı serbest metinle. Varsayılan yalnız açık kayıtlar. Kaynak verilmezse açık uygulama projesinin Jira anahtarı kullanılır. Hangi proje/filtrelere erişildiğini görmek için jira_baglanti kullan. Sayım/dağılım sonuçta özetlenir.',
             parameters: S.obj({
-                jira_proje: S.str('Jira proje anahtarı (örn. MKS).'),
+                jira_proje: S.str('Jira proje anahtarı (örn. DEMO).'),
                 etiket: S.str('Jira etiketi (virgülle birden çok).'),
                 filtre_id: S.str('Kayıtlı Jira filtresinin numarası.'),
                 metin: S.str('Özet/açıklama/yorumda geçen kelimeler (harf, rakam, boşluk).'),
@@ -1740,12 +1740,12 @@ const WORKFORCE_TOOLS: ToolDef[] = [
         spec: {
             name: 'jira_kayit_worklog',
             description: 'Jira kayıtlarında kim kaç saat harcamış: Jira\'dan CANLI (kişi, saat, son tarih, maliyet). Kayıt uygulamada yoksa ya da veri eskiyse.',
-            parameters: S.obj({ anahtarlar: S.str('Virgülle, en çok 20 (MKS-12, MKS-15).') }, ['anahtarlar']),
+            parameters: S.obj({ anahtarlar: S.str('Virgülle, en çok 20 (DEMO-12, DEMO-15).') }, ['anahtarlar']),
         },
         run: async (a, ctx) => {
             if (!ctx.jira) throw new ToolError('Jira bağlantısı bu oturumda kullanılamıyor.');
             const keys = [...new Set(str(a.anahtarlar).split(/[\s,;]+/).map(k => k.trim().toUpperCase()).filter(Boolean))];
-            if (!keys.length) throw new ToolError('En az bir Jira anahtarı verin (örn. MKS-12).');
+            if (!keys.length) throw new ToolError('En az bir Jira anahtarı verin (örn. DEMO-12).');
             if (keys.length > 20) throw new ToolError('Bir seferde en çok 20 anahtar sorgulanabilir.');
             const bad = keys.filter(k => !JIRA_KEY_RE.test(k));
             if (bad.length) throw new ToolError(`Geçersiz Jira anahtarı: ${bad.join(', ')} (biçim: PROJE-123).`);

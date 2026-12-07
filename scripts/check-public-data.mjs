@@ -6,9 +6,13 @@ import { basename, extname, join, relative } from 'node:path';
 const workbookTemplate = 'tests/fixtures/rc-plan/template.xlsx';
 // Yalnız boş, gözden geçirilmiş çalışma kitabı bu denetimden geçer.
 const workbookDigest = '377a83c76e65ba3231c9878879a80a7f24ab831f95c3988dd8eba983fc2e78d4';
-const institutionalData = /(?:\bt[üu]b[iİı]tak\b|\bb[iİı]lgem\b|gib\.gov\.tr|Gelir\s+[İI]daresi\s+Ba[şs]kanl[ıi][ğg][ıi]|\bMPS[-–]\s*\d{3,}\b|\bLEE-LOCAL-\d+\b)/iu;
+const institutionalData = /(?:\bt[üu]b[iİı]tak\b|\bb[iİı]lgem\b|g[iİı]b\.gov\.tr|Gelir\s+[İI]daresi\s+Ba[şs]kanl[ıi][ğg][ıi]|\bM[PK]S[-_–]\s*\d|\bLEE-LOCAL-\d+\b)/iu;
+// Büyük/küçük harf duyarlı: büyük harfli müşteri kısaltması ve küçük harfli eski içe aktarım kimliği öneki.
+// Harf ya da rakamla bitişik eşleşmez ("gibi" sözcüğü, büyük harfle de, geçer).
+const customerData = /(?<![\p{L}\p{N}_])(?:G[İI]B(?![\p{L}\p{N}_])|g[iı]b-)/u;
+const isProtected = text => institutionalData.test(text) || customerData.test(text);
 const secret = /(?:-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----\s+[A-Za-z0-9+/]{24}|(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{45,}|sb_secret_[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{18,}|AKIA[A-Z0-9]{16}|AIza[A-Za-z0-9_-]{35}|sk-(?:proj-)?[A-Za-z0-9_-]{32,})\b)/;
-const inactivePaths = /^(docs\/gib-aralik|tests\/fixtures\/gib|kurum-ici|pilot-data|planasistan-veri)\//;
+const inactivePaths = /^(docs\/g[iı]b-aralik|tests\/fixtures\/g[iı]b|kurum-ici|pilot-data|planasistan-veri)\//;
 const privateFile = /(?:\.(?:xlsx?|xlsm|xlsb|xltx|ods|numbers|docx?|docm|dotx|odt|pages|ppt[xm]?|odp|key|pdf|zip|7z|rar|tar|gz|bz2|xz|pem|crt|p12|pfx|sqlite3?|db|bak|dump|eml|msg|mbox|exe|dll|msi)$|^\.env(?:\.|$)|^planasistan\.env$)/i;
 const image = /\.(?:png|jpe?g|webp|tiff?|bmp|gif|ico|avif|heic)$/i;
 const binaryContainer = /^(?:PK\x03\x04|%PDF-|SQLite format 3\x00|\xD0\xCF\x11\xE0|\x1F\x8B|7z\xBC\xAF\x27\x1C|Rar!\x1A\x07)/;
@@ -38,7 +42,7 @@ const inspect = (name, path = name) => {
         return;
     }
     const source = content.toString('utf8');
-    if (institutionalData.test(name) || institutionalData.test(source)) issues.push('Kurumsal tanımlayıcı: ' + path);
+    if (isProtected(name) || isProtected(source)) issues.push('Kurumsal tanımlayıcı: ' + path);
     if (secret.test(source)) issues.push('Olası gizli anahtar: ' + path);
     if (ocr && image.test(path)) {
         try {
@@ -48,7 +52,7 @@ const inspect = (name, path = name) => {
                     encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 60_000,
                     env: { ...process.env, OMP_THREAD_LIMIT: process.env.OMP_THREAD_LIMIT || '1' },
                 });
-                reviewedImages.set(digest, institutionalData.test(recognized) || secret.test(recognized));
+                reviewedImages.set(digest, isProtected(recognized) || secret.test(recognized));
             }
             if (reviewedImages.get(digest)) issues.push('Görselde korumalı içerik: ' + path);
         } catch {

@@ -20,20 +20,21 @@ import { EXCEL_TRACKING_FIELDS, fieldPolicy, hasFieldPolicy } from './planning/j
 import { foldTr } from './rag/text';
 import { createProject } from './workspace';
 import { addKpiPoint, upsertKpi } from './dashboard/kpi';
-import { AWAITING_LABEL, DEFAULT_CATEGORY_PREFIX, POC_CATEGORIES } from './gibPoc';
-import { GIB_KPI_IDS, withPocKpis } from './gibPocKpi';
+import { AWAITING_LABEL, DEFAULT_CATEGORY_PREFIX, POC_CATEGORIES, pocTaskId } from './pocProject';
+import { findPocKpi, POC_KPI_IDS, withPocKpis } from './pocKpi';
+import { canonicalImportId, IMPORT_ID_PREFIX, legacyImportId } from './legacyIds';
 
-export { GIB_KPI_IDS };
+export { POC_KPI_IDS };
 
 /**
- * "PoC Bulgu Takip" Excel'i (GİB PoC çalışması) → PlanAsistan projesi.
+ * "PoC Bulgu Takip" Excel'i (müşteri PoC çalışması) → PlanAsistan projesi.
  *
  * Excel'deki kurgu ile uygulamadaki karşılığı:
  *  - Genel Liste (takipteki her bulgu)      → görev (Test No kimliğiyle; yeniden aktarımda güncellenir)
  *  - Epic Listesi / CR Listesi (Jira kırılımı) → iş paketi (epic) + görev notunda CR / iş kodu
  *  - EMS (kişi havuzu, kaynak %)            → proje kaynakları
  *  - EMS Çalışması (öncül işler)            → görev öncülü
- *  - GİB rapor ve toplantı çıktıları        → müşteri istekleri (PY'ye özel alan)
+ *  - Müşteri rapor ve toplantı çıktıları    → müşteri istekleri (PY'ye özel alan)
  *  - MS, önem, PoC sonucu, güncel sonuç      → etiketler (filtre ve pano)
  *  - Test Kalemleri                         → proje PoC test listesi (skor her an Jira durumundan hesaplanır)
  *  - İlk Teslim / İlk Teslim Sonrası / Müşteri yanıtı → "Planlama: …" kategori etiketleri
@@ -48,8 +49,8 @@ export type SheetMatrix = unknown[][];
 /** Sayfa adı → satır × sütun ham değerler (sheet_to_json header:1 biçimi) */
 export type WorkbookMatrices = Record<string, SheetMatrix>;
 
-export const GIB_TEAMS = ['EMS', 'İstemci', 'Test', 'Dizin'] as const;
-export type GibTeam = typeof GIB_TEAMS[number];
+export const POC_TEAMS = ['EMS', 'İstemci', 'Test', 'Dizin'] as const;
+export type PocTeam = typeof POC_TEAMS[number];
 
 /** Excel'deki "Durum" listesi (Rehber) → pano durumu */
 const STATUS_MAP: Record<string, TaskStatus> = {
@@ -70,7 +71,7 @@ const RESULT_SCORE: Record<string, number> = {
 };
 const RESULT_CLASSES = new Set(['karsilandi', 'kismen karsilandi', 'karsilanmadi', 'test edilemedi', 'ureticiye sorulacak', 'degerlendirme disi']);
 
-export interface GibImportSummary {
+export interface PocImportSummary {
     findings: number;
     epics: number;
     crs: number;
@@ -78,7 +79,7 @@ export interface GibImportSummary {
     mandatory: number;
     byMs: Record<string, number>;
     byStatus: Record<TaskStatus, number>;
-    effortByTeam: Record<GibTeam, number>;
+    effortByTeam: Record<PocTeam, number>;
     totalEffortDays: number;
     withoutEffort: number;
     assigned: number;
@@ -87,7 +88,7 @@ export interface GibImportSummary {
     requests: number;
     /** Test Kalemleri'nden: ağırlıklı PoC skoru (0-1) ve zorunlu açık sayısı */
     pocScore?: number;
-    /** GİB'in ilk değerlendirmesine göre skor (güncel sonuçlar katılmadan) */
+    /** Müşterinin ilk değerlendirmesine göre skor (güncel sonuçlar katılmadan) */
     pocInitialScore?: number;
     mandatoryOpen?: number;
     testItems?: number;
@@ -95,7 +96,7 @@ export interface GibImportSummary {
     plans: Record<string, number>;
 }
 
-export interface GibImportPackage {
+export interface PocImportPackage {
     tasks: Task[];
     /** Excel'de "Durum" yazılı görevler (yeniden aktarımda yalnız bunların durumu güncellenir) */
     explicitStatusIds: string[];
@@ -112,7 +113,7 @@ export interface GibImportPackage {
     tagColors: Record<string, string>;
     /** Test Kalemleri (göreve dönüşmeyenler dahil); skorun paydası ve dağılımlar */
     pocTests?: PocTestItem[];
-    summary: GibImportSummary;
+    summary: PocImportSummary;
     warnings: string[];
 }
 
@@ -176,6 +177,12 @@ const findSheet = (wb: WorkbookMatrices, ...names: string[]): SheetMatrix | unde
     return undefined;
 };
 
+/** Katlanmış adı kalıba uyan ilk sayfa (adı müşteriye göre değişen sayfalar için) */
+const findSheetLike = (wb: WorkbookMatrices, pattern: RegExp): SheetMatrix | undefined => {
+    const hit = Object.keys(wb).find(k => pattern.test(foldTr(k.trim()).replace(/\s+/g, ' ')));
+    return hit ? wb[hit] : undefined;
+};
+
 /** Başlık satırını bulur: verilen başlıkların hepsini içeren ilk satır (ilk 15 satırda) */
 const findHeaderRow = (rows: SheetMatrix, required: string[]): number => {
     const req = required.map(foldTr);
@@ -217,7 +224,7 @@ interface CrRow {
     cr: string; // CR-05
     requirement: string;
     jira: string;
-    effort: Record<GibTeam, number>;
+    effort: Record<PocTeam, number>;
 }
 
 const readCrList = (rows: SheetMatrix | undefined): { byCode: Map<string, CrRow>; byTest: Map<string, CrRow>; crCount: number } => {
@@ -234,7 +241,7 @@ const readCrList = (rows: SheetMatrix | undefined): { byCode: Map<string, CrRow>
     const cJira = col('Jira Anahtarı');
     const cType = col('Jira Tipi');
     const cLinkedCr = col('Bağlı CR');
-    const cTeam = GIB_TEAMS.map(t => col(`${t} (gün)`));
+    const cTeam = POC_TEAMS.map(t => col(`${t} (gün)`));
     let epicNo = 0;
     for (let i = h + 1; i < rows.length; i++) {
         const r = rows[i];
@@ -253,7 +260,7 @@ const readCrList = (rows: SheetMatrix | undefined): { byCode: Map<string, CrRow>
             cr: text(at(r, cLinkedCr)) || (crMatch ? crMatch[0].toUpperCase() : ''),
             requirement: text(at(r, cReq)),
             jira: text(at(r, cJira)),
-            effort: Object.fromEntries(GIB_TEAMS.map((t, k) => [t, num(at(r, cTeam[k]))])) as Record<GibTeam, number>,
+            effort: Object.fromEntries(POC_TEAMS.map((t, k) => [t, num(at(r, cTeam[k]))])) as Record<PocTeam, number>,
         };
         byCode.set(code, row);
         const test = text(at(r, cTest));
@@ -363,7 +370,7 @@ export const readMilestones = (rows: SheetMatrix | undefined): ProjectVersion[] 
         const n = num(raw);
         const start = toIsoDate(at(rows[i], cStart)), end = toIsoDate(at(rows[i], cEnd));
         if (!start && !end) continue;
-        out.push({ id: `gib-ms${n}`, name: `MS${n}`, ...(start ? { startDate: start } : {}), ...(end ? { releaseDate: end } : {}), status: 'unreleased', description: 'PoC Bulgu Takip › Milestone planı' });
+        out.push({ id: `${IMPORT_ID_PREFIX}-ms${n}`, name: `MS${n}`, ...(start ? { startDate: start } : {}), ...(end ? { releaseDate: end } : {}), status: 'unreleased', description: 'PoC Bulgu Takip › Milestone planı' });
     }
     return out;
 };
@@ -449,7 +456,7 @@ const readMeetingRequests = (rows: SheetMatrix | undefined, customer: string, no
             text(at(r, cEffort)) ? `İş gücü: ${text(at(r, cEffort))}` : '',
             note ? `Açıklama: ${note}` : '',
         ].filter(Boolean);
-        let id = `gibreq-${slug(title) || i}`;
+        let id = `${IMPORT_ID_PREFIX}req-${slug(title) || i}`;
         while (used.has(id)) id = `${id}-${i}`;
         used.add(id);
         last = {
@@ -467,17 +474,20 @@ const readMeetingRequests = (rows: SheetMatrix | undefined, customer: string, no
 
 /**
  * Teslim planı / müşteri yanıtı sayfaları ("Aralık Teslimi", "Aralık Sonrası Teslim",
- * "GİB'den Yanıt Beklenenler"): Test No → etiket (sayfa adı) ve not satırları.
+ * "Müşteriden Yanıt Beklenenler"): Test No → etiket (sayfa adı) ve not satırları.
  * Bu sayfalardaki diğer sütunlar Genel Liste'den formülle gelir; yalnız elle
  * girilen sütunlar okunur.
  */
 interface PlanEntry { label: string; subset: string; lines: string[] }
 
-const PLAN_SHEETS: { names: string[]; label: string }[] = [
+/** Sayfa adı ya da (katlanmış adda aranan) kalıp; müşteri adıyla başlayan sayfalar ("X'den Yanıt Beklenenler") kalıpla bulunur */
+const PLAN_SHEETS: { names: string[]; pattern?: RegExp; label: string }[] = [
     { names: ['İlk Teslim', 'Aralık Teslimi'], label: 'İlk teslim' },
     { names: ['İlk Teslim Sonrası', 'Aralık Sonrası Teslim'], label: 'İlk teslim sonrası' },
-    { names: ['Müşteriden Yanıt Beklenenler', 'GİB’den Yanıt Beklenenler', "GİB'den Yanıt Beklenenler", 'GİB den Yanıt'], label: AWAITING_LABEL },
+    { names: ['Müşteriden Yanıt Beklenenler'], pattern: /den yanit/, label: AWAITING_LABEL },
 ];
+/** Müşteri rapor ve toplantı çıktıları sayfası (adı müşteri adıyla başlar; "roplantı" yazım hatası da tanınır) */
+const MEETING_SHEET = /rapor ve [rt]oplanti|^\S+ rapor\b/;
 
 /** Planlama kategorileri (etiket ailesi "Planlama:"); yalnız etiket ve filtre, sıraları yoktur */
 export const PLANNING = {
@@ -498,8 +508,8 @@ export const PLAN_TAG_COLORS: Record<string, string> = {
  * Teslim sayfalarından planlama kategorisi:
  *  - İlk teslim: "Aralık Teslimi", alt kümesi "Dahil edilmeye çalışılacak" olanlar hariç
  *  - Proje ekibi: "Aralık Sonrası" 1 · Proje ekibi kısıtı + Aralık "Dahil edilmeye çalışılacak"
- *  - Müşteri sonrası: "Aralık Sonrası" 2 · GİB'in ilk teslimat sonrası talebi
- *  - Müşteri netleştirmesi: "Aralık Sonrası" 3 · Müşteri ile iletişime geçilecek + GİB'den yanıt beklenenler (Aralık planında olmayanlar)
+ *  - Müşteri sonrası: "Aralık Sonrası" 2 · Müşterinin ilk teslimat sonrası talebi
+ *  - Müşteri netleştirmesi: "Aralık Sonrası" 3 · Müşteri ile iletişime geçilecek + müşteriden yanıt beklenenler (Aralık planında olmayanlar)
  */
 export const planningCategory = (december: PlanEntry | undefined, after: PlanEntry | undefined, awaiting: PlanEntry | undefined): string | undefined => {
     if (december) return /dahil edilmeye/.test(fold(december.subset)) ? PLANNING.team : PLANNING.december;
@@ -632,13 +642,13 @@ export const MS_TAG_COLORS: Record<string, string> = {
     'Zorunlu': '#1e3a8a',
 };
 
-export const isGibWorkbook = (sheetNames: string[]): boolean => sheetNames.some(n => foldTr(n.trim()) === 'genel liste');
+export const isPocFindingsWorkbook = (sheetNames: string[]): boolean => sheetNames.some(n => foldTr(n.trim()) === 'genel liste');
 
 /**
  * Çalışma kitabını içe aktarma paketine çevirir (saf: aynı girdi → aynı çıktı;
  * `now` yalnız içe aktarma damgası için).
  */
-export const parseGibWorkbook = (wb: WorkbookMatrices, opts: { now?: string; customer?: string } = {}): GibImportPackage => {
+export const parsePocWorkbook = (wb: WorkbookMatrices, opts: { now?: string; customer?: string } = {}): PocImportPackage => {
     const now = opts.now || new Date().toISOString();
     const customer = opts.customer || 'Müşteri';
     const warnings: string[] = [];
@@ -673,7 +683,7 @@ export const parseGibWorkbook = (wb: WorkbookMatrices, opts: { now?: string; cus
         effortSource: col('Efor Kaynağı'),
         score: col('Öncelik'),
         action: col('Aksiyon / Çözüm Planı', 'Aksiyon'),
-        team: GIB_TEAMS.map(t => col(`${t} (gün)`)),
+        team: POC_TEAMS.map(t => col(`${t} (gün)`)),
     };
     if (C.test < 0 || C.title < 0) throw new Error('"Genel Liste" sütunları tanınmadı.');
 
@@ -681,7 +691,7 @@ export const parseGibWorkbook = (wb: WorkbookMatrices, opts: { now?: string; cus
     const epics = readEpics(findSheet(wb, 'Epic Listesi'));
     const pool = readTeamPool(findSheet(wb, 'EMS'));
     const predecessorPairs = readPredecessors(findSheet(wb, 'EMS Çalışması'));
-    const plans = PLAN_SHEETS.map(p => readPlanSheet(findSheet(wb, ...p.names), p.label));
+    const plans = PLAN_SHEETS.map(p => readPlanSheet(findSheet(wb, ...p.names) || (p.pattern && findSheetLike(wb, p.pattern)), p.label));
     const impacts = readImpacts(findSheet(wb, 'Öncelikli Bulgular'));
 
     const dataRows = main.slice(h + 1).filter(r => text(at(r, C.test)));
@@ -702,7 +712,7 @@ export const parseGibWorkbook = (wb: WorkbookMatrices, opts: { now?: string; cus
     const explicitStatusIds: string[] = [];
     const currentResult = new Map<string, string>();
     const usedIds = new Set<string>();
-    const summary: GibImportSummary = {
+    const summary: PocImportSummary = {
         findings: 0, epics: epics.length, crs: crList.crCount, rapor51: 0, mandatory: 0,
         byMs: {}, byStatus: { Backlog: 0, ToDo: 0, InProgress: 0, Done: 0 } as Record<TaskStatus, number>,
         effortByTeam: { 'EMS': 0, 'İstemci': 0, 'Test': 0, 'Dizin': 0 }, totalEffortDays: 0, withoutEffort: 0,
@@ -725,13 +735,13 @@ export const parseGibWorkbook = (wb: WorkbookMatrices, opts: { now?: string; cus
         // Efor: kendi sütunları ya da bağlı CR / Task kaydının payı
         const src = text(at(r, C.effortSource));
         const srcRow = src ? crList.byCode.get(src) : undefined;
-        const effort = Object.fromEntries(GIB_TEAMS.map((t, k) => {
+        const effort = Object.fromEntries(POC_TEAMS.map((t, k) => {
             const v = srcRow ? srcRow.effort[t] / (sourceCount.get(src) || 1) : num(at(r, C.team[k]));
             return [t, round2(v)];
-        })) as Record<GibTeam, number>;
+        })) as Record<PocTeam, number>;
         if (src && !srcRow) warnings.push(`${testNo}: efor kaynağı "${src}" CR Listesi'nde bulunamadı; maddenin kendi eforu alındı.`);
-        const teams = GIB_TEAMS.filter(t => effort[t] > 0);
-        const total = round2(GIB_TEAMS.reduce((s, t) => s + effort[t], 0));
+        const teams = POC_TEAMS.filter(t => effort[t] > 0);
+        const total = round2(POC_TEAMS.reduce((s, t) => s + effort[t], 0));
         const primary = teams.length ? teams.reduce((a, b) => (effort[b] > effort[a] ? b : a)) : '';
 
         const assignees = text(at(r, C.assignee)).split(/[,;/]/).map(s => s.trim()).filter(Boolean);
@@ -743,7 +753,7 @@ export const parseGibWorkbook = (wb: WorkbookMatrices, opts: { now?: string; cus
         let status = mapped ?? TaskStatus.Backlog;
         if ((!statusText || mapped === TaskStatus.ToDo) && ms) status = ms === 'MS0' ? TaskStatus.ToDo : TaskStatus.Backlog;
         if (statusText && mapped === undefined) warnings.push(`${testNo}: "${statusText}" durumu tanınmadı; Bekleyen sayıldı.`);
-        if (statusText) explicitStatusIds.push(`gib-${testNo}`);
+        if (statusText) explicitStatusIds.push(pocTaskId(testNo));
 
         const [decPlan, afterPlan, awaitPlan] = plans.map(p => p.get(testNo));
         const category = planningCategory(decPlan, afterPlan, awaitPlan);
@@ -790,7 +800,7 @@ export const parseGibWorkbook = (wb: WorkbookMatrices, opts: { now?: string; cus
             ...plans.flatMap(p => p.get(testNo)?.lines || []),
         ].filter(Boolean).join('\n');
 
-        let id = `gib-${testNo}`;
+        let id = pocTaskId(testNo);
         if (usedIds.has(id)) { id = `${id}-${tasks.length + 1}`; warnings.push(`${testNo} iki kez geçiyor; ikinci satır ayrı görev olarak alındı.`); }
         usedIds.add(id);
 
@@ -813,7 +823,7 @@ export const parseGibWorkbook = (wb: WorkbookMatrices, opts: { now?: string; cus
             issueType: pocFold === 'karsilanmadi' || pocFold === 'kismen karsilandi' ? 'bug' : 'task',
             importedAt: now,
             estimateSource: 'import',
-            ...(epicNo ? { workPackageId: `gib-${epicNo}` } : {}),
+            ...(epicNo ? { workPackageId: `${IMPORT_ID_PREFIX}-${epicNo}` } : {}),
             ...(toIsoDate(at(r, C.due)) ? { dueDate: toIsoDate(at(r, C.due)) } : {}),
             ...(toIsoDate(at(r, C.start)) && status !== TaskStatus.Backlog ? { startedAt: `${toIsoDate(at(r, C.start))}T09:00:00.000Z` } : {}),
             ...(toIsoDate(at(r, C.closed)) && status === TaskStatus.Done ? { resolvedAt: `${toIsoDate(at(r, C.closed))}T17:00:00.000Z` } : {}),
@@ -825,7 +835,7 @@ export const parseGibWorkbook = (wb: WorkbookMatrices, opts: { now?: string; cus
         if (foldTr(importance) === 'zorunlu') summary.mandatory++;
         summary.byMs[ms || 'MS yok'] = (summary.byMs[ms || 'MS yok'] || 0) + 1;
         summary.byStatus[status]++;
-        GIB_TEAMS.forEach(t => { summary.effortByTeam[t] = round2(summary.effortByTeam[t] + effort[t]); });
+        POC_TEAMS.forEach(t => { summary.effortByTeam[t] = round2(summary.effortByTeam[t] + effort[t]); });
         summary.totalEffortDays = round2(summary.totalEffortDays + total);
         if (total <= 0) summary.withoutEffort++;
         if (assignees.length) summary.assigned++;
@@ -834,8 +844,8 @@ export const parseGibWorkbook = (wb: WorkbookMatrices, opts: { now?: string; cus
     // Öncüller (görev başına tek öncül: ilk tanım geçerli)
     const byTestId = new Map(tasks.map(t => [t.id, t]));
     predecessorPairs.forEach(([from, to]) => {
-        const target = byTestId.get(`gib-${to}`);
-        const source = byTestId.get(`gib-${from}`);
+        const target = byTestId.get(pocTaskId(to));
+        const source = byTestId.get(pocTaskId(from));
         if (!target || !source || target.id === source.id) return;
         if (target.predecessor) {
             target.notes += `\nEk öncül: ${from}`;
@@ -852,7 +862,7 @@ export const parseGibWorkbook = (wb: WorkbookMatrices, opts: { now?: string; cus
         const key = foldTr(name);
         if (!key || seen.has(key) || foldTr(name) === 'atanmamis') return;
         seen.add(key);
-        resources.push({ id: `gibres-${slug(name)}`, name, participation: Math.round(share * 100), unit, title: '' });
+        resources.push({ id: `${IMPORT_ID_PREFIX}res-${slug(name)}`, name, participation: Math.round(share * 100), unit, title: '' });
     };
     pool.forEach(p => addResource(p.name, p.share, 'EMS'));
     tasks.forEach(t => addResource(t.resourceName, 1, t.unit));
@@ -860,15 +870,16 @@ export const parseGibWorkbook = (wb: WorkbookMatrices, opts: { now?: string; cus
 
     const usedEpics = new Set(tasks.map(t => t.workPackageId).filter(Boolean));
     const workPackages: WorkPackage[] = epics.map(e => ({
-        id: `gib-${e.no}`,
-        name: `${e.no} · ${(e.name || e.shortName).replace(/^GİB\s*[–-]\s*/i, '')}`,
+        id: `${IMPORT_ID_PREFIX}-${e.no}`,
+        // Epic adlarının başındaki müşteri kısaltması ("ABC – Kimlik Doğrulama") atılır
+        name: `${e.no} · ${(e.name || e.shortName).replace(/^[A-ZÇĞİÖŞÜ]{2,6}\s+[–-]\s+(?=\S)/u, '')}`,
         description: [e.goal, e.jira ? `Jira: ${e.jira}` : ''].filter(Boolean).join(' · '),
     }));
     usedEpics.forEach(id => {
-        if (id && !workPackages.some(w => w.id === id)) workPackages.push({ id, name: id.replace(/^gib-/, ''), description: '' });
+        if (id && !workPackages.some(w => w.id === id)) workPackages.push({ id, name: id.slice(IMPORT_ID_PREFIX.length + 1), description: '' });
     });
 
-    const customerRequests = readMeetingRequests(findSheet(wb, 'GİB rapor ve roplantı çıktıları', 'GİB rapor ve toplantı çıktıları', 'GİB rapor'), customer, now);
+    const customerRequests = readMeetingRequests(findSheet(wb, 'Müşteri rapor ve toplantı çıktıları') || findSheetLike(wb, MEETING_SHEET), customer, now);
     summary.requests = customerRequests.length;
 
     const poc = computePocScore(findSheet(wb, 'Test Kalemleri'), currentResult);
@@ -880,16 +891,16 @@ export const parseGibWorkbook = (wb: WorkbookMatrices, opts: { now?: string; cus
     }
     if (poc && dataRows.length) {
         const known = new Set(poc.tests.map(t => t.testNo));
-        const orphan = tasks.filter(t => /^gib-/.test(t.id) && !known.has(t.id.slice(4))).length;
+        const orphan = tasks.filter(t => t.id.startsWith(pocTaskId('')) && !known.has(t.id.slice(pocTaskId('').length))).length;
         if (orphan) warnings.push(`${orphan} madde Test Kalemleri'nde yok; PoC skoruna girmez.`);
     }
 
-    // Jira proje anahtarı: anahtarların en sık öneki (DEMO-6608 → MPS)
+    // Jira proje anahtarı: anahtarların en sık öneki (DEMO-6608 → DEMO)
     const prefixCount = new Map<string, number>();
     tasks.forEach(t => { const m = t.jiraId.match(/^([A-Z][A-Z0-9]+)-\d+$/); if (m) prefixCount.set(m[1], (prefixCount.get(m[1]) || 0) + 1); });
     const jiraProjectKey = [...prefixCount.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
     plans.forEach((p, k) => {
-        const unknown = [...p.keys()].filter(t => !byTestId.has(`gib-${t}`));
+        const unknown = [...p.keys()].filter(t => !byTestId.has(pocTaskId(t)));
         if (unknown.length) warnings.push(`"${PLAN_SHEETS[k].names[0]}" sayfasındaki ${unknown.join(', ')} Genel Liste'de yok; atlandı.`);
     });
 
@@ -897,7 +908,7 @@ export const parseGibWorkbook = (wb: WorkbookMatrices, opts: { now?: string; cus
     const aiProfile: ProjectAiProfile = {
         summary: `${customer} PoC'sinde tespit edilen bulguların kapatılması: ${summary.findings} takipteki bulgu (${summary.rapor51} tanesi Rapor 5.1 öncelikli bulgu), ${summary.epics} epic ve ${summary.crs} müşteri gereksinimi (CR); ${msList.join(', ')} milestone planı.`,
         customers: customer,
-        product: `PoC'si yapılan e-posta sistemi — ekipler: ${GIB_TEAMS.join(', ')}${jiraProjectKey ? ` · Jira: ${jiraProjectKey}` : ''}`,
+        product: `PoC'si yapılan e-posta sistemi — ekipler: ${POC_TEAMS.join(', ')}${jiraProjectKey ? ` · Jira: ${jiraProjectKey}` : ''}`,
         glossary: [
             ...readGlossary(findSheet(wb, 'Giriş')),
             { term: 'Önem kademesi', explanation: '1 = Rapor 5.1 öncelikli bulgu; 2–4 = zorunlu maddeler; 5–7 = olması beklenen; 8 = isteğe bağlı; 9 = karşılandı ama notta açık konu var.' },
@@ -945,7 +956,7 @@ export const readWorkbookFile = (file: File): Promise<WorkbookMatrices> =>
 // Çalışma alanına uygulama
 // ---------------------------------------------------------------------------
 
-export interface GibApplyOptions {
+export interface PocApplyOptions {
     /** Güncellenecek proje; verilmezse yeni proje açılır */
     projectId?: string;
     projectName: string;
@@ -957,7 +968,7 @@ export interface GibApplyOptions {
     source?: string;
 }
 
-export interface GibApplyResult {
+export interface PocApplyResult {
     workspace: WorkspaceData;
     projectId: string;
     pmPersonId?: string;
@@ -971,7 +982,7 @@ export interface GibApplyResult {
 const personName = (p: Person): string => `${p.firstName} ${p.lastName}`.trim();
 const initials = (p: Person): string => [p.firstName, p.lastName].join(' ').split(/\s+/).filter(Boolean).map(w => w.charAt(0)).join('');
 
-/** Ad ya da baş harflerle (ör. "MKS") havuzdaki kişiyi bulur */
+/** Ad ya da baş harflerle (ör. "AYK") havuzdaki kişiyi bulur */
 export const findPersonByName = (people: Person[], name: string): Person | undefined => {
     const q = foldTr(name.trim());
     if (!q) return undefined;
@@ -980,13 +991,13 @@ export const findPersonByName = (people: Person[], name: string): Person | undef
         || people.find(p => q.length >= 2 && !q.includes(' ') && foldTr(initials(p)) === q);
 };
 
-/** Aynı Excel'den önce aktarılmış projeyi bulur (gib- kimlikli görev taşıyan, en çok eşleşen) */
-export const findImportedProject = (projects: Project[], pkg: Pick<GibImportPackage, 'tasks'>): Project | undefined => {
-    const ids = new Set(pkg.tasks.map(t => t.id));
+/** Aynı Excel'den önce aktarılmış projeyi bulur (aktarım kimlikli görev taşıyan, en çok eşleşen; eski önekli kimlikler de sayılır) */
+export const findImportedProject = (projects: Project[], pkg: Pick<PocImportPackage, 'tasks'>): Project | undefined => {
+    const ids = new Set(pkg.tasks.map(t => canonicalImportId(t.id)));
     let best: Project | undefined;
     let bestHits = 0;
     projects.forEach(p => {
-        const hits = p.tasks.filter(t => ids.has(t.id)).length;
+        const hits = p.tasks.filter(t => ids.has(canonicalImportId(t.id))).length;
         if (hits > bestHits) { best = p; bestHits = hits; }
     });
     return best;
@@ -1027,6 +1038,37 @@ const mergeTask = (old: Task, next: Task, statusFromSheet: boolean, now: Date, j
     return statusFromSheet && next.status !== old.status ? withStatus(merged, next.status, now) : merged;
 };
 
+/**
+ * Yeniden aktarımda hedef projede eski önekle kayıtlı kayıtların kimliği
+ * korunur: paketteki kimlik projede yoksa ve eski önekli karşılığı varsa o
+ * kullanılır (öncül, iş paketi ve durum listesi bağları da çevrilir).
+ */
+export const keepStoredImportIds = (pkg: PocImportPackage, target: Project): PocImportPackage => {
+    const mapper = (stored: { id: string }[]) => {
+        const have = new Set(stored.map(x => x.id));
+        return (id: string): string => (have.has(id) || !have.has(legacyImportId(id)) ? id : legacyImportId(id));
+    };
+    const task = mapper(target.tasks);
+    const wp = mapper(target.workPackages);
+    const req = mapper(target.customerRequests);
+    const res = mapper(target.resources);
+    const ver = mapper(target.versions || []);
+    return {
+        ...pkg,
+        tasks: pkg.tasks.map(t => ({
+            ...t,
+            id: task(t.id),
+            predecessor: t.predecessor ? task(t.predecessor) : t.predecessor,
+            ...(t.workPackageId ? { workPackageId: wp(t.workPackageId) } : {}),
+        })),
+        explicitStatusIds: pkg.explicitStatusIds.map(task),
+        workPackages: pkg.workPackages.map(w => ({ ...w, id: wp(w.id) })),
+        customerRequests: pkg.customerRequests.map(r => ({ ...r, id: req(r.id) })),
+        resources: pkg.resources.map(r => ({ ...r, id: res(r.id) })),
+        ...(pkg.milestones ? { milestones: pkg.milestones.map(v => ({ ...v, id: ver(v.id) })) } : {}),
+    };
+};
+
 const upsertBy = <T,>(list: T[], incoming: T[], key: (x: T) => string): T[] => {
     const map = new Map(list.map(x => [key(x), x]));
     incoming.forEach(x => map.set(key(x), { ...(map.get(key(x)) || {}), ...x }));
@@ -1038,21 +1080,21 @@ const upsertBy = <T,>(list: T[], incoming: T[], key: (x: T) => string): T[] => {
  * özetindeki PoC skoru ve zorunlu açık. Test listesi varsa `withPocKpis`
  * kullanılır (skor Jira durumundan her an yeniden hesaplanır).
  */
-export const withGibKpis = (project: Project, summary: Pick<GibImportSummary, 'pocScore' | 'pocInitialScore' | 'mandatoryOpen' | 'findings'>, day: string): Project => {
+export const withPocSummaryKpis = (project: Project, summary: Pick<PocImportSummary, 'pocScore' | 'pocInitialScore' | 'mandatoryOpen' | 'findings'>, day: string): Project => {
     let p = project;
     const note = `Excel aktarımı · ${summary.findings} madde takipte`;
     if (summary.pocScore !== undefined) {
-        const cur = (p.kpis || []).find(k => k.id === GIB_KPI_IDS.score);
+        const cur = findPocKpi(p, POC_KPI_IDS.score);
         const base: ProjectKpi = cur || {
-            id: GIB_KPI_IDS.score, name: 'PoC skoru', unit: 'percent', higherIsBetter: true, source: 'import', points: [],
+            id: POC_KPI_IDS.score, name: 'PoC skoru', unit: 'percent', higherIsBetter: true, source: 'import', points: [],
             ...(summary.pocInitialScore !== undefined ? { baseline: round1(summary.pocInitialScore * 100) } : {}),
             note: 'Test Kalemleri ağırlıklı puanı (Zorunlu 3, Olması beklenen 2, İsteğe bağlı 1; karşılandı 1, kısmen 0,5).',
         };
         p = upsertKpi(p, addKpiPoint(base, { date: day, value: round1(summary.pocScore * 100), note }));
     }
     if (summary.mandatoryOpen !== undefined) {
-        const cur = (p.kpis || []).find(k => k.id === GIB_KPI_IDS.mandatory);
-        const base: ProjectKpi = cur || { id: GIB_KPI_IDS.mandatory, name: 'Zorunlu açık madde', unit: 'number', higherIsBetter: false, target: 0, source: 'import', points: [] };
+        const cur = findPocKpi(p, POC_KPI_IDS.mandatory);
+        const base: ProjectKpi = cur || { id: POC_KPI_IDS.mandatory, name: 'Zorunlu açık madde', unit: 'number', higherIsBetter: false, target: 0, source: 'import', points: [] };
         p = upsertKpi(p, addKpiPoint(base, { date: day, value: summary.mandatoryOpen, note }));
     }
     return p;
@@ -1060,7 +1102,7 @@ export const withGibKpis = (project: Project, summary: Pick<GibImportSummary, 'p
 
 const round1 = (v: number) => Math.round(v * 10) / 10;
 
-export const applyGibImport = (ws: WorkspaceData, pkg: GibImportPackage, opts: GibApplyOptions): GibApplyResult => {
+export const applyPocImport = (ws: WorkspaceData, incoming: PocImportPackage, opts: PocApplyOptions): PocApplyResult => {
     const now = opts.now || new Date();
     const nowIso = now.toISOString();
 
@@ -1088,6 +1130,7 @@ export const applyGibImport = (ws: WorkspaceData, pkg: GibImportPackage, opts: G
     }
 
     const target = opts.projectId ? ws.projects.find(p => p.id === opts.projectId) : undefined;
+    const pkg = target ? keepStoredImportIds(incoming, target) : incoming;
     const explicit = new Set(pkg.explicitStatusIds);
     let added = 0;
     let updated = 0;
@@ -1149,7 +1192,7 @@ export const applyGibImport = (ws: WorkspaceData, pkg: GibImportPackage, opts: G
         project = { ...project, poc: { ...(project.poc?.settings ? { settings: project.poc.settings } : {}), tests: pkg.pocTests, importedAt: nowIso, ...(opts.source ? { source: opts.source } : {}) } };
         project = withPocKpis(project, nowIso.slice(0, 10), 'Excel aktarımı');
     } else {
-        project = withGibKpis(project, pkg.summary, nowIso.slice(0, 10));
+        project = withPocSummaryKpis(project, pkg.summary, nowIso.slice(0, 10));
     }
     const projects = target ? ws.projects.map(p => (p.id === target.id ? project : p)) : [...ws.projects, project];
     return {

@@ -3,11 +3,11 @@
  *
  * Sayfa sırası, başlıklar, renkler, formüller, koşullu biçimler, outline gruplama,
  * zengin metin ve dondurulmuş bölmeler referans üreteçle (generator_build_xlsx.py)
- * aynıdır; veri `buildGibModel` ile uygulamadaki güncel projeden gelir.
+ * aynıdır; veri `buildPocPlanModel` ile uygulamadaki güncel projeden gelir.
  * Tarayıcıda ve Node'da çalışır (ExcelJS).
  */
 import ExcelJS from 'exceljs';
-import { GibModel, GTask, MONTHS, TEAMS, trDate } from './model';
+import { PocPlanModel, GTask, MONTHS, TEAMS, trDate } from './model';
 import { weeklyCalendar } from './calendar';
 
 type WS = ExcelJS.Worksheet;
@@ -55,7 +55,7 @@ const COL: Record<string, [string, string]> = { EMS: ['2E75B6', '9DC3E6'], İste
 
 export const SHEETS = ['Özet', 'İlerleme', 'Kapsam', 'Plan', 'Haftalık takvim', 'Test', 'Kişi yükü', 'Kontrol', 'PoC kalemleri', 'Görevler', 'Yük', 'Kaynaklar', 'RC takvimi'] as const;
 
-export const buildGibWorkbook = (m: GibModel): ExcelJS.Workbook => {
+export const buildPocPlanWorkbook = (m: PocPlanModel): ExcelJS.Workbook => {
     const wb = new ExcelJS.Workbook();
     wb.creator = 'PlanAsistan';
     wb.created = new Date();
@@ -823,12 +823,12 @@ export const buildGibWorkbook = (m: GibModel): ExcelJS.Workbook => {
 };
 
 /** Excel dosyasının baytları (tarayıcıda indirme, sunucuda yükleme için) */
-export const gibWorkbookBuffer = async (m: GibModel): Promise<Uint8Array> => {
-    const buf = await buildGibWorkbook(m).xlsx.writeBuffer();
+export const pocPlanWorkbookBuffer = async (m: PocPlanModel): Promise<Uint8Array> => {
+    const buf = await buildPocPlanWorkbook(m).xlsx.writeBuffer();
     return new Uint8Array(buf as ArrayBuffer);
 };
 
-export const gibExportFileName = (projectName: string, today: Date) => {
+export const pocPlanFileName = (projectName: string, today: Date) => {
     const d = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     return `${projectName.replace(/[^\p{L}\p{N}]+/gu, '-')}-RC-plani-${d}.xlsx`;
 };

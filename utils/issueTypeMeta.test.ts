@@ -21,7 +21,7 @@ describe('kayıt türü görünümü', () => {
     });
 
     it('Jira kaydından gelen görev tür adını taşır', () => {
-        const t = issueToTask({ key: 'MKS-1', summary: 'x', issueType: 'Sub-task', labels: [], components: [], fixVersions: [], blockedBy: [], transitions: [] } as unknown as JiraIssueRecord, { importedAt: '2026-11-27T00:00:00Z', defaultUnit: 'Genel' });
+        const t = issueToTask({ key: 'DEMO-1', summary: 'x', issueType: 'Sub-task', labels: [], components: [], fixVersions: [], blockedBy: [], transitions: [] } as unknown as JiraIssueRecord, { importedAt: '2026-11-27T00:00:00Z', defaultUnit: 'Genel' });
         expect(t).toMatchObject({ issueType: 'task', jiraIssueType: 'Sub-task' });
     });
 });

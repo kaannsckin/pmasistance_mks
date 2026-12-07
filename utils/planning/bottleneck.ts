@@ -54,7 +54,7 @@ export interface BottleneckSettings {
     useRemaining?: boolean;
     /** Taşmayı göstermek için hesaplanan hafta sayısı */
     horizonWeeks?: number;
-    /** Kapasite senaryosunda hedefe yetişmesi gereken en geç milestone (ör. 1 → Gib-0 ve Gib-1); yoksa tümü */
+    /** Kapasite senaryosunda hedefe yetişmesi gereken en geç milestone (ör. 1 → Milestone-0 ve Milestone-1); yoksa tümü */
     scopeMilestone?: number;
     /** Kişi başı en yüksek yük (%, 50–200); 100 üstü fazla mesai. Varsayılan 100. */
     maxLoad?: number;
@@ -205,7 +205,7 @@ export const testHoursFor = (devDays: number, ratio: number, steps: number[]): n
     return s.reduce((best, x) => (Math.abs(x - h) < Math.abs(best - h) ? x : best), s[0]);
 };
 
-/** Milestone sırası: etiketteki ilk sayı (Milestone-Gib-0 → 0); yoksa en sona */
+/** Milestone sırası: etiketteki ilk sayı (Milestone-0 → 0); yoksa en sona */
 export const milestoneRank = (labels: string[] | undefined): number => {
     let best = 99;
     (labels || []).forEach(l => {

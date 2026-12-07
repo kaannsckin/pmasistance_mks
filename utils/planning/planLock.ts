@@ -23,7 +23,7 @@ export interface TaskPlanLock {
     version?: boolean;
     status?: boolean;
     includeInSprints?: boolean;
-    /** Kilidin konduğu an ve kaynağı (ör. "import:gib-plan:20261201") */
+    /** Kilidin konduğu an ve kaynağı (ör. "import:rc-plan:20261201") */
     at?: string;
     source?: string;
 }

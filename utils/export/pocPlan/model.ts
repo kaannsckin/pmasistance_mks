@@ -5,7 +5,7 @@ import { rcWindowOf, sprintNumberByName } from '../../planning/rcPlan';
 import { rcWeeksOf } from '../../planning/rcWeeks';
 
 export type TaskRef = { status?: string; jiraStatus?: string; type?: string; team?: string; group?: string; reviewer?: string; epic?: string; jiraRc?: string; boardRc?: string; boardStatus?: string; effortSource?: string; source?: string; scope?: boolean };
-export interface GibReference {
+export interface PocPlanReference {
     /** Referans anlık görüntüsünün zamanı (Jira dışa aktarımı); uygulama kaydı bundan eskiyse referanstaki Jira/pano durumu kullanılır */
     asOf: string;
     target: number;
@@ -23,7 +23,7 @@ export interface GibReference {
     groupNames: Record<string, string>;
 }
 export const DEFAULT_POC_TARGET = 0;
-const EMPTY_REFERENCE: GibReference = {
+const EMPTY_REFERENCE: PocPlanReference = {
     asOf: '', target: DEFAULT_POC_TARGET, sharedOriginal: {}, tasks: {}, poc: [], roles: {},
     phases: {
         spam: { label: '', person: '', rcs: [], alloc: {}, title: '' },
@@ -80,7 +80,7 @@ export interface GWeek { code: string; label: string; mon: Date; fri: Date; relF
 export interface GPocItem { no: string; alan: string; onem: string; w: number; poc: string; keys: string[]; excluded: boolean; title: string; rc: string | null }
 export interface GSharedItem { key: string; summary: string; rem: number | null; plan: number; drop: number }
 
-export interface GibModel {
+export interface PocPlanModel {
     projectName: string;
     today: Date;
     cur: string;
@@ -150,14 +150,14 @@ export interface BuildOptions {
     today?: Date;
     people?: Person[];
     leaves?: Leave[];
-    reference?: GibReference;
+    reference?: PocPlanReference;
 }
 
 /** Uygulamadaki projeden şablon modeli */
-export const buildGibModel = (project: Project, opts: BuildOptions = {}): GibModel => {
+export const buildPocPlanModel = (project: Project, opts: BuildOptions = {}): PocPlanModel => {
     // RC planı (Excel'den aktarılan haftalık plan) varsa referans verinin yerine o kullanılır
     const plan = project.rcPlan;
-    const REFD: GibReference = opts.reference || (plan ? {
+    const REFD: PocPlanReference = opts.reference || (plan ? {
         ...EMPTY_REFERENCE, asOf: plan.importedAt, target: plan.target, poc: plan.poc,
         tasks: plan.tasks as Record<string, TaskRef>,
         roles: Object.fromEntries(plan.people.map(x => [x.name, [x.team, x.role]] as [string, [string, string]])),
@@ -321,7 +321,7 @@ export const buildGibModel = (project: Project, opts: BuildOptions = {}): GibMod
     const spamAlloc: Record<string, number> = {};
     const sharedAlloc: Record<string, number> = {};
     let sharedItems: GSharedItem[] = [];
-    let sharedTotal: GibModel['sharedTotal'] = null;
+    let sharedTotal: PocPlanModel['sharedTotal'] = null;
     const testStatus = (t: GTask, tw: string) => {
         const js = t.jiraStatus, twI = WI.get(tw)!;
         return twI < curIdx ? (js === 'Closed' ? 'Tamamlandı (geçmiş)' : js === 'Testing' ? 'Testte' : 'Kapandı/çözüldü')
@@ -481,7 +481,7 @@ export const buildGibModel = (project: Project, opts: BuildOptions = {}): GibMod
     load = load.map(x => ({ ...x, d: r3(x.d) }));
 
     // ---- grup başlangıcı öne çekilenler (çok haftalık faz grupları)
-    const pulled: GibModel['pulled'] = {};
+    const pulled: PocPlanModel['pulled'] = {};
     const byGroup = new Map<string, GTask[]>();
     tasks.filter(t => t.team === 'EMS' && t.group && WI.has(t.rc) && !t.done).forEach(t => byGroup.set(t.group!, [...(byGroup.get(t.group!) || []), t]));
     byGroup.forEach((ts, g) => {
@@ -520,7 +520,7 @@ const workdaysInMonth = (year: number, month: number) => {
 };
 
 /** Kişi × hafta yük ve kapasite (Kişi yükü sayfasının formülsüz karşılığı; testler ve özet için) */
-export const loadMatrix = (m: GibModel) => {
+export const loadMatrix = (m: PocPlanModel) => {
     const L = new Map<string, number>();
     m.load.forEach(x => L.set(`${x.p}|${x.w}`, (L.get(`${x.p}|${x.w}`) || 0) + x.d));
     const base = new Map(m.resources.map(r => [r[0], r[3]] as const));
@@ -531,7 +531,7 @@ export const loadMatrix = (m: GibModel) => {
 
 /** PoC kalemi başına güncel karşılanma ve puan (PoC kalemleri sayfasının formülsüz karşılığı) */
 export interface PocRow { item: GPocItem; task?: GTask; coverage: number; score: number | null }
-export const pocRows = (m: GibModel, rules = { closed: 1, testing: 0.5, dev: 0.25, none: 0 }): PocRow[] => {
+export const pocRows = (m: PocPlanModel, rules = { closed: 1, testing: 0.5, dev: 0.25, none: 0 }): PocRow[] => {
     const T = new Map(m.tasks.map(t => [t.key, t] as const));
     const cov = (t?: GTask) => {
         if (!t) return 0;
@@ -552,7 +552,7 @@ export const pocRows = (m: GibModel, rules = { closed: 1, testing: 0.5, dev: 0.2
 };
 
 /** Güncel PoC skoru (İlerleme!C5 formülünün karşılığı) */
-export const currentPocScore = (m: GibModel, rules = { closed: 1, testing: 0.5, dev: 0.25, none: 0 }) => {
+export const currentPocScore = (m: PocPlanModel, rules = { closed: 1, testing: 0.5, dev: 0.25, none: 0 }) => {
     let s = 0, e = 0;
     for (const r of pocRows(m, rules)) { if (r.score === null) continue; s += r.item.w * r.score; e += r.item.w; }
     return e ? s / e : 0;

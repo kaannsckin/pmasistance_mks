@@ -103,7 +103,7 @@ describe('format denetimi', () => {
 
     it('kısaltma: sözlükte, raporda ya da satır içinde açılmamışsa hata', () => {
         expect(findAbbreviations('İG ile AR-GE ve SAP-42 için ÖMK’de görüşüldü; Api değil')).toEqual(['İG', 'AR-GE', 'ÖMK']);
-        const issues = lintReport({ ...base, thisWeek: [newItem('customer_feature', 'MKS (Mesajlaşma Komuta Sistemi) için KYS entegrasyonu tamamlandı; 3 kurum kullanıyor.')] });
+        const issues = lintReport({ ...base, thisWeek: [newItem('customer_feature', 'DEMO (Mesajlaşma Komuta Sistemi) için KYS entegrasyonu tamamlandı; 3 kurum kullanıyor.')] });
         expect(issues.filter(i => i.code === 'abbr').map(i => i.message)).toEqual([expect.stringContaining('“KYS”')]);
         const ok = lintReport({ ...base, abbreviations: [{ abbr: 'KYS', expansion: 'Kurumsal Yazışma Sistemi' }], thisWeek: [newItem('customer_feature', 'KYS entegrasyonu 2 Ekim 2026 tarihinde tamamlandı.')] });
         expect(ok.filter(i => i.code === 'abbr')).toHaveLength(0);

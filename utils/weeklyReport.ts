@@ -458,7 +458,7 @@ export const DEFAULT_ABBREVIATIONS: Abbreviation[] = [
 // Büyük harfle yazılmış 2+ harfli sözcükler (Türkçe harfler dahil, "AR-GE" gibi tireli)
 const ABBR_RE = /(?<![\p{L}\p{N}-])\p{Lu}[\p{Lu}\p{N}]+(?:-[\p{Lu}\p{N}]+)*(?![\p{L}\p{N}-])/gu;
 
-/** Metindeki kısaltma adayları (tekrarsız, sırayla). Rakam içerenler (MKS-12, SAP-42) kayıt/proje kodudur, sayılmaz. */
+/** Metindeki kısaltma adayları (tekrarsız, sırayla). Rakam içerenler (DEMO-12, SAP-42) kayıt/proje kodudur, sayılmaz. */
 export const findAbbreviations = (text: string): string[] => [...new Set((text.match(ABBR_RE) || []).filter(t => !/\d/.test(t)))];
 
 const definedInline = (text: string, abbr: string): boolean => {

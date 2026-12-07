@@ -18,7 +18,7 @@ import TestSettingsSheet from './TestSettingsSheet';
 import { rcOfLabels, RcWeek, rcWeeksOf } from '../../../utils/planning/rcWeeks';
 
 /**
- * Testler: kayıtlı Jira filtresindeki (ör. gib_testset) kayıtlar kural
+ * Testler: kayıtlı Jira filtresindeki (ör. demo_testset) kayıtlar kural
  * tabanlı panoda; her Cuma 20:00 alınan anlık görüntüler ve haftalık
  * karşılaştırma raporu. Mantık utils/testBoard.ts'te.
  */
@@ -132,7 +132,7 @@ const ModernTests: React.FC<Props> = ({ project, people, roleDefs, canEdit, acto
                 <Header />
                 <div className="rounded-2xl m-fill-2 px-5 py-8 text-center flex flex-col items-center gap-2">
                     <span className="text-[17px] font-semibold m-text">Test panosu kurulmamış</span>
-                    <span className="text-[14.5px] m-text-3 max-w-[64ch]">Kayıtlı bir Jira filtresindeki (ör. gib_testset) test, hata, değişiklik talebi ve doğrulama kayıtları; durum, tür, atanan ve açan kişiyi birleştiren kurallarla kolonlara dağıtılır. Her Cuma 20:00'de pano saklanır ve haftalık rapor çıkarılır.</span>
+                    <span className="text-[14.5px] m-text-3 max-w-[64ch]">Kayıtlı bir Jira filtresindeki (ör. demo_testset) test, hata, değişiklik talebi ve doğrulama kayıtları; durum, tür, atanan ve açan kişiyi birleştiren kurallarla kolonlara dağıtılır. Her Cuma 20:00'de pano saklanır ve haftalık rapor çıkarılır.</span>
                     {canEdit ? <button type="button" className="m-btn m-btn-primary mt-1" onClick={() => setSettingsOpen(true)}><Icon name="sliders" size={16} />Test panosunu kur</button>
                         : <span className="text-[13.5px] m-text-3">Kurulumu projenin PY'si yapar.</span>}
                 </div>

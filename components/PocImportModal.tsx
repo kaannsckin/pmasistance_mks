@@ -4,15 +4,15 @@ import {
     findImportedProject,
     findPersonByName,
     formatPercent,
-    GIB_TEAMS,
-    GibImportPackage,
-    isGibWorkbook,
-    parseGibWorkbook,
+    POC_TEAMS,
+    PocImportPackage,
+    isPocFindingsWorkbook,
+    parsePocWorkbook,
     readWorkbookFile,
-} from '../utils/gibFindings';
+} from '../utils/pocFindings';
 import { foldTr } from '../utils/rag/text';
 
-export interface GibImportChoice {
+export interface PocImportChoice {
     projectId?: string;
     projectName: string;
     pmPersonId?: string;
@@ -31,7 +31,7 @@ interface Props {
     currentPersonId?: string;
     defaultProjectName?: string;
     defaultPmName?: string;
-    onApply: (pkg: GibImportPackage, choice: GibImportChoice) => void;
+    onApply: (pkg: PocImportPackage, choice: PocImportChoice) => void;
     onClose: () => void;
 }
 
@@ -44,11 +44,11 @@ const fullName = (p: Person): string => `${p.firstName} ${p.lastName}`.trim();
  * önizlenir, hedef proje ve proje yöneticisi (PY) seçilir. Aynı dosya tekrar
  * aktarılınca bulgular Test No ile eşleşip güncellenir.
  */
-const GibImportModal: React.FC<Props> = ({
+const PocImportModal: React.FC<Props> = ({
     people, projects, canAddPerson, editableProjectIds, currentPersonId,
     defaultProjectName = 'Yeni PoC Projesi', defaultPmName = '', onApply, onClose,
 }) => {
-    const [pkg, setPkg] = useState<GibImportPackage | null>(null);
+    const [pkg, setPkg] = useState<PocImportPackage | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [target, setTarget] = useState<string>(NEW);
@@ -66,8 +66,8 @@ const GibImportModal: React.FC<Props> = ({
         setBusy(true);
         try {
             const wb = await readWorkbookFile(file);
-            if (!isGibWorkbook(Object.keys(wb))) throw new Error('"Genel Liste" sayfası bulunamadı — PoC Bulgu Takip Excel\'i seçin.');
-            const parsed = parseGibWorkbook(wb);
+            if (!isPocFindingsWorkbook(Object.keys(wb))) throw new Error('"Genel Liste" sayfası bulunamadı — PoC Bulgu Takip Excel\'i seçin.');
+            const parsed = parsePocWorkbook(wb);
             setPkg(parsed);
             setFileName(file.name);
             // Önceden aktarılmış proje ya da aynı adlı proje varsa onu güncellemeyi öner
@@ -96,10 +96,10 @@ const GibImportModal: React.FC<Props> = ({
 
     return (
         <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" onClick={onClose}>
-            <div role="dialog" aria-modal="true" aria-labelledby="gib-import-title" className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[88vh] overflow-y-auto border border-gray-100 dark:border-gray-700" onClick={e => e.stopPropagation()}>
+            <div role="dialog" aria-modal="true" aria-labelledby="poc-import-title" className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[88vh] overflow-y-auto border border-gray-100 dark:border-gray-700" onClick={e => e.stopPropagation()}>
                 <div className="sticky top-0 bg-white dark:bg-gray-900 px-5 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between z-10">
                     <div>
-                        <h3 id="gib-import-title" className="text-base font-semibold text-gray-800 dark:text-white">PoC Bulgu Takip Excel'i → Proje</h3>
+                        <h3 id="poc-import-title" className="text-base font-semibold text-gray-800 dark:text-white">PoC Bulgu Takip Excel'i → Proje</h3>
                         <p className="text-xs text-gray-400">Genel Liste → görevler · Epic → iş paketleri · EMS kişi havuzu → kaynaklar · toplantı çıktıları → müşteri istekleri</p>
                     </div>
                     <button aria-label="Kapat" onClick={onClose} className="w-9 h-9 rounded-xl text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"><i aria-hidden="true" className="fa-solid fa-times"></i></button>
@@ -142,7 +142,7 @@ const GibImportModal: React.FC<Props> = ({
                                 </div>
                                 <div className="rounded-xl border border-gray-100 dark:border-gray-800 px-3 py-2">
                                     <p className="font-semibold text-gray-500 dark:text-gray-300 mb-1">Ekip eforu (gün)</p>
-                                    {GIB_TEAMS.map(t => <div key={t} className="flex justify-between text-gray-500 dark:text-gray-400"><span>{t}</span><span>{fmt(s.effortByTeam[t])}</span></div>)}
+                                    {POC_TEAMS.map(t => <div key={t} className="flex justify-between text-gray-500 dark:text-gray-400"><span>{t}</span><span>{fmt(s.effortByTeam[t])}</span></div>)}
                                     <div className="flex justify-between text-gray-400 mt-1"><span>Eforu girilmemiş</span><span>{s.withoutEffort}</span></div>
                                 </div>
                                 <div className="rounded-xl border border-gray-100 dark:border-gray-800 px-3 py-2">
@@ -197,7 +197,7 @@ const GibImportModal: React.FC<Props> = ({
                                         <input
                                             value={newPmName}
                                             onChange={e => setNewPmName(e.target.value)}
-                                            placeholder="Ad Soyad ya da kısaltma (ör. MKS)"
+                                            placeholder="Ad Soyad ya da kısaltma (ör. AYK)"
                                             aria-label="Yeni proje yöneticisinin adı"
                                             className="mt-2 w-full px-2 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200"
                                         />
@@ -240,4 +240,4 @@ const GibImportModal: React.FC<Props> = ({
     );
 };
 
-export default GibImportModal;
+export default PocImportModal;

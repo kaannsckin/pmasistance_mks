@@ -1,6 +1,7 @@
 import type { PocScoreSettings, PocTestItem, Project, ProjectPoc, Task, TaskStatus } from '../types';
 import { taskProgressPercent } from './progress.js';
 import { valueForStatus } from './statusAliases.js';
+import { IMPORT_ID_PREFIX, LEGACY_POC_LABELS, legacyImportId } from './legacyIds.js';
 
 /**
  * Müşteri PoC skoru: test listesinden ve görevlerin son
@@ -71,15 +72,24 @@ export const AWAITING_LABEL = 'Müşteri yanıtı bekleniyor';
 
 const legacyPocLabels = new Map([
     ['planlama: aralik 2026', `${DEFAULT_CATEGORY_PREFIX} ${POC_CATEGORIES[0]}`],
-    ['planlama: gib netlestirme', `${DEFAULT_CATEGORY_PREFIX} ${POC_CATEGORIES[1]}`],
-    ['gib yaniti bekleniyor', AWAITING_LABEL],
+    [LEGACY_POC_LABELS.clarify, `${DEFAULT_CATEGORY_PREFIX} ${POC_CATEGORIES[1]}`],
+    [LEGACY_POC_LABELS.awaiting, AWAITING_LABEL],
 ]);
 export const canonicalPocLabel = (label: string): string => legacyPocLabels.get(fold(label)) || label;
 export const canonicalPocScope = (labels: string[]): string[] => [...new Set(labels.map(canonicalPocLabel))];
 
 export const CANCELLED_LABEL = 'İptal / Kapsam dışı';
 
-export const testTaskId = (t: Pick<PocTestItem, 'testNo' | 'taskId'>): string => t.taskId || `gib-${t.testNo}`;
+/** Aktarımın Test No'dan ürettiği görev kimliği */
+export const pocTaskId = (testNo: string): string => `${IMPORT_ID_PREFIX}-${testNo}`;
+
+/** Testin bağlı görevi için aranacak kimlikler: kayıtlı kimlik; yoksa bugünkü ve eski önekli Test No kimliği */
+export const testTaskIds = (t: Pick<PocTestItem, 'testNo' | 'taskId'>): string[] =>
+    t.taskId ? [t.taskId] : [pocTaskId(t.testNo), legacyImportId(pocTaskId(t.testNo))];
+
+/** Testin projedeki bağlı görevi */
+export const testTask = (tasks: Map<string, Task>, t: Pick<PocTestItem, 'testNo' | 'taskId'>): Task | undefined =>
+    testTaskIds(t).map(id => tasks.get(id)).find(Boolean);
 
 const isPercent = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100;
 
@@ -125,7 +135,7 @@ const evaluate = (poc: ProjectPoc, tasks: Map<string, Task>, o: ScoreOpts): Eval
     const rule = poc.settings?.unevaluated || 'whenComplete';
     return poc.tests.map(test => {
         const w = weightOf(test);
-        const task = tasks.get(testTaskId(test));
+        const task = testTask(tasks, test);
         const b = baseScore(test, o.basis);
         const k = !o.useCoefficient ? 0 : task && o.scope?.has(task.id) && !(task.labels || []).includes(CANCELLED_LABEL) ? 1 : pocCoefficient(task, poc.settings);
         let p: number | undefined;

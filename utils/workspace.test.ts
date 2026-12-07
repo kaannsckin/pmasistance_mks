@@ -36,11 +36,11 @@ const legacySample = (): ProjectData => ({
 
 describe('legacy migration', () => {
     it('v1 verisini tek projeli workspace’e dönüştürür, veri kaybetmez', () => {
-        const ws = migrateLegacyWorkspace(legacySample(), 'MKS');
+        const ws = migrateLegacyWorkspace(legacySample(), 'DEMO');
         expect(ws.schemaVersion).toBe(WORKSPACE_SCHEMA_VERSION);
         expect(ws.projects).toHaveLength(1);
         const p = ws.projects[0];
-        expect(p.name).toBe('MKS');
+        expect(p.name).toBe('DEMO');
         expect(p.tasks).toHaveLength(1);
         expect(p.resources[0].name).toBe('Kaan');
         expect(p.settings.sprintDuration).toBe(4);

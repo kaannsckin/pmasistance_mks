@@ -13,7 +13,7 @@ const item = (key: string, extra: Partial<TestBoardItem> = {}): TestBoardItem =>
     key, summary: `Kayıt ${key}`, type: 'Bug', status: 'Open', category: 'new', priority: 'High', assignee: 'Can Dev', reporter: 'Ayşe Test',
     components: [], labels: [], created: '2026-11-20T09:00:00Z', transitions: [], ...extra,
 });
-const cols = defaultTestSettings('123', 'gib_testset', new Date('2026-11-01T00:00:00Z')).columns;
+const cols = defaultTestSettings('123', 'demo_testset', new Date('2026-11-01T00:00:00Z')).columns;
 
 describe('test panosu kuralları', () => {
     it('durum + tür + atanan / açan birleşerek kolona düşer', () => {
@@ -101,12 +101,12 @@ describe('haftalık rapor', () => {
         expect(r.bugReporters).toEqual([{ name: 'Ayşe Test', n: 1, critical: 1 }, { name: 'Can Dev', n: 1, critical: 0 }]);
         expect(r.openByAssignee[0]).toEqual({ name: 'Can Dev', n: 3, critical: 2 });
 
-        const meta = { project: 'GİB', filter: 'gib_testset', generatedAt: '2026-11-27T17:00:00Z' };
+        const meta = { project: 'ORN', filter: 'demo_testset', generatedAt: '2026-11-27T17:00:00Z' };
         const exec = buildTestReport(r, meta, 'executive');
-        expect(exec.title).toBe('GİB · Test Durumu — Yönetici Özeti');
+        expect(exec.title).toBe('ORN · Test Durumu — Yönetici Özeti');
         expect(exec.subtitle).toBe('48. Hafta · 20 Kasım – 27 Kasım 2026');
         const md = reportMarkdown(exec);
-        expect(md).toContain('## GİB · Test Durumu — Yönetici Özeti');
+        expect(md).toContain('## ORN · Test Durumu — Yönetici Özeti');
         expect(md).toContain('> 🔴 **Genel durum: Riskli** — 1 engelleyici öncelikli hata açık.');
         expect(md).toContain('| Gösterge | Geçen hafta | Bu hafta | Değişim |\n| --- | ---: | ---: | ---: |');
         expect(md).toContain('| Kalan test maddesi (onaylanmamış) | 2 | 5 | +3 |');
@@ -154,7 +154,7 @@ describe('haftalık rapor', () => {
         const noRole = ruleContext({ roleMembers: {}, components: [] }, []);
         const bare = weekReport(cur, undefined, items, noRole);
         expect([bare.testerSource, bare.testers, bare.bugsFromTesters]).toEqual(['history', ['Ayşe Test'], 1]);
-        const d2 = reportMarkdown(buildTestReport(bare, { project: 'GİB' }, 'detailed'));
+        const d2 = reportMarkdown(buildTestReport(bare, { project: 'ORN' }, 'detailed'));
         expect(d2).toContain('Açılan hataların **1** tanesi test ekibince bildirildi.');
         expect(d2).toContain('Test ekibi Jira geçmişinden belirlendi (kayıt onaylayan ya da yeniden açan kişiler): Ayşe Test.');
         expect(d2).toContain('Önceki haftanın görüntüsü bulunmadığından');
@@ -172,7 +172,7 @@ describe('haftalık rapor', () => {
         // Ne rol ne geçiş yazarı: test ekibi belirlenemez, sayı yerine not
         const none = weekReport(makeSnapshot(settings, noHistory, noRole, new Date('2026-11-27T17:00:00Z'), { week: '2026-W48' }), undefined, noHistory, noRole);
         expect(none.testerSource).toBe('none');
-        const d3 = reportMarkdown(buildTestReport(none, { project: 'GİB' }, 'detailed'));
+        const d3 = reportMarkdown(buildTestReport(none, { project: 'ORN' }, 'detailed'));
         expect(d3).not.toContain('test ekibince bildirildi');
         expect(d3).toContain('Test ekibi belirlenemedi');
     });

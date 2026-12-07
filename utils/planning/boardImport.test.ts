@@ -6,7 +6,7 @@ import { taskProgressPercent } from '../progress';
 
 const task = (id: string, jiraId: string, extra: Partial<Task> = {}): Task => ({
     id, name: id, availability: true, priority: 'Medium', version: 0, predecessor: null, unit: 'EMS', resourceName: 'Begüm SÖZEN',
-    time: { best: 2, avg: 2, worst: 2 }, jiraId, notes: '', status: TaskStatus.ToDo, labels: ['GIB'], ...extra,
+    time: { best: 2, avg: 2, worst: 2 }, jiraId, notes: '', status: TaskStatus.ToDo, labels: ['DEMO'], ...extra,
 });
 const team = ['Arda YASAN', 'Begüm SÖZEN', 'İlker BALTACI', 'İlker BOZHÜYÜK', 'Yasin KAYA'].map(name => ({ name, unit: 'EMS' }));
 const header = ['Test No', 'Başlık', 'Task No', 'Kişi', 'Board: Durum', 'Board: İlerleme %', 'Board: Zorluk', 'Board: Tahmin', 'Board: Sorumlu', 'Board: Etiketler', 'Board: Başlangıç', 'Board: Bitiş', 'Board: Puan'];
@@ -74,7 +74,7 @@ describe('pano aktarımı', () => {
 
         const { tasks: next, changed } = applyBoardImport(tasks, plan.changes, new Set(['assignee', 'labels', 'progress', 'estimate']));
         expect(changed).toBe(2);
-        expect(next[1]).toMatchObject({ resourceName: 'İlker BALTACI', unit: 'EMS', progressPct: 90, estimateText: '1 gün', labels: ['GIB', 'kural', 'shared-mailbox'] });
+        expect(next[1]).toMatchObject({ resourceName: 'İlker BALTACI', unit: 'EMS', progressPct: 90, estimateText: '1 gün', labels: ['DEMO', 'kural', 'shared-mailbox'] });
         expect(next[1].time.avg).toBe(2);
         expect(next[0].time.avg).toBe(5);
         // Yalnız etiket seçilirse sorumlu değişmez
@@ -85,7 +85,7 @@ describe('pano aktarımı', () => {
     it('elle girilen ilerleme plandaki kalan eforu düşürür', () => {
         const res = [{ id: 'r', name: 'Begüm SÖZEN', unit: 'EMS', participation: 100, title: '' }];
         const settings = { ...DEFAULT_BOTTLENECK, startDate: '2026-11-30', targetDate: '2026-12-31', testUnit: '' };
-        const t = task('b', 'MPS-1', { time: { best: 10, avg: 10, worst: 10 }, status: TaskStatus.InProgress, progressPct: 90 });
+        const t = task('b', 'ORNEK-1', { time: { best: 10, avg: 10, worst: 10 }, status: TaskStatus.InProgress, progressPct: 90 });
         const r = planBottleneck({ project: { tasks: [t], resources: res }, settings, scenario: 'current' });
         expect(r.tasks[0].days).toBe(1);
     });
@@ -93,18 +93,18 @@ describe('pano aktarımı', () => {
 
 describe('pano durumu', () => {
     const rows = [
-        { key: 'MPS-1', title: '', status: 'Devam Ediyor', labels: [] },
-        { key: 'MPS-2', title: '', status: 'İncelemede', labels: [] },
-        { key: 'MPS-3', title: '', status: 'Havuz', labels: [] },
-        { key: 'MPS-4', title: '', status: 'Tamamlandı', labels: [] },
-        { key: 'MPS-5', title: '', status: 'İncelemede', labels: [] },
+        { key: 'ORNEK-1', title: '', status: 'Devam Ediyor', labels: [] },
+        { key: 'ORNEK-2', title: '', status: 'İncelemede', labels: [] },
+        { key: 'ORNEK-3', title: '', status: 'Havuz', labels: [] },
+        { key: 'ORNEK-4', title: '', status: 'Tamamlandı', labels: [] },
+        { key: 'ORNEK-5', title: '', status: 'İncelemede', labels: [] },
     ];
     const tasks = [
-        task('a', 'MPS-1', { status: TaskStatus.ToDo }),
-        task('b', 'MPS-2', { status: TaskStatus.InProgress, jiraStatus: 'Devam Ediyor', startedAt: '2026-11-01T00:00:00.000Z' }),
-        task('c', 'MPS-3', { status: TaskStatus.InProgress }),
-        task('d', 'MPS-4', { status: TaskStatus.InProgress }),
-        task('e', 'MPS-5', { status: TaskStatus.Done }),
+        task('a', 'ORNEK-1', { status: TaskStatus.ToDo }),
+        task('b', 'ORNEK-2', { status: TaskStatus.InProgress, jiraStatus: 'Devam Ediyor', startedAt: '2026-11-01T00:00:00.000Z' }),
+        task('c', 'ORNEK-3', { status: TaskStatus.InProgress }),
+        task('d', 'ORNEK-4', { status: TaskStatus.InProgress }),
+        task('e', 'ORNEK-5', { status: TaskStatus.Done }),
     ];
 
     it('yalnız Devam Ediyor ve İncelemede aktarılır; geri alma ve kapatma yok', () => {

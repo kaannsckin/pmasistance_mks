@@ -8,6 +8,7 @@ import { isUnassigned } from './jiraPeople';
 import { MAX_SPRINT_SPAN, sprintSpanOf } from '../sprintSpan';
 import { applyPlanChanges, PlanChange } from './planOptimizer';
 import { epicJiraKey } from '../workPackages';
+import { LEGACY_PROJECT_LABEL } from '../legacyIds';
 
 /**
  * Proje takvimi: projedeki sprint planını (görevin sprinti ve sprint sayısı)
@@ -175,7 +176,8 @@ const DONE = TaskStatus.Done;
 const fold = (s: string) => s.toLocaleLowerCase('tr-TR').normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i').trim();
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const PRIORITY_RE = /^öncelik\s*:\s*(\d+)/i;
-const STOP_LABELS = new Set(['gib', 'aksiyon', 'test', 'arastirma', 'destek', 'bug', 'karsilandi', 'karsilanmadi', 'kismen karsilandi']);
+/** Paket sayılmayan genel etiketler (katlanmış) */
+const STOP_LABELS = new Set([LEGACY_PROJECT_LABEL, 'aksiyon', 'test', 'arastirma', 'destek', 'bug', 'karsilandi', 'karsilanmadi', 'kismen karsilandi']);
 
 /** "Öncelik: N" etiketinden öncelik seviyesi; hata kaydı 11 */
 export const priorityLevel = (t: Pick<Task, 'labels' | 'issueType'>): number | undefined => {
@@ -200,7 +202,7 @@ export const labelPriority = (t: Pick<Task, 'labels'>): number | undefined => {
 
 /**
  * İş paketi etiketleri: proje kuralında verilmişse o; yoksa tahmin. Tahmin:
- * aile etiketi (":" içeren), milestone, alt çizgili GİB kategorileri, sprint adları
+ * aile etiketi (":" içeren), milestone, alt çizgili müşteri kategorileri, sprint adları
  * (RC3 gibi: sprint, paket değil), çok yaygın (açık işlerin %25'inden fazlası) ve
  * bilinen genel etiketler dışındakiler.
  */
@@ -217,7 +219,7 @@ export const packageLabelsOf = (project: Pick<Project, 'tasks' | 'settings'>): {
     return { labels, auto: true };
 };
 
-/** Etiket iş paketi olabilir mi (öncelik, milestone, GİB kategorisi ve genel etiketler değil) */
+/** Etiket iş paketi olabilir mi (öncelik, milestone, müşteri kategorisi ve genel etiketler değil) */
 const packageCandidate = (l: string) => !l.includes(':') && !/milestone/i.test(l) && !l.includes('_') && !STOP_LABELS.has(fold(l));
 
 /**

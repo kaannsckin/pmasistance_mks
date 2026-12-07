@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { DEVELOPER, PLAN_DAY, TESTER, demoWorkspace } from '../../../tests/fixtures/rc-plan/scenario';
-import { buildGibModel, currentPocScore, loadMatrix } from './model';
+import { buildPocPlanModel, currentPocScore, loadMatrix } from './model';
 
 describe('RC plan modeli', () => {
     it('projede plan yoksa başka projeden PoC, kişi veya görev verisi almaz', () => {
         const ws = demoWorkspace();
-        const model = buildGibModel(ws.projects[0], { today: PLAN_DAY, people: ws.people, leaves: ws.leaves });
+        const model = buildPocPlanModel(ws.projects[0], { today: PLAN_DAY, people: ws.people, leaves: ws.leaves });
         expect(model.poc).toEqual([]);
         expect(model.target).toBe(0);
         expect(model.tasks.map(t => t.key).sort()).toEqual(['DEMO-1', 'DEMO-2', 'DEMO-3']);
@@ -23,7 +23,7 @@ describe('RC plan modeli', () => {
             tests: [], tasks: { 'DEMO-2': { group: 'Örnek faz', status: 'Kapalı', jiraStatus: 'Closed' } },
             poc: [['P-1', 'Örnek', 'Yüksek', 1, '', 'DEMO-2', false, 'Örnek doğrulama']],
         };
-        const model = buildGibModel(project, { today: PLAN_DAY });
+        const model = buildPocPlanModel(project, { today: PLAN_DAY });
         const matrix = loadMatrix(model);
         expect(matrix.load(DEVELOPER, 'RC3')).toBe(5);
         expect(matrix.cap(DEVELOPER, 'RC4')).toBe(0);
@@ -31,6 +31,6 @@ describe('RC plan modeli', () => {
         expect(model.weeks.find(w => w.code === 'TEST')?.factor).toBe(0.75);
         expect(model.tasks.find(t => t.key === 'DEMO-2')?.group).toBe('Örnek faz');
         expect(currentPocScore(model)).toBe(1);
-        expect(buildGibModel(demoWorkspace().projects[0], { today: PLAN_DAY }).poc).toEqual([]);
+        expect(buildPocPlanModel(demoWorkspace().projects[0], { today: PLAN_DAY }).poc).toEqual([]);
     });
 });

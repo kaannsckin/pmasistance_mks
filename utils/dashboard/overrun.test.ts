@@ -6,7 +6,7 @@ import { createWidget, WIDGET_BY_TYPE } from './model';
 import { estimateOverruns, overrunThreshold } from './overrun';
 
 const task = (id: string, extra: Partial<Task> = {}): Task => ({
-    id, name: `Kayıt ${id}`, jiraId: `MPS-${id}`, availability: true, priority: 'Medium', version: 1, predecessor: null, unit: 'EMS', resourceName: 'Ayşe',
+    id, name: `Kayıt ${id}`, jiraId: `ORNEK-${id}`, availability: true, priority: 'Medium', version: 1, predecessor: null, unit: 'EMS', resourceName: 'Ayşe',
     time: { best: 1, avg: 1, worst: 1 }, notes: '', status: TaskStatus.InProgress, ...extra,
 });
 

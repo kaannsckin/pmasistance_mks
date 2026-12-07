@@ -19,7 +19,7 @@ import { BoardColumn, celebrationFor, COLUMN_META, columnOf, daysLate, initialsO
 
 interface ModernTaskListProps {
     /** "Excel'e aktar (RC plan şablonu)": RC takvimli projelerde şablonlu plan dosyası */
-    onExportGib?: () => Promise<void> | void;
+    onExportPocPlan?: () => Promise<void> | void;
     projectId: string;
     initialQuery?: string;
     onPlanSprint?: (ids: ReadonlySet<string>) => void;
@@ -63,7 +63,7 @@ const lower = (s: string) => s.toLocaleLowerCase('tr-TR');
 
 type ImportKind = 'excel' | 'jira' | 'csv';
 
-const ModernTaskList: React.FC<ModernTaskListProps> = ({ projectId, initialQuery, onPlanSprint, onPlanRelease, tasks, resources, sprintNames, workPackages, me, onStatusChange, onWorkflowChange, workflow, onViewTask, onEditTask, onDeleteTask, onNotifyTask, onDataImport, onCelebrate, minPriority = 'Low' as TaskPriority, sortKey = 'smart' as TaskSortKey, bulkEdit, onNewRecord, onExportGib, readOnly = false }) => {
+const ModernTaskList: React.FC<ModernTaskListProps> = ({ projectId, initialQuery, onPlanSprint, onPlanRelease, tasks, resources, sprintNames, workPackages, me, onStatusChange, onWorkflowChange, workflow, onViewTask, onEditTask, onDeleteTask, onNotifyTask, onDataImport, onCelebrate, minPriority = 'Low' as TaskPriority, sortKey = 'smart' as TaskSortKey, bulkEdit, onNewRecord, onExportPocPlan, readOnly = false }) => {
     const [query, setQuery] = useState('');
     const [queryOpen, setQueryOpen] = useState(!!initialQuery);
     const [querySeed, setQuerySeed] = useState(initialQuery || '');
@@ -276,7 +276,7 @@ const ModernTaskList: React.FC<ModernTaskListProps> = ({ projectId, initialQuery
                                 ))}
                                 <div className="border-t m-sep my-1"></div>
                                 <p className="px-3.5 pt-1 pb-1 text-[13px] font-semibold m-text-3">Dışa aktar</p>
-                                {([['Excel', () => exportToExcel(tasks, resources)], ...(onExportGib ? [["Excel'e aktar (RC plan şablonu)", () => { void onExportGib(); }]] : []), ['Jira CSV', () => exportToJiraCsv(tasks)], ['MS Project CSV', () => exportToMsProjectCsv(tasks)]] as [string, () => void][]).map(([label, run]) => (
+                                {([['Excel', () => exportToExcel(tasks, resources)], ...(onExportPocPlan ? [["Excel'e aktar (RC plan şablonu)", () => { void onExportPocPlan(); }]] : []), ['Jira CSV', () => exportToJiraCsv(tasks)], ['MS Project CSV', () => exportToMsProjectCsv(tasks)]] as [string, () => void][]).map(([label, run]) => (
                                     <button key={label} type="button" role="menuitem" onClick={() => { run(); setIoOpen(false); }} className="m-row-link w-full flex items-center gap-3 min-h-[44px] px-3.5 text-[15px]">
                                         <span className="m-text-3"><Icon name="download" size={18} /></span>{label}
                                     </button>

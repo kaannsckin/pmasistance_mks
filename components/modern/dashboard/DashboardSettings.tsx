@@ -5,7 +5,7 @@ import { addKpiPoint, defaultProgressPercent, formatKpi, isProgressPercent, KPI_
 import { TEMPLATES, WIDGET_BY_TYPE, WIDGETS } from '../../../utils/dashboard/model';
 import { DEFAULT_OVERRUN_PCT } from '../../../utils/dashboard/overrun';
 import { CATEGORY_LABELS, CATEGORY_ORDER, workflowOptions } from '../../../utils/workflow';
-import { canonicalPocScope, categoryName, categoryPrefixOf, defaultPocScope, pocCategories } from '../../../utils/gibPoc';
+import { canonicalPocScope, categoryName, categoryPrefixOf, defaultPocScope, pocCategories } from '../../../utils/pocProject';
 import { Icon, IconName } from '../icons';
 import { Field, rowSep, Sheet } from '../ui';
 
@@ -361,7 +361,7 @@ export const WidgetSettings: React.FC<{
 
                 {w.type === 'note' && (
                     <Field label="Metin" htmlFor="ws-text">
-                        <textarea id="ws-text" className="m-input !py-2 min-h-[140px]" value={cfg.text || ''} onChange={e => setCfg({ text: e.target.value })} placeholder="Ör. GİB ile netleştirme toplantısı 2 Aralık; zorunlu maddelerin yanıtı bekleniyor." />
+                        <textarea id="ws-text" className="m-input !py-2 min-h-[140px]" value={cfg.text || ''} onChange={e => setCfg({ text: e.target.value })} placeholder="Ör. Müşteri ile netleştirme toplantısı 2 Aralık; zorunlu maddelerin yanıtı bekleniyor." />
                     </Field>
                 )}
 

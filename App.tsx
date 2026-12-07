@@ -93,10 +93,10 @@ import RiskView from './components/RiskView';
 import StatusReportModal from './components/StatusReportModal';
 import DataHealthModal from './components/DataHealthModal';
 import AuditLogModal from './components/AuditLogModal';
-import GibImportModal, { GibImportChoice } from './components/GibImportModal';
-import { applyGibImport, formatPercent, GibImportPackage } from './utils/gibFindings';
-import { hasPocData } from './utils/gibPoc';
-import { refreshPocKpis } from './utils/gibPocKpi';
+import PocImportModal, { PocImportChoice } from './components/PocImportModal';
+import { applyPocImport, formatPercent, PocImportPackage } from './utils/pocFindings';
+import { hasPocData } from './utils/pocProject';
+import { refreshPocKpis } from './utils/pocKpi';
 import { CommandItem } from './components/CommandPalette';
 import { AssistantProvider } from './components/assistant/AssistantContext';
 import { dialogProblem, DIALOGS, resolveScreen, SCREENS, UiCommand, UiEnv, UiResult } from './utils/ai/uiActions';
@@ -138,7 +138,7 @@ import ProjectBoard from './components/modern/ProjectBoard';
 import ModernProjectOverview from './components/modern/ModernProjectOverview';
 import ModernTaskList from './components/modern/ModernTaskList';
 import { useAppUpdate } from './utils/appUpdate';
-import { downloadGibWorkbook, gibTemplateApplicable } from './utils/export/gibAralik/download';
+import { downloadPocPlanWorkbook, pocPlanTemplateApplicable } from './utils/export/pocPlan/download';
 import type { RcPlan } from './utils/planning/rcPlanStore';
 import ModernAllocation from './components/modern/ModernAllocation';
 import ModernExecutive from './components/modern/ModernExecutive';
@@ -253,7 +253,7 @@ const App: React.FC = () => {
   const [isWpManagerOpen, setIsWpManagerOpen] = useState(false);
   // Klasik arayüzde "Pano" sekmesi: Jira tarzı durum panosu ya da sprint planı
   const [classicBoardMode, setClassicBoardMode] = useState<'status' | 'sprint'>('status');
-  const [isGibImportOpen, setIsGibImportOpen] = useState(false);
+  const [isPocImportOpen, setIsPocImportOpen] = useState(false);
   // Modern arayüz: dar ekranda kenar çubuğu çekmecesi, "yeni proje" isteği, sürprizler
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   // Görevler: tahminli yeni kayıt paneli (eski Planlama › Yeni kayıt)
@@ -903,13 +903,13 @@ const App: React.FC = () => {
   }, [updateWorkspace]);
 
   // PoC Bulgu Takip Excel'i → proje (yeni ya da Test No eşleşmesiyle güncelleme); PY gerekirse havuza açılır
-  const handleApplyGibImport = useCallback((pkg: GibImportPackage, choice: GibImportChoice) => {
+  const handleApplyPocImport = useCallback((pkg: PocImportPackage, choice: PocImportChoice) => {
     updateWorkspace(ws => {
       const who = identityOf(ws);
       // Yetki işlem anında yeniden doğrulanır
       if (choice.projectId ? !canEditProjectContent(ws, who, choice.projectId) : !canCreateProject(who)) return ws;
       const opts = { ...choice, ...(choice.newPmName && !canEditPool(who) ? { newPmName: undefined, pmPersonId: choice.pmPersonId || ws.currentPersonId } : {}) };
-      const res = applyGibImport(ws, pkg, opts);
+      const res = applyPocImport(ws, pkg, opts);
       const pm = res.workspace.people.find(p => p.id === res.pmPersonId);
       const pmName = pm ? `${pm.firstName} ${pm.lastName}`.trim() : 'atanmadı';
       const s = pkg.summary;
@@ -2543,7 +2543,7 @@ const App: React.FC = () => {
           onTodoNavigate={handleTodoNavigate}
           onOpenProject={handleOpenProject}
           onCreateProject={handleCreateProject}
-          onImportFindings={() => setIsGibImportOpen(true)}
+          onImportFindings={() => setIsPocImportOpen(true)}
           onDeleteProject={handleDeleteProject}
           onRenameProject={handleRenameProject}
           onSetRag={handleSetProjectRag}
@@ -2565,7 +2565,7 @@ const App: React.FC = () => {
           needsPerson={needsPerson}
           onOpenProject={handleOpenProject}
           onCreateProject={handleCreateProject}
-          onImportFindings={() => setIsGibImportOpen(true)}
+          onImportFindings={() => setIsPocImportOpen(true)}
           onDeleteProject={handleDeleteProject}
           onRenameProject={handleRenameProject}
           onSetRag={handleSetProjectRag}
@@ -2914,8 +2914,8 @@ const App: React.FC = () => {
           onPlanRelease={canPlan ? openManualRelease : undefined}
           tasks={tasks}
           resources={resources}
-          onExportGib={gibTemplateApplicable(activeProject) ? async () => {
-            try { await downloadGibWorkbook(activeProject, workspace); }
+          onExportPocPlan={pocPlanTemplateApplicable(activeProject) ? async () => {
+            try { await downloadPocPlanWorkbook(activeProject, workspace); }
             catch (e) { alert(`RC planı için Excel üretilemedi: ${e instanceof Error ? e.message : String(e)}`); }
           } : undefined}
           bulkEdit={canEditProjectContent(workspace, identity, activeProject.id) ? {
@@ -3513,15 +3513,15 @@ const App: React.FC = () => {
           onClose={() => setIsHealthModalOpen(false)}
         />
       )}
-      {isGibImportOpen && workspace && canCreateProject(identity) && (
-        <GibImportModal
+      {isPocImportOpen && workspace && canCreateProject(identity) && (
+        <PocImportModal
           people={workspace.people}
           projects={workspace.projects}
           canAddPerson={canEditPool(identity)}
           editableProjectIds={new Set(workspace.projects.filter(p => canEditProjectContent(workspace, identity, p.id)).map(p => p.id))}
           currentPersonId={workspace.currentPersonId}
-          onApply={handleApplyGibImport}
-          onClose={() => setIsGibImportOpen(false)}
+          onApply={handleApplyPocImport}
+          onClose={() => setIsPocImportOpen(false)}
         />
       )}
       {isAuditModalOpen && canAudit && workspace && isModern && (

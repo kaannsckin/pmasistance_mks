@@ -2,17 +2,17 @@ import { describe, it, expect } from 'vitest';
 import * as XLSX from 'xlsx';
 import { Person, TaskStatus } from '../types';
 import {
-    applyGibImport,
+    applyPocImport,
     findImportedProject,
     findPersonByName,
     formatPercent,
-    isGibWorkbook,
+    isPocFindingsWorkbook,
     num,
-    parseGibWorkbook,
+    parsePocWorkbook,
     toIsoDate,
     WorkbookMatrices,
     workbookToMatrices,
-} from './gibFindings';
+} from './pocFindings';
 import { createEmptyWorkspace, createProject } from './workspace';
 
 // Gerçek dosyanın düzenini taklit eden küçük, uydurma bir çalışma kitabı.
@@ -66,8 +66,8 @@ const EPICS: unknown[][] = [
     ['açıklama'],
     ['Jira epic alanları'],
     ['Epic No', 'Epic Adı (Jira Summary)', 'Epic Name (Jira kısa ad)', 'Hedef (Jira Description)', 'Kapsamdaki CR\'lar'],
-    ['EP-01', 'GİB – Kimlik Doğrulama', 'Kimlik', 'Girişler güvenli olsun.', null],
-    ['EP-02', 'GİB – Kişiler ve Rehber', 'Rehber', 'Rehber yönetilebilsin.', null],
+    ['EP-01', 'ORN – Kimlik Doğrulama', 'Kimlik', 'Girişler güvenli olsun.', null],
+    ['EP-02', 'ORN – Kişiler ve Rehber', 'Rehber', 'Rehber yönetilebilsin.', null],
 ];
 
 const EMS: unknown[][] = [
@@ -82,7 +82,7 @@ const EMS: unknown[][] = [
 const EMS_WORK: unknown[][] = [
     ['EMS iş paketi detay çalışması'],
     ['açıklama'],
-    ['Test No', 'Başlık', 'Task No (MPS)', 'Öncül iş', 'Kim', 'Neyin öncülü (Test No)'],
+    ['Test No', 'Başlık', 'Task No (DEMO)', 'Öncül iş', 'Kim', 'Neyin öncülü (Test No)'],
     ['I-01', 'Parola', 'ABC-101', 'Önce parola', 'Ayşe', 'I-02'],
 ];
 
@@ -101,10 +101,10 @@ const GIRIS: unknown[][] = [
 
 const MEETINGS: unknown[][] = [
     [null, null, 'Hata Başlığı', 'Durum', 'Doğrulama', 'öNCELİK', 'iŞ GÜCÜ', 'AÇıklamna'],
-    [46084, 'GİB', 'Şifre sıfırlama çalışmıyor', 'Planlandı', 'Süreçte', null, '3 Gün', 'İlk not'],
+    [46084, 'ORN', 'Şifre sıfırlama çalışmıyor', 'Planlandı', 'Süreçte', null, '3 Gün', 'İlk not'],
     [null, null, null, null, null, null, null, 'Ek açıklama'],
     [null, null, 'Eksikliği'],
-    ['4.4', 'GİB', 'Yedekleme test edilecek', 'Süreçte', null, '8', '10 Gün', null],
+    ['4.4', 'ORN', 'Yedekleme test edilecek', 'Süreçte', null, '8', '10 Gün', null],
 ];
 
 const TESTS: unknown[][] = [
@@ -116,7 +116,7 @@ const TESTS: unknown[][] = [
     ['D-04', 'D', 'Olması beklenen', 2, '', '', 'Test edilemedi'],
 ];
 
-// Teslim planı ve GİB yanıtı sayfaları: Genel Liste'den formülle gelen sütunlar boş, elle girilenler dolu
+// Teslim planı ve müşteri yanıtı sayfaları: Genel Liste'den formülle gelen sütunlar boş, elle girilenler dolu
 const ARALIK: unknown[][] = [
     ['Aralık teslimi · geliştirme planı'],
     ['Test No', 'Önem Kademesi', 'Başlık', 'Alt küme', 'Karar kaynağı', 'Sunumdaki başlık', 'Toplantı kararı / notu', null, 'Alt küme', 'Madde'],
@@ -143,9 +143,9 @@ const WORKBOOK: WorkbookMatrices = {
     'CR Listesi': CR,
     'Test Kalemleri': TESTS,
     'Genel Liste': GENEL,
-    'GİB rapor ve roplantı çıktıları': MEETINGS,
+    'ORN rapor ve roplantı çıktıları': MEETINGS,
     'Aralık Teslimi': ARALIK,
-    'GİB’den Yanıt Beklenenler': YANIT,
+    'ORN’den Yanıt Beklenenler': YANIT,
     'Öncelikli Bulgular': ONCELIKLI,
 };
 
@@ -171,70 +171,70 @@ describe('hücre yardımcıları', () => {
     });
 });
 
-describe('parseGibWorkbook', () => {
-    const pkg = parseGibWorkbook(WORKBOOK, { now: NOW });
+describe('parsePocWorkbook', () => {
+    const pkg = parsePocWorkbook(WORKBOOK, { now: NOW });
     const byId = new Map(pkg.tasks.map(t => [t.id, t]));
 
     it('her bulgu Test No kimlikli bir görev olur', () => {
-        expect(pkg.tasks.map(t => t.id)).toEqual(['gib-I-01', 'gib-I-02', 'gib-D-04', 'gib-D-05']);
-        expect(byId.get('gib-I-01')!.name).toBe('I-01 · Parola politikası');
-        expect(byId.get('gib-I-01')!.jiraId).toBe('ABC-101');
-        expect(isGibWorkbook(Object.keys(WORKBOOK))).toBe(true);
-        expect(isGibWorkbook(['Sayfa1'])).toBe(false);
+        expect(pkg.tasks.map(t => t.id)).toEqual(['poc-I-01', 'poc-I-02', 'poc-D-04', 'poc-D-05']);
+        expect(byId.get('poc-I-01')!.name).toBe('I-01 · Parola politikası');
+        expect(byId.get('poc-I-01')!.jiraId).toBe('ABC-101');
+        expect(isPocFindingsWorkbook(Object.keys(WORKBOOK))).toBe(true);
+        expect(isPocFindingsWorkbook(['Sayfa1'])).toBe(false);
     });
 
     it('efor ekip sütunlarından; birincil ekip birim olur', () => {
-        const t = byId.get('gib-I-01')!;
+        const t = byId.get('poc-I-01')!;
         expect(t.time).toEqual({ best: 2.5, avg: 2.5, worst: 2.5 });
         expect(t.unit).toBe('EMS');
         expect(t.labels).toContain('İstemci'); // birden çok ekip etiketlenir
         expect(t.availability).toBe(true);
-        expect(byId.get('gib-I-02')!.unit).toBe('Genel'); // efor girilmemiş
+        expect(byId.get('poc-I-02')!.unit).toBe('Genel'); // efor girilmemiş
     });
 
     it('CR düzeyindeki efor ona bağlanan maddelere bölünür', () => {
-        expect(byId.get('gib-D-04')!.time.avg).toBe(3); // (4 + 2) / 2
+        expect(byId.get('poc-D-04')!.time.avg).toBe(3); // (4 + 2) / 2
         expect(pkg.summary.totalEffortDays).toBe(8.5);
         expect(pkg.summary.effortByTeam).toEqual({ EMS: 6, 'İstemci': 2.5, Test: 0, Dizin: 0 });
         expect(pkg.summary.withoutEffort).toBe(1);
     });
 
     it('durum: Excel durumu, yoksa MS0 → Yapılacak, diğer MS → Bekleyen', () => {
-        expect(byId.get('gib-I-01')!.status).toBe(TaskStatus.ToDo);
-        expect(byId.get('gib-I-02')!.status).toBe(TaskStatus.InProgress);
-        expect(byId.get('gib-D-04')!.status).toBe(TaskStatus.Done);
-        expect(byId.get('gib-D-05')!.status).toBe(TaskStatus.Done);
-        expect(byId.get('gib-D-05')!.includeInSprints).toBe(false);
-        expect(byId.get('gib-D-05')!.labels).toContain('İptal / Kapsam dışı');
-        expect(pkg.explicitStatusIds).toEqual(['gib-I-02', 'gib-D-04', 'gib-D-05']);
+        expect(byId.get('poc-I-01')!.status).toBe(TaskStatus.ToDo);
+        expect(byId.get('poc-I-02')!.status).toBe(TaskStatus.InProgress);
+        expect(byId.get('poc-D-04')!.status).toBe(TaskStatus.Done);
+        expect(byId.get('poc-D-05')!.status).toBe(TaskStatus.Done);
+        expect(byId.get('poc-D-05')!.includeInSprints).toBe(false);
+        expect(byId.get('poc-D-05')!.labels).toContain('İptal / Kapsam dışı');
+        expect(pkg.explicitStatusIds).toEqual(['poc-I-02', 'poc-D-04', 'poc-D-05']);
     });
 
     it('öncelik: puan 10 → Blocker; puan yoksa önem kademesinden', () => {
-        expect(byId.get('gib-I-01')!.priority).toBe('Blocker');
-        expect(byId.get('gib-I-02')!.priority).toBe('Medium'); // kademe 2
-        expect(byId.get('gib-D-04')!.priority).toBe('Medium'); // puan 8
-        expect(byId.get('gib-D-05')!.priority).toBe('Medium'); // puan 7,5
+        expect(byId.get('poc-I-01')!.priority).toBe('Blocker');
+        expect(byId.get('poc-I-02')!.priority).toBe('Medium'); // kademe 2
+        expect(byId.get('poc-D-04')!.priority).toBe('Medium'); // puan 8
+        expect(byId.get('poc-D-05')!.priority).toBe('Medium'); // puan 7,5
     });
 
     it('etiketler, tarihler ve atananlar', () => {
-        const t = byId.get('gib-I-01')!;
+        const t = byId.get('poc-I-01')!;
         expect(t.labels).toEqual(['MS0', 'Rapor 5.1', 'Zorunlu', 'PoC: Karşılanmadı', 'Hızlı aksiyon', 'EMS', 'İstemci', 'Planlama: İlk teslim', 'Kademe: 1', 'Öncelik puanı: 10', 'CR: CR-01']);
         // Öncelik puanı 8 ile 7,5 ayrı değerler olarak kalır (görev önceliğinde ikisi de Orta)
-        expect(byId.get('gib-D-04')!.labels).toContain('Öncelik puanı: 8');
-        expect(byId.get('gib-D-05')!.labels).toContain('Öncelik puanı: 7,5');
-        expect(byId.get('gib-D-05')!.labels).toContain('CR: CR-02');
+        expect(byId.get('poc-D-04')!.labels).toContain('Öncelik puanı: 8');
+        expect(byId.get('poc-D-05')!.labels).toContain('Öncelik puanı: 7,5');
+        expect(byId.get('poc-D-05')!.labels).toContain('CR: CR-02');
         expect(t.dueDate).toBe('2026-11-24');
         expect(t.issueType).toBe('bug');
-        const two = byId.get('gib-I-02')!;
+        const two = byId.get('poc-I-02')!;
         expect(two.resourceName).toBe('Ayşe');
         expect(two.notes).toContain('Atananlar: Ayşe, Mehmet');
         expect(two.startedAt).toBe('2026-11-04T09:00:00.000Z');
-        expect(byId.get('gib-D-04')!.resolvedAt).toBe('2026-11-14T17:00:00.000Z');
-        expect(byId.get('gib-D-04')!.resourceName).toBe('Atanmamış');
+        expect(byId.get('poc-D-04')!.resolvedAt).toBe('2026-11-14T17:00:00.000Z');
+        expect(byId.get('poc-D-04')!.resourceName).toBe('Atanmamış');
     });
 
     it('not: rapor, beklenen sonuç, soru ve iş kodu', () => {
-        const notes = byId.get('gib-I-01')!.notes;
+        const notes = byId.get('poc-I-01')!.notes;
         expect(notes).toContain('Rapordaki tespit: Uzun parola desteklenmiyor.');
         expect(notes).toContain('Müşteriye soru: Kural listesi?');
         expect(notes).toContain('İş kodu: CR-01-T01 · CR-01 · EP-01');
@@ -242,14 +242,14 @@ describe('parseGibWorkbook', () => {
     });
 
     it('epic → iş paketi; CR Listesi sırasından türetilir', () => {
-        expect(pkg.workPackages.map(w => w.id)).toEqual(['gib-EP-01', 'gib-EP-02']);
+        expect(pkg.workPackages.map(w => w.id)).toEqual(['poc-EP-01', 'poc-EP-02']);
         expect(pkg.workPackages[0].name).toBe('EP-01 · Kimlik Doğrulama');
-        expect(byId.get('gib-D-04')!.workPackageId).toBe('gib-EP-02');
+        expect(byId.get('poc-D-04')!.workPackageId).toBe('poc-EP-02');
         expect(pkg.summary.crs).toBe(2);
     });
 
     it('öncül: EMS çalışmasındaki "neyin öncülü"', () => {
-        expect(byId.get('gib-I-02')!.predecessor).toBe('gib-I-01');
+        expect(byId.get('poc-I-02')!.predecessor).toBe('poc-I-01');
         expect(pkg.summary.predecessors).toBe(1);
     });
 
@@ -266,7 +266,7 @@ describe('parseGibWorkbook', () => {
         expect(pkg.customerRequests[0].description).toContain('Madde: 3.3');
         expect(pkg.customerRequests[0].description).toContain('Ek açıklama');
         expect(pkg.customerRequests[1].description).toContain('Bölüm: Eksikliği');
-        expect(pkg.customerRequests[1].customerName).toBe('GİB');
+        expect(pkg.customerRequests[1].customerName).toBe('ORN');
     });
 
     it('PoC skoru güncel sonucu dikkate alır', () => {
@@ -284,9 +284,9 @@ describe('parseGibWorkbook', () => {
         expect(pkg.tagColors.MS0).toBeDefined();
     });
 
-    it('teslim planı, GİB yanıtı ve olası etki: etiket + not; Genel Liste\'de olmayan madde bildirilir', () => {
-        const i01 = pkg.tasks.find(t => t.id === 'gib-I-01')!;
-        const d04 = pkg.tasks.find(t => t.id === 'gib-D-04')!;
+    it('teslim planı, müşteri yanıtı ve olası etki: etiket + not; Genel Liste\'de olmayan madde bildirilir', () => {
+        const i01 = pkg.tasks.find(t => t.id === 'poc-I-01')!;
+        const d04 = pkg.tasks.find(t => t.id === 'poc-D-04')!;
         expect(i01.labels).toContain('Planlama: İlk teslim');
         expect(i01.labels).not.toContain('İlk teslim');
         expect(i01.notes).toContain('Olası etki: Kaba kuvvet saldırısına açık.');
@@ -306,29 +306,29 @@ describe('parseGibWorkbook', () => {
     });
 
     it('Genel Liste yoksa anlaşılır hata', () => {
-        expect(() => parseGibWorkbook({ Sayfa1: [] })).toThrow(/Genel Liste/);
+        expect(() => parsePocWorkbook({ Sayfa1: [] })).toThrow(/Genel Liste/);
     });
 
     it('sheetjs matrisiyle aynı sonucu verir', () => {
         const wb = XLSX.utils.book_new();
         Object.entries(WORKBOOK).forEach(([name, rows]) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), name));
-        const roundTrip = parseGibWorkbook(workbookToMatrices(XLSX.read(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }), { type: 'array' })), { now: NOW });
+        const roundTrip = parsePocWorkbook(workbookToMatrices(XLSX.read(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }), { type: 'array' })), { now: NOW });
         expect(roundTrip.summary).toEqual(pkg.summary);
         expect(roundTrip.tasks).toEqual(pkg.tasks);
     });
 });
 
-describe('applyGibImport', () => {
-    const pkg = parseGibWorkbook(WORKBOOK, { now: NOW });
+describe('applyPocImport', () => {
+    const pkg = parsePocWorkbook(WORKBOOK, { now: NOW });
     const now = new Date('2026-11-06T10:00:00.000Z');
-    const mks: Person = { id: 'p-mks', firstName: 'Mehmet Kemal', lastName: 'Sarı', departmentCode: 'U310', availableAA: 1, roles: [] };
+    const fnk: Person = { id: 'p-fnk', firstName: 'Fatma Nur', lastName: 'Kaya', departmentCode: 'U310', availableAA: 1, roles: [] };
 
     it('yeni proje + havuza yeni PY', () => {
-        const res = applyGibImport(createEmptyWorkspace(), pkg, { projectName: 'GİB', newPmName: 'MKS', now });
+        const res = applyPocImport(createEmptyWorkspace(), pkg, { projectName: 'ORN', newPmName: 'FNK', now });
         const project = res.workspace.projects.find(p => p.id === res.projectId)!;
         expect(res.createdProject).toBe(true);
         expect(res.createdPerson).toBe(true);
-        expect(project.name).toBe('GİB');
+        expect(project.name).toBe('ORN');
         expect(project.tasks).toHaveLength(4);
         expect(project.pmPersonId).toBe(res.pmPersonId);
         expect(project.jiraProjectKey).toBe('ABC');
@@ -337,23 +337,23 @@ describe('applyGibImport', () => {
         expect(project.workPackages).toHaveLength(2);
         expect(project.customerRequests).toHaveLength(2);
         const pm = res.workspace.people.find(p => p.id === res.pmPersonId)!;
-        expect(pm.firstName).toBe('MKS');
+        expect(pm.firstName).toBe('FNK');
         expect(pm.departmentCode).toBe('Tanımsız');
         expect(res.workspace.activeProjectId).toBe(project.id);
     });
 
     it('PY baş harfle havuzdaki kişiyle eşleşir (yeni kişi açılmaz)', () => {
-        expect(findPersonByName([mks], 'MKS')?.id).toBe('p-mks');
-        expect(findPersonByName([mks], 'mehmet kemal sarı')?.id).toBe('p-mks');
-        const ws = { ...createEmptyWorkspace(), people: [mks] };
-        const res = applyGibImport(ws, pkg, { projectName: 'GİB', newPmName: 'MKS', now });
+        expect(findPersonByName([fnk], 'FNK')?.id).toBe('p-fnk');
+        expect(findPersonByName([fnk], 'fatma nur kaya')?.id).toBe('p-fnk');
+        const ws = { ...createEmptyWorkspace(), people: [fnk] };
+        const res = applyPocImport(ws, pkg, { projectName: 'ORN', newPmName: 'FNK', now });
         expect(res.createdPerson).toBe(false);
-        expect(res.pmPersonId).toBe('p-mks');
+        expect(res.pmPersonId).toBe('p-fnk');
         expect(res.workspace.people).toHaveLength(1);
     });
 
     it('yeniden aktarım: Test No ile günceller, uygulamadaki işi korur', () => {
-        const first = applyGibImport(createEmptyWorkspace(), pkg, { projectName: 'GİB', newPmName: 'MKS', now });
+        const first = applyPocImport(createEmptyWorkspace(), pkg, { projectName: 'ORN', newPmName: 'FNK', now });
         const pid = first.projectId;
         // Uygulamada: I-01 sprinte alınıp "Süreçte"ye çekildi, elle bir görev eklendi, not yazıldı
         const edited = {
@@ -361,7 +361,7 @@ describe('applyGibImport', () => {
             projects: first.workspace.projects.map(p => p.id !== pid ? p : {
                 ...p,
                 tasks: [
-                    ...p.tasks.map(t => t.id === 'gib-I-01' ? { ...t, status: TaskStatus.InProgress, version: 2, comments: [{ author: 'MKS', text: 'başladık', date: NOW }] } : t),
+                    ...p.tasks.map(t => t.id === 'poc-I-01' ? { ...t, status: TaskStatus.InProgress, version: 2, comments: [{ author: 'FNK', text: 'başladık', date: NOW }] } : t),
                     { ...p.tasks[0], id: 'manual-1', name: 'Elle eklenen' },
                 ],
                 aiProfile: { ...p.aiProfile, summary: 'PY özeti' },
@@ -374,11 +374,11 @@ describe('applyGibImport', () => {
         const genel2 = GENEL.map(r => [...r]);
         genel2[3][15] = 'Kapandı';
         genel2[2][5] = 'Parola politikası (güncel)';
-        const pkg2 = parseGibWorkbook({ ...WORKBOOK, 'Genel Liste': genel2 }, { now: NOW });
-        const res = applyGibImport(edited, pkg2, { projectId: pid, projectName: 'GİB', pmPersonId: first.pmPersonId, now });
+        const pkg2 = parsePocWorkbook({ ...WORKBOOK, 'Genel Liste': genel2 }, { now: NOW });
+        const res = applyPocImport(edited, pkg2, { projectId: pid, projectName: 'ORN', pmPersonId: first.pmPersonId, now });
         const project = res.workspace.projects.find(p => p.id === pid)!;
-        const t1 = project.tasks.find(t => t.id === 'gib-I-01')!;
-        const t2 = project.tasks.find(t => t.id === 'gib-I-02')!;
+        const t1 = project.tasks.find(t => t.id === 'poc-I-01')!;
+        const t2 = project.tasks.find(t => t.id === 'poc-I-02')!;
 
         expect(res.createdProject).toBe(false);
         expect([res.added, res.updated, res.kept]).toEqual([0, 4, 1]);
@@ -395,29 +395,29 @@ describe('applyGibImport', () => {
     });
 
     it('yeniden aktarım Jira\'dan alınan alanları (durum, atanan, termin) ezmez; Excel alanları güncellenir', () => {
-        const first = applyGibImport(createEmptyWorkspace(), pkg, { projectName: 'GİB', newPmName: 'MKS', now });
+        const first = applyPocImport(createEmptyWorkspace(), pkg, { projectName: 'ORN', newPmName: 'FNK', now });
         const pid = first.projectId;
         // Jira eşitlemesi I-02'yi kapattı, atadı ve termin verdi
         const synced = {
             ...first.workspace,
             projects: first.workspace.projects.map(p => p.id !== pid ? p : {
                 ...p,
-                tasks: p.tasks.map(t => t.id === 'gib-I-02' ? { ...t, status: TaskStatus.Done, resourceName: 'Zeynep Ak', dueDate: '2026-12-31' } : t),
+                tasks: p.tasks.map(t => t.id === 'poc-I-02' ? { ...t, status: TaskStatus.Done, resourceName: 'Zeynep Ak', dueDate: '2026-12-31' } : t),
             }),
         };
         const genel2 = GENEL.map(r => [...r]);
         genel2[3][15] = 'Analizde'; // Excel'deki eski durum
         genel2[3][5] = 'Hesap kilitleme (güncel)';
-        const pkg2 = parseGibWorkbook({ ...WORKBOOK, 'Genel Liste': genel2 }, { now: NOW });
-        const res = applyGibImport(synced, pkg2, { projectId: pid, projectName: 'GİB', pmPersonId: first.pmPersonId, now });
-        const t2 = res.workspace.projects.find(p => p.id === pid)!.tasks.find(t => t.id === 'gib-I-02')!;
+        const pkg2 = parsePocWorkbook({ ...WORKBOOK, 'Genel Liste': genel2 }, { now: NOW });
+        const res = applyPocImport(synced, pkg2, { projectId: pid, projectName: 'ORN', pmPersonId: first.pmPersonId, now });
+        const t2 = res.workspace.projects.find(p => p.id === pid)!.tasks.find(t => t.id === 'poc-I-02')!;
         expect(t2).toMatchObject({ status: TaskStatus.Done, resourceName: 'Zeynep Ak', dueDate: '2026-12-31', name: 'I-02 · Hesap kilitleme (güncel)' });
     });
 
     it('başka projeler etkilenmez', () => {
         const other = createProject('Başka');
         const ws = { ...createEmptyWorkspace(), projects: [other] };
-        const res = applyGibImport(ws, pkg, { projectName: 'GİB', newPmName: 'MKS', now });
+        const res = applyPocImport(ws, pkg, { projectName: 'ORN', newPmName: 'FNK', now });
         expect(res.workspace.projects[0]).toBe(other);
         expect(res.workspace.projects).toHaveLength(2);
     });
@@ -452,7 +452,7 @@ describe('planlama kategorileri ve PoC test listesi', () => {
     ];
     const sonrasi = [['Aralık sonrası'], ['Test No', 'Başlık', 'Alt küme', 'Karar kaynağı'],
         ['B-01', null, '1 · Proje ekibi kısıtı', ''],
-        ['B-02', null, '2 · GİB’in ilk teslimat sonrası talebi', ''],
+        ['B-02', null, '2 · Müşterinin ilk teslimat sonrası talebi', ''],
         ['B-03', null, '3 · Müşteri ile iletişime geçilecek', ''],
     ];
     const yanit = [['Yanıt'], ['Test No', 'Başlık', 'Alt küme', 'Yanıt durumu'],
@@ -471,15 +471,15 @@ describe('planlama kategorileri ve PoC test listesi', () => {
         ['Z-02', 'Z', 'Olması beklenen', 2, '', '', 'Değerlendirme dışı'],
     ];
     const wb: WorkbookMatrices = {
-        'Genel Liste': genel, 'Aralık Teslimi': aralik, 'Aralık Sonrası Teslim': sonrasi, 'GİB’den Yanıt Beklenenler': yanit, 'Test Kalemleri': tests,
+        'Genel Liste': genel, 'Aralık Teslimi': aralik, 'Aralık Sonrası Teslim': sonrasi, 'ORN’den Yanıt Beklenenler': yanit, 'Test Kalemleri': tests,
     };
-    const pkg = parseGibWorkbook(wb, { now: NOW });
-    const cat = (id: string) => pkg.tasks.find(t => t.id === `gib-${id}`)!.labels!.filter(l => l.startsWith('Planlama:'));
+    const pkg = parsePocWorkbook(wb, { now: NOW });
+    const cat = (id: string) => pkg.tasks.find(t => t.id === `poc-${id}`)!.labels!.filter(l => l.startsWith('Planlama:'));
 
-    it('İlk teslim: Aralık sayfası, "Dahil edilmeye çalışılacak" hariç; GİB yanıtı beklense de Aralık planında kalır', () => {
+    it('İlk teslim: Aralık sayfası, "Dahil edilmeye çalışılacak" hariç; müşteri yanıtı beklense de Aralık planında kalır', () => {
         expect(cat('A-01')).toEqual(['Planlama: İlk teslim']);
         expect(cat('L-02')).toEqual(['Planlama: İlk teslim']);
-        expect(pkg.tasks.find(t => t.id === 'gib-L-02')!.labels).toContain('Müşteri yanıtı bekleniyor');
+        expect(pkg.tasks.find(t => t.id === 'poc-L-02')!.labels).toContain('Müşteri yanıtı bekleniyor');
     });
 
     it('Proje ekibi: alt küme 1 ve Aralık "Dahil edilmeye çalışılacak"; Müşteri sonrası: 2; Müşteri netleştirmesi: 3 ve yanıt beklenenler', () => {
@@ -500,11 +500,11 @@ describe('planlama kategorileri ve PoC test listesi', () => {
 
     it('aktarım projeye test listesini yazar; PoC göstergesi canlı skordan; yeniden aktarım PY ayarlarını korur', () => {
         const now = new Date('2026-11-26T10:00:00.000Z');
-        const first = applyGibImport(createEmptyWorkspace(), pkg, { projectName: 'GİB', newPmName: 'MKS', now, source: 'takip.xlsx' });
+        const first = applyPocImport(createEmptyWorkspace(), pkg, { projectName: 'ORN', newPmName: 'FNK', now, source: 'takip.xlsx' });
         let project = first.workspace.projects.find(p => p.id === first.projectId)!;
         expect(project.poc).toMatchObject({ source: 'takip.xlsx', importedAt: now.toISOString() });
         expect(project.poc!.tests).toHaveLength(9);
-        const kpi = project.kpis!.find(k => k.id === 'gib-kpi-poc')!;
+        const kpi = project.kpis!.find(k => k.id === 'poc-kpi-poc')!;
         // Payda: değerlendirilmiş testler (B-02 test edilemedi, Z-02 değerlendirme dışı hariç) 3+2+3+3+2+3+3 = 19
         // Bugün (tüm görevler açık) = Doğrulanmış = (3·1 [Z-01] + 2·0,5 [A-02] + 3·0,5 [B-03]) / 19
         expect(kpi.points.at(-1)!.value).toBeCloseTo(100 * 5.5 / 19, 1);
@@ -512,7 +512,7 @@ describe('planlama kategorileri ve PoC test listesi', () => {
         expect(kpi.baseline).toBeCloseTo(100 * 4 / 19, 1);
 
         const ws = { ...first.workspace, projects: first.workspace.projects.map(p => (p.id === project.id ? { ...p, poc: { ...p.poc!, settings: { scopeLabels: ['Planlama: İlk teslim'] } } } : p)) };
-        const again = applyGibImport(ws, pkg, { projectId: project.id, projectName: 'GİB', pmPersonId: first.pmPersonId, now });
+        const again = applyPocImport(ws, pkg, { projectId: project.id, projectName: 'ORN', pmPersonId: first.pmPersonId, now });
         project = again.workspace.projects.find(p => p.id === project.id)!;
         expect(project.poc!.settings).toEqual({ scopeLabels: ['Planlama: İlk teslim'] });
     });

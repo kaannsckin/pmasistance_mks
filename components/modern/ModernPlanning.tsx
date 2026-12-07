@@ -23,7 +23,7 @@ import ReleasePlanner from './planning/ReleasePlanner';
 import { usePlanningContext } from './planning/usePlanningContext';
 import PlanBoard from './planning/PlanBoard';
 import RcPlanView from './planning/RcPlanView';
-import { gibTemplateApplicable } from '../../utils/export/gibAralik/download';
+import { pocPlanTemplateApplicable } from '../../utils/export/pocPlan/download';
 import type { RcPlan } from '../../utils/planning/rcPlanStore';
 import ProjectCalendarSheet from './planning/ProjectCalendarSheet';
 import type { SprintChange } from '../../utils/planning/planBoard';
@@ -130,7 +130,7 @@ const ModernPlanning: React.FC<Props> = ({ project, workspace, me, visibleProjec
                     )}
                     <SelectionStrip className="m-segmented" role="tablist" label="Planlama kipi" selection={mode}>
                         <button type="button" role="tab" className="m-segment" aria-selected={mode === 'plan'} onClick={() => setMode('plan')}>Plan</button>
-                        {gibTemplateApplicable(project) && <button type="button" role="tab" className="m-segment" aria-selected={mode === 'rc'} onClick={() => setMode('rc')}>RC planı</button>}
+                        {pocPlanTemplateApplicable(project) && <button type="button" role="tab" className="m-segment" aria-selected={mode === 'rc'} onClick={() => setMode('rc')}>RC planı</button>}
                         <button type="button" role="tab" className="m-segment" aria-selected={mode === 'release'} onClick={() => setMode('release')}>Sürüm sihirbazı</button>
                         <button type="button" role="tab" className="m-segment" aria-selected={mode === 'simulate'} onClick={() => setMode('simulate')}>Plan simülasyonu</button>
                         <button type="button" role="tab" className="m-segment" aria-selected={mode === 'jira-sprints'} onClick={() => setMode('jira-sprints')}>Jira sprintleri</button>

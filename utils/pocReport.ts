@@ -1,15 +1,15 @@
 import type { Project, Task } from '../types';
 import {
-    AWAITING_LABEL, canonicalPocLabel, categoryName, computePocScores, importanceKey, IMPORTANCE_ORDER, pocCategoryRows, PocCategoryRow, pocDistribution, PocDistribution, PocScores, scopeTaskIds,
-} from './gibPoc';
+    AWAITING_LABEL, canonicalPocLabel, categoryName, computePocScores, importanceKey, IMPORTANCE_ORDER, pocCategoryRows, PocCategoryRow, pocDistribution, PocDistribution, PocScores, scopeTaskIds, testTaskIds,
+} from './pocProject';
 
 /**
  * Planlama raporu (aylık sunum) verisi: sunumdaki göstergeler proje
  * verisinden üretilir. Dashboard, zamanlanmış rapor ve sunum aynı hesabı
- * (gibPoc) kullanır. Saf; PowerPoint çizimi gibReportPpt.ts'de.
+ * (pocProject) kullanır. Saf; PowerPoint çizimi pocReportPpt.ts'de.
  */
 
-export interface GibReportHeading {
+export interface PocReportHeading {
     /** İş paketi (epic) adı ya da "İş paketi yok" */
     name: string;
     items: number;
@@ -17,7 +17,7 @@ export interface GibReportHeading {
     done: number;
 }
 
-export interface GibReportData {
+export interface PocReportData {
     projectName: string;
     /** "Kasım 2026" */
     period: string;
@@ -33,7 +33,7 @@ export interface GibReportData {
     scopeByImportance: Record<string, number>;
     scopeName: string;
     /** Kapsamdaki maddeler başlık (epic) bazında */
-    headings: GibReportHeading[];
+    headings: PocReportHeading[];
     categories: (PocCategoryRow & { contribution?: number; alone?: number; awaiting: number })[];
 }
 
@@ -41,12 +41,12 @@ const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz'
 
 const importanceOfTask = (t: Task): string => (t.labels || []).map(importanceKey).find(Boolean) || 'Diğer';
 
-export const buildGibReport = (project: Project, opts: { now?: Date; scope?: string[]; awaitingLabel?: string } = {}): GibReportData | undefined => {
+export const buildPocReport = (project: Project, opts: { now?: Date; scope?: string[]; awaitingLabel?: string } = {}): PocReportData | undefined => {
     const scores = computePocScores(project, opts.scope);
     if (!scores) return undefined;
     const now = opts.now || new Date();
     const tests = project.poc!.tests;
-    const ids = new Set(tests.map(t => t.taskId || `gib-${t.testNo}`));
+    const ids = new Set(tests.flatMap(testTaskIds));
     const tracked = project.tasks.filter(t => ids.has(t.id));
     const scopeIds = scopeTaskIds(project.tasks, scores.scope);
     const inScope = tracked.filter(t => scopeIds.has(t.id));
@@ -54,7 +54,7 @@ export const buildGibReport = (project: Project, opts: { now?: Date; scope?: str
     inScope.forEach(t => { const k = importanceOfTask(t); scopeByImportance[k] = (scopeByImportance[k] || 0) + 1; });
 
     const wpName = (id?: string) => project.workPackages.find(w => w.id === id)?.name || 'İş paketi yok';
-    const heads = new Map<string, GibReportHeading>();
+    const heads = new Map<string, PocReportHeading>();
     for (const t of inScope) {
         const name = wpName(t.workPackageId);
         const h = heads.get(name) || { name, items: 0, byImportance: {}, done: 0 };

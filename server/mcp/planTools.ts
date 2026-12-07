@@ -11,9 +11,14 @@
 import type { Leave, Project, Task, TaskStatus, WorkspaceData } from '../../types.js';
 import { alignRcVersions, isRcLabel, sprintNumberByName } from '../../utils/planning/rcPlan.js';
 import { DEFAULT_PLAN_LOCK, lockTasks } from '../../utils/planning/planLock.js';
-import { buildGibModel, currentPocScore, loadMatrix } from '../../utils/export/gibAralik/model.js';
-import { gibExportFileName, gibWorkbookBuffer } from '../../utils/export/gibAralik/workbook.js';
+import { buildPocPlanModel, currentPocScore, loadMatrix } from '../../utils/export/pocPlan/model.js';
+import { pocPlanFileName, pocPlanWorkbookBuffer } from '../../utils/export/pocPlan/workbook.js';
+import { LEGACY_PLAN_TEMPLATE_ID } from '../../utils/legacyIds.js';
 import type { McpTool } from './protocol.js';
+
+/** `export_excel` şablon kimliği; eski kimlik takma ad olarak kabul edilir */
+export const PLAN_TEMPLATE_ID = 'rc-plan';
+export const PLAN_TEMPLATE_IDS: readonly string[] = [PLAN_TEMPLATE_ID, LEGACY_PLAN_TEMPLATE_ID];
 
 // ---------------------------------------------------------------- yedek deposu
 
@@ -116,8 +121,8 @@ export const PLAN_TOOL_SPECS: McpTool[] = [
     },
     {
         name: 'export_excel',
-        description: 'Projenin şablonlu Excel planını üretir (template "gib-aralik": Özet, İlerleme, Kapsam, Plan/Gantt, Haftalık takvim, Test, Kişi yükü, Kontrol, PoC kalemleri, düz tablolar). Dosyayı dışa aktarım klasörüne yazar ve yolunu, güncel PoC skorunu ve kapasite aşımlarını döndürür. Salt okunur (veriyi değiştirmez).',
-        inputSchema: { type: 'object', properties: { projectId: { type: 'string' }, template: { type: 'string', enum: ['gib-aralik'] }, today: { type: 'string', description: 'YYYY-AA-GG (varsayılan bugün)' } }, required: ['projectId'] },
+        description: 'Projenin şablonlu Excel planını üretir (template "rc-plan": Özet, İlerleme, Kapsam, Plan/Gantt, Haftalık takvim, Test, Kişi yükü, Kontrol, PoC kalemleri, düz tablolar). Dosyayı dışa aktarım klasörüne yazar ve yolunu, güncel PoC skorunu ve kapasite aşımlarını döndürür. Salt okunur (veriyi değiştirmez).',
+        inputSchema: { type: 'object', properties: { projectId: { type: 'string' }, template: { type: 'string', enum: [...PLAN_TEMPLATE_IDS] }, today: { type: 'string', description: 'YYYY-AA-GG (varsayılan bugün)' } }, required: ['projectId'] },
         annotations: { readOnlyHint: true },
     },
     {
@@ -225,7 +230,7 @@ export const stamp = (d: Date) => `${d.getFullYear()}${String(d.getMonth() + 1).
 
 /** Excel modelinin kısa özeti (araç çıktısı) */
 export const exportSummary = (project: Project, ws: WorkspaceData, today: Date) => {
-    const model = buildGibModel(project, { today, people: ws.people, leaves: ws.leaves || [] });
+    const model = buildPocPlanModel(project, { today, people: ws.people, leaves: ws.leaves || [] });
     const lm = loadMatrix(model);
     const over: string[] = [];
     model.resources.forEach(([p]) => model.W.slice(model.W.indexOf(model.cur)).forEach(w => {
@@ -235,7 +240,7 @@ export const exportSummary = (project: Project, ws: WorkspaceData, today: Date) 
     return { model, poc: currentPocScore(model), over };
 };
 
-export const writeGibExcel = async (project: Project, ws: WorkspaceData, today: Date) => {
+export const writePocPlanExcel = async (project: Project, ws: WorkspaceData, today: Date) => {
     const s = exportSummary(project, ws, today);
-    return { ...s, bytes: await gibWorkbookBuffer(s.model), name: gibExportFileName(project.name, today) };
+    return { ...s, bytes: await pocPlanWorkbookBuffer(s.model), name: pocPlanFileName(project.name, today) };
 };

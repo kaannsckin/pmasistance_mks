@@ -1,10 +1,10 @@
 import React, { useMemo, useRef, useState } from 'react';
 import type { Project, Task, WorkspaceData } from '../../../types';
-import { buildGibModel, GibModel, GTask, loadMatrix, pocRows, trDate } from '../../../utils/export/gibAralik/model';
-import { teamColor, teamLabel, teamsOf, weeklyCalendar, takeCalendarSnapshot, loadFill } from '../../../utils/export/gibAralik/calendar';
-import type { GibImportResult } from '../../../utils/export/gibAralik/importPlan';
+import { buildPocPlanModel, PocPlanModel, GTask, loadMatrix, pocRows, trDate } from '../../../utils/export/pocPlan/model';
+import { teamColor, teamLabel, teamsOf, weeklyCalendar, takeCalendarSnapshot, loadFill } from '../../../utils/export/pocPlan/calendar';
+import type { PocPlanImportResult } from '../../../utils/export/pocPlan/importPlan';
 import { addSnapshot, RcCellStyle, RcPlan, RcSnapshotRow } from '../../../utils/planning/rcPlanStore';
-import { downloadGibWorkbook } from '../../../utils/export/gibAralik/download';
+import { downloadPocPlanWorkbook } from '../../../utils/export/pocPlan/download';
 import TaskKeyButton from '../TaskKeyButton';
 import JiraKeyLink from '../JiraKeyLink';
 import { Icon } from '../icons';
@@ -66,13 +66,13 @@ const RcPlanView: React.FC<Props> = ({ project, workspace, canEdit, me, onViewTa
     const [tab, setTab] = useState<Tab>('takvim');
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
-    const [preview, setPreview] = useState<{ result: GibImportResult; file: string } | null>(null);
+    const [preview, setPreview] = useState<{ result: PocPlanImportResult; file: string } | null>(null);
     const [snapId, setSnapId] = useState<string | null>(null);
     const fileRef = useRef<HTMLInputElement>(null);
     const plan = project.rcPlan;
 
-    const model = useMemo<GibModel | null>(() => {
-        try { return buildGibModel(project, { people: workspace.people, leaves: workspace.leaves || [] }); } catch { return null; }
+    const model = useMemo<PocPlanModel | null>(() => {
+        try { return buildPocPlanModel(project, { people: workspace.people, leaves: workspace.leaves || [] }); } catch { return null; }
     }, [project, workspace.people, workspace.leaves]);
     const calendar = useMemo(() => (model ? weeklyCalendar(model) : null), [model]);
     const byId = useMemo(() => new Map(project.tasks.map(t => [t.id, t] as const)), [project.tasks]);
@@ -84,18 +84,18 @@ const RcPlanView: React.FC<Props> = ({ project, workspace, canEdit, me, onViewTa
     const onFile = async (f: File) => {
         setBusy(true); setError(null);
         try {
-            const [{ default: ExcelJS }, imp] = await Promise.all([import('exceljs'), import('../../../utils/export/gibAralik/importPlan')]);
+            const [{ default: ExcelJS }, imp] = await Promise.all([import('exceljs'), import('../../../utils/export/pocPlan/importPlan')]);
             const wb = new ExcelJS.Workbook();
             await wb.xlsx.load(await f.arrayBuffer());
-            const parsed = imp.readGibPlanWorkbook(wb);
-            setPreview({ result: imp.planGibImport(project, workspace.people, parsed, { source: f.name }), file: f.name });
+            const parsed = imp.readPocPlanWorkbook(wb);
+            setPreview({ result: imp.planPocPlanImport(project, workspace.people, parsed, { source: f.name }), file: f.name });
         } catch (e) {
             setError(`Excel okunamadı: ${e instanceof Error ? e.message : String(e)}`);
         } finally { setBusy(false); }
     };
     const exportExcel = async () => {
         setBusy(true); setError(null);
-        try { await downloadGibWorkbook(project, workspace); } catch (e) { setError(`Excel üretilemedi: ${e instanceof Error ? e.message : String(e)}`); } finally { setBusy(false); }
+        try { await downloadPocPlanWorkbook(project, workspace); } catch (e) { setError(`Excel üretilemedi: ${e instanceof Error ? e.message : String(e)}`); } finally { setBusy(false); }
     };
     const snapshot = () => {
         if (!model || !plan || !onSaveRcPlan) return;

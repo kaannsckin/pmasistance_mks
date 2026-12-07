@@ -1,6 +1,6 @@
 import type { Project } from '../types';
-import { importanceLine, pct, signedPoints, syncLabel } from './gibPoc';
-import { buildGibReport, GibReportData } from './gibReport';
+import { importanceLine, pct, signedPoints, syncLabel } from './pocProject';
+import { buildPocReport, PocReportData } from './pocReport';
 
 /**
  * PoC Planlama Raporu — PowerPoint çıktısı (pptxgenjs, isteğe bağlı yüklenir).
@@ -18,11 +18,11 @@ const FONT = 'Calibri';
 
 const n = (v: number) => v.toLocaleString('tr-TR');
 
-export const gibReportFileName = (d: GibReportData): string =>
-    `${d.projectName.replace(/[^\p{L}\p{N}]+/gu, '_')}_GIB_Planlama_Raporu_${d.period.replace(/\s+/g, '_')}.pptx`;
+export const pocReportFileName = (d: PocReportData): string =>
+    `${d.projectName.replace(/[^\p{L}\p{N}]+/gu, '_')}_PoC_Planlama_Raporu_${d.period.replace(/\s+/g, '_')}.pptx`;
 
-export const exportGibReportToPpt = async (project: Project, opts: { scope?: string[]; now?: Date } = {}): Promise<boolean> => {
-    const d = buildGibReport(project, opts);
+export const exportPocReportToPpt = async (project: Project, opts: { scope?: string[]; now?: Date } = {}): Promise<boolean> => {
+    const d = buildPocReport(project, opts);
     if (!d) return false;
     const PptxGenJS = (await import('pptxgenjs')).default;
     const pptx = new PptxGenJS();
@@ -120,6 +120,6 @@ export const exportGibReportToPpt = async (project: Project, opts: { scope?: str
         ...(rows.length ? rows : [['Tamamlandı', '1'], ['Diğer durumlar', '0']]).map(td),
     ], { x: 0.5, y: 3.5, w: 6.0, fontSize: 13, fontFace: FONT, color: DARK, border: { type: 'solid', color: 'E5E7EB', pt: 1 }, colW: [4.0, 2.0] });
 
-    await pptx.writeFile({ fileName: gibReportFileName(d) });
+    await pptx.writeFile({ fileName: pocReportFileName(d) });
     return true;
 };

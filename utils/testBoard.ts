@@ -9,7 +9,7 @@ import { foldTr } from './rag/text';
 import { isoWeekOf } from './weeklyReport';
 
 /**
- * Testler sekmesi: kayıtlı bir Jira filtresindeki (ör. gib_testset) açık ve
+ * Testler sekmesi: kayıtlı bir Jira filtresindeki (ör. demo_testset) açık ve
  * kapalı kayıtlar kural tabanlı bir panoya dağıtılır. Kolonu durum tek başına
  * belirlemez; durum, tür, atanan (ve rolü / bileşen liderliği), açan (ve
  * rolü), bileşen, etiket birleştirilir. Kart, sıradaki ilk uyan kolona düşer;

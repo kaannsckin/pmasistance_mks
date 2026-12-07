@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { PocScoreSettings, Project, WorkflowConfig } from '../../types';
-import { categoryName, categoryPrefixOf, computePocScores, pct, pocCategories, pocDistribution, signedPoints, syncLabel } from '../../utils/gibPoc';
+import { categoryName, categoryPrefixOf, computePocScores, pct, pocCategories, pocDistribution, signedPoints, syncLabel } from '../../utils/pocProject';
 import { isProgressPercent } from '../../utils/progress';
 import { ProgressWeightsEditor } from './dashboard/DashboardSettings';
 

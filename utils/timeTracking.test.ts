@@ -11,11 +11,11 @@ describe('Jira zaman takibi', () => {
         expect(secondsToHours(1)).toBe(1 / 3600);
         const issue = { originalEstimateSeconds: null, timeSpentSeconds: 0, remainingEstimateSeconds: 900,
             aggregateOriginalEstimateSeconds: 7200, aggregateRemainingEstimateSeconds: null, aggregateTimeSpentSeconds: 0,
-            parentKey: 'MKS-1', subtaskKeys: ['MKS-3'] } as JiraIssueRecord;
+            parentKey: 'DEMO-1', subtaskKeys: ['DEMO-3'] } as JiraIssueRecord;
         expect(jiraTimeFields(issue, '2026-11-24')).toEqual({
             originalEstimateHours: undefined, actualHours: 0, remainingEstimateHours: 0.25,
             aggregateOriginalEstimateHours: 2, aggregateRemainingHours: undefined, aggregateSpentHours: 0,
-            jiraParentKey: 'MKS-1', jiraSubtaskKeys: ['MKS-3'], timeTrackingAt: '2026-11-24',
+            jiraParentKey: 'DEMO-1', jiraSubtaskKeys: ['DEMO-3'], timeTrackingAt: '2026-11-24',
         });
         expect(jiraTimeFields({ originalEstimateSeconds: 0, timeSpentSeconds: null } as JiraIssueRecord)).not.toHaveProperty('remainingEstimateHours');
     });

@@ -28,8 +28,8 @@ describe('proje takvimi: RC, test haftası, üst kayıt', () => {
         expect(cal.sprints[0]).toMatchObject({ version: 3, name: 'RC3' });
         expect([cal.sprints[0].releaseFrom.getDate(), cal.sprints[0].releaseTo.getDate()]).toEqual([4, 6]);
         expect(weekKind(cal, 0)).toBe('◆ RC3 4–6 Ara');
-        const ics = calendarIcs(cal, 'GİB');
-        expect(ics).toContain('SUMMARY:GİB · RC3 yayını (Sprint 3)');
+        const ics = calendarIcs(cal, 'ORN');
+        expect(ics).toContain('SUMMARY:ORN · RC3 yayını (Sprint 3)');
         expect(ics).toContain('DTSTART;VALUE=DATE:20261204');
         expect(ics).toContain('DTEND;VALUE=DATE:20261207');
     });
@@ -53,10 +53,10 @@ describe('proje takvimi: RC, test haftası, üst kayıt', () => {
 
     it('üst kayıt: bağlı kayıtları üst kaydın iş paketinde (takımında), kişi yükleri kendi RC haftasında', () => {
         const parent = task({ id: 'p', jiraId: 'DEMO-6881', name: 'Test Bulguları', days: 0, unit: 'Destek', resourceName: 'Vedat',
-            jiraLinks: [{ type: 'Aktiviteler', dir: 'out', key: 'MPS-1' }, { type: 'Child-Issue', dir: 'out', key: 'MPS-2' }, { type: 'Blocks', dir: 'out', key: 'MPS-3' }] });
-        const a = task({ id: 'a', jiraId: 'MPS-1', days: 0.5, version: 3, labels: ['RC3'], resourceName: 'Ayşe' });
-        const b = task({ id: 'b', jiraId: 'MPS-2', days: 1, version: 4, labels: ['RC4'] });
-        const c = task({ id: 'c', jiraId: 'MPS-3', days: 1, version: 4 });
+            jiraLinks: [{ type: 'Aktiviteler', dir: 'out', key: 'ORNEK-1' }, { type: 'Child-Issue', dir: 'out', key: 'ORNEK-2' }, { type: 'Blocks', dir: 'out', key: 'ORNEK-3' }] });
+        const a = task({ id: 'a', jiraId: 'ORNEK-1', days: 0.5, version: 3, labels: ['RC3'], resourceName: 'Ayşe' });
+        const b = task({ id: 'b', jiraId: 'ORNEK-2', days: 1, version: 4, labels: ['RC4'] });
+        const c = task({ id: 'c', jiraId: 'ORNEK-3', days: 1, version: 4 });
         const { parents, parentOf } = parentLinks([parent, a, b, c]);
         expect(parents.map(p => p.key)).toEqual(['DEMO-6881']);
         expect(parentOf.get('a')?.children).toEqual({ a: 'Aktiviteler', b: 'Child-Issue' }); // Blocks üst-alt değil
@@ -93,8 +93,8 @@ describe('iş paketi = bileşen, epic = epic, milestone = RC', () => {
         expect(componentOf({ components: ['Destek', 'İstemci'], unit: 'Destek' }, 'Destek')).toBe('İstemci');
         expect(componentOf({ components: [], unit: 'Genel' }, 'Destek')).toBeUndefined();
         const p = project([
-            task({ id: 'x', days: 1, version: 3, labels: ['RC3'], jiraId: 'MPS-1' }),
-            task({ id: 'y', days: 1, version: 4, labels: ['RC4'], jiraId: 'MPS-2' }),
+            task({ id: 'x', days: 1, version: 3, labels: ['RC3'], jiraId: 'ORNEK-1' }),
+            task({ id: 'y', days: 1, version: 4, labels: ['RC4'], jiraId: 'ORNEK-2' }),
         ]);
         p.tasks[0].components = ['İstemci']; p.tasks[0].jiraEpicKey = 'DEMO-6386';
         p.tasks[1].workPackageId = 'ep2';
@@ -147,9 +147,9 @@ describe('Gantt düzenleme (MS Project tarzı)', () => {
         expect(dependencyConflicts(all, e).size).toBe(0);
     });
 
-    it('milestone görünümü yalnız RC: Milestone-Gib etiketi kilometre taşı değil', () => {
-        const t1 = task({ days: 1, version: 3, labels: ['Milestone-Gib-0'] });
-        const t2 = task({ days: 1, version: 7, labels: ['Milestone-Gib-1'] });
+    it('milestone görünümü yalnız RC: Milestone etiketi kilometre taşı değil', () => {
+        const t1 = task({ days: 1, version: 3, labels: ['Milestone-0'] });
+        const t2 = task({ days: 1, version: 7, labels: ['Milestone-1'] });
         const keys = buildProjectCalendar({ project: project([t1, t2]), today, groupBy: 'ms' }).groups.map(g => g.key).sort();
         expect(keys).toEqual(['RC dışı', 'RC3']);
     });
@@ -167,8 +167,8 @@ describe('iş paketi satırı = takım', () => {
 describe('özet görev (MS Project summary task)', () => {
     it('alt görevler özetin altında, özet kendi takımında; tek parça da yeter', () => {
         const sum = task({ id: 's', name: 'Spam', days: 0, unit: 'EMS', resourceName: 'Ali' });
-        const a = { ...task({ id: 'a', jiraId: 'MPS-1', days: 2, version: 3 }), outlineParentId: 's' };
-        const b = { ...task({ id: 'b', jiraId: 'MPS-2', days: 2, version: 5 }), outlineParentId: 's' };
+        const a = { ...task({ id: 'a', jiraId: 'ORNEK-1', days: 2, version: 3 }), outlineParentId: 's' };
+        const b = { ...task({ id: 'b', jiraId: 'ORNEK-2', days: 2, version: 5 }), outlineParentId: 's' };
         const { parents, parentOf } = parentLinks([sum, a, b]);
         expect(parents).toEqual([{ taskId: 's', key: 'Özet', name: 'Spam', children: { a: 'Özet görev', b: 'Özet görev' } }]);
         expect(parentOf.get('b')?.taskId).toBe('s');

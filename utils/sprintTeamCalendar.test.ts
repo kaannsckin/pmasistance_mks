@@ -59,7 +59,7 @@ describe('sprint ekip takvimi', () => {
 
     it('Jira kayıtlarını e-posta ya da ada göre takvim kişisine ve gününe yerleştirir', () => {
         const people: Person[] = [{ id: 'a', firstName: 'Ayşe', lastName: 'Demir', email: 'ayse@kurum.gov.tr', departmentCode: 'U300', availableAA: 1, roles: [] }];
-        const entry = (author: string, date: string, hours: number, authorEmail?: string) => ({ issueKey: 'MKS-1', author, authorEmail, date, hours });
+        const entry = (author: string, date: string, hours: number, authorEmail?: string) => ({ issueKey: 'DEMO-1', author, authorEmail, date, hours });
         const index = indexSprintWorklogs(['ayşe demir', 'ali can'], [
             entry('A. Demir', '2026-11-23', 2, 'AYSE@kurum.gov.tr'),
             entry('Ayşe Demir', '2026-11-23', 1.5),
@@ -77,16 +77,16 @@ describe('sprint ekip takvimi', () => {
         project.settings = { ...project.settings, projectStartDate: '2026-11-23', sprintDuration: 1, globalTestDays: 1 };
         project.resources = [{ id: 'a', name: 'Ali Can', unit: 'U300', title: '', participation: 100 }];
         project.tasks = [
-            task('a', 'Ali Can', 1, { jiraId: 'mks-1', startedAt: '2026-11-20T08:00:00Z', remainingEstimateHours: 3 }),
-            task('b', 'Ali Can', 0, { jiraId: 'MKS-2', dueDate: '2026-11-25' }),
+            task('a', 'Ali Can', 1, { jiraId: 'demo-1', startedAt: '2026-11-20T08:00:00Z', remainingEstimateHours: 3 }),
+            task('b', 'Ali Can', 0, { jiraId: 'DEMO-2', dueDate: '2026-11-25' }),
             task('c', 'Ali Can', 2, { dueDate: '2026-11-25' }),
         ];
         const calendar = buildSprintTeamCalendar(project, buildLanes(project)[1], [], []);
         const [row] = calendar.rows;
         const logs = indexSprintWorklogs([row.key], [
-            { issueKey: 'MKS-1', author: 'Ali Can', date: '2026-11-24', hours: 2 },
-            { issueKey: 'MKS-1', author: 'Ali Can', date: '2026-11-26', hours: 1 },
-            { issueKey: 'MKS-2', author: 'Ali Can', date: '2026-11-23', hours: 4 },
+            { issueKey: 'DEMO-1', author: 'Ali Can', date: '2026-11-24', hours: 2 },
+            { issueKey: 'DEMO-1', author: 'Ali Can', date: '2026-11-26', hours: 1 },
+            { issueKey: 'DEMO-2', author: 'Ali Can', date: '2026-11-23', hours: 4 },
         ], []);
         expect(summarizeSprintTasks(row, calendar.days, logs)).toEqual([
             expect.objectContaining({ estimate: 8, startedAt: '2026-11-20T08:00:00Z', plannedStart: '2026-11-23', logged: 3, lastLog: '2026-11-26', remaining: 3 }),
@@ -102,8 +102,8 @@ describe('sprint ekip takvimi', () => {
         project.settings = { ...project.settings, projectStartDate: '2026-11-23', sprintDuration: 1, globalTestDays: 1 };
         project.resources = [{ id: 'a', name: 'Ali Can', unit: 'U300', title: '', participation: 100 }];
         project.tasks = [
-            task('suren', 'Ali Can', 1, { jiraId: 'MKS-1', status: TaskStatus.InProgress, startedAt: '2026-11-23T08:00:00Z', remainingEstimateHours: 6 }),
-            task('kayitli', 'Ali Can', 1, { jiraId: 'MKS-2' }), // durum Yapılacak ama 24'ünde kayıt girilmiş
+            task('suren', 'Ali Can', 1, { jiraId: 'DEMO-1', status: TaskStatus.InProgress, startedAt: '2026-11-23T08:00:00Z', remainingEstimateHours: 6 }),
+            task('kayitli', 'Ali Can', 1, { jiraId: 'DEMO-2' }), // durum Yapılacak ama 24'ünde kayıt girilmiş
             task('acil', 'Ali Can', 2, { priority: 'High' }),
             task('termin', 'Ali Can', 1, { dueDate: '2026-11-26' }),
             task('sonra', 'Ali Can', 1),
@@ -112,7 +112,7 @@ describe('sprint ekip takvimi', () => {
         ];
         const calendar = buildSprintTeamCalendar(project, buildLanes(project)[1], [], []);
         const [row] = calendar.rows;
-        const logs = indexSprintWorklogs([row.key], [{ issueKey: 'MKS-2', author: 'Ali Can', date: '2026-11-24', hours: 2 }], []);
+        const logs = indexSprintWorklogs([row.key], [{ issueKey: 'DEMO-2', author: 'Ali Can', date: '2026-11-24', hours: 2 }], []);
         const at = (day: string) => sprintTaskPool(row, calendar.days, calendar.days.findIndex(d => d.day === day), logs);
 
         // 25 Kasım: kalan 3 gün = 24 sa; süren işler 6 + (8 - 2) = 12 sa; 16 sa'lik "acil" sığmaz

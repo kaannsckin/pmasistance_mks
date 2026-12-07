@@ -4,10 +4,10 @@ müşteri PoC'si için hazırlanan "PoC Bulgu Takip" çalışma kitabı (Genel L
 
 ## Nasıl kullanılır
 
-1. **PYB Destek** (ya da Admin) profiliyle açın. Bu profil yeni PY'yi (ör. **MKS**) Veri Havuzu'na ekleyebilir. Proje Yöneticisi profiliyle de aktarılabilir; o zaman PY havuzdaki bir kişi olmalıdır.
+1. **PYB Destek** (ya da Admin) profiliyle açın. Bu profil yeni PY'yi (ör. **AYK**) Veri Havuzu'na ekleyebilir. Proje Yöneticisi profiliyle de aktarılabilir; o zaman PY havuzdaki bir kişi olmalıdır.
 2. **Portföy → Excel'den aktar.** Klasik arayüzde bu bağlantı "Yeni Proje Ekle" kartının altındadır.
 3. Dosyayı seçin. Önizlemede bulgu sayısı, milestone dağılımı, ekip eforu, PoC skoru ve zorunlu açık görünür.
-4. **Hedef proje** için "Yeni proje oluştur"u seçip adı girin (varsayılan: Yeni PoC Projesi). **Proje yöneticisi (PY)** için havuzdan bir kişi seçin ya da yeni kişi ekleyin. Havuzda "MKS" adlı ya da baş harfleri M-K-S olan biri varsa o kişi kullanılır.
+4. **Hedef proje** için "Yeni proje oluştur"u seçip adı girin (varsayılan: Yeni PoC Projesi). **Proje yöneticisi (PY)** için havuzdan bir kişi seçin ya da yeni kişi ekleyin. Havuzda "AYK" adlı ya da baş harfleri A-Y-K olan biri varsa o kişi kullanılır.
 5. **Projeyi oluştur.** Bulut bağlıysa değişiklik birkaç saniye içinde Supabase'e gönderilir.
 
 Excel güncellendikçe aynı dosyayı yeniden aktarın ve hedef olarak mevcut projeyi seçin. Bulgular **Test No** ile eşleşir ve Excel'den gelen alanlar güncellenir. Görev durumu yalnız Excel'de "Durum" yazılıysa değişir. Uygulamada eklenen görevler, yorumlar, sürüm planı, proje kartı ve notlar korunur.
@@ -16,8 +16,8 @@ Excel güncellendikçe aynı dosyayı yeniden aktarın ve hedef olarak mevcut pr
 
 | Excel | PlanAsistan |
 |---|---|
-| Genel Liste satırı (Test No · Başlık) | Görev: `gib-<Test No>` kimliği, ad `I-09 · Başlık` |
-| Jira / CR No | Görevin Jira anahtarı; en sık önek proje Jira anahtarı olur (MPS) |
+| Genel Liste satırı (Test No · Başlık) | Görev: `poc-<Test No>` kimliği, ad `I-09 · Başlık`. Eski sürümlerin başka önekle kaydettiği görevler yeniden aktarımda da eşleşir; kimlikleri korunur. |
+| Jira / CR No | Görevin Jira anahtarı; en sık önek proje Jira anahtarı olur (ör. DEMO) |
 | Durum (Açık · Analizde · Yanıt bekleniyor · Geliştirmede · Testte · Kapandı · İptal) | Yapılacak · Süreçte · Tamamlandı. İptal edilen görev planlamaya girmez. Durum boşsa MS0 Yapılacak, diğer MS'ler Bekleyen olur. |
 | Öncelik (10 / 9 / 8 / 7,5) | Blocker / High / Medium / Medium. Puan yoksa önem kademesine bakılır: Kademe 1 High, 2–4 Medium, diğerleri Low. |
 | EMS / İstemci / Test / Dizin (gün) | Efor (gün). En çok eforu olan ekip görevin birimi olur. Efor Kaynağı bir CR'ı gösteriyorsa CR eforu bağlı maddelere eşit bölünür. |
@@ -71,9 +71,9 @@ Eşitleme elle ya da proje ayarındaki aralıkla otomatik çalışır (uygulama 
 
 ## PoC skoru
 
-Skor Excel aktarımında bir kez değil, proje verisinden her an hesaplanır. Dashboard bileşeni, zamanlanmış rapor ve müşteri raporu sunumu aynı hesabı kullanır ([`utils/gibPoc.ts`](../utils/gibPoc.ts)).
+Skor Excel aktarımında bir kez değil, proje verisinden her an hesaplanır. Dashboard bileşeni, zamanlanmış rapor ve müşteri raporu sunumu aynı hesabı kullanır ([`utils/pocProject.ts`](../utils/pocProject.ts)).
 
-Her test müşteri puanından başlar ve kalan açığı, bağlı görevin (`gib-<Test No>`) son Jira eşitlemesindeki durumuna PY'nin girdiği katsayı (k) kadar kapatır:
+Her test müşteri puanından başlar ve kalan açığı, bağlı görevin (`poc-<Test No>`) son Jira eşitlemesindeki durumuna PY'nin girdiği katsayı (k) kadar kapatır:
 
 - Test puanı: p = b + (1 − b) · k
 - Skor = 100 · Σ w·p / Σ w (w: Zorunlu 3, Olması beklenen 2, İsteğe bağlı 1)
@@ -121,7 +121,7 @@ Asistan (sağ alttaki AI düğmesi) bu işleri onaylı öneriyle ya da raporla y
 
 - **Tahsis aralığı:** "Ayşe'yi Aralık–Mart %50 Örnek Proje’ye ata" tek kart üretir (yıl geçebilir, en çok 24 ay). Kart her ayın şu anki değerini ve kapasite aşımını gösterir. Aralıktaki bir yılın planı kilitliyse öneri reddedilir.
 - **Jira eşitle:** "Örnek Proje’yi Jira ile eşitle" kartı, Jira'dan alınacak ve Jira'ya yazılacak alanları gösterir. Onaylanınca Planlama › Jira eşitleme'deki "Şimdi eşitle" ile aynı iş çalışır. Uygulamadaki değişiklik geri alınabilir; Jira'ya yazılan değer geri alınmaz.
-- **Worklog raporu:** "Örnek A, Örnek B ve Örnek C'nin kasım worklog raporunu getir" proje başına saat ve gün, kişi × proje ve istenirse kayıt, gün ya da hafta kırılımı verir (en çok 92 gün, 10 proje). Uygulama projesi verilirse yalnız o projenin görevlerine bağlı Jira kayıtları sayılır; aynı Jira projesindeki başka işler "kapsam dışı" olarak ayrıca gösterilir. Jira anahtarı (MPS) verilirse Jira projesinin tamamı sayılır. Kaynak Jira worklog'larıdır; Jira Server/DC'de Tempo'nun yazdığı süreler de bunlara dahildir. Tempo'ya özgü alanlar (faturalanabilir süre, hesap) okunmaz.
+- **Worklog raporu:** "Örnek A, Örnek B ve Örnek C'nin kasım worklog raporunu getir" proje başına saat ve gün, kişi × proje ve istenirse kayıt, gün ya da hafta kırılımı verir (en çok 92 gün, 10 proje). Uygulama projesi verilirse yalnız o projenin görevlerine bağlı Jira kayıtları sayılır; aynı Jira projesindeki başka işler "kapsam dışı" olarak ayrıca gösterilir. Jira anahtarı (ör. DEMO) verilirse Jira projesinin tamamı sayılır. Kaynak Jira worklog'larıdır; Jira Server/DC'de Tempo'nun yazdığı süreler de bunlara dahildir. Tempo'ya özgü alanlar (faturalanabilir süre, hesap) okunmaz.
 
 Jira araçları yalnız Jira bağlıyken sunulur. Jira eşitlemesi ve tahsis önerisi yalnız projenin PY'sine sunulur; worklog raporu, kullanıcının görebildiği projelerle sınırlıdır.
 
@@ -134,6 +134,6 @@ Jira araçları yalnız Jira bağlıyken sunulur. Jira eşitlemesi ve tahsis ön
 - Kayıttan sonra yeniden başlatmak gerekmez; en geç 30 saniye içinde geçerli olur.
 - Masaüstü sürümünde (exe) yönetici anahtarı istenmez; ayarlar `planasistan-veri/integration-settings.json` dosyasına yazılır. Web sürümünde AI bağlantısıyla aynı yönetici anahtarı (`AI_ADMIN_TOKEN`) ve kalıcı depo gerekir.
 
-"MPS projesi bu sunucuda Jira erişimine açık değil" hatası: İzinli projeler alanı (`JIRA_ALLOWED_PROJECTS`) dolu ve MPS listede yok. Alanı `MKS, MPS` yapın ya da boşaltın.
+"DEMO projesi bu sunucuda Jira erişimine açık değil" hatası: İzinli projeler alanı (`JIRA_ALLOWED_PROJECTS`) dolu ve DEMO listede yok. Alanı `ORNEK, DEMO` yapın ya da boşaltın.
 
-Kod: [`utils/gibFindings.ts`](../utils/gibFindings.ts) (dönüştürücü ve birleştirme), [`components/GibImportModal.tsx`](../components/GibImportModal.tsx) (pencere). Testler: [`utils/gibFindings.test.ts`](../utils/gibFindings.test.ts).
+Kod: [`utils/pocFindings.ts`](../utils/pocFindings.ts) (dönüştürücü ve birleştirme), [`components/PocImportModal.tsx`](../components/PocImportModal.tsx) (pencere). Testler: [`utils/pocFindings.test.ts`](../utils/pocFindings.test.ts).

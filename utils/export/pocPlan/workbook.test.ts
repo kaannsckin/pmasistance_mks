@@ -2,15 +2,15 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import ExcelJS from 'exceljs';
 import { PLAN_DAY, demoWorkspace } from '../../../tests/fixtures/rc-plan/scenario';
-import { buildGibModel } from './model';
-import { buildGibWorkbook, SHEETS } from './workbook';
+import { buildPocPlanModel } from './model';
+import { buildPocPlanWorkbook, SHEETS } from './workbook';
 
 const headings = (ws: ExcelJS.Worksheet, r: number, n: number) =>
     Array.from({ length: n }, (_, i) => ws.getCell(r, i + 1).text);
 
 describe('RC plan Excel şablonu', () => {
     it('boş şablon üretim çıktısıyla aynı sayfa sırasını ve tablo başlıklarını taşır', async () => {
-        const wb = buildGibWorkbook(buildGibModel(demoWorkspace().projects[0], { today: PLAN_DAY }));
+        const wb = buildPocPlanWorkbook(buildPocPlanModel(demoWorkspace().projects[0], { today: PLAN_DAY }));
         const template = new ExcelJS.Workbook();
         await template.xlsx.load(readFileSync('tests/fixtures/rc-plan/template.xlsx') as unknown as ArrayBuffer);
         expect(wb.worksheets.map(w => w.name)).toEqual([...SHEETS]);
@@ -25,7 +25,7 @@ describe('RC plan Excel şablonu', () => {
     });
 
     it('dolu plan formülleri geçerli başvurular kullanır', () => {
-        const wb = buildGibWorkbook(buildGibModel(demoWorkspace().projects[0], { today: PLAN_DAY }));
+        const wb = buildPocPlanWorkbook(buildPocPlanModel(demoWorkspace().projects[0], { today: PLAN_DAY }));
         let formulas = 0;
         wb.eachSheet(sheet => sheet.eachRow(row => row.eachCell(cell => {
             const value = cell.value;

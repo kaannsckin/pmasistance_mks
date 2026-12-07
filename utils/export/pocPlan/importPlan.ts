@@ -1,8 +1,8 @@
 /**
  * RC plan Excel'ini (şablon / final) içe aktarma.
  *
- * `readGibPlanWorkbook` Görevler, Kaynaklar, Yük, PoC kalemleri ve RC takvimi sayfalarını okur;
- * `planGibImport` uygulamadaki projeyle farkı çıkarır ve yeni projeyi üretir:
+ * `readPocPlanWorkbook` Görevler, Kaynaklar, Yük, PoC kalemleri ve RC takvimi sayfalarını okur;
+ * `planPocPlanImport` uygulamadaki projeyle farkı çıkarır ve yeni projeyi üretir:
  *  - var olan görevlerde sorumlu, efor, ilerleme, RC etiketi / sprint penceresi, faz etiketi,
  *  - Excel'de olup uygulamada olmayan görevler (yeni kayıt),
  *  - kaynaklar (yeni kişiler, katılım, takım),
@@ -16,15 +16,15 @@ import { DEFAULT_PLAN_LOCK, lockTasks } from '../../planning/planLock';
 import type { RcPlan, RcPlanLoad, RcPlanPerson, RcPlanPocItem, RcPlanTaskMeta, RcPlanTest } from '../../planning/rcPlanStore';
 import { DEFAULT_POC_TARGET } from './model';
 
-export interface GibTaskRow {
+export interface PocPlanTaskRow {
     key: string; summary: string; type: string; team: string; assignee: string; group: string | null; epic: string | null;
     rc: string; startRc: string | null; effort: number | null; remaining: number | null; pct: number | null; status: string;
     jiraStatus: string | null; boardStatus: string | null; jiraRc: string | null; boardRc: string | null;
     testWeek: string | null; tester: string | null; testDays: number | null; effortSource: string | null; source: string | null;
     reviewer: string | null; note: string | null; scope: boolean;
 }
-export interface ParsedGibPlan {
-    tasks: GibTaskRow[];
+export interface ParsedPocPlan {
+    tasks: PocPlanTaskRow[];
     people: RcPlanPerson[];
     loads: RcPlanLoad[];
     poc: RcPlanPocItem[];
@@ -67,13 +67,13 @@ const rowsOf = (ws: ExcelJS.Worksheet | undefined, headerRow: number) => {
 
 const WEEK_OF_AVAIL = (h: string) => { const m = /^Müsaitlik\s+(.+)$/i.exec(h); if (!m) return null; return /final/i.test(m[1]) ? 'TEST' : m[1].trim(); };
 
-export const readGibPlanWorkbook = (wb: ExcelJS.Workbook): ParsedGibPlan => {
+export const readPocPlanWorkbook = (wb: ExcelJS.Workbook): ParsedPocPlan => {
     const sheet = (n: string) => wb.getWorksheet(n);
     if (!sheet('Görevler')) throw new Error('Excel\'de "Görevler" sayfası yok; RC plan şablonu bekleniyor.');
     // Görevler
     const g = rowsOf(sheet('Görevler'), 1);
     const col = (row: ExcelJS.Row, name: string) => { const c = g.header.get(name); return c ? row.getCell(c).value : null; };
-    const tasks: GibTaskRow[] = [];
+    const tasks: PocPlanTaskRow[] = [];
     for (const row of g.rows) {
         const key = cellText(col(row, 'Jira'));
         if (!key) continue;
@@ -140,10 +140,10 @@ export const readGibPlanWorkbook = (wb: ExcelJS.Workbook): ParsedGibPlan => {
 
 // ---------------------------------------------------------------- fark ve uygulama
 
-export interface GibImportChange { key: string; field: string; from: string; to: string }
-export interface GibImportResult {
+export interface PocPlanImportChange { key: string; field: string; from: string; to: string }
+export interface PocPlanImportResult {
     project: Project;
-    changes: GibImportChange[];
+    changes: PocPlanImportChange[];
     added: string[];
     newPeople: string[];
     /** Excel'deki ad → uygulamadaki kaynak adı (Jira kullanıcısından eşlendi) */
@@ -158,11 +158,11 @@ const statusFromTr = (s: string): TaskStatus => STATUS_OF[s.toLocaleLowerCase('t
 const slug = (s: string) => s.toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const show = (v: unknown) => v === undefined || v === null || v === '' ? '—' : Array.isArray(v) ? v.join(', ') : String(v);
 
-export const planGibImport = (project: Project, people: Person[], parsed: ParsedGibPlan, o: { source: string; now?: Date }): GibImportResult => {
+export const planPocPlanImport = (project: Project, people: Person[], parsed: ParsedPocPlan, o: { source: string; now?: Date }): PocPlanImportResult => {
     const now = (o.now || new Date()).toISOString();
     const byName = sprintNumberByName(project.settings.sprintNames);
     const rcNames = Object.values(project.settings.sprintNames || {}).map(s => s.trim());
-    const changes: GibImportChange[] = [];
+    const changes: PocPlanImportChange[] = [];
     const warnings: string[] = [];
     const ch = (key: string, field: string, from: unknown, to: unknown) => changes.push({ key, field, from: show(from), to: show(to) });
 
@@ -185,7 +185,7 @@ export const planGibImport = (project: Project, people: Person[], parsed: Parsed
         const participation = Math.round((p.weeklyDays / 5) * 100);
         const i = resources.findIndex(r => r.name === name);
         if (i < 0) {
-            resources.push({ id: `res-gib-${slug(name)}`, name, unit: p.team, title: p.role, participation });
+            resources.push({ id: `res-poc-${slug(name)}`, name, unit: p.team, title: p.role, participation });
             newPeople.push(name); ch(name, 'yeni kaynak', '—', `${p.team} · %${participation}`);
             continue;
         }
@@ -201,7 +201,7 @@ export const planGibImport = (project: Project, people: Person[], parsed: Parsed
     const touched = new Set<string>();
     const added: string[] = [];
     const rcIdx = (rc: string | null) => (rc ? byName.get(rc.toLocaleUpperCase('tr-TR')) : undefined);
-    const labelsFor = (current: string[], row: GibTaskRow): { labels: string[]; include?: boolean; version?: number; span?: number | null; status?: TaskStatus } => {
+    const labelsFor = (current: string[], row: PocPlanTaskRow): { labels: string[]; include?: boolean; version?: number; span?: number | null; status?: TaskStatus } => {
         const labels = current.filter(l => !isRcLabel(l, byName) && l !== 'backlog' && l !== 'RC1-bulgu');
         const end = rcIdx(row.rc);
         if (end !== undefined) {

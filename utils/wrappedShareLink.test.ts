@@ -5,7 +5,7 @@ import type { ShareCardContent } from './wrappedShareCard';
 const content: ShareCardContent = {
     kicker: '2026 WRAPPED', name: 'Ayşe Çınar', hours: '1.234', hoursValue: 1234, persona: '🛠️ Usta',
     stats: [['Görev', '42'], ['Gün', '180'], ['En uzun seri', '12 gün'], ['En yoğun ay', 'Mart']],
-    top: ['1. MPS-1 · Gizli iş', '2. MPS-2 · İkinci', '3. MPS-3 · Üçüncü'],
+    top: ['1. ORNEK-1 · Gizli iş', '2. ORNEK-2 · İkinci', '3. ORNEK-3 · Üçüncü'],
     song: '📬 Bak Postacı Geliyor — Hande Çalık', joke: 'DEMO-6608 ile 12 aydır birliktesiniz.', footer: 'PlanAsistan Wrapped',
 };
 
@@ -33,7 +33,7 @@ describe('Wrapped paylaşım bağlantısı', () => {
         const back = await decodeSharePayload(new URL(link).hash);
         expect(back?.content.top).toEqual([]);
         expect(back?.content.joke).toBe('');
-        expect(JSON.stringify(back)).not.toMatch(/Gizli iş|MPS-/);
+        expect(JSON.stringify(back)).not.toMatch(/Gizli iş|ORNEK-/);
         const plain = sharePayloadFor({ ...content, joke: 'Kahve molası rekoru' }, 0, 'ring', false);
         expect(plain.content.joke).toBe('Kahve molası rekoru');
     });

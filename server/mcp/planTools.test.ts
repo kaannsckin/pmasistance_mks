@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { DEVELOPER, MANAGER_ID, PLAN_DAY, PROJECT_ID, TESTER, demoWorkspace } from '../../tests/fixtures/rc-plan/scenario';
 import type { WorkspaceData } from '../../types';
 import { createPlanAsistanMcp } from './planasistan';
-import { BackupStore } from './planTools';
+import { BackupStore, PLAN_TEMPLATE_ID } from './planTools';
+import { LEGACY_PLAN_TEMPLATE_ID } from '../../utils/legacyIds';
 import { memorySource } from './testUtils';
 
 const PID = PROJECT_ID;
@@ -91,6 +92,12 @@ describe('MCP plan araçları', () => {
         expect(r.json.guncel_poc_skoru).toBe('%0.0');
         expect(r.json.indirme).toMatch(/^file:\/\/\/tmp\/Örnek-Plan-RC-plani-2030-02-18\.xlsx$/);
         expect(exports[0].size).toBeGreaterThan(5_000);
+    });
+    it('export_excel şablon kimliği: "rc-plan" ve eski kimlik kabul edilir, bilinmeyen reddedilir', async () => {
+        const { call } = setup({ allowWrite: false });
+        expect((await call('export_excel', { projectId: PID, template: PLAN_TEMPLATE_ID, today: '2030-02-18' })).isError).toBeFalsy();
+        expect((await call('export_excel', { projectId: PID, template: LEGACY_PLAN_TEMPLATE_ID, today: '2030-02-18' })).isError).toBeFalsy();
+        expect((await call('export_excel', { projectId: PID, template: 'baska' })).isError).toBe(true);
     });
     it('yazma kapalıyken yazılmaz', async () => {
         const { call, mem } = setup({ allowWrite: false });

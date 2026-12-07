@@ -11,7 +11,7 @@ Kalan süre Jira’ya gönderilecekse Jira zaman takibini etkinleştirin, Jira h
 Paylaşılan kurulumda `AI_AUTH_MODE=supabase` kullanın. Bir kullanıcı, doğrulanmış Supabase e-postasıyla eşleşen Jira çalışma kayıtlarını görür. Jira e-postası gizliyse sunucudaki `JIRA_WORKLOG_ACCESS` ayarında Supabase kullanıcı UUID’sini Jira Cloud `accountId` veya Data Center kullanıcı anahtarıyla eşleyin. Proje yöneticisine Jira proje anahtarı için yetki verin. Alanlar isteğe bağlıdır ve yalnızca sunucuda bulunur.
 
 ```dotenv
-JIRA_WORKLOG_ACCESS='{"SUPABASE_UUID":{"projects":["MKS"],"authorIds":["JIRA_ACCOUNT_ID"]}}'
+JIRA_WORKLOG_ACCESS='{"SUPABASE_UUID":{"projects":["DEMO"],"authorIds":["JIRA_ACCOUNT_ID"]}}'
 ```
 
 Tek kişilik bir kurulumda paylaşılan bir erişim kodu kullanılıyorsa `JIRA_WORKLOG_SINGLE_USER=1` ile sunucuya bu kurulum niteliğini bildirin. Paylaşılan kurulumlara kişisel Supabase oturumuyla erişin. Ekip üyesinin adı ve e-postası veri havuzundaki kayda eşlenirse çizelge kapasiteyi ve ünvan maliyetini hesaplayabilir.

@@ -9,8 +9,8 @@ const NOW = new Date('2026-11-26T05:00:00Z'); // 08:00 TR, Perşembe
 const project = {
     id: 'p1', name: 'ATLAS', settings: { projectStartDate: '2026-11-16', sprintDuration: 1 },
     tasks: [
-        { id: 'a', name: 'Giriş', status: TaskStatus.Done, resolvedAt: '2026-11-25T12:00:00Z', jiraId: 'MKS-1', resourceName: 'Ayşe Kaya', unit: 'U', version: 2, time: { avg: 1 } },
-        { id: 'b', name: 'Ödeme', status: TaskStatus.ToDo, issueType: 'bug', createdAt: '2026-11-25T15:00:00Z', jiraId: 'MKS-2', resourceName: 'Can Er', unit: 'U', version: 2, time: { avg: 1 } },
+        { id: 'a', name: 'Giriş', status: TaskStatus.Done, resolvedAt: '2026-11-25T12:00:00Z', jiraId: 'DEMO-1', resourceName: 'Ayşe Kaya', unit: 'U', version: 2, time: { avg: 1 } },
+        { id: 'b', name: 'Ödeme', status: TaskStatus.ToDo, issueType: 'bug', createdAt: '2026-11-25T15:00:00Z', jiraId: 'DEMO-2', resourceName: 'Can Er', unit: 'U', version: 2, time: { avg: 1 } },
     ],
     reportSchedules: [
         { id: 's1', name: 'Günlük', enabled: true, cadence: 'daily', hour: 17, channels: { slack: true, notion: true, teams: true }, blocks: ['progress', 'bugs'], createdAt: '', updatedAt: '' },
