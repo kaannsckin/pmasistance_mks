@@ -11,7 +11,7 @@ import { Field } from './ui';
 /**
  * Proje ayarları › Jira: projenin bütün Jira ayarları tek yerde. Jira projesi,
  * alan bazında kaynak ve kayıtlı filtre (planlama ve eşitleme, testler, kayıt
- * geçmişi, RC planı hafta geçişi), eşitleme kipi, alan yönleri (uygulama ↔ Jira) ve kişi ekleme.
+ * geçmişi, RC planı · haftayı bitir), eşitleme kipi, alan yönleri (uygulama ↔ Jira) ve kişi ekleme.
  * Planlama, pano, testler gibi ekranlar bu ayarı kullanır, yalnız "Güncelle"
  * düğmesi taşır. Değişiklik sayfanın "Kaydet" düğmesiyle yazılır.
  */
@@ -144,8 +144,8 @@ const JiraSettingsPanel: React.FC<Props> = ({ project, value, onChange, disabled
                         </Field>
                     </div>
                     <div className="rounded-xl m-fill-2 p-3.5 flex flex-col gap-2">
-                        <span className="text-[14.5px] font-semibold m-text">RC planı · hafta geçişi</span>
-                        <Field label="Testler ve yeni kayıtlar filtresi" htmlFor="pj-rcplan-filter" hint="Planlama › RC planı › Haftayı geçir. Test durumları ve planda olmayan yeni kayıtlar bu filtreden okunur (ör. gib_test_aralık); açık ve kapalı tüm kayıtlar.">
+                        <span className="text-[14.5px] font-semibold m-text">RC planı · haftayı bitir</span>
+                        <Field label="Testler ve yeni kayıtlar filtresi" htmlFor="pj-rcplan-filter" hint="Planlama › RC planı › Haftayı bitir. Test durumları ve planda olmayan yeni kayıtlar bu filtreden okunur (ör. gib_test_aralık); açık ve kapalı tüm kayıtlar.">
                             <FilterPicker id="pj-rcplan-filter" meta={meta} disabled={disabled} value={sync.rcPlanFilter} onChange={f => setSync({ rcPlanFilter: f })} />
                         </Field>
                     </div>

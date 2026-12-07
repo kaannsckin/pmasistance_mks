@@ -4,7 +4,7 @@ import { defaultTestSettings } from '../testBoard';
 /**
  * Projenin Jira ayarlarının tamamı (Proje ayarları › Jira): Jira projesi,
  * alan bazında kaynak / filtre (planlama ve eşitleme, testler, kayıt geçmişi,
- * RC planı hafta geçişi),
+ * RC planı · haftayı bitir),
  * eşitleme kipi ve alan yönleri. Diğer ekranlar bu ayarı okur, yalnız
  * "Güncelle" düğmesi taşır.
  */

@@ -7,7 +7,7 @@ import { createProject } from '../workspace';
 import { issueToTask } from './jiraImport';
 import { alignRcVersions } from './rcPlan';
 import type { RcPlan } from './rcPlanStore';
-import { buildWeekTransition, jiraWorkState, transitionWeeks } from './rcWeekTransition';
+import { analyzeWeek, finishWeek, finishWeeks, jiraWorkState, makeDecision, transitionWeeks, weekOverdue, weekReportMarkdown } from './rcWeekTransition';
 
 // Kurgusal proje: kişi adları, anahtarlar ve özetler uydurmadır.
 const DEV = 'Geliştirici A', TESTER = 'Testçi B';
@@ -65,12 +65,17 @@ const filter = () => [
     rec('ABC-10', { issueType: 'Bug', labels: [], created: '2026-12-04T11:00:00.000+0300', assignee: '' }),
 ];
 
-const run = (p = project(), now = TODAY) => {
-    const model = buildGibModel(p, { today: now });
-    return buildWeekTransition({ project: p, model, records: jira().filter(r => !filter().some(f => f.key === r.key)), filterRecords: filter(), filterName: 'test-filtresi', now, by: 'PY' });
+const input = (p: Project, now: Date, weeks?: { from: string; to: string }) => ({
+    project: p, model: buildGibModel(p, { today: now }), ...weeks,
+    records: jira().filter(r => !filter().some(f => f.key === r.key)), filterRecords: filter(), filterName: 'test-filtresi', now, by: 'PY',
+});
+const run = (p = project(), now = TODAY, opts = {}, weeks?: { from: string; to: string }) => {
+    const i = input(p, now, weeks);
+    return finishWeek(i, analyzeWeek(i), opts);
 };
+const keys = (l: { key: string }[]) => l.map(i => i.key);
 
-describe('RC planı · hafta geçişi', () => {
+describe('RC planı · haftayı bitir', () => {
     it('Jira durumu: Closed tamamlandı, Testing test sürüyor, Resolved test bekliyor', () => {
         expect(jiraWorkState({ status: 'Closed', statusCategory: 'done' })).toBe('closed');
         expect(jiraWorkState({ status: 'TESTING', statusCategory: 'indeterminate' })).toBe('testing');
@@ -80,44 +85,53 @@ describe('RC planı · hafta geçişi', () => {
         expect(jiraWorkState({ status: 'KAPATILDI', statusCategory: 'done' })).toBe('closed');
     });
 
-    it('geçiş bugüne göre: RC3 haftasından RC4 haftasına', () => {
-        expect(transitionWeeks(buildGibModel(project(), { today: TODAY }))).toEqual({ from: 'RC3', to: 'RC4' });
-        expect(transitionWeeks(buildGibModel(project(), { today: new Date(2026, 10, 17) }))).toBeNull();
+    it('bitirilecek hafta: ilk kullanımda bugünden önceki hafta, sonra başlatılan hafta', () => {
+        const m = buildGibModel(project(), { today: TODAY });
+        expect(transitionWeeks(m)).toEqual({ from: 'RC3', to: 'RC4' });
+        expect(finishWeeks(undefined, m, TODAY)).toEqual({ from: 'RC3', to: 'RC4' });
+        expect(finishWeeks({ activeWeek: 'RC4' }, m, new Date(2026, 11, 16))).toEqual({ from: 'RC4', to: 'RC5' });
+        expect(weekOverdue({ activeWeek: 'RC4' }, m, new Date(2026, 11, 9))).toBe(false);
+        expect(weekOverdue({ activeWeek: 'RC4' }, m, new Date(2026, 11, 15))).toBe(true);
+        expect(finishWeeks(undefined, m, new Date(2026, 10, 17))).toBeNull();
     });
 
-    it('etiketlere ve duruma göre sınıflandırma', () => {
-        const r = run();
-        const keys = (l: { key: string }[]) => l.map(i => i.key);
-        expect(keys(r.closed)).toEqual(['ABC-1']);
-        expect(keys(r.testing)).toEqual(['ABC-2']);
-        expect(keys(r.resolved)).toEqual(['ABC-8']);
-        // RC3 duruyor + RC4 eklendi; RC3 duruyor + başka etiket eklendi → sarktı
-        expect(keys(r.spilled)).toEqual(['ABC-3', 'ABC-6']);
-        expect(r.spilled.map(i => [i.newStartRc, i.newRc])).toEqual([['RC3', 'RC4'], ['RC3', 'RC4']]);
-        expect(r.spilled[1].addedLabels).toEqual(['devam-ediyor']);
+    it('etiketlere ve duruma göre varsayılan kararlar', () => {
+        const a = analyzeWeek(input(project(), TODAY));
+        const d = (k: string) => a.items.find(i => i.key === k)!;
+        expect(d('ABC-1').decision).toEqual({ outcome: 'closed' });
+        expect(d('ABC-2').decision).toEqual({ outcome: 'testing' });
+        expect(d('ABC-8').decision).toEqual({ outcome: 'resolved' });
+        // RC3 duruyor + RC4 eklendi; RC3 duruyor + başka etiket eklendi → sarktı, devrediyor
+        expect([d('ABC-3').change, d('ABC-3').decision]).toEqual(['spilled', { outcome: 'carry', startRc: 'RC3', rc: 'RC4' }]);
+        expect([d('ABC-6').change, d('ABC-6').addedLabels, d('ABC-6').decision.rc]).toEqual(['spilled', ['devam-ediyor'], 'RC4']);
         // RC3 yerine RC5 → planlama değişti
-        expect(keys(r.replanned)).toEqual(['ABC-4']);
-        expect(r.replanned[0]).toMatchObject({ planRc: 'RC3', newRc: 'RC5', newStartRc: 'RC5' });
-        // yalnız RC3, açık → etiketi güncellenmemiş, bu haftaya devreder
-        expect(keys(r.stale)).toEqual(['ABC-5']);
-        expect(r.items.find(i => i.key === 'ABC-7')!.change).toBe('same');
+        expect([d('ABC-4').change, d('ABC-4').decision]).toEqual(['replanned', { outcome: 'replan', startRc: 'RC5', rc: 'RC5' }]);
+        // yalnız RC3, açık → etiketi güncellenmemiş, yeni haftaya devreder
+        expect([d('ABC-5').change, d('ABC-5').decision]).toEqual(['stale', { outcome: 'carry', startRc: 'RC3', rc: 'RC4' }]);
+        expect(d('ABC-7').decision).toEqual({ outcome: 'keep' });
+        expect(keys(a.added)).toEqual(['ABC-9', 'ABC-10']);
     });
 
-    it('görevlere uygulanır: RC etiketi, yayılım, durum; plan kilidi korunur', () => {
+    it('uygulanınca: RC etiketi, yayılım, durum; plan kilidi korunur; yeni hafta başlar', () => {
         const r = run();
         const t = (k: string) => r.project.tasks.find(x => x.jiraId === k)!;
         expect(t('ABC-3')).toMatchObject({ labels: ['RC3', 'RC4'], sprintSpan: 2, version: 3, status: 'InProgress', jiraStatus: 'In Progress' });
         expect(t('ABC-6').labels).toEqual(['RC3', 'RC4']);
+        expect(t('ABC-5')).toMatchObject({ labels: ['RC3', 'RC4'], sprintSpan: 2 });
         expect(t('ABC-4')).toMatchObject({ labels: ['RC5'], version: 5 });
         expect(t('ABC-4').sprintSpan).toBeUndefined();
         expect(t('ABC-1')).toMatchObject({ status: 'Done', jiraStatus: 'Closed' });
-        expect(t('ABC-3').planLock).toMatchObject({ labels: true, source: 'hafta-gecisi:RC3-RC4' });
-        expect(r.project.rcPlan!.spills).toEqual({ 'ABC-6': 'RC4' });
-        expect(r.project.rcPlan!.tasks['ABC-2']).toMatchObject({ status: 'Testte', jiraStatus: 'Testing', jiraRc: 'RC3' });
-        expect(r.project.rcPlan!.transitions![0]).toMatchObject({ from: 'RC3', to: 'RC4', by: 'PY', counts: { closed: 1, testing: 1, resolved: 1, spilled: 2, replanned: 1, stale: 1, added: 2 } });
+        expect(t('ABC-3').planLock).toMatchObject({ labels: true, source: 'hafta-bitir:RC3-RC4' });
+        expect(t('ABC-3').planLock?.status).toBeUndefined();
+        const plan = r.project.rcPlan!;
+        expect(plan.activeWeek).toBe('RC4');
+        expect(plan.spills).toEqual({ 'ABC-5': 'RC4', 'ABC-6': 'RC4' });
+        expect(plan.tasks['ABC-2']).toMatchObject({ status: 'Testte', jiraStatus: 'Testing', jiraRc: 'RC3' });
+        expect(plan.transitions![0]).toMatchObject({ from: 'RC3', to: 'RC4', by: 'PY', counts: { closed: 1, testing: 1, resolved: 1, carried: 3, replanned: 1, pool: 0, added: 2, edited: 0 } });
+        expect(buildGibModel(r.project, { today: new Date(2026, 11, 16) }).cur).toBe('RC4'); // takvim başlatılan haftada kalır
     });
 
-    it('yük: kapananın sonraki yükü silinir, sarkan ve devredenin kalanı bu haftaya taşınır', () => {
+    it('yük: kapananın sonraki yükü silinir, devreden ve planı değişenin kalanı yeni haftalarına', () => {
         const loads = run().project.rcPlan!.loads;
         const at = (ref: string, week: string) => loads.filter(l => l.ref === ref && l.week === week && l.kind === 'Geliştirme').reduce((a, l) => a + l.days, 0);
         expect(at('ABC-1', 'RC4')).toBe(0);
@@ -130,18 +144,57 @@ describe('RC planı · hafta geçişi', () => {
         expect(loads.some(l => l.ref === 'ABC-2' && l.kind === 'Test')).toBe(true);
     });
 
-    it('test filtresi: planda olmayan kayıtlar eklenir, plan kayıtları test durumuna göre ayrılır', () => {
+    it('elle düzeltme: karar Jira\'dan farklıysa durum kilitlenir, yeni kayıt dışarıda bırakılabilir', () => {
+        const a = analyzeWeek(input(project(), TODAY));
+        const item = (k: string) => a.items.find(i => i.key === k)!;
+        const decisions = {
+            'ABC-5': makeDecision(item('ABC-5'), 'closed'),             // Jira'da açık ama tamamlandı
+            'ABC-3': makeDecision(item('ABC-3'), 'carry', 'RC5'),       // RC5'e kadar sürecek
+            'ABC-7': makeDecision(item('ABC-7'), 'pool'),               // Havuz'a
+        };
+        expect(decisions['ABC-3']).toEqual({ outcome: 'carry', startRc: 'RC3', rc: 'RC5' });
+        const r = finishWeek(input(project(), TODAY), a, { decisions, exclude: ['ABC-10'], note: 'Kurulum gecikti.' });
+        const t = (k: string) => r.project.tasks.find(x => x.jiraId === k);
+        expect(t('ABC-5')).toMatchObject({ status: 'Done', jiraStatus: 'Closed', planLock: { status: true } });
+        expect(r.project.rcPlan!.tasks['ABC-5']).toMatchObject({ status: 'Tamamlandı', jiraStatus: 'Closed' });
+        expect(t('ABC-3')).toMatchObject({ labels: ['RC3', 'RC4', 'RC5'], sprintSpan: 3 });
+        expect(t('ABC-7')).toMatchObject({ labels: [], version: 0 });
+        expect(t('ABC-10')).toBeUndefined();
+        expect(r.report).toMatchObject({ week: 'RC3', next: 'RC4', edited: 3, note: 'Kurulum gecikti.' });
+        expect(keys(r.report.groups.closed)).toEqual(['ABC-1', 'ABC-5']);
+        expect(keys(r.report.groups.pool)).toEqual(['ABC-7']);
+        expect(keys(r.report.added)).toEqual(['ABC-9']);
+        const loads = r.project.rcPlan!.loads;
+        expect(loads.filter(l => l.ref === 'ABC-3' && l.week !== 'RC3').map(l => [l.week, l.days])).toEqual([['RC4', 1], ['RC5', 1]]);
+        expect(loads.some(l => l.ref === 'ABC-7' && l.week === 'RC4')).toBe(false);
+    });
+
+    it('rapor: gruplar, yeni kayıtlar, yeni haftanın yükü ve Markdown metni', () => {
+        const r = run();
+        expect(r.report.planned).toBe(7);
+        expect(keys(r.report.groups.carried)).toEqual(['ABC-3', 'ABC-5', 'ABC-6']);
+        expect(r.report.groups.carried.find(x => x.key === 'ABC-6')!.note).toBe('yeni etiket: devam-ediyor');
+        expect(r.report.tests).toEqual({ testing: 1, closed: 1, resolved: 0, open: 0 });
+        expect(r.report.nextLoad[0]).toMatchObject({ person: DEV, cap: 5 });
+        expect(r.project.rcPlan!.reports!.map(x => x.week)).toEqual(['RC3']);
+        const md = weekReportMarkdown(r.report, 'Deneme');
+        expect(md).toMatch(/^# Deneme · RC3 haftası raporu/);
+        expect(md).toMatch(/## Yeni haftaya devredenler \(3\)/);
+        expect(md).toMatch(/\| ABC-3 \| ABC-3 özeti \| Geliştirici A \| RC3–RC4 \| In Progress \|/);
+    });
+
+    it('test filtresi: planda olmayan kayıt eklenir, sorumlu Jira kullanıcısından eşlenir', () => {
         const r = run();
         expect(r.added.map(x => [x.key, x.rc, x.recent, x.assignee])).toEqual([['ABC-9', 'RC4', true, DEV], ['ABC-10', null, true, '']]);
-        expect(r.tests.testing.map(x => x.key)).toEqual(['ABC-2']);
-        expect(r.tests.closed.map(x => x.key)).toEqual(['ABC-1']);
+        expect(keys(r.tests.testing)).toEqual(['ABC-2']);
+        expect(keys(r.tests.closed)).toEqual(['ABC-1']);
         const t9 = r.project.tasks.find(x => x.jiraId === 'ABC-9')!;
         expect(t9).toMatchObject({ resourceName: DEV, labels: ['RC4'], version: 4, includeInSprints: true });
         expect(r.project.rcPlan!.tasks['ABC-9']).toMatchObject({ type: 'Hata', source: 'Jira filtresi: test-filtresi' });
         expect(r.project.rcPlan!.loads.some(l => l.ref === 'ABC-9' && l.week === 'RC4' && l.person === DEV)).toBe(true);
     });
 
-    it('takvim bu haftaya geçer: sarkan RC3→RC4, testteki iş devretmez, yeni kayıt RC4 hücresinde', () => {
+    it('takvim yeni haftaya geçer: devreden RC3→RC4, testteki iş devretmez, yeni kayıt RC4 hücresinde', () => {
         const r = run();
         const cal = weeklyCalendar(buildGibModel(r.project, { today: TODAY }));
         const row = cal.teams.flatMap(t => t.rows).find(x => x.person === DEV)!;
@@ -154,18 +207,16 @@ describe('RC planı · hafta geçişi', () => {
         expect(cell('RC5')).toMatch(/• ABC-4/);
     });
 
-    it('ikinci geçişte varsayılan sarkma "planı değişti" sayılmaz; yeni etiket yoksa tekrar sarkma olmaz', () => {
+    it('aynı hafta yeniden çalışınca değişiklik yok; sonraki hafta varsayılan sarkma "planı değişti" sayılmaz', () => {
         const first = run().project;
-        const again = run(first);
-        // aynı hafta yeniden: uygulanmış geçiş değişiklik üretmez
-        expect(again.replanned.map(i => i.key)).toEqual([]);
-        expect(again.spilled.map(i => i.key)).toEqual([]);
+        const again = analyzeWeek(input(first, TODAY, { from: 'RC3', to: 'RC4' }));
+        expect(again.items.filter(i => i.decision.outcome === 'replan')).toEqual([]);
         expect(again.items.find(i => i.key === 'ABC-3')!.change).toBe('same');
         expect(again.items.find(i => i.key === 'ABC-6')!.change).toBe('same');
-        // bir hafta sonra (RC4 → RC5) kayıt hâlâ açıksa bu haftaya devreder
-        const next = run(first, new Date(2026, 11, 14, 10));
-        expect(next.from).toBe('RC4');
-        expect(next.stale.map(i => i.key)).toEqual(expect.arrayContaining(['ABC-6']));
-        expect(next.replanned.map(i => i.key)).not.toContain('ABC-6');
+        // RC4 bitirilirken kayıtlar hâlâ açıksa (Jira'da yalnız RC3) RC5'e devreder
+        const next = analyzeWeek(input(first, new Date(2026, 11, 14, 10), { from: 'RC4', to: 'RC5' }));
+        const d = (k: string) => next.items.find(i => i.key === k)!;
+        expect([d('ABC-6').change, d('ABC-6').decision]).toEqual(['stale', { outcome: 'carry', startRc: 'RC3', rc: 'RC5' }]);
+        expect(d('ABC-5').decision.outcome).toBe('carry');
     });
 });

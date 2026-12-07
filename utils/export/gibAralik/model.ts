@@ -169,6 +169,11 @@ const teamOf = (t: Task, labels: Set<string>, ref?: TaskRef): string => {
 
 export interface BuildOptions {
     today?: Date;
+    /**
+     * "Bu hafta" sayılacak hafta kodu (RC3 …). Verilmezse RC planında başlatılan hafta
+     * (`rcPlan.activeWeek`, Haftayı bitir akışı), o da yoksa bugünün tarihi belirler.
+     */
+    week?: string;
     people?: Person[];
     leaves?: Leave[];
     reference?: GibReference;
@@ -204,6 +209,8 @@ export const buildGibModel = (project: Project, opts: BuildOptions = {}): GibMod
     const MON = new Map(weeks.map(w => [w.code, w.mon] as const));
     let curIdx = 0;
     weeks.forEach((w, i) => { if (today >= w.mon) curIdx = i; });
+    const fixedWeek = opts.week ?? plan?.activeWeek;
+    if (fixedWeek && WI.has(fixedWeek)) curIdx = WI.get(fixedWeek)!;
     const CUR = W[curIdx];
     const wi = (w: string | null | undefined) => (w && WI.has(w) ? WI.get(w)! : 99);
     const devWeeks = W.slice(0, -1); // RC1..RC6
