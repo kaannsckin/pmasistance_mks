@@ -61,6 +61,10 @@ Bu klasöre koyduğunuz ses dosyaları Wrapped'daki "Yılın şarkısı" slaytı
 indirilen videoda çalar. Dosyalar yalnız bu bilgisayarda kalır; PlanAsistan
 paketine ya da buluta gönderilmez.
 
+Klasör boş da kalabilir: yöneticinin buluta yüklediği şarkılar, bulut çalışma
+alanına bağlanıp oturum açtığınızda buradan da çalar. Klasördeki dosya,
+buluttaki aynı adlı dosyadan önce gelir.
+
 Dosya adı şarkının kimliğidir (uzantı: mp3, m4a, ogg, wav):
 
 ${SOUND_IDS.map(([id, label]) => `  ${id}.mp3`.padEnd(18) + `→ ${label}`).join('\n')}
@@ -72,7 +76,8 @@ aynı adla bulunmalıdır.
 
 Kaçıncı saniyeden başlayacağını yönetici aynı ekranda ayarlar; ayarlanmamışsa
 parçanın başından çalar. Şarkı, "Bu yıl senin şarkın" slaytı açılınca kendiliğinden
-başlar ve sunumun sonuna dek çalar; sunum videosunda da öyle. Paylaşım bağlantısıyla şarkı dosyası paylaşılmaz.
+başlar ve sunumun sonuna dek çalar; sunum videosunda da öyle. Paylaşım
+bağlantısıyla şarkı dosyası paylaşılmaz.
 `;
 
 /** İlk açılışta klasör ve açıklama dosyası */

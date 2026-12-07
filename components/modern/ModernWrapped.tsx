@@ -17,7 +17,8 @@ import { songForPerson } from '../../utils/wrappedSongs';
 import { arrangeSlides, CUSTOM_PREFIX, fillTemplate, slideVars } from '../../utils/wrappedSlides';
 import { getFontEmbedCSS, toCanvas } from 'html-to-image';
 import { downloadShareCard, SHARE_THEMES, shareCardContent, videoSupported } from '../../utils/wrappedShareCard';
-import { audioContextCtor, fadeOutSong, getSongSound, playSong, stopSong } from '../../utils/wrappedSounds';
+import { audioContextCtor, fadeOutSong, getSongSound, isLocalApp, playSong, stopSong } from '../../utils/wrappedSounds';
+import { cloudSoundsReachable } from '../../utils/cloudSounds';
 import { PRESENTATION_H, PRESENTATION_W, PresentationFrame, recordPresentationVideo } from '../../utils/wrappedPresentationVideo';
 import { sampleWrappedRows } from '../../utils/wrappedSample';
 import { buildShareLink, sharePayloadFor } from '../../utils/wrappedShareLink';
@@ -49,16 +50,24 @@ interface Props {
 
 /**
  * Atanmış şarkının dosyası ne ses klasöründe ne bulutta varsa slaytta not. Şarkıyı hikâye çalar: şarkı slaytı
- * açılınca başlar, sonraki slaytlarda yöneticinin süresi kadar sürer (çal / süre düğmesi yok).
+ * açılınca başlar ve sunumun sonuna dek sürer (çal / süre düğmesi yok).
  */
 const SongMissingNote: React.FC<{ song: YearSong }> = ({ song }) => {
-    const [missing, setMissing] = useState(false);
+    const [missing, setMissing] = useState<'absent' | 'offline'>();
     useEffect(() => {
         let alive = true;
-        if (song.managed) void getSongSound(song).then(c => { if (alive) setMissing(!c); });
+        setMissing(undefined);
+        // bulut oturumu yoksa dosya bulutta olsa da okunamaz: nedeni ayrı söylenir
+        if (song.managed) void getSongSound(song).then(async c => {
+            const why = c ? undefined : (await cloudSoundsReachable()) ? 'absent' : 'offline';
+            if (alive) setMissing(why);
+        });
         return () => { alive = false; };
     }, [song.id, song.file]); // eslint-disable-line react-hooks/exhaustive-deps
-    return missing ? <p className="text-[13px] opacity-80 m-0">🎵 {song.file} ses klasöründe ve bulutta yok; kısa bir ton çaldı.</p> : null;
+    if (!missing) return null;
+    return <p className="text-[13px] opacity-80 m-0">🎵 {missing === 'offline'
+        ? `${song.file} buluttan okunamadı: bu uygulamada bulut çalışma alanına bağlanıp oturum açın; o zamana kadar kısa bir ton çalar.`
+        : `${song.file} ${isLocalApp() ? 'ses klasöründe ve bulutta' : 'bulutta'} yok; kısa bir ton çaldı.`}</p>;
 };
 
 /** Sunum kaydı: hikâye baştan sona kendiliğinden oynar, kutusu videoya kaydedilir */

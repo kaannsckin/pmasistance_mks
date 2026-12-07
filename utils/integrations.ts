@@ -43,16 +43,29 @@ export const fetchIntegrationHealth = async (signal?: AbortSignal): Promise<Inte
     }
 };
 
-const post = async <T>(route: string, body: unknown, authMode: AiAuthMode): Promise<T> => {
+const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
+    const t = setTimeout(resolve, ms);
+    signal?.addEventListener('abort', () => { clearTimeout(t); reject(new DOMException('Durduruldu', 'AbortError')); }, { once: true });
+});
+
+/** Hız sınırında (429) en çok kaç kez bekleyip yeniden denenir; worklog okumaları yan etkisizdir */
+const RATE_LIMIT_RETRIES = 3;
+
+const post = async <T>(route: string, body: unknown, authMode: AiAuthMode, retryRateLimit = false): Promise<T> => {
     let res: Response;
-    try {
-        res = await fetch(`${BASE}/${route}`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json', ...(await authHeaders(authMode)) },
-            body: JSON.stringify(body),
-        });
-    } catch {
-        throw new Error('Sunucuya ulaşılamadı.');
+    for (let attempt = 0; ; attempt++) {
+        try {
+            res = await fetch(`${BASE}/${route}`, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json', ...(await authHeaders(authMode)) },
+                body: JSON.stringify(body),
+            });
+        } catch {
+            throw new Error('Sunucuya ulaşılamadı.');
+        }
+        // 429 sunucuda hiçbir işlem yapılmadan döner: beklemek güvenli
+        if (!retryRateLimit || res.status !== 429 || attempt >= RATE_LIMIT_RETRIES) break;
+        await sleep(Math.min(60, Number(res.headers.get('retry-after')) || 5) * 1000);
     }
     const j = await res.json().catch(() => ({})) as { error?: string };
     if (!res.ok) {
@@ -63,7 +76,7 @@ const post = async <T>(route: string, body: unknown, authMode: AiAuthMode): Prom
 };
 
 export const fetchJiraWorklogs = (o: { projectKey: string; from: string; to: string; timeZone?: string }, authMode: AiAuthMode): Promise<WorklogEntry[]> =>
-    post<{ entries: WorklogEntry[] }>('jira-worklogs', o, authMode).then(r => r.entries || []);
+    post<{ entries: WorklogEntry[] }>('jira-worklogs', o, authMode, true).then(r => r.entries || []);
 
 /** Jira'dan gelen worklog satırı (kayıt bazında sorgu; e-posta varsa küçük harfle) */
 export interface JiraIssueWorklog extends JiraWorklogDetail {
@@ -73,14 +86,14 @@ export interface JiraIssueWorklog extends JiraWorklogDetail {
 }
 
 export const fetchJiraTimesheet = (request: { projectKey: string; from: string; to: string; timeZone: string }, authMode: AiAuthMode): Promise<JiraIssueWorklog[]> =>
-    post<{ entries: JiraIssueWorklog[] }>('jira-worklogs', { ...request, detail: true }, authMode).then(r => r.entries || []);
+    post<{ entries: JiraIssueWorklog[] }>('jira-worklogs', { ...request, detail: true }, authMode, true).then(r => r.entries || []);
 
 /** Sunucunun tek istekte kabul ettiği en çok kayıt sayısı */
 export const MAX_WORKLOG_KEYS = 50;
 
 /** Belirli kayıtların tüm worklog'ları (kim kaç saat: billing hours); en çok 50 anahtar */
 export const fetchJiraIssueWorklogs = (keys: string[], authMode: AiAuthMode, detail?: { timeZone: string }): Promise<{ entries: JiraIssueWorklog[]; missing: string[] }> =>
-    post<{ entries: JiraIssueWorklog[]; missing: string[] }>('jira-worklogs', { keys: keys.slice(0, MAX_WORKLOG_KEYS), incremental: true, ...(detail ? { detail: true, timeZone: detail.timeZone } : {}) }, authMode)
+    post<{ entries: JiraIssueWorklog[]; missing: string[] }>('jira-worklogs', { keys: keys.slice(0, MAX_WORKLOG_KEYS), incremental: true, ...(detail ? { detail: true, timeZone: detail.timeZone } : {}) }, authMode, true)
         .then(r => ({ entries: r.entries || [], missing: r.missing || [] }));
 
 /** Sunucunun döndürdüğü sadeleştirilmiş Jira kaydı (bkz. server/integrations/handler.ts) */
@@ -130,11 +143,6 @@ export interface JiraIssuePage {
     total: number | null;
     next: string | null;
 }
-
-const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
-    const t = setTimeout(resolve, ms);
-    signal?.addEventListener('abort', () => { clearTimeout(t); reject(new DOMException('Durduruldu', 'AbortError')); }, { once: true });
-});
 
 /** Jira kayıt geçmişinden bir sayfa; hız sınırına takılırsa bekleyip yeniden dener */
 export const fetchJiraIssuesPage = async (

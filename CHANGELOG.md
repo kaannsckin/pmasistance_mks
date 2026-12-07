@@ -3,10 +3,10 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
-## v3.25.0
+## v3.26.0
 
 **Wrapped: sunumun tamamı video olarak iner, şarkı sona dek çalar**
-- "Sunumu video olarak indir" artık ekran paylaşımı istemez ve her güncel tarayıcıda (Chrome, Edge, Firefox) çalışır. Kurum tarayıcısında ekran paylaşımı kapalı olsa da video üretilir.
+- "Sunumu video olarak indir" artık ekran paylaşımı istemez: kurum tarayıcısında ekran paylaşımı kapalı olsa da video üretilir.
 - Videoda bütün slaytlar uygulamadaki sırası ve süresiyle yer alır; üstte ilerleme çubuğu dolar, slaytlar arasında yumuşak geçiş olur. Oynat/kapat düğmeleri videoya girmez.
 - Şarkı, şarkı slaytı açılınca yöneticinin seçtiği saniyeden başlar ve videonun sonuna dek çalar (parça daha kısaysa parçanın sonuna dek); sonda yavaşça kısılır. Şarkının çaldığı yer videoda bellidir: şarkı slaytından sonra altta "♪ Şarkı — Sanatçı" etiketi durur.
 - Hazırlık iki adımdır: önce slaytlar hazırlanır, sonra video gerçek zamanlı kaydedilir (sunum ~3 dakikaysa ~3 dakika). İlerleme düğmede görünür; "İptal" ile durdurulabilir. Kayıt sürerken sekme açık kalmalıdır.
@@ -15,6 +15,19 @@ buradan alır (`.github/workflows/exe.yml`).
 - Şarkı slaytı yeniden tasarlandı: başlık "Bu yıl senin şarkın", dönen plak, oynayan ekolayzır, büyük şarkı adı; yöneticinin yazdığı satır şarkının altında vurgulu bir kartta. "… kez çalındı" sayısı kalktı.
 - Şarkı çalarken hikâyenin altında, sayfa sayacının yerinde ekolayzırlı "şimdi çalıyor" etiketi durur. Videodaki etiketin ekolayzırı şarkının sesiyle oynar.
 - Açılış slaytı yenilendi: "Bu yıl Spotify listeni Instagram'da paylaşamadıysan ya da liste beklediğin gibi gelmediyse… Üzülme, daha kötü haberim var: Jira Wrapped seninle!"
+
+## v3.25.0
+
+**Pazartesi check-up'ı**
+- Pazartesi 09.00–12.00 arasında projeye girildiğinde "Haftalık check-up" kendiliğinden açılır (proje başına haftada bir kez). Proje menüsünden (⋯ › Haftalık check-up) her zaman açılabilir.
+- Geçen haftanın RC planı Jira'dan okunur: o RC etiketini taşıyan bütün kayıtlar. Üstte tek cümlelik durum (RC sürüyor / bitti, kaç kayıt açık), ilerleme çubuğu ve dört sayı: planlı, geçen hafta kapanan, plan dışı yeni, açık (RC bittiyse devreden).
+- Altında üç kısa liste: geçen hafta kapananlar, plan dışı yeni kayıtlar (RC başladıktan sonra açılıp RC etiketine girenler) ve açık / devreden kayıtlar (önce sürenler). Uzun listeler 8 kayıtta kısalır. Bu haftanın RC'si ayrıca tek satırla gösterilir.
+- Kayıt kodu projede bir göreve karşılık geliyorsa görev ayrıntısını açar, değilse Jira'daki kaydına gider.
+- Sprint adları (RC1, RC2 …) ve projenin Jira anahtarı tanımlı projelerde çalışır.
+
+**Wrapped**
+- Buluttaki şarkılar masaüstü sürümünde (exe) de çalar. Atanmamış şarkılar da (postman, ring …) bulutta aranır; ses klasöründeki dosya önce gelir. Bulut oturumu kapalıysa slayttaki not bunu söyler.
+- Jira'dan yılın çalışma kayıtları okunurken hız sınırına takılınca istek bekleyip yeniden denenir; çalışma kaydı okumanın sunucuda kendi sınırı var (dakikada 60). "Çok fazla istek" yüzünden saklanan kayıtlara düşülmez.
 
 ## v3.24.0
 
