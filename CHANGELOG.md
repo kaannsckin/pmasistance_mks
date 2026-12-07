@@ -14,6 +14,12 @@ buradan alır (`.github/workflows/exe.yml`).
 - Herkese açık Wrapped bağlantıları varsayılan olarak kapalıdır (`VITE_ENABLE_PUBLIC_WRAPPED_SHARING=1` ile kişisel kurulumda açılır).
 - CI, depoyu ve derleme çıktılarını kurum adları, kurum tanımlayıcıları, anahtar kalıpları, belge ve arşiv dosyaları için tarar; görselleri OCR ile okur. Bağımlılıklar `npm audit` ile denetlenir.
 
+**Sunucu güvenliği**
+- Ortam değişkenindeki Jira jetonu, AI anahtarı ve SMTP parolası yalnız tanımlandıkları adrese gider. Önceden yönetici panelinde iki adımda (önce yeni adres ve sahte jeton, sonra boş jeton) ortamdaki gerçek jeton başka bir adrese gönderilebiliyordu. Adres değişince yeni adrese ait jeton, anahtar ya da parola girilmesi gerekir.
+- Entegrasyon uçları (Jira, bildirim) başka sitelerden gelen istekleri reddeder; istek gövdesi yalnız JSON kabul edilir.
+- Masaüstü sürümünde yerel sunucu yalnız kendi sayfasından gelen API isteklerini kabul eder. Bozuk bir adres isteği sunucuyu artık kapatmaz.
+- Demo betiği (`supabase/demo_tum_roller.sql`) sabit yazılmış kişisel bir hesabı bütün çalışma alanlarında yönetici yapıyordu. Artık e-posta ve tek bir çalışma alanı elle girilir.
+
 **Kurum ön ayarı (`PLANASISTAN_KURUM`)**
 - Kurumsal AI ağ geçidinin adresi ve kurum sertifika zinciri depoda değil, gizli bir ortam değişkenindedir. Web'de Vercel ortam değişkeninden okunur, exe'ye derlemede GitHub gizli değişkeninden gömülür. Ayrıntı: `docs/GUVENLIK_VE_KURUM_KURULUMU.md`.
 - Sertifika zinciri yalnız ön ayardaki alan adlarına giden AI ve Jira isteklerinde kullanılır. Kurum ağındaki AI ve Jira bağlantıları ek ayar gerektirmeden çalışmaya devam eder.

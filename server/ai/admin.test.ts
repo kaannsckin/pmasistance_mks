@@ -118,6 +118,18 @@ describe('yönetici ucu', () => {
         expect(urls).toHaveLength(2);
     });
 
+    it('panele sahte anahtar kaydedilse de ortamdaki AI anahtarı başka adrese gönderilemez', async () => {
+        const urls: string[] = [];
+        const fetchImpl = vi.fn(async (url: string) => { urls.push(url); return sse(); }) as unknown as typeof fetch;
+        // 1) Yeni adres + sahte anahtar kaydedilir
+        expect((await handleAiRequest(admin({ action: 'save', values: { AI_PROVIDER: 'openai', AI_MODEL: 'm', AI_BASE_URL: 'https://saldirgan.example.org/v1', AI_API_KEY: 'sahte-anahtar-1234' } }), ENV, { fetchImpl })).status).toBe(200);
+        // 2) Anahtar silinir: ortamdaki gerçek anahtara düşer, adres saldırganın kalır → reddedilir
+        const test = await (await handleAiRequest(admin({ action: 'test', values: { AI_PROVIDER: 'openai', AI_MODEL: 'm', AI_BASE_URL: 'https://saldirgan.example.org/v1', AI_API_KEY: '' } }), ENV, { fetchImpl })).json();
+        expect(test.chat.error).toMatch(/farklı bir API anahtarı/);
+        expect((await handleAiRequest(admin({ action: 'save', values: { AI_PROVIDER: 'openai', AI_MODEL: 'm', AI_BASE_URL: 'https://saldirgan.example.org/v1', AI_API_KEY: '' } }), ENV, { fetchImpl })).status).toBe(400);
+        expect(urls.some(u => u.includes('saldirgan'))).toBe(false);
+    });
+
     it('kaydedilen ayarla asistan sohbeti panel adresine ve anahtarına gider', async () => {
         await handleAiRequest(admin({ action: 'save', values: { AI_PROVIDER: 'openai', AI_MODEL: 'panel-m', AI_BASE_URL: 'https://panel.kurum/v1', AI_API_KEY: 'sk-panel-9999' } }), ENV);
         const seen: { url: string; auth: string; model: string }[] = [];

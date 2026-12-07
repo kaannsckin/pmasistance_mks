@@ -154,8 +154,10 @@ const readStatic = (rel: string): Buffer | null => {
 };
 
 const serveStatic = (req: IncomingMessage, res: ServerResponse) => {
-    let rel = decodeURIComponent(new URL(req.url || '/', 'http://x').pathname).replace(/^\/+/, '');
-    if (rel.split('/').includes('..')) { res.statusCode = 400; res.end(); return; }
+    let rel: string;
+    // Bozuk yüzde kodlaması (ör. /%E0) sunucuyu düşürmesin
+    try { rel = decodeURIComponent(new URL(req.url || '/', 'http://x').pathname).replace(/^\/+/, ''); } catch { res.statusCode = 400; res.end(); return; }
+    if (rel.split(/[\\/]/).includes('..')) { res.statusCode = 400; res.end(); return; }
     let body = rel ? readStatic(rel) : null;
     // Tek sayfalı uygulama: bilinmeyen yollar (uzantısız) index.html'e düşer
     if (!body && !extname(rel)) { rel = 'index.html'; body = readStatic(rel); }
@@ -220,8 +222,10 @@ export const main = async (): Promise<void> => {
         // Yalnız bu bilgisayardan; başka sitenin tarayıcı üzerinden yerel sunucuya istek atması engellenir
         const host = (req.headers.host || '').toLowerCase();
         if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host)) { res.statusCode = 403; res.end('Yalnız yerel erişim.'); return; }
+        // Yalnız bu sunucunun kendi sayfası: aynı bilgisayardaki başka bir porttan (başka uygulama, dev sunucusu) gelen istek de reddedilir
         const origin = req.headers.origin;
-        if (origin && path.startsWith('/api/') && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin)) { res.statusCode = 403; res.end('Yalnız yerel erişim.'); return; }
+        const ownOrigins = [`http://${host}`, `http://${host.replace(/^localhost/, '127.0.0.1')}`, `http://${host.replace(/^127\.0\.0\.1/, 'localhost')}`];
+        if (origin && path.startsWith('/api/') && !ownOrigins.includes(origin.toLowerCase())) { res.statusCode = 403; res.end('Yalnız yerel erişim.'); return; }
         if (path.startsWith('/api/ai/') || path === '/api/ai') {
             (req as IncomingMessage & { originalUrl?: string }).originalUrl = req.url;
             void ai(req, res);

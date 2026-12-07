@@ -37,6 +37,20 @@ describe('durum ve yardımcılar', () => {
 });
 
 describe('bildirim', () => {
+    it('başka bir siteden gelen istek ve JSON olmayan gövde reddedilir (CSRF)', async () => {
+        const mailer: Mailer = { sendMail: vi.fn(async () => undefined) };
+        const env = { AI_AUTH_MODE: 'none', SMTP_HOST: 'smtp', SMTP_FROM: 'pa@kurum.gov.tr' };
+        const body = JSON.stringify({ subject: 'a', text: 'b', email: { to: ['m@kurum.gov.tr'] } });
+        const send = (headers: Record<string, string>) => handleIntegrationRequest(new Request('http://localhost:5180/api/integrations/notify', { method: 'POST', headers, body }), env, { route: 'notify', isDev: true, mailer });
+        expect((await send({ 'content-type': 'application/json', origin: 'https://saldirgan.example.org' })).status).toBe(403);
+        expect((await send({ 'content-type': 'text/plain', origin: 'https://saldirgan.example.org' })).status).toBe(403);
+        expect((await send({ 'content-type': 'text/plain' })).status).toBe(415);
+        expect(mailer.sendMail).not.toHaveBeenCalled();
+        expect((await send({ 'content-type': 'application/json', origin: 'http://localhost:5180' })).status).toBe(200);
+        expect((await handleIntegrationRequest(new Request('http://localhost:5180/api/integrations/notify', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://izinli.example.org' }, body }),
+            { ...env, AI_ALLOWED_ORIGINS: 'https://izinli.example.org' }, { route: 'notify', isDev: true, mailer })).status).toBe(200);
+    });
+
     it('kimlik bilgisi olmadan reddedilir; koruma yapılandırılmamışsa yayında kapalıdır', async () => {
         expect((await handleIntegrationRequest(post('notify', { subject: 'a', text: 'b' }, null), BASE_ENV, { route: 'notify' })).status).toBe(401);
         expect((await handleIntegrationRequest(post('notify', { subject: 'a', text: 'b' }), {}, { route: 'notify' })).status).toBe(503);

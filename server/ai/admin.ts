@@ -73,9 +73,14 @@ const endpoints = (env: Env) => {
     return [chat.config, emb.config].flatMap(config => config ? [{ key: config.apiKey, origin: originOf(config.baseUrl) }] : []);
 };
 
-/** Sunucuda kayıtlı bir anahtar ilk tanımlandığı uç dışında yeniden kullanılmaz. */
-const reusesKeyAtNewOrigin = (previous: Env, next: Env) => {
-    const active = endpoints(previous);
+/**
+ * Sunucuda kayıtlı bir anahtar ilk tanımlandığı uç dışında yeniden kullanılmaz.
+ * Önceki durumlar ayrı ayrı verilir (ortam değişkenleri, panel ayarı): panelde
+ * kayıtlı bir anahtar ortamdaki anahtarı gizlese de ortamdaki anahtar kendi
+ * adresine bağlı kalır.
+ */
+const reusesKeyAtNewOrigin = (previous: Env[], next: Env) => {
+    const active = previous.flatMap(endpoints);
     return endpoints(next).some(candidate => active.some(current => current.key === candidate.key)
         && !active.some(current => current.key === candidate.key && current.origin && current.origin === candidate.origin));
 };
@@ -211,7 +216,7 @@ export const handleAiAdmin = async (request: Request, env: Env, opts: AdminOptio
         // Taslak verildiyse kaydetmeden onunla; yoksa etkin ayarla. Gemini'de model verilmediyse otomatik seçilir.
         const draft = body.values ? applyDraft(stored, body.values) : stored;
         const nextEnv = { ...env, ...draft };
-        if (reusesKeyAtNewOrigin({ ...env, ...stored }, nextEnv)) return json(200, { chat: { ok: false, error: reuseProblem }, embed: null }, cors);
+        if (reusesKeyAtNewOrigin([env, { ...env, ...stored }], nextEnv)) return json(200, { chat: { ok: false, error: reuseProblem }, embed: null }, cors);
         const prepared = await prepareEnv(nextEnv, opts.fetchImpl);
         if (prepared.problem && !clean(prepared.env.AI_MODEL)) return json(200, { chat: { ok: false, error: prepared.problem }, embed: null, auto: prepared.auto }, cors);
         const [chat, embed] = await Promise.all([testChat(prepared.env, opts.fetchImpl), testEmbed(prepared.env, opts.fetchImpl)]);
@@ -221,7 +226,7 @@ export const handleAiAdmin = async (request: Request, env: Env, opts: AdminOptio
     if (action === 'models') {
         // Model önerileri (formdaki sağlayıcı ve anahtarla): Gemini model listesi ya da OpenAI uyumlu /models
         const e = geminiKeyAlias({ ...env, ...(body.values ? applyDraft(stored, body.values) : stored) });
-        if (reusesKeyAtNewOrigin({ ...env, ...stored }, e)) return json(200, { models: [], error: reuseProblem }, cors);
+        if (reusesKeyAtNewOrigin([env, { ...env, ...stored }], e)) return json(200, { models: [], error: reuseProblem }, cors);
         const provider = normalizeProviderName(clean(e.AI_PROVIDER) || 'openai', e);
         const key = clean(e.AI_API_KEY);
         if (!key) return json(200, { models: [], error: 'API anahtarı gerekli.' }, cors);
@@ -251,7 +256,7 @@ export const handleAiAdmin = async (request: Request, env: Env, opts: AdminOptio
         const next = action === 'clear' ? {} : applyDraft(stored, body.values);
         if (action === 'save') {
             const nextEnv = { ...env, ...next };
-            if (reusesKeyAtNewOrigin({ ...env, ...stored }, nextEnv)) return json(400, { error: reuseProblem, code: 'bad_request' }, cors);
+            if (reusesKeyAtNewOrigin([env, { ...env, ...stored }], nextEnv)) return json(400, { error: reuseProblem, code: 'bad_request' }, cors);
             const prepared = await prepareEnv(nextEnv, opts.fetchImpl);
             if (prepared.problem && !clean(prepared.env.AI_MODEL)) return json(400, { error: `Kaydedilmedi: ${prepared.problem}`, code: 'bad_request' }, cors);
             const { chat, emb } = check(prepared.env);
@@ -282,14 +287,27 @@ const handleIntegrationAdmin = async (action: string, body: Record<string, unkno
         }
     }
     const statusOf = (v: IntegrationValues) => integrationStatus({ ...env, ...v });
-    const jiraOriginProblem = (draft: IntegrationValues) => {
-        const previous = { ...env, ...stored };
-        const next = { ...env, ...draft };
-        const newKey = clean(next.JIRA_TOKEN) || clean(next.JIRA_API_TOKEN);
-        return newKey && [clean(previous.JIRA_TOKEN), clean(previous.JIRA_API_TOKEN)].includes(newKey)
-            && originOf(previous.JIRA_BASE_URL) !== originOf(next.JIRA_BASE_URL)
-            ? 'Jira adresi değişince yeni adrese ait farklı bir jeton girin.' : null;
+    /**
+     * Kayıtlı bir sır yalnız tanımlandığı adrese gider. Ortam değişkenindeki ve paneldeki
+     * değerler ayrı ayrı denetlenir: panelde kaydedilen bir değer ortamdaki sırrı gizlese de
+     * boş bırakılan alan ortamdaki sırra düşer ve o sır kendi adresine bağlı kalır.
+     */
+    const reboundSecret = (draft: IntegrationValues, secrets: (keyof IntegrationValues)[], where: (e: Env) => string | undefined) => {
+        const next: Env = { ...env, ...draft };
+        const target = where(next);
+        return secrets.some(k => {
+            const value = clean(next[k]);
+            if (!value) return false;
+            const known = [env as Env, { ...env, ...stored } as Env].filter(e => clean(e[k]) === value).map(where);
+            return known.length > 0 && !known.includes(target);
+        });
     };
+    const jiraOriginProblem = (draft: IntegrationValues) =>
+        reboundSecret(draft, ['JIRA_TOKEN', 'JIRA_API_TOKEN'], e => originOf(e.JIRA_BASE_URL))
+            ? 'Jira adresi değişince yeni adrese ait farklı bir jeton girin.' : null;
+    const smtpHostProblem = (draft: IntegrationValues) =>
+        reboundSecret(draft, ['SMTP_PASS'], e => `${clean(e.SMTP_HOST)?.toLowerCase() || ''}:${clean(e.SMTP_PORT) || ''}`)
+            ? 'SMTP sunucusu değişince o sunucuya ait parolayı yeniden girin.' : null;
 
     if (action === 'integrations-get') {
         return json(200, {
@@ -304,7 +322,7 @@ const handleIntegrationAdmin = async (action: string, body: Record<string, unkno
     if (action === 'integrations-test') {
         // Taslakla (kaydetmeden) Jira bağlantısı: jeton sahibi ve izinli projeler
         const draft = body.values ? applyIntegrationDraft(stored, body.values) : stored;
-        const bad = validateIntegration(draft) || managedJiraEndpointProblem({ ...env, ...draft }) || jiraOriginProblem(draft);
+        const bad = validateIntegration(draft) || managedJiraEndpointProblem({ ...env, ...draft }) || jiraOriginProblem(draft) || smtpHostProblem(draft);
         if (bad) return json(200, { jira: { ok: false, error: bad } }, cors);
         const e = { ...env, ...draft };
         if (!statusOf(draft).jira) return json(200, { jira: { ok: false, error: 'Jira adresi ve jeton (ya da e-posta + API jetonu) gerekli.' } }, cors);
@@ -319,7 +337,7 @@ const handleIntegrationAdmin = async (action: string, body: Record<string, unkno
     if (action === 'integrations-save' || action === 'integrations-clear') {
         if (!backend || !secret) return json(503, { error: problem, code: 'config' }, cors);
         const next = action === 'integrations-clear' ? {} : applyIntegrationDraft(stored, body.values);
-        const bad = validateIntegration(next) || (action === 'integrations-save' ? managedJiraEndpointProblem({ ...env, ...next }) || jiraOriginProblem(next) : null);
+        const bad = validateIntegration(next) || (action === 'integrations-save' ? managedJiraEndpointProblem({ ...env, ...next }) || jiraOriginProblem(next) || smtpHostProblem(next) : null);
         if (bad) return json(400, { error: `Kaydedilmedi: ${bad}`, code: 'bad_request' }, cors);
         try { await saveIntegrationSettings(backend, secret, next); } catch (e) {
             return json(502, { error: (e as Error).message, code: 'upstream' }, cors);

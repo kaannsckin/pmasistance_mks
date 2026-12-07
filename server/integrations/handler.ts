@@ -1302,6 +1302,16 @@ const jiraPageLimiter = createRateLimiter(60);
 // Worklog okuma da parça parça ilerler (Wrapped: proje × ay, zaman çizelgesi: hafta hafta); kendi sınırı
 const worklogLimiter = createRateLimiter(60);
 
+const sameOriginOrAllowed = (request: Request, env: Env): boolean => {
+    const origin = request.headers.get('origin');
+    if (!origin) return true;
+    try {
+        if (new URL(origin).host === new URL(request.url).host) return true;
+    } catch { return false; }
+    const allowed = (clean(env.AI_ALLOWED_ORIGINS) || '').split(',').map(o => o.trim().replace(/\/+$/, '')).filter(Boolean);
+    return allowed.includes(origin.replace(/\/+$/, ''));
+};
+
 export const handleIntegrationRequest = async (request: Request, rawEnv: Env, opts: IntegrationOptions): Promise<Response> => {
     // Yönetici panelinde girilen Jira / Teams / e-posta ayarları ortam değişkenlerinin üzerine
     let env = await withIntegrationSettings(rawEnv, { isDev: opts.isDev, fetchImpl: opts.fetchImpl });
@@ -1341,6 +1351,13 @@ export const handleIntegrationRequest = async (request: Request, rawEnv: Env, op
     }
 
     if (request.method === 'OPTIONS') return new Response(null, { status: 204 });
+    // Başka bir sitenin tarayıcı üzerinden istek göndermesi engellenir (CSRF): köken varsa uygulamanın kendisi
+    // ya da AI_ALLOWED_ORIGINS'teki bir köken olmalı. POST gövdesi yalnız JSON kabul edilir; text/plain gibi
+    // ön denetimsiz (preflight'sız) istekler reddedilir.
+    if (!sameOriginOrAllowed(request, env)) return json(403, { error: 'Bu kökenden entegrasyon erişimine izin verilmiyor.', code: 'origin' });
+    if (request.method === 'POST' && !/^application\/json\b/i.test(request.headers.get('content-type') || '')) {
+        return json(415, { error: 'İstek gövdesi application/json olmalı.', code: 'bad_request' });
+    }
     const method = opts.route === 'jira-history' || jiraLinkRequest ? 'GET' : 'POST';
     if (request.method !== method) return json(405, { error: `Yalnızca ${method}.`, code: 'bad_request' });
 
