@@ -1,12 +1,13 @@
 /**
- * Wrapped paylaşım videosu: 1080×1920 (hikâye boyutu), ~12 sn, sesli.
- * Kart Canvas 2D ile çizilir (`drawShareFrame`), bölümler sırayla belirir; MediaRecorder ile
- * canvas görüntüsü + şarkı sesi (yüklenmiş dosya ya da üretilen ton) tek dosyaya kaydedilir.
- * İçerik `shareCardContent` ile hazırlanır (testlenebilir). Ek kütüphane yok.
+ * Wrapped paylaşım kartı: 1080×1920 (hikâye boyutu). Kart Canvas 2D ile çizilir
+ * (`drawShareFrame`), bölümler ~12 sn içinde sırayla belirir; bağlantıyla paylaşılan sayfa
+ * (share/) bu animasyonu oynatır, video kaydedemeyen tarayıcıda kart PNG olarak iner.
+ * İçerik `shareCardContent` ile hazırlanır (testlenebilir). Sunumun tamamının videosu
+ * utils/wrappedPresentationVideo.ts'dedir; video biçimi denemesi (`probeMime`) buradan gelir.
  */
 import { MONTHS_TR, WrappedSummary } from './wrapped';
 import { SongSound, taskJokes, YearSong, yearSong } from './wrappedFun';
-import { audioContextCtor, CustomSound, scheduleSong } from './wrappedSounds';
+import { CustomSound } from './wrappedSounds';
 
 export interface ShareTheme { bg: string; ink: string; c: string; s1: string; s2: string }
 /** styles/modern.css .wr-theme-N ile aynı renkler */
@@ -79,7 +80,7 @@ const wrap = (ctx: CanvasRenderingContext2D, text: string, max: number, lines: n
 };
 
 export const SHARE_W = 1080, SHARE_H = 1920;
-/** Video süresi (sn); son karede kart tam hâliyle durur */
+/** Kart animasyonunun süresi (sn); son karede kart tam hâliyle durur */
 export const VIDEO_SECONDS = 12;
 /** Bölümlerin belirdiği anlar (sn) */
 export const REVEAL = { kicker: 0.2, hours: 0.4, hoursEnd: 2.0, unit: 0.8, persona: 2.2, stats: 3.4, top: 5.2, song: 7.4, joke: 8.8, footer: 9.5 } as const;
@@ -212,80 +213,6 @@ export const probeMime = async (stream: MediaStream, mimes: string[], keepDrawin
         if (ok) return mimeType;
     }
     return undefined;
-};
-
-/**
- * Hikâye videosunu gerçek zamanlı kaydeder (~VIDEO_SECONDS sn).
- * Yüklenmiş şarkı en baştan, üretilen ton "Yılın şarkısı" belirdiğinde çalar.
- * Biçimler sırayla denenir (MP4/H.264 → WebM); video her zaman sesli kaydedilir, olmazsa hata verir.
- */
-export const recordShareVideo = async (content: ShareCardContent, theme: ShareTheme, song: ShareVideoSong, onProgress?: (p: number) => void): Promise<{ blob: Blob; ext: 'mp4' | 'webm'; withAudio: boolean }> => {
-    const mimes = videoMimeTypes();
-    if (!mimes.length) throw new Error('Bu tarayıcı video kaydını desteklemiyor. Chrome ya da Edge ile deneyin.');
-    if (document.fonts?.ready) await document.fonts.ready.catch(() => undefined);
-    const canvas = document.createElement('canvas');
-    canvas.width = SHARE_W; canvas.height = SHARE_H;
-    // Bazı tarayıcılar yalnız belgedeki canvas'tan kare alır: görünmez biçimde ekle
-    Object.assign(canvas.style, { position: 'fixed', left: '-10000px', top: '0', width: '108px', height: '192px', pointerEvents: 'none' });
-    document.body.appendChild(canvas);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) { canvas.remove(); throw new Error('Tarayıcı çizime izin vermedi.'); }
-    const first = () => drawShareFrame(ctx, content, theme, 0);
-    first();
-    const stream = canvas.captureStream(30);
-    const Audio = audioContextCtor();
-    const actx = Audio ? new Audio() : undefined;
-    if (!actx) { canvas.remove(); throw new Error('Tarayıcı ses kaydına izin vermiyor; video sessiz olacağı için üretilmedi.'); }
-    const withAudio = true;
-    try {
-        if (actx.state === 'suspended') await actx.resume().catch(() => undefined);
-        const dest = actx.createMediaStreamDestination();
-        // Ses izi örnek taşımazsa Chrome WebM kaydına hiç veri yazmaz (video boş / inmez):
-        // şarkı başlayana dek duyulmayacak kadar kısık bir ton izi canlı tutar
-        const keepAlive = actx.createOscillator(), hush = actx.createGain();
-        hush.gain.value = 0.0001;
-        keepAlive.connect(hush).connect(dest);
-        keepAlive.start();
-        dest.stream.getAudioTracks().forEach(tr => stream.addTrack(tr));
-        // Yalnız sesli biçimler: video sessiz inmez
-        const mimeType = await probeMime(stream, mimes, first);
-        if (!mimeType) throw new Error('Tarayıcı sesli video kaydını başlatamadı. Chrome ya da Edge ile deneyin.');
-        return await recordWith(mimeType, dest);
-    } finally {
-        stream.getTracks().forEach(tr => tr.stop());
-        void actx?.close().catch(() => undefined);
-        canvas.remove();
-    }
-
-    async function recordWith(mimeType: string, dest?: MediaStreamAudioDestinationNode): Promise<{ blob: Blob; ext: 'mp4' | 'webm'; withAudio: boolean }> {
-        const chunks: Blob[] = [];
-        const rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 8_000_000, ...(withAudio ? { audioBitsPerSecond: 160_000 } : {}) });
-        rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-        const done = new Promise<void>((res, rej) => { rec.onstop = () => res(); rec.onerror = () => rej(new Error('Video kaydı yarıda kesildi.')); });
-        rec.start(500);
-        const t0 = performance.now();
-        if (actx && dest && withAudio) {
-            const at = actx.currentTime + 0.05;
-            await scheduleSong(actx, dest, song.sound, song.custom, song.custom ? at : at + REVEAL.song, VIDEO_SECONDS - 0.2).catch(() => 0);
-        }
-        await new Promise<void>(res => {
-            const tick = () => {
-                const t = (performance.now() - t0) / 1000;
-                drawShareFrame(ctx!, content, theme, t);
-                onProgress?.(Math.min(1, t / VIDEO_SECONDS));
-                if (t >= VIDEO_SECONDS) res();
-                else if (document.hidden) setTimeout(tick, 33); else requestAnimationFrame(tick);
-            };
-            tick();
-        });
-        rec.stop();
-        await done;
-        const type = mimeType.split(';')[0];
-        const blob = new Blob(chunks, { type });
-        if (!blob.size) throw new Error('Video boş çıktı.');
-        if (withAudio && !stream.getAudioTracks().length) throw new Error('Videoya ses eklenemedi.');
-        return { blob, ext: type === 'video/mp4' ? 'mp4' : 'webm', withAudio };
-    }
 };
 
 /** Blob'u dosya olarak indirir (kullanıcı tıklamasıyla çağrılmalı) */
