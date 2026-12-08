@@ -30,7 +30,7 @@ Temel kurallar:
 ## Haftayı bitir (uygulamada)
 Planlama › RC planı › **Haftayı bitir** her hafta sonunda çalışır; üç adımdır
 (hesap `utils/planning/rcWeekTransition.ts`, ekran `components/modern/planning/RcWeekFinishSheet.tsx`). Düğme RC takvimi olan
-her projede görünür; plan Excel'i henüz içe aktarılmadıysa önce o dosyayı sorar, içe aktarınca akış açılır:
+her projede görünür; plan Excel'i içe aktarılmadıysa plan ekrandaki takvimden (Jira etiketlerinden) kurulur:
 
 1. **Son durum** — biten haftanın (ör. RC3) işleri Jira'dan okunur; her iş için karar önerilir ve düzeltilebilir
    (tamamlandı, testte, test bekliyor, yeni haftaya devrediyor → bitiş RC'si, planı değişti → RC, Havuz'a, plana uygun).

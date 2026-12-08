@@ -31,7 +31,7 @@ import type { Project, Task } from '../../types';
 import { TaskStatus } from '../../types';
 import type { JiraIssueRecord } from '../integrations';
 import type { GibModel, GTask } from '../export/gibAralik/model';
-import { planStatusFromJira, TEAMS } from '../export/gibAralik/model';
+import { GIB_REFERENCE, planStatusFromJira, TEAMS } from '../export/gibAralik/model';
 import { issueToTask } from './jiraImport';
 import { DEFAULT_PLAN_LOCK, PlanLockField } from './planLock';
 import { alignRcVersions, isRcLabel, sprintNumberByName } from './rcPlan';
@@ -229,6 +229,38 @@ const context = (input: TransitionInput): Ctx => {
         sprintNums: (labels: string[]) => [...new Set(labels.map(l => byName.get(fold(l))).filter((n): n is number => n !== undefined))].sort((a, b) => a - b),
         otherLabels: (labels: string[]) => labels.filter(l => !isRcLabel(l, byName)),
         gByKey: new Map(model.tasks.map(g => [g.key.toUpperCase(), g] as const)),
+    };
+};
+
+/** "Haftayı bitir"de plan Excel'i içe aktarılmamışsa planın kaynağı */
+export const MODEL_PLAN_SOURCE = 'Uygulamadaki takvim (Jira etiketleri)';
+
+/**
+ * Plan Excel'i içe aktarılmamış projede RC planını ekrandaki takvimden kurar: işler ve
+ * RC pencereleri Jira etiketlerinden, kişiler, yükler ve test atamaları kurallarla
+ * hesaplanan modelden gelir. "Haftayı bitir" böylece Excel olmadan da çalışır; bitirilen
+ * hafta ve sonrası bu planın üzerine kaydedilir.
+ */
+export const rcPlanFromModel = (m: GibModel, at: string): RcPlan => {
+    const test = m.weeks.find(w => w.code === 'TEST');
+    const meta = (g: GTask): RcPlanTaskMeta => {
+        const x: RcPlanTaskMeta = { ...(GIB_REFERENCE.tasks[g.key] || {}), type: g.type, team: g.team, status: g.status, scope: g.scope };
+        const opt: [keyof RcPlanTaskMeta, string | null][] = [['group', g.group], ['epic', g.epic], ['reviewer', g.reviewer], ['jiraStatus', g.jiraStatus], ['boardStatus', g.boardStatus],
+            ['boardRc', g.boardRc], ['jiraRc', g.jiraRc], ['effortSource', g.effortSrc], ['source', g.src]];
+        for (const [k, v] of opt) if (v) (x as Record<string, unknown>)[k] = v;
+        return x;
+    };
+    return {
+        source: MODEL_PLAN_SOURCE, importedAt: at, target: m.target,
+        ...(test && test.factor !== 1 ? { testWeekFactor: test.factor } : {}),
+        people: m.resources.map(([name, team, role, weeklyDays, jiraUser]) => ({
+            name, team, role, weeklyDays, ...(jiraUser ? { jiraUser } : {}),
+            availability: Object.fromEntries(m.W.flatMap(w => { const v = m.avail.get(`${name}|${w}`); return v === undefined ? [] : [[w, v]]; })),
+        })),
+        loads: m.load.map(l => ({ person: l.p, team: l.team, week: l.w, kind: l.kind, ref: l.key, days: l.d })),
+        tests: m.tests.map(t => ({ key: t.key, week: t.week, testedRc: t.rc, tester: t.tester, days: t.eff })),
+        tasks: Object.fromEntries(m.tasks.map(g => [g.key, meta(g)])),
+        poc: GIB_REFERENCE.poc.map(r => [...r] as RcPlan['poc'][number]),
     };
 };
 
