@@ -3,6 +3,12 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## v3.27.2
+
+**RC planı: "Haftayı bitir" plan Excel'i olmadan çalışır**
+- Plan Excel'i içe aktarılmamış projede "Haftayı bitir" artık dosya sormaz: plan ekrandaki takvimden kurulur (işler ve RC pencereleri Jira etiketlerinden, kişiler, yükler ve test atamaları takvimden) ve akış doğrudan açılır.
+- Bitirilen hafta, rapor ve yeni hafta bu planın üzerine kaydedilir; sonraki haftalarda da aynı plan kullanılır. Excel'den içe aktarma isteğe bağlı olarak durur.
+
 ## v3.27.1
 
 **RC planı: "Haftayı bitir" düğmesi hep görünür**
