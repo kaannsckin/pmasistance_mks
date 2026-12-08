@@ -39,7 +39,7 @@ buradan alır (`.github/workflows/exe.yml`).
 - Müşteri kısaltması ve kurum içi Jira proje anahtarları kaynak koddan, testlerden ve belgelerden çıkarıldı; örneklerde `DEMO` / `ORNEK` kullanılır. PoC bulgu takip içe aktarımı ve plan Excel'i modülleri yeni adlarla (`utils/pocFindings.ts`, `utils/pocProject.ts`, `utils/export/pocPlan/`) çalışır.
 - Daha önce içe aktarılmış projeler yeniden içe aktarımda aynı görevlerle eşleşir; eski kimlikler korunur, yeni kayıtlar `poc-` önekiyle açılır. MCP `export_excel` aracı `rc-plan` şablonunu ve eski şablon adını kabul eder.
 - Üst bilgideki alt başlık "PLANLAMA", Kanban rozeti "PLAN SİSTEMİ", kenar çubuğu metni "Ekip çalışma alanı" oldu.
-- Yayın taraması müşteri kısaltmasını ve iç Jira anahtar biçimlerini de yakalar. `npm audit` uyarısı kalmadı.
+- Yayın taraması müşteri kısaltmasını ve iç Jira anahtar biçimlerini de yakalar. Excel okuyucunun zip bağımlılığı (`unzipper`) zip içinden klasör dışına dosya yazdırma açığını kapatan 0.12.5 sürümüne yükseltildi; `npm audit` uyarısı kalmadı.
 
 **Kurum ön ayarı (`PLANASISTAN_KURUM`)**
 - Kurumsal AI ağ geçidinin adresi ve kurum sertifika zinciri depoda değil, gizli bir ortam değişkenindedir. Web'de Vercel ortam değişkeninden okunur, exe'ye derlemede GitHub gizli değişkeninden gömülür. Ayrıntı: `docs/GUVENLIK_VE_KURUM_KURULUMU.md`.
