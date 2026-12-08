@@ -1,4 +1,5 @@
 import { AiAdminError } from './ai/adminConfig';
+import { authHeaders } from './ai/client';
 
 /**
  * Yönetici konsolu › Entegrasyonlar: Jira, Teams ve e-posta ayarları
@@ -8,10 +9,11 @@ import { AiAdminError } from './ai/adminConfig';
 
 export const INTEGRATION_FIELDS = [
     { key: 'JIRA_BASE_URL', group: 'jira', label: 'Jira adresi', placeholder: 'https://jira.kurum.gov.tr' },
+    { key: 'JIRA_ACCOUNT_ACCESS', group: 'jira', label: 'Hesap bazında Jira yetkileri (JSON)', placeholder: '{"11111111-1111-4111-8111-111111111111":{"read":["DEMO"],"write":["DEMO"]}}' },
     { key: 'JIRA_TOKEN', group: 'jira', label: 'Kişisel erişim jetonu (Jira Server/DC)', secret: true },
     { key: 'JIRA_EMAIL', group: 'jira', label: 'E-posta (yalnız Jira Cloud)' },
     { key: 'JIRA_API_TOKEN', group: 'jira', label: 'API jetonu (yalnız Jira Cloud)', secret: true },
-    { key: 'JIRA_ALLOWED_PROJECTS', group: 'jira', label: 'İzinli projeler', placeholder: 'Boş = jetonun eriştiği tümü · ör. MKS, MPS' },
+    { key: 'JIRA_ALLOWED_PROJECTS', group: 'jira', label: 'İzinli projeler', placeholder: 'DEMO, EXAMPLE' },
     { key: 'JIRA_ALLOW_UPDATE', group: 'jira', label: 'Uygulamadan Jira\'ya yazma', bool: true },
     { key: 'JIRA_ALLOW_CREATE', group: 'jira', label: 'Uygulamadan Jira kaydı açma', bool: true },
     { key: 'JIRA_STORY_POINTS_FIELD', group: 'jira', label: 'Story point alanı', placeholder: 'Boş = adından bulunur · ör. customfield_10002' },
@@ -22,6 +24,7 @@ export const INTEGRATION_FIELDS = [
     { key: 'SMTP_HOST', group: 'email', label: 'SMTP sunucusu' },
     { key: 'SMTP_PORT', group: 'email', label: 'Port', placeholder: '587' },
     { key: 'SMTP_SECURE', group: 'email', label: 'TLS (465)', bool: true },
+    { key: 'SMTP_ALLOW_PLAIN', group: 'email', label: 'Şifresiz bağlantıya izin ver (önerilmez)', bool: true },
     { key: 'SMTP_USER', group: 'email', label: 'Kullanıcı' },
     { key: 'SMTP_PASS', group: 'email', label: 'Parola', secret: true },
     { key: 'SMTP_FROM', group: 'email', label: 'Gönderen adres' },
@@ -46,7 +49,7 @@ const call = async <T>(action: string, token: string, values?: IntegrationValues
     try {
         res = await fetch('/api/ai/admin', {
             method: 'POST',
-            headers: { 'content-type': 'application/json', ...(token ? { 'x-admin-token': token } : {}) },
+            headers: { 'content-type': 'application/json', ...(await authHeaders('supabase')), ...(token ? { 'x-admin-token': token } : {}) },
             body: JSON.stringify({ action, ...(values ? { values } : {}) }),
         });
     } catch {

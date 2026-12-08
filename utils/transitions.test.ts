@@ -54,10 +54,10 @@ describe('geçiş kuralları', () => {
 
     it('uygulama: durum, not → yorum, süre eklenir, etiket ve atama, bildirim etkisi', () => {
         const r = { ...ruleFor(wf, 'TESTING', 'RESOLVED'), assign: 'actor' as const };
-        const out = applyTransition(task({ labels: ['test-bekliyor', 'gib'], actualHours: 4 }), target, r,
+        const out = applyTransition(task({ labels: ['test-bekliyor', 'demo'], actualHours: 4 }), target, r,
             { comment: 'Testler geçti', hours: 1.5 }, { actor: { role: 'py', name: 'Veli Test' }, setKey: true, now: new Date('2026-11-19T10:00:00Z'), projectName: 'SPS', fromLabel: 'Testte' });
         expect(out.task).toMatchObject({
-            status: TaskStatus.Done, jiraStatus: 'RESOLVED', actualHours: 5.5, labels: ['gib', 'test-tamam'], resourceName: 'Veli Test',
+            status: TaskStatus.Done, jiraStatus: 'RESOLVED', actualHours: 5.5, labels: ['demo', 'test-tamam'], resourceName: 'Veli Test',
             comments: [{ author: 'Veli Test', text: '[Testte → Çözüldü] Testler geçti', date: '2026-11-19T10:00:00.000Z' }],
         });
         expect(out.effects).toEqual([{ kind: 'notify', to: 'Veli Test', subject: 'SPS-7 · Giriş hatası: Çözüldü', text: 'SPS projesinde "Giriş hatası" "Testte" durumundan "Çözüldü" durumuna geçirildi (Veli Test).\nNot: Testler geçti' }]);

@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { PocScoreSettings, Project, WorkflowConfig } from '../../types';
-import { categoryName, categoryPrefixOf, computePocScores, pct, pocCategories, pocDistribution, signedPoints, syncLabel } from '../../utils/gibPoc';
+import { categoryName, categoryPrefixOf, computePocScores, pct, pocCategories, pocDistribution, signedPoints, syncLabel } from '../../utils/pocProject';
 import { isProgressPercent } from '../../utils/progress';
 import { ProgressWeightsEditor } from './dashboard/DashboardSettings';
 
@@ -40,7 +40,7 @@ const PocSettingsPanel: React.FC<{
     if (!before || !after) {
         return <p className="m-0 text-[14px] m-text-3">Bu projede PoC test listesi yok. PoC Bulgu Takip Excel'i aktarıldığında Test Kalemleri burada skora dönüşür.</p>;
     }
-    const scope = value?.scopeLabels?.length ? value.scopeLabels : after.scope;
+    const scope = after.scope;
     const toggleScope = (label: string) => {
         const next = scope.includes(label) ? scope.filter(l => l !== label) : [...scope, label];
         onChange({ ...value, scopeLabels: next });
@@ -55,11 +55,11 @@ const PocSettingsPanel: React.FC<{
     return (
         <div className="flex flex-col gap-4">
             <p className="m-0 text-[14px] m-text-2">
-                Her test GİB puanından başlar (karşılandı 1, kısmen 0,5, karşılanmadı 0; Güncel Sonuç varsa o). Kalan açığı, bağlı görevin <b>son Jira eşitlemesindeki</b> durumuna girdiğiniz katsayı (k) kadar kapatır: p = b + (1 − b) · k.
+                Her test müşteri puanından başlar (karşılandı 1, kısmen 0,5, karşılanmadı 0; Güncel Sonuç varsa o). Kalan açığı, bağlı görevin <b>son Jira eşitlemesindeki</b> durumuna girdiğiniz katsayı (k) kadar kapatır: p = b + (1 − b) · k.
                 {' '}{project.poc?.tests.length} test kalemi · {dist.met} karşılandı · {dist.partial} kısmen · {dist.other} diğer · Jira verisi: {syncLabel(after.syncAt)}.
             </p>
             <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
-                {tile('İlk', before.initial, after.initial, 'GİB PoC sonucu')}
+                {tile('İlk', before.initial, after.initial, 'Müşteri PoC sonucu')}
                 {tile('Doğrulanmış', before.verified, after.verified, 'Güncel Sonuç ile')}
                 {tile('Bugün', before.today, after.today, 'Jira durumu × k')}
                 {tile('Olası', before.possible, after.possible, scope.map(categoryName).join(' + ') || 'kapsam seçilmedi')}
@@ -78,7 +78,7 @@ const PocSettingsPanel: React.FC<{
                 <legend className="sr-only">Değerlendirilmemiş testler</legend>
                 <span className="text-[13px] font-semibold m-text">Değerlendirilmemiş testler (test edilemedi, üreticiye sorulacak, değerlendirme dışı)</span>
                 <label className="flex items-center gap-2 text-[14px]"><input type="radio" name="poc-uneval" checked={value?.unevaluated !== 'never'} onChange={() => onChange({ ...value, unevaluated: undefined })} />k = 1 olunca (madde tamamlanınca) paydaya 1 puanla girer</label>
-                <label className="flex items-center gap-2 text-[14px]"><input type="radio" name="poc-uneval" checked={value?.unevaluated === 'never'} onChange={() => onChange({ ...value, unevaluated: 'never' })} />GİB yeniden değerlendirene kadar paydaya girmez</label>
+                <label className="flex items-center gap-2 text-[14px]"><input type="radio" name="poc-uneval" checked={value?.unevaluated === 'never'} onChange={() => onChange({ ...value, unevaluated: 'never' })} />müşteri yeniden değerlendirene kadar paydaya girmez</label>
             </fieldset>
 
             <fieldset disabled={!canEdit} className="m-0 rounded-xl m-fill-2 p-3 border-0 flex flex-col gap-2">

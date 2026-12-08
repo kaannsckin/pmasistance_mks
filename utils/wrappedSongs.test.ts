@@ -4,8 +4,8 @@ import { addSong, assignSong, cleanWrappedSongs, EMPTY_WRAPPED_SONGS, removeSong
 import { shareCardContent } from './wrappedShareCard';
 
 const opts = { year: 2026, timeZone: 'Europe/Istanbul', tasks: new Map() };
-const row = (o: Partial<WrappedRow>): WrappedRow => ({ issueKey: 'MPS-1', summary: 'SMTP mesaj boyutu', author: 'Ayşe Kaya', authorEmail: 'ayse@x.com', date: '2026-03-02', hours: 4, ...o });
-const summary = computeWrapped(Array.from({ length: 10 }, (_, i) => [row({ date: `2026-03-${String(2 + i).padStart(2, '0')}` }), row({ date: `2026-03-${String(2 + i).padStart(2, '0')}`, issueKey: 'MPS-2', summary: 'IMAP posta kutusu' })]).flat(), opts)!;
+const row = (o: Partial<WrappedRow>): WrappedRow => ({ issueKey: 'ORNEK-1', summary: 'SMTP mesaj boyutu', author: 'Ayşe Kaya', authorEmail: 'ayse@x.com', date: '2026-03-02', hours: 4, ...o });
+const summary = computeWrapped(Array.from({ length: 10 }, (_, i) => [row({ date: `2026-03-${String(2 + i).padStart(2, '0')}` }), row({ date: `2026-03-${String(2 + i).padStart(2, '0')}`, issueKey: 'ORNEK-2', summary: 'IMAP posta kutusu' })]).flat(), opts)!;
 
 describe('Wrapped şarkıları (yönetici atamaları)', () => {
     it('dosya adı: düz ad ve ses uzantısı; yol / gizli dosya yok', () => {

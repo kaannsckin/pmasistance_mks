@@ -97,23 +97,82 @@ describe('chat', () => {
         expect(fetchImpl).toHaveBeenCalledTimes(1);
     });
 
-    it('supabase modu: oturum + üyelik doğrulanır', async () => {
+    it('Supabase korumalı AI için çalışma alanı gerekli', async () => {
         const env = { ...BASE_ENV, SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'anon' };
-        const make = (members: unknown[]) =>
-            vi.fn(async (url: string) => {
-                if (url.endsWith('/auth/v1/user')) return new Response(JSON.stringify({ id: 'u1' }), { status: 200 });
-                if (url.includes('/rest/v1/workspace_members')) return new Response(JSON.stringify(members), { status: 200 });
-                return sseUpstream();
+        const fetchImpl = vi.fn();
+        const response = await handleAiRequest(chatReq(okBody, { authorization: 'Bearer sample-session' }), env, { fetchImpl });
+        expect(response.status).toBe(503);
+        expect(fetchImpl).not.toHaveBeenCalled();
+    });
+
+    describe('kurumsal çalışma alanı politikası', () => {
+        const workspace = '11111111-1111-4111-8111-111111111111';
+        const env = {
+            ...BASE_ENV, SUPABASE_URL: 'https://auth.example.org', SUPABASE_ANON_KEY: 'anon',
+            PLANASISTAN_INTEGRATION_WORKSPACE_ID: workspace, AI_ALLOWED_UPSTREAM_ORIGINS: 'https://api.openai.com',
+        };
+        const headers = { authorization: 'Bearer workspace-session' };
+        const policyFetch = (policy: Record<string, unknown> | null, status = 200) => vi.fn(async (url: string, init?: RequestInit) => {
+            switch (new URL(url).pathname) {
+                case '/auth/v1/user': return Response.json({ id: 'demo-user' });
+                case '/rest/v1/workspace_members':
+                    if (new URL(url).searchParams.get('select') !== 'role') expect(new URL(url).searchParams.get('workspace_id')).toBe(`eq.${workspace}`);
+                    return Response.json([{ role: 'py', project_ids: [], person_id: null, access_admin: false }]);
+                case '/rest/v1/rpc/read_planasistan_ai_policy':
+                    expect(new Headers(init?.headers).get('authorization')).toBe(headers.authorization);
+                    expect(init?.redirect).toBe('error');
+                    expect(JSON.parse(String(init?.body))).toEqual({ p_workspace: workspace });
+                    return Response.json(policy ? { role: 'py', ...policy } : null, { status });
+                case '/v1/chat/completions': return sseUpstream();
+                default: throw new Error('Beklenmeyen sunucu isteği.');
+            }
+        });
+        const requestedProvider = (send: ReturnType<typeof policyFetch>) => send.mock.calls.some(([url]) => new URL(url).hostname !== 'auth.example.org');
+
+        it.each([
+            [{ aiPolicy: { enabled: false } }, 200, 403],
+            [{ aiPolicy: { embedded: false } }, 200, 403],
+            [{ rolePermissions: { py: [] }, rolePermissionsRev: 999 }, 200, 403],
+            [null, 404, 503],
+        ])('politika izin vermezse veya okunamazsa sağlayıcıyı çağırmaz (%j)', async (policy, status, expected) => {
+            const fetchImpl = policyFetch(policy, status);
+            const res = await handleAiRequest(chatReq(okBody, headers), env, { fetchImpl, rateLimiter: freshLimiter() });
+            expect(res.status).toBe(expected);
+            expect(requestedProvider(fetchImpl)).toBe(false);
+        });
+
+        it('başka çalışma alanı üyesini sağlayıcı ve politika sorgusuna ulaşmadan engeller', async () => {
+            const fetchImpl = vi.fn(async (address: string) => {
+                const url = new URL(address);
+                if (url.pathname === '/auth/v1/user') return Response.json({ id: 'other-user' });
+                expect(url.pathname).toBe('/rest/v1/workspace_members');
+                return Response.json(url.searchParams.has('workspace_id') ? [] : [{ role: 'py' }]);
             });
+            const res = await handleAiRequest(chatReq(okBody, { authorization: 'Bearer other-workspace' }), env, { fetchImpl });
+            expect(res.status).toBe(403);
+            expect(fetchImpl.mock.calls).toHaveLength(3);
+        });
 
-        const noMember = make([]);
-        const r1 = await handleAiRequest(chatReq(okBody, { authorization: 'Bearer jwt-a' }), env, { fetchImpl: noMember as any, rateLimiter: freshLimiter() });
-        expect(r1.status).toBe(403);
+        it('onaylı sağlayıcıda metne izin verir ve görselleri varsayılan olarak engeller', async () => {
+            const fetchImpl = policyFetch({});
+            const opts = { fetchImpl, rateLimiter: freshLimiter() };
+            const image = { mime: 'image/png', data: 'AAAA' };
+            const rejected = await handleAiRequest(chatReq({ ...okBody, messages: [{ ...okBody.messages[0], images: [image] }] }, headers), env, opts);
+            expect(rejected.status).toBe(403);
+            expect(requestedProvider(fetchImpl)).toBe(false);
+            const allowed = await handleAiRequest(chatReq(okBody, headers), env, opts);
+            expect(allowed.status).toBe(200);
+            expect(requestedProvider(fetchImpl)).toBe(true);
+        });
 
-        const member = make([{ role: 'py' }]);
-        const r2 = await handleAiRequest(chatReq(okBody, { authorization: 'Bearer jwt-b' }), env, { fetchImpl: member as any, rateLimiter: freshLimiter() });
-        expect(r2.status).toBe(200);
-        expect(member.mock.calls.map(c => c[0])).toContain('https://api.openai.com/v1/chat/completions');
+        it('izinli HTTPS kökeni dışına istek göndermez', async () => {
+            const fetchImpl = policyFetch({});
+            const res = await handleAiRequest(chatReq(okBody, headers), { ...env, AI_ALLOWED_UPSTREAM_ORIGINS: 'https://approved.example.org' }, {
+                fetchImpl, rateLimiter: freshLimiter(),
+            });
+            expect(res.status).toBe(503);
+            expect(requestedProvider(fetchImpl)).toBe(false);
+        });
     });
 
     it('geçersiz gövde → 400', async () => {

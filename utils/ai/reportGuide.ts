@@ -19,7 +19,7 @@ import { CATEGORY_META, isReportSteward, locative, THIS_WEEK_CATEGORIES } from '
  */
 export const REPORT_PROMPT_VERSION = 'rapor-taslak-3';
 
-export const DEFAULT_INSTITUTION = 'TÜBİTAK BİLGEM';
+export const DEFAULT_INSTITUTION = 'Kurum';
 export const GUIDE_LIMIT = 6000;
 export const DEPARTMENT_GUIDE_LIMIT = 1500;
 export const INSTITUTION_LIMIT = 80;
@@ -37,8 +37,8 @@ Biçim:
 - İfadeler net ve tanımlı olacak. Tarih, rakam ve müşteri/paydaş adları net yazılacak; belirsiz ifade (bazı, birkaç, yakında, ilgili birim, vb.) kullanılmayacak.
 - Sadece takvim/bütçe/risk odaklı önemli gelişmeler yazılacak. Rutin proje yönetim faaliyetleri yazılmayacak.
 - ÖNEMLİ: Konuya PY kadar hâkim olmayan biri anlayabilmeli. Anlaşılması için gerekiyorsa açıklayıcı ayrıntı ver.
-- Toplantılar çok özet yazılacak: zaman, yer, katılımcılar, gündem ve alınan en önemli kararlar. Örnek: "10 Eylül 2026 tarihinde BİLGEM'de Gebze Belediyesi'ne Ürün Yönetimi, Proje Yönetimi ve Mesajlaşma birimlerinin katılımıyla Safir Posta tanıtım demosu yapıldı. Belediyede on-prem 50 kişilik bir pilot kurulum yapılması kararlaştırıldı."
-- Devam eden faaliyetlerde çalışılan konu net yazılacak. "Bu hafta çalışmalara devam edildi" YERİNE "Bu hafta Safir Posta'da multi-domain özelliğinin geliştirilmesine devam edildi."
+- Toplantılar çok özet yazılacak: zaman, yer, katılımcılar, gündem ve alınan en önemli kararlar. Örnek: "10 Eylül 2026 tarihinde yönetim merkezinde örnek müşteriye Ürün Yönetimi, Proje Yönetimi ve Mesajlaşma birimlerinin katılımıyla Örnek Ürün tanıtım demosu yapıldı. Müşteride yerel bir bir pilot kurulum yapılması kararlaştırıldı."
+- Devam eden faaliyetlerde çalışılan konu net yazılacak. "Bu hafta çalışmalara devam edildi" YERİNE "Bu hafta örnek üründe multi-domain özelliğinin geliştirilmesine devam edildi."
 - Kısa cümleler; paragraf YOK, her gelişme ayrı madde.
 
 Raporda istenenler: yeni sözleşme çalışmaları; ürün/lisans satışları; kesilen faturalar, hakedişler; tamamlanan aşamalar/kabuller; müşteriye yapılan teslimatlar; İG (İş Geliştirme) ile firmalarla/müşterilerle yapılan toplantılar, sunumlar, tanıtımlar; takvim ve bütçeyi etkileyen önemli gelişmeler; fuar, konferans, etkinlik katılımları; müşteriyi etkileyen önemli geliştirmeler (ör. sahadan gelen önemli bir sorun giderildi, müşterinin istediği özellik tamamlandı).
@@ -61,7 +61,7 @@ export const buildReportSystem = (o: { institutionName?: string; guide?: string;
     if (o.departmentGuide?.trim()) extra.push(`${DEPARTMENT_GUIDE_HEADER}\n${o.departmentGuide.trim()}`);
     if (o.learnedRules?.length) extra.push(`${LEARNED_RULES_HEADER}\n${o.learnedRules.map(r => `- ${r}`).join('\n')}`);
     return [
-        `Sen ${locative(inst)} proje yöneticisinin (PY) haftalık raporunu hazırlayan yazım asistanısın. Raporu müdürler okur.\n${GUARDS}${o.department ? `\n${DEPARTMENT_TASK}` : ''}`,
+        `Sen ${inst === DEFAULT_INSTITUTION ? 'kurumda' : locative(inst)} proje yöneticisinin (PY) haftalık raporunu hazırlayan yazım asistanısın. Raporu müdürler okur.\n${GUARDS}${o.department ? `\n${DEPARTMENT_TASK}` : ''}`,
         guide,
         ...extra,
         `${CATEGORY_LINE}\n${REPORT_JSON_CONTRACT}`,

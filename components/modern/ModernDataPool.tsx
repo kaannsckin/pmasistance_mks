@@ -68,7 +68,7 @@ const PersonSheet: React.FC<{
                 <Field label="Soyad" htmlFor="dp-last"><input id="dp-last" className="m-input" disabled={ro} value={d.lastName} onChange={e => set({ lastName: e.target.value })} /></Field>
                 <Field label="Sicil" htmlFor="dp-sicil"><input id="dp-sicil" className="m-input" disabled={ro} value={d.sicil} placeholder="İsteğe bağlı" onChange={e => set({ sicil: e.target.value })} /></Field>
                 <Field label="Kurumsal e-posta" htmlFor="dp-email" hint="Haftalık rapor hatırlatması ve bildirimler için">
-                    <input id="dp-email" type="email" className="m-input" disabled={ro} value={d.email} placeholder="ad.soyad@tubitak.gov.tr" onChange={e => set({ email: e.target.value })} />
+                    <input id="dp-email" type="email" className="m-input" disabled={ro} value={d.email} placeholder="ad.soyad@example.org" onChange={e => set({ email: e.target.value })} />
                 </Field>
                 <Field label="Bölüm" htmlFor="dp-dept">
                     <select id="dp-dept" className="m-input" disabled={ro} value={d.departmentCode} onChange={e => set({ departmentCode: e.target.value })}>

@@ -11,7 +11,7 @@ import { createEmptyWorkspace, createProject } from './workspace';
 const NOW = new Date(2026, 9, 6, 10); // 6 Ekim 2026 Salı → 41. hafta
 
 const buildWs = (): WorkspaceData => {
-    const a = createProject('Safir Posta'); a.id = 'a'; a.pmPersonId = 'pm1'; a.code = 'P-100';
+    const a = createProject('Örnek Ürün'); a.id = 'a'; a.pmPersonId = 'pm1'; a.code = 'P-100';
     const b = createProject('Kurumsal Portal'); b.id = 'b'; b.pmPersonId = 'pm2';
     const c = createProject('Bitmiş'); c.id = 'c'; c.pmPersonId = 'pm1'; c.status = 'tamamlandi';
     return {
@@ -102,8 +102,8 @@ describe('format denetimi', () => {
     });
 
     it('kısaltma: sözlükte, raporda ya da satır içinde açılmamışsa hata', () => {
-        expect(findAbbreviations('İG ile AR-GE ve SAP-42 için BİLGEM’de görüşüldü; Api değil')).toEqual(['İG', 'AR-GE', 'BİLGEM']);
-        const issues = lintReport({ ...base, thisWeek: [newItem('customer_feature', 'MKS (Mesajlaşma Komuta Sistemi) için KYS entegrasyonu tamamlandı; 3 kurum kullanıyor.')] });
+        expect(findAbbreviations('İG ile AR-GE ve SAP-42 için ÖMK’de görüşüldü; Api değil')).toEqual(['İG', 'AR-GE', 'ÖMK']);
+        const issues = lintReport({ ...base, thisWeek: [newItem('customer_feature', 'DEMO (Mesajlaşma Komuta Sistemi) için KYS entegrasyonu tamamlandı; 3 kurum kullanıyor.')] });
         expect(issues.filter(i => i.code === 'abbr').map(i => i.message)).toEqual([expect.stringContaining('“KYS”')]);
         const ok = lintReport({ ...base, abbreviations: [{ abbr: 'KYS', expansion: 'Kurumsal Yazışma Sistemi' }], thisWeek: [newItem('customer_feature', 'KYS entegrasyonu 2 Ekim 2026 tarihinde tamamlandı.')] });
         expect(ok.filter(i => i.code === 'abbr')).toHaveLength(0);
@@ -113,7 +113,7 @@ describe('format denetimi', () => {
         const codes = (text: string, cat: Parameters<typeof newItem>[0] = 'ongoing') => lintReport({ ...base, thisWeek: [newItem(cat, text)] }).map(i => i.code);
         expect(codes('Bazı müşterilerle yakında görüşülecek.')).toContain('vague');
         expect(codes('Bu hafta çalışmalara devam edildi.')).toContain('generic');
-        expect(codes('Bu hafta Safir Posta’da multi-domain özelliğinin geliştirilmesine devam edildi.')).not.toContain('generic');
+        expect(codes('Bu hafta Örnek Ürün’da multi-domain özelliğinin geliştirilmesine devam edildi.')).not.toContain('generic');
         expect(codes('Sprint planlama ve code review yapıldı, 12 bugfix kapatıldı.')).toContain('routine');
         expect(codes(Array.from({ length: 30 }, (_, i) => `sözcük${i}`).join(' ') + '.')).toContain('long');
         expect(codes('Bir. İki. Üç. Dört.')).toContain('paragraph');
@@ -122,9 +122,9 @@ describe('format denetimi', () => {
     });
 
     it('toplantı alanları zorunlu; boş rapor hata', () => {
-        const m = newItem('meeting', '', { meeting: { date: '2026-09-10', place: 'BİLGEM', participants: 'Gebze Belediyesi', agenda: '', decisions: '' } });
+        const m = newItem('meeting', '', { meeting: { date: '2026-09-10', place: 'Örnek Merkez', participants: 'Örnek Hizmet Ofisi', agenda: '', decisions: '' } });
         expect(lintReport({ ...base, thisWeek: [m] }).find(i => i.code === 'meeting')?.message).toBe('Toplantı için eksik: gündem, kararlar.');
-        const free = newItem('meeting', "10 Eylül 2026 tarihinde BİLGEM'de Gebze Belediyesi'ne demo yapıldı. Pilot kararlaştırıldı.");
+        const free = newItem('meeting', "10 Eylül 2026 tarihinde Örnek Merkez'de Örnek Hizmet Ofisi'ne demo yapıldı. Pilot kararlaştırıldı.");
         expect(lintReport({ ...base, thisWeek: [free] }).find(i => i.code === 'meeting')?.level).toBe('warn');
         const empty = lintReport({ thisWeek: [], nextWeek: [], abbreviations: [] });
         expect(lintCounts(empty)).toEqual({ errors: 1, warnings: 1 });
@@ -133,15 +133,15 @@ describe('format denetimi', () => {
 
 describe('toplantı cümlesi', () => {
     it('kılavuz örneğine yakın, Türkçe bulunma ekiyle', () => {
-        expect(locative('BİLGEM')).toBe("BİLGEM'de");
+        expect(locative('Örnek Merkez')).toBe("Örnek Merkez'de");
         expect(locative('Ankara')).toBe("Ankara'da");
         expect(locative('Paris')).toBe("Paris'te");
-        expect(locative('Gebze Belediyesi')).toBe("Gebze Belediyesi'nde");
+        expect(locative('Örnek Hizmet Ofisi')).toBe("Örnek Hizmet Ofisi'nde");
         expect(locative('müşteri yerinde')).toBe('müşteri yerinde');
         expect(meetingSentence({
-            date: '2026-09-10', place: 'BİLGEM', participants: 'Gebze Belediyesi; Ürün Yönetimi, Proje Yönetimi ve Mesajlaşma birimleri',
-            agenda: 'Safir Posta tanıtım demosu', decisions: 'Belediyede on-prem 50 kişilik pilot kurulum yapılması kararlaştırıldı',
-        })).toBe("10 Eylül 2026 tarihinde BİLGEM'de Safir Posta tanıtım demosu yapıldı (katılımcılar: Gebze Belediyesi; Ürün Yönetimi, Proje Yönetimi ve Mesajlaşma birimleri). Belediyede on-prem 50 kişilik pilot kurulum yapılması kararlaştırıldı.");
+            date: '2026-09-10', place: 'Örnek Merkez', participants: 'Örnek Hizmet Ofisi; Ürün Yönetimi, Proje Yönetimi ve Mesajlaşma birimleri',
+            agenda: 'Örnek Ürün tanıtım demosu', decisions: 'Belediyede on-prem 50 kişilik pilot kurulum yapılması kararlaştırıldı',
+        })).toBe("10 Eylül 2026 tarihinde Örnek Merkez'de Örnek Ürün tanıtım demosu yapıldı (katılımcılar: Örnek Hizmet Ofisi; Ürün Yönetimi, Proje Yönetimi ve Mesajlaşma birimleri). Belediyede on-prem 50 kişilik pilot kurulum yapılması kararlaştırıldı.");
     });
 });
 
@@ -159,7 +159,7 @@ describe('birleştirme ve çıktılar', () => {
     it('bölüm → proje gruplu; varsayılan yalnız onaylı', () => {
         const s = consolidate(w, 2026, 41);
         expect(s.map(x => x.code)).toEqual(['U310']);
-        expect(s[0]).toMatchObject({ name: 'Yazılım', projects: [{ name: 'Safir Posta', code: 'P-100', pmName: 'Ayşe Yılmaz' }] });
+        expect(s[0]).toMatchObject({ name: 'Yazılım', projects: [{ name: 'Örnek Ürün', code: 'P-100', pmName: 'Ayşe Yılmaz' }] });
         expect(s[0].additions?.kind).toBe('department');
         expect(consolidate(w, 2026, 41, ['approved', 'pyds_review']).map(x => x.code)).toEqual(['U310', 'U320']);
     });
@@ -169,7 +169,7 @@ describe('birleştirme ve çıktılar', () => {
         expect(p.find(x => x.code === 'U310')).toMatchObject({ expected: 1, missing: [] });
         expect(p.find(x => x.code === 'U320')?.byStage.pyds_review).toBe(1);
         const pending = pendingAuthors({ ...ws, weeklyReports: [] }, 2026, 41);
-        expect(pending.map(x => [x.name, x.projects, x.email])).toEqual([['Ali Veli', ['Kurumsal Portal'], undefined], ['Ayşe Yılmaz', ['Safir Posta'], 'ayse@kurum.gov.tr']]);
+        expect(pending.map(x => [x.name, x.projects, x.email])).toEqual([['Ali Veli', ['Kurumsal Portal'], undefined], ['Ayşe Yılmaz', ['Örnek Ürün'], 'ayse@kurum.gov.tr']]);
     });
 
     it('metin/HTML: başlık, bölüm, proje ve kısaltma sözlüğü', () => {
@@ -179,7 +179,7 @@ describe('birleştirme ve çıktılar', () => {
         const text = renderReportText(s, gl, 2026, 41);
         expect(text).toContain('Haftalık Proje Raporu — 41. hafta (5–9 Ekim 2026)');
         expect(text).toContain('■ Yazılım (U310)');
-        expect(text).toContain('▸ Safir Posta (P-100) — PY: Ayşe Yılmaz');
+        expect(text).toContain('▸ Örnek Ürün (P-100) — PY: Ayşe Yılmaz');
         expect(text).toContain('▸ Bölüm genel');
         expect(text).toContain('Kısaltmalar: İG: İş Geliştirme');
         const html = renderReportHtml(s, gl, 2026, 41);
@@ -232,7 +232,7 @@ describe('admin akış ayarları (reportSettings.flow)', () => {
         const ws = { ...buildWs(), weeklyReports: [prev], reportSettings: { ...DEFAULT_REPORT_SETTINGS, flow: { ...DEFAULT_REPORT_FLOW, bsReview: false, requirePlanReview: true } } };
         const id = { role: 'py' as const, personId: 'pm1' };
         expect(previousPlansOf(ws.weeklyReports, rep('project', 'draft'))).toHaveLength(1);
-        const draft = { ...rep('project', 'draft'), thisWeek: [newItem('delivery', '3 Ekim 2026 tarihinde Gebze Belediyesine sürüm 2 teslim edildi.')] };
+        const draft = { ...rep('project', 'draft'), thisWeek: [newItem('delivery', '3 Ekim 2026 tarihinde Örnek Hizmet Ofisine sürüm 2 teslim edildi.')] };
         expect(saveReport(ws, id, draft, py, { advance: true, now: NOW })).toBeNull(); // plan değerlendirilmedi
         const reviewed = { ...draft, planReview: setPlanReview(undefined, prev.nextWeek[0], 'done') };
         const saved = saveReport(ws, id, reviewed, py, { advance: true, now: NOW })!;
@@ -243,7 +243,7 @@ describe('admin akış ayarları (reportSettings.flow)', () => {
 });
 
 describe('akış işlemleri (yetki işlem anında)', () => {
-    const good = [newItem('delivery', '3 Ekim 2026 tarihinde Gebze Belediyesine sürüm 2 teslim edildi.')];
+    const good = [newItem('delivery', '3 Ekim 2026 tarihinde Örnek Hizmet Ofisine sürüm 2 teslim edildi.')];
     const plan = [newItem('plan', '13 Ekim 2026 tarihinde kabul toplantısı yapılacak.')];
 
     it('kaydet/gönder: sahibi açar, format hatası ve çift rapor engellenir', () => {
@@ -356,7 +356,7 @@ describe('akış işlemleri (yetki işlem anında)', () => {
 
     it('B-016: PY kendi bölümünün sorumlusuysa bölüm onayı atlanır, kendi raporunu onaylayamaz', () => {
         const base = buildWs();
-        // Ayşe (pm1) hem Safir Posta'nın PY'si hem U310'un sorumlusu
+        // Ayşe (pm1) hem Örnek Ürün'nın PY'si hem U310'un sorumlusu
         const ws = { ...base, departments: base.departments.map(d => (d.code === 'U310' ? { ...d, leadPersonId: 'pm1' } : d)) };
         const draft = { ...createReport({ kind: 'project', projectId: 'a', departmentCode: 'U310', year: 2026, week: 41 }, py, NOW), thisWeek: [newItem('delivery', '3 Ekim 2026 tarihinde sürüm 2 teslim edildi.')] };
         expect(selfReviewed(ws, draft)).toBe(true);
@@ -396,8 +396,8 @@ describe('akış işlemleri (yetki işlem anında)', () => {
         expect(dict.find(a => a.abbr === 'KYS')).toBeTruthy();
         expect(dict.find(a => a.abbr === 'İG')?.expansion).toBe('İş Geliştirme Birimi');
         expect(dueDate(2026, 41, 4).getDate()).toBe(8);
-        const m = reminderText(2026, 41, 4, ['Safir Posta'], 'https://app');
-        expect(m.text).toContain('(Safir Posta)');
+        const m = reminderText(2026, 41, 4, ['Örnek Ürün'], 'https://app');
+        expect(m.text).toContain('(Örnek Ürün)');
         expect(m.text).toContain('8 Ekim Perşembe');
         expect(m.text).toContain('Rapor sayfası: https://app');
     });

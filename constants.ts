@@ -38,7 +38,7 @@ export const INITIAL_TASKS: Task[] = [
     unit: 'EMS',
     resourceName: 'Kaan',
     time: { best: 3, avg: 7, worst: 10 },
-    jiraId: 'MPS-4966',
+    jiraId: 'DEMO-12',
     notes: 'Kayıtlı hata nedeniyle 16.10.2025 Tarihinde Hizmet kesintisi Yaşanmıştır',
     status: TaskStatus.InProgress,
     dueDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],

@@ -299,7 +299,7 @@ const DataPoolView: React.FC<DataPoolViewProps> = ({ people, departments, roleCa
                 <td className={tdCls}><input disabled={!editable} className={inputCls} value={p.firstName} onChange={e => updatePerson(p.id, { firstName: e.target.value })} /></td>
                 <td className={tdCls}><input disabled={!editable} className={inputCls} value={p.lastName} onChange={e => updatePerson(p.id, { lastName: e.target.value })} /></td>
                 <td className={tdCls}><input disabled={!editable} className={inputCls} value={p.sicil || ''} onChange={e => updatePerson(p.id, { sicil: e.target.value || undefined })} /></td>
-                <td className={tdCls}><input disabled={!editable} type="email" className={`${inputCls} min-w-[180px]`} placeholder="ad.soyad@tubitak.gov.tr" title="Haftalık rapor hatırlatması ve bildirimler (Teams / e-posta) için" value={p.email || ''} onChange={e => updatePerson(p.id, { email: e.target.value.trim() || undefined })} /></td>
+                <td className={tdCls}><input disabled={!editable} type="email" className={`${inputCls} min-w-[180px]`} placeholder="ad.soyad@example.org" title="Haftalık rapor hatırlatması ve bildirimler (Teams / e-posta) için" value={p.email || ''} onChange={e => updatePerson(p.id, { email: e.target.value.trim() || undefined })} /></td>
                 <td className={tdCls}>
                   <select disabled={!editable} className={inputCls} value={p.departmentCode} onChange={e => updatePerson(p.id, { departmentCode: e.target.value })}>
                     {!deptCodes.includes(p.departmentCode) && <option value={p.departmentCode}>{p.departmentCode || '—'}</option>}

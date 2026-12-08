@@ -1,5 +1,7 @@
 import { AI_LIMITS, EmbedRequestBody } from '../../utils/ai/protocol.js';
 import { AiProvider, Env } from './config.js';
+import { AI_UPSTREAM_DENIED, aiUpstreamAllowed } from './upstreamPolicy.js';
+import { normalizeProviderName } from './corporatePreset.js';
 
 /**
  * Embedding yapılandırması ve sağlayıcı adaptörleri (RAG anlamsal arama).
@@ -42,7 +44,7 @@ export const readEmbeddingConfig = (env: Env): { config?: EmbeddingConfig; probl
     // "none" / "off": bilinçli olarak kapalı (Gemini'de otomatik seçimi de durdurur)
     if (!model || /^(none|off)$/i.test(model)) return {};
     if (/^auto$/i.test(model)) return { problem: 'Otomatik embedding modeli (auto) yalnız Gemini anahtarıyla seçilir.' };
-    const chatProvider = (clean(env.AI_PROVIDER) || 'openai').toLowerCase() as AiProvider;
+    const chatProvider = normalizeProviderName(clean(env.AI_PROVIDER) || 'openai', env) as AiProvider;
     const explicit = clean(env.AI_EMBEDDING_PROVIDER)?.toLowerCase();
     const provider = (explicit || (chatProvider === 'anthropic' ? undefined : chatProvider)) as EmbeddingProvider | undefined;
     if (!provider) return { problem: 'Anthropic embedding sunmaz; AI_EMBEDDING_PROVIDER (openai | azure | gemini | voyage) tanımlayın.' };
@@ -52,6 +54,7 @@ export const readEmbeddingConfig = (env: Env): { config?: EmbeddingConfig; probl
     if (!apiKey) return { problem: 'Embedding için AI_EMBEDDING_API_KEY tanımlanmalı.' };
     const baseUrl = (clean(env.AI_EMBEDDING_BASE_URL) || (sameAsChat ? clean(env.AI_BASE_URL) : undefined) || DEFAULT_BASE[provider])?.replace(/\/+$/, '');
     if (!baseUrl) return { problem: `${provider} embedding için AI_EMBEDDING_BASE_URL tanımlanmalı.` };
+    if (!aiUpstreamAllowed(env, baseUrl)) return { problem: AI_UPSTREAM_DENIED };
     const dims = Number(env.AI_EMBEDDING_DIMENSIONS);
     const rate = Number(env.AI_EMBED_RATE_LIMIT_PER_MIN);
     return {

@@ -18,7 +18,7 @@ const project = (): Project => createProject('ATLAS', {
             jiraWorklog: {
                 at: '2026-11-01T00:00:00Z', forHours: 7,
                 entries: [
-                    { author: 'Ayşe Kaya (BILGEM)', date: '2026-10-06', hours: 4 },
+                    { author: 'Ayşe Kaya (KURUM)', date: '2026-10-06', hours: 4 },
                     { author: 'mehmet.demir', email: 'x@y', date: '2026-10-07', hours: 2 },
                     { author: 'Dış Danışman', date: '2026-11-03', hours: 1 },
                 ],
@@ -36,7 +36,7 @@ const project = (): Project => createProject('ATLAS', {
 describe('iş güçleri', () => {
     it('kişi eşleştirme: önce e-posta, sonra parantezsiz ad soyad', () => {
         expect(matchWorklogPerson(ws.people, 'Başka Ad', 'AYSE.KAYA@kurum.gov.tr')?.id).toBe('p1');
-        expect(matchWorklogPerson(ws.people, 'ayşe  kaya (BILGEM)')?.id).toBe('p1');
+        expect(matchWorklogPerson(ws.people, 'ayşe  kaya (KURUM)')?.id).toBe('p1');
         expect(matchWorklogPerson(ws.people, 'Bilinmeyen')).toBeUndefined();
     });
 

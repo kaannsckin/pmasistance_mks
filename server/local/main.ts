@@ -9,6 +9,7 @@ import { handleCloudConfig } from '../cloud/config';
 import { CLOUD_CONFIG_PATH } from '../../utils/cloudConnection';
 import { parseEnvFile } from './envFile';
 import { listLocalSounds, LOCAL_SOUNDS_PATH, prepareSoundDir, readLocalSound, SOUND_DIR_NAME } from './sounds';
+import { SECURITY_HEADERS } from '../securityHeaders';
 
 /**
  * PlanAsistan yerel sürümü: arayüz ve sunucu (AI vekili, Jira / Teams /
@@ -39,6 +40,14 @@ const loadSea = (): Sea | null => {
 };
 
 const sea = loadSea();
+/**
+ * Derlemede gömülen kurum ön ayarı (PLANASISTAN_KURUM, bkz. server/ai/corporatePreset.ts).
+ * Yalnız sunucu tarafında okunur; arayüz dosyaları (web/) arasında değildir, tarayıcıya sunulmaz.
+ */
+const EMBEDDED_PRESET = (() => {
+    if (!sea) return undefined;
+    try { return Buffer.from(sea.getAsset('kurum-on-ayari')).toString('utf8').trim() || undefined; } catch { return undefined; }
+})();
 /** exe ise exe'nin klasörü; değilse çalışma klasörü */
 const HOME = sea ? dirname(process.execPath) : process.cwd();
 const DATA_DIR = join(HOME, 'planasistan-veri');
@@ -55,18 +64,21 @@ const ENV_TEMPLATE = `# PlanAsistan yerel ayarları — değişiklikten sonra Pl
 # ---- Jira (kişisel erişim jetonu — PAT) ----
 # JIRA_BASE_URL=https://jira.kurum.gov.tr
 # JIRA_TOKEN=
-# JIRA_ALLOWED_PROJECTS=MKS
+# JIRA_ALLOWED_PROJECTS=DEMO
 # JIRA_ALLOW_UPDATE=1
 # JIRA_ALLOW_CREATE=1
 
 # ---- Yapay zekâ ----
 # İki yol var (biri yeter):
-#  a) Uygulamada Yönetici konsolu → Yapay zekâ → "TÜBİTAK ile kur": yalnız anahtarı yapıştırın
-#     (şifreli olarak planasistan-veri klasörüne yazılır).
-#  b) Buraya yazın. TÜBİTAK BİLGEM için iki satır yeter (adres ve model kendiliğinden):
-# AI_PROVIDER=tubitak
+# Uygulamada Yönetici konsolu → Yapay zekâ bölümünden bağlantıyı yapılandırın.
+# Ortam değişkeniyle kurulum için sağlayıcı, adres, model ve anahtarı ayarlayın.
+# AI_PROVIDER=openai
+# AI_BASE_URL=https://ai.example.org/v1
+# AI_MODEL=ornek-model
 # AI_API_KEY=
-# AI_MODEL=general            # isteğe bağlı: general | code
+# Kurumsal bulut politikalarını yerel sunucuda da uygulamak için:
+# PLANASISTAN_INTEGRATION_WORKSPACE_ID=
+# AI_ALLOWED_UPSTREAM_ORIGINS=https://ai.example.org
 #    Başka sağlayıcı: AI_PROVIDER=openai | azure | anthropic | gemini, AI_MODEL=..., gerekirse AI_BASE_URL=...
 
 # ---- Bulut veritabanı (isteğe bağlı) ----
@@ -82,9 +94,12 @@ const ENV_TEMPLATE = `# PlanAsistan yerel ayarları — değişiklikten sonra Pl
 # AI_CONFIG_SECRET=
 
 # ---- Kurum ağı ----
-# TÜBİTAK kök sertifikası uygulamada hazırdır. Başka bir kurum sertifikası gerekirse
+# Kurum ön ayarı exe'ye gömülüdür. Başka bir değer kullanılacaksa (JSON ya da base64 JSON):
+# PLANASISTAN_KURUM=
+# Kurumsal ağda ek güvenilir sertifika gerekiyorsa
 # (Jira / AI adresinde TLS hatası) PEM dosyasının yolunu yazın:
 # AI_CA_CERTS_FILE=C:/kurum/kok-sertifika.pem
+# AI_CA_HOSTS=ai.example.org
 # Kurum ağı internete vekil sunucuyla çıkıyorsa (Teams, Slack, Notion, bulut AI'ya
 # "fetch failed" / bağlantı kurulamadı hatası) vekili yazın; kurum içi adresler NO_PROXY'de kalır:
 # HTTPS_PROXY=http://vekil.kurum.gov.tr:8080
@@ -140,8 +155,10 @@ const readStatic = (rel: string): Buffer | null => {
 };
 
 const serveStatic = (req: IncomingMessage, res: ServerResponse) => {
-    let rel = decodeURIComponent(new URL(req.url || '/', 'http://x').pathname).replace(/^\/+/, '');
-    if (rel.split('/').includes('..')) { res.statusCode = 400; res.end(); return; }
+    let rel: string;
+    // Bozuk yüzde kodlaması (ör. /%E0) sunucuyu düşürmesin
+    try { rel = decodeURIComponent(new URL(req.url || '/', 'http://x').pathname).replace(/^\/+/, ''); } catch { res.statusCode = 400; res.end(); return; }
+    if (rel.split(/[\\/]/).includes('..')) { res.statusCode = 400; res.end(); return; }
     let body = rel ? readStatic(rel) : null;
     // Tek sayfalı uygulama: bilinmeyen yollar (uzantısız) index.html'e düşer
     if (!body && !extname(rel)) { rel = 'index.html'; body = readStatic(rel); }
@@ -149,6 +166,7 @@ const serveStatic = (req: IncomingMessage, res: ServerResponse) => {
     res.setHeader('content-type', MIME[extname(rel).toLowerCase()] || 'application/octet-stream');
     // Adı özetli dosyalar değişmez; index.html her açılışta tazelenir
     res.setHeader('cache-control', rel.startsWith('assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
     res.end(req.method === 'HEAD' ? undefined : body);
 };
 
@@ -181,7 +199,7 @@ export const main = async (): Promise<void> => {
     const getEnv = (): Record<string, string | undefined> => {
         let file: Record<string, string> = {};
         try { file = parseEnvFile(readFileSync(ENV_FILE, 'utf8')); } catch { /* dosya yok */ }
-        const env: Record<string, string | undefined> = { ...defaults, ...process.env, ...file };
+        const env: Record<string, string | undefined> = { PLANASISTAN_KURUM: EMBEDDED_PRESET, ...defaults, ...process.env, ...file };
         if (env.AI_CA_CERTS_FILE && !env.AI_CA_CERTS) {
             try { env.AI_CA_CERTS = readFileSync(env.AI_CA_CERTS_FILE, 'utf8'); } catch { log(`Sertifika dosyası okunamadı: ${env.AI_CA_CERTS_FILE}`); }
         }
@@ -206,8 +224,10 @@ export const main = async (): Promise<void> => {
         // Yalnız bu bilgisayardan; başka sitenin tarayıcı üzerinden yerel sunucuya istek atması engellenir
         const host = (req.headers.host || '').toLowerCase();
         if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host)) { res.statusCode = 403; res.end('Yalnız yerel erişim.'); return; }
+        // Yalnız bu sunucunun kendi sayfası: aynı bilgisayardaki başka bir porttan (başka uygulama, dev sunucusu) gelen istek de reddedilir
         const origin = req.headers.origin;
-        if (origin && path.startsWith('/api/') && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin)) { res.statusCode = 403; res.end('Yalnız yerel erişim.'); return; }
+        const ownOrigins = [`http://${host}`, `http://${host.replace(/^localhost/, '127.0.0.1')}`, `http://${host.replace(/^127\.0\.0\.1/, 'localhost')}`];
+        if (origin && path.startsWith('/api/') && !ownOrigins.includes(origin.toLowerCase())) { res.statusCode = 403; res.end('Yalnız yerel erişim.'); return; }
         if (path.startsWith('/api/ai/') || path === '/api/ai') {
             (req as IncomingMessage & { originalUrl?: string }).originalUrl = req.url;
             void ai(req, res);

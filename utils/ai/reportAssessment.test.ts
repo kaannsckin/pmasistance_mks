@@ -8,7 +8,7 @@ const NOW = new Date(2026, 9, 7, 10);
 const actor = { role: 'py' as const, personId: 'pm1', name: 'Ayşe Yılmaz' };
 const report = (): WeeklyReport => ({
     ...createReport({ kind: 'project', projectId: 'a', departmentCode: 'U310', year: 2026, week: 41 }, actor, NOW),
-    thisWeek: [newItem('delivery', '6 Ekim 2026 tarihinde Gebze Belediyesine sürüm 2.3 teslim edildi.'), newItem('schedule_budget', 'Test ortamı kurulamadığı için entegrasyon testleri bir hafta ertelendi.')],
+    thisWeek: [newItem('delivery', '6 Ekim 2026 tarihinde Örnek Hizmet Ofisine sürüm 2.3 teslim edildi.'), newItem('schedule_budget', 'Test ortamı kurulamadığı için entegrasyon testleri bir hafta ertelendi.')],
     nextWeek: [newItem('plan', '13 Ekim 2026 tarihinde kabul toplantısı yapılacak.')],
     pmScore: 9,
     pmScoreNote: 'Her şey yolunda.',
@@ -17,9 +17,9 @@ const report = (): WeeklyReport => ({
 
 describe('assessmentInput', () => {
     it('yalnız rapor maddelerini verir; PY puanı ve plan değerlendirmesi girmez', () => {
-        const input = assessmentInput({ name: 'Safir Posta', code: 'P-100' }, report());
-        expect(input).toContain('Proje: Safir Posta (P-100)');
-        expect(input).toContain('- [Müşteriye yapılan teslimatlar] 6 Ekim 2026 tarihinde Gebze Belediyesine sürüm 2.3 teslim edildi.');
+        const input = assessmentInput({ name: 'Örnek Ürün', code: 'P-100' }, report());
+        expect(input).toContain('Proje: Örnek Ürün (P-100)');
+        expect(input).toContain('- [Müşteriye yapılan teslimatlar] 6 Ekim 2026 tarihinde Örnek Hizmet Ofisine sürüm 2.3 teslim edildi.');
         expect(input).toContain('- 13 Ekim 2026 tarihinde kabul toplantısı yapılacak.');
         expect(input).not.toContain('Her şey yolunda');
         expect(input).not.toContain('eski plan');
@@ -65,7 +65,7 @@ describe('needsAssessment', () => {
 
 describe('halüsinasyon güvenceleri', () => {
     const run = (score: number, extra: Partial<{ kanitlar: string[]; sinyaller: string[] }> = {}) =>
-        parseAssessment(JSON.stringify({ kanitlar: extra.kanitlar ?? ['Gebze Belediyesine sürüm 2.3 teslim edildi'], sinyaller: extra.sinyaller ?? ['somut_teslimat'], gerekce: `g${score}`, puan: score }), report(), NOW);
+        parseAssessment(JSON.stringify({ kanitlar: extra.kanitlar ?? ['Örnek Hizmet Ofisine sürüm 2.3 teslim edildi'], sinyaller: extra.sinyaller ?? ['somut_teslimat'], gerekce: `g${score}`, puan: score }), report(), NOW);
 
     it('kural tabanlı gösterge: somut/tarihli maddeler yükseltir, genel ifade ve olumsuzluk düşürür', () => {
         expect(ruleTextScore(report())).toBe(6); // 4 + 4×½ + 1 (tarihli plan) − 1,5 (erteleme)

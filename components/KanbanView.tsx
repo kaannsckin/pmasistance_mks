@@ -231,7 +231,7 @@ const KanbanView: React.FC<KanbanViewProps> = ({ tasks, resources, sprintDuratio
                         <i aria-hidden="true" className="fa-solid fa-calendar-day mr-1.5 text-primary" style={{ color: 'var(--app-primary)' }}></i>{new Date(projectStartDate).toLocaleDateString('tr-TR')}
                     </span>
                     <span className="text-[9px] font-black text-primary uppercase tracking-widest px-2 py-0.5 bg-accent rounded-lg" style={{ color: 'var(--app-primary)', backgroundColor: 'var(--app-accent-light)' }}>
-                        MKS SİSTEMİ
+                        PLAN SİSTEMİ
                     </span>
                 </div>
              </div>

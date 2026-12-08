@@ -52,6 +52,16 @@ const dist = join(ROOT, 'dist');
 if (!existsSync(join(dist, 'index.html'))) { console.error('dist/index.html yok: önce npm run build'); process.exit(1); }
 const assets = Object.fromEntries(walk(dist).map(f => [`web/${relative(dist, f).split('\\').join('/')}`, f]));
 const work = join(ROOT, 'dist-local');
+// Kurum ön ayarı (PLANASISTAN_KURUM): depoda değil, derleme ortamının gizli değişkeninde durur.
+// Yalnız exe'nin içine gömülür; dist/ ve dist-local/ dizinlerine yazılmaz.
+const preset = process.env.PLANASISTAN_KURUM?.trim();
+const presetDir = join(ROOT, '.cache', 'kurum');
+rmSync(presetDir, { recursive: true, force: true });
+if (preset) {
+    mkdirSync(presetDir, { recursive: true });
+    assets['kurum-on-ayari'] = join(presetDir, 'on-ayar');
+    writeFileSync(assets['kurum-on-ayari'], preset, { mode: 0o600 });
+}
 const blob = join(work, 'sea-prep.blob');
 writeFileSync(join(work, 'sea-config.json'), JSON.stringify({
     main: join(work, 'planasistan.cjs'),
@@ -62,7 +72,8 @@ writeFileSync(join(work, 'sea-config.json'), JSON.stringify({
     assets,
 }, null, 2));
 run(process.execPath, ['--experimental-sea-config', join(work, 'sea-config.json')]);
-console.log(`  ${Object.keys(assets).length} arayüz dosyası gömüldü`);
+rmSync(presetDir, { recursive: true, force: true });
+console.log(`  ${Object.keys(assets).length - (preset ? 1 : 0)} arayüz dosyası gömüldü${preset ? ' · kurum ön ayarı eklendi' : ''}`);
 
 // ---- hedef başına: Node ikilisini indir, bloğu göm, zip'le ----
 const cache = join(ROOT, '.cache', 'node');
@@ -108,6 +119,8 @@ const JSZip = require('jszip');
 const release = join(ROOT, 'release');
 mkdirSync(release, { recursive: true });
 const blobData = readFileSync(blob);
+// Blok kurum ön ayarını taşıyabilir: yalnız exe'nin içinde kalsın, dist-local/ altında bırakılmaz
+rmSync(blob, { force: true });
 
 for (const t of targets) {
     step(`Hedef: ${t}`);

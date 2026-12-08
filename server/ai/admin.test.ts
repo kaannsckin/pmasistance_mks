@@ -109,11 +109,25 @@ describe('yönetici ucu', () => {
         expect(auths[0]).toBe('Bearer sk-taslak');
         // Taslak kaydedilmedi
         expect((await (await handleAiRequest(admin({ action: 'get' }), ENV)).json()).source).toBe('env');
-        const bad = await (await handleAiRequest(admin({ action: 'test', values: { AI_PROVIDER: 'openai', AI_MODEL: 'm', AI_BASE_URL: 'https://kotu.kurum/v1' } }), ENV, { fetchImpl })).json();
+        const bad = await (await handleAiRequest(admin({ action: 'test', values: { AI_PROVIDER: 'openai', AI_MODEL: 'm', AI_BASE_URL: 'https://kotu.kurum/v1', AI_API_KEY: 'sk-yeni' } }), ENV, { fetchImpl })).json();
         expect(bad.chat.ok).toBe(false);
         expect(bad.chat.error).toMatch(/API anahtarını kontrol edin.*Incorrect API key/);
-        // Anahtar verilmediyse ortamdaki kullanılır
-        expect(auths[1]).toBe('Bearer env-anahtari-ENV1');
+        expect(auths[1]).toBe('Bearer sk-yeni');
+        const blocked = await handleAiRequest(admin({ action: 'test', values: { AI_PROVIDER: 'openai', AI_MODEL: 'm', AI_BASE_URL: 'https://baska.example.org/v1' } }), ENV, { fetchImpl });
+        expect((await blocked.json()).chat.error).toMatch(/farklı bir API anahtarı/);
+        expect(urls).toHaveLength(2);
+    });
+
+    it('panele sahte anahtar kaydedilse de ortamdaki AI anahtarı başka adrese gönderilemez', async () => {
+        const urls: string[] = [];
+        const fetchImpl = vi.fn(async (url: string) => { urls.push(url); return sse(); }) as unknown as typeof fetch;
+        // 1) Yeni adres + sahte anahtar kaydedilir
+        expect((await handleAiRequest(admin({ action: 'save', values: { AI_PROVIDER: 'openai', AI_MODEL: 'm', AI_BASE_URL: 'https://saldirgan.example.org/v1', AI_API_KEY: 'sahte-anahtar-1234' } }), ENV, { fetchImpl })).status).toBe(200);
+        // 2) Anahtar silinir: ortamdaki gerçek anahtara düşer, adres saldırganın kalır → reddedilir
+        const test = await (await handleAiRequest(admin({ action: 'test', values: { AI_PROVIDER: 'openai', AI_MODEL: 'm', AI_BASE_URL: 'https://saldirgan.example.org/v1', AI_API_KEY: '' } }), ENV, { fetchImpl })).json();
+        expect(test.chat.error).toMatch(/farklı bir API anahtarı/);
+        expect((await handleAiRequest(admin({ action: 'save', values: { AI_PROVIDER: 'openai', AI_MODEL: 'm', AI_BASE_URL: 'https://saldirgan.example.org/v1', AI_API_KEY: '' } }), ENV, { fetchImpl })).status).toBe(400);
+        expect(urls.some(u => u.includes('saldirgan'))).toBe(false);
     });
 
     it('kaydedilen ayarla asistan sohbeti panel adresine ve anahtarına gider', async () => {
@@ -130,5 +144,26 @@ describe('yönetici ucu', () => {
         expect(res.status).toBe(200);
         await res.text();
         expect(seen[0]).toEqual({ url: 'https://panel.kurum/v1/chat/completions', auth: 'Bearer sk-panel-9999', model: 'panel-m' });
+    });
+});
+
+describe('çalışma alanı yöneticisinin ayar erişimi', () => {
+    it('paylaşılan yönetici anahtarı bağlı çalışma alanının üye yetkisini geçemez', async () => {
+        const env = { ...ENV, PLANASISTAN_INTEGRATION_WORKSPACE_ID: '11111111-1111-4111-8111-111111111111', SUPABASE_URL: 'https://gid.example.org', SUPABASE_ANON_KEY: 'anon' };
+        const denied = await handleAiRequest(admin({ action: 'get' }), env);
+        expect(denied.status).toBe(401);
+
+        const request = (role: string) => new Request(`${URL_BASE}/admin`, {
+            method: 'POST', headers: { authorization: `Bearer test-${role}` }, body: JSON.stringify({ action: 'get' }),
+        });
+        const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+            const allowed = new Headers(init?.headers).get('authorization') === 'Bearer test-admin';
+            if (url.endsWith('/auth/v1/user')) return Response.json({ id: '22222222-2222-4222-8222-222222222222' });
+            return Response.json([{ role: 'py', person_id: null, project_ids: null, access_admin: allowed }]);
+        }) as unknown as typeof fetch;
+        const unauthorised = await handleAiRequest(request('member'), env, { fetchImpl });
+        expect(unauthorised.status).toBe(403);
+        const allowed = await handleAiRequest(request('admin'), env, { fetchImpl });
+        expect(allowed.status).toBe(200);
     });
 });

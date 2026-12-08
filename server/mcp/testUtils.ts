@@ -129,6 +129,22 @@ export const fakeSupabase = (db: FakeDb, user = { id: 'u1' }, password = 'dogru-
             },
         },
         from: (table: keyof FakeDb) => new FakeQuery(db, table, calls, failures),
+        // Notlar sunucu işlevleriyle okunur ve yazılır (supabase/schema.sql); sahte sürüm süzmez
+        rpc: async (name: string, args: Record<string, unknown>) => {
+            const fail = failures.findIndex(f => f.table === 'workspace_private');
+            if (fail >= 0) return { data: null, error: { message: failures.splice(fail, 1)[0].message } };
+            const row = db.workspace_private.find(r => r.workspace_id === args.p_workspace);
+            if (name === 'read_planasistan_workspace') {
+                return { data: { private: row ? structuredClone(row.data) : null, privateVersion: row ? row.version : null }, error: null };
+            }
+            if (name === 'save_planasistan_project_private') {
+                calls.push({ table: 'workspace_private', op: 'update', payload: { data: args.p_private, version: (args.p_version as number) + 1 } });
+                if (!row || row.version !== args.p_version) return { data: null, error: null };
+                Object.assign(row, { data: structuredClone(args.p_private), version: (args.p_version as number) + 1 });
+                return { data: row.version, error: null };
+            }
+            return { data: null, error: { message: `bilinmeyen işlev ${name}` } };
+        },
     };
     return { client: client as unknown as SupabaseClient, calls, failures, signIns: () => signIns };
 };

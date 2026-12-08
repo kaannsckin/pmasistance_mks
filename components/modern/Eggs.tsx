@@ -370,7 +370,7 @@ export const RocketLogo: React.FC<{ onOpenGuide: () => void }> = ({ onOpenGuide 
         </span>
         <span className="m-nav-label flex flex-col leading-tight">
             <span className="text-[17px] font-semibold m-text">PlanAsistan</span>
-            <span className="text-[13px] m-text-3">MKS çalışma alanı</span>
+            <span className="text-[13px] m-text-3">Ekip çalışma alanı</span>
         </span>
     </button>
 );

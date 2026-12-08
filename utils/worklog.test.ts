@@ -22,17 +22,17 @@ describe('worklog ayrıştırma', () => {
     it('Jira dışa aktarımı: saniye sütunu öncelikli; geçersiz satırlar atlanır', () => {
         const { entries, error } = parseWorklogRows([
             ['Issue Key', 'Issue summary', 'Full name', 'Work date', 'Time Spent (seconds)', 'Work Description'],
-            ['MKS-12', 'Multi-domain desteği', 'Kaan Demir', '2026-10-06', 7200, 'Alan adı doğrulama'],
-            ['MKS-12', 'Multi-domain desteği', 'Ali Veli', '2026-10-07', 3600, ''],
-            ['MKS-15', 'Arşiv API', 'Kaan Demir', '2026-10-08', 1800, 'Uç tanımları'],
+            ['DEMO-12', 'Multi-domain desteği', 'Kaan Demir', '2026-10-06', 7200, 'Alan adı doğrulama'],
+            ['DEMO-12', 'Multi-domain desteği', 'Ali Veli', '2026-10-07', 3600, ''],
+            ['DEMO-15', 'Arşiv API', 'Kaan Demir', '2026-10-08', 1800, 'Uç tanımları'],
             ['', '', '', 'tarih yok', 3600, ''],
-            ['MKS-20', 'Eski', 'Kaan', '2026-09-28', 0, ''],
+            ['DEMO-20', 'Eski', 'Kaan', '2026-09-28', 0, ''],
         ]);
         expect(error).toBeUndefined();
         expect(entries).toHaveLength(3);
-        expect(entries[0]).toMatchObject({ issueKey: 'MKS-12', author: 'Kaan Demir', hours: 2, comment: 'Alan adı doğrulama', source: 'file' });
+        expect(entries[0]).toMatchObject({ issueKey: 'DEMO-12', author: 'Kaan Demir', hours: 2, comment: 'Alan adı doğrulama', source: 'file' });
         const sum = summarizeWorklog(entries);
-        expect(sum[0]).toMatchObject({ issueKey: 'MKS-12', hours: 3, authors: ['Kaan Demir', 'Ali Veli'], comments: ['Alan adı doğrulama'] });
+        expect(sum[0]).toMatchObject({ issueKey: 'DEMO-12', hours: 3, authors: ['Kaan Demir', 'Ali Veli'], comments: ['Alan adı doğrulama'] });
         expect(worklogInWeek(entries, 2026, 41)).toHaveLength(3);
         expect(worklogInWeek(entries, 2026, 40)).toHaveLength(0);
     });

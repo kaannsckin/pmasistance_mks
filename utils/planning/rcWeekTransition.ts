@@ -21,7 +21,7 @@
  *
  * Jira durumu: Closed → tamamlandı, Testing → test sürüyor, Resolved → geliştirme bitti,
  * test bekliyor. Testler ve yeni açılan kayıtlar test filtresinden (Proje ayarları › Jira ›
- * RC planı filtresi, ör. gib_test_aralık) okunur; filtrede olup planda olmayan kayıtlar
+ * RC planı filtresi) okunur; filtrede olup planda olmayan kayıtlar
  * yeni kayıt olarak eklenir.
  *
  * Kapanan / teste geçen işin yeni hafta ve sonrasındaki geliştirme yükü silinir; devreden
@@ -30,8 +30,8 @@
 import type { Project, Task } from '../../types';
 import { TaskStatus } from '../../types';
 import type { JiraIssueRecord } from '../integrations';
-import type { GibModel, GTask } from '../export/gibAralik/model';
-import { GIB_REFERENCE, planStatusFromJira, TEAMS } from '../export/gibAralik/model';
+import type { PocPlanModel, GTask } from '../export/pocPlan/model';
+import { planStatusFromJira, TEAMS } from '../export/pocPlan/model';
 import { issueToTask } from './jiraImport';
 import { DEFAULT_PLAN_LOCK, PlanLockField } from './planLock';
 import { alignRcVersions, isRcLabel, sprintNumberByName } from './rcPlan';
@@ -112,8 +112,8 @@ export interface WeekAnalysis {
 
 export interface TransitionInput {
     project: Project;
-    /** buildGibModel: görevlerin plandaki hâli (RC, kalan efor) */
-    model: GibModel;
+    /** buildPocPlanModel: görevlerin plandaki hâli (RC, kalan efor) */
+    model: PocPlanModel;
     /** Biten ve başlatılacak hafta; verilmezse modelin önceki haftası → bu haftası */
     from?: string;
     to?: string;
@@ -154,13 +154,13 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 const byKey = (a: { key: string }, b: { key: string }) => a.key.localeCompare(b.key, 'tr', { numeric: true });
 
 /** Geçen hafta → bu hafta (modelin "bu hafta"sına göre); ilk haftada geçiş yok */
-export const transitionWeeks = (m: Pick<GibModel, 'W' | 'cur'>): { from: string; to: string } | null => {
+export const transitionWeeks = (m: Pick<PocPlanModel, 'W' | 'cur'>): { from: string; to: string } | null => {
     const i = m.W.indexOf(m.cur);
     return i > 0 ? { from: m.W[i - 1], to: m.cur } : null;
 };
 
 /** Bugünün tarihine göre hafta (RC takviminde pazartesisi bugünden önce olan son hafta) */
-export const dateWeek = (m: Pick<GibModel, 'weeks'>, today: Date): string => {
+export const dateWeek = (m: Pick<PocPlanModel, 'weeks'>, today: Date): string => {
     const t = new Date(today.getFullYear(), today.getMonth(), today.getDate());
     let code = m.weeks[0]?.code || '';
     m.weeks.forEach(w => { if (t >= w.mon) code = w.code; });
@@ -171,7 +171,7 @@ export const dateWeek = (m: Pick<GibModel, 'weeks'>, today: Date): string => {
  * Bitirilecek hafta ve başlatılacak hafta. Hafta bitir akışıyla başlatılan hafta
  * (`rcPlan.activeWeek`) varsa o biter; yoksa bugünden önceki hafta (ilk kullanım).
  */
-export const finishWeeks = (plan: Pick<RcPlan, 'activeWeek'> | undefined, m: Pick<GibModel, 'W' | 'weeks'>, today: Date): { from: string; to: string } | null => {
+export const finishWeeks = (plan: Pick<RcPlan, 'activeWeek'> | undefined, m: Pick<PocPlanModel, 'W' | 'weeks'>, today: Date): { from: string; to: string } | null => {
     const W = m.W;
     const from = plan?.activeWeek && W.includes(plan.activeWeek) ? plan.activeWeek : W[W.indexOf(dateWeek(m, today)) - 1];
     const to = from ? W[W.indexOf(from) + 1] : undefined;
@@ -179,7 +179,7 @@ export const finishWeeks = (plan: Pick<RcPlan, 'activeWeek'> | undefined, m: Pic
 };
 
 /** Hafta geride mi kaldı: bugünün haftası bitirilecek haftadan sonra */
-export const weekOverdue = (plan: Pick<RcPlan, 'activeWeek'> | undefined, m: Pick<GibModel, 'W' | 'weeks'>, today: Date): boolean => {
+export const weekOverdue = (plan: Pick<RcPlan, 'activeWeek'> | undefined, m: Pick<PocPlanModel, 'W' | 'weeks'>, today: Date): boolean => {
     const w = finishWeeks(plan, m, today);
     return !!w && m.W.indexOf(dateWeek(m, today)) > m.W.indexOf(w.from);
 };
@@ -241,10 +241,10 @@ export const MODEL_PLAN_SOURCE = 'Uygulamadaki takvim (Jira etiketleri)';
  * hesaplanan modelden gelir. "Haftayı bitir" böylece Excel olmadan da çalışır; bitirilen
  * hafta ve sonrası bu planın üzerine kaydedilir.
  */
-export const rcPlanFromModel = (m: GibModel, at: string): RcPlan => {
+export const rcPlanFromModel = (m: PocPlanModel, at: string): RcPlan => {
     const test = m.weeks.find(w => w.code === 'TEST');
     const meta = (g: GTask): RcPlanTaskMeta => {
-        const x: RcPlanTaskMeta = { ...(GIB_REFERENCE.tasks[g.key] || {}), type: g.type, team: g.team, status: g.status, scope: g.scope };
+        const x: RcPlanTaskMeta = { type: g.type, team: g.team, status: g.status, scope: g.scope };
         const opt: [keyof RcPlanTaskMeta, string | null][] = [['group', g.group], ['epic', g.epic], ['reviewer', g.reviewer], ['jiraStatus', g.jiraStatus], ['boardStatus', g.boardStatus],
             ['boardRc', g.boardRc], ['jiraRc', g.jiraRc], ['effortSource', g.effortSrc], ['source', g.src]];
         for (const [k, v] of opt) if (v) (x as Record<string, unknown>)[k] = v;
@@ -260,7 +260,7 @@ export const rcPlanFromModel = (m: GibModel, at: string): RcPlan => {
         loads: m.load.map(l => ({ person: l.p, team: l.team, week: l.w, kind: l.kind, ref: l.key, days: l.d })),
         tests: m.tests.map(t => ({ key: t.key, week: t.week, testedRc: t.rc, tester: t.tester, days: t.eff })),
         tasks: Object.fromEntries(m.tasks.map(g => [g.key, meta(g)])),
-        poc: GIB_REFERENCE.poc.map(r => [...r] as RcPlan['poc'][number]),
+        poc: m.poc.map(r => [r.no, r.alan, r.onem, r.w, r.poc, r.keys[0] ?? null, r.excluded, r.title] as RcPlan['poc'][number]),
     };
 };
 

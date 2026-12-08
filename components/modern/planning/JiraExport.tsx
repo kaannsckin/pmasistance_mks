@@ -108,7 +108,7 @@ const JiraExport: React.FC<Props> = ({ project, preselect = [], onLinked, onClos
                 <>
                     <div className="flex flex-wrap items-end gap-3">
                         <Field label="Jira proje anahtarı" htmlFor="jx-key">
-                            <input id="jx-key" className="m-input uppercase !w-[160px]" value={key} maxLength={20} placeholder="Ör. MKS" disabled={busy} onChange={e => setKey(e.target.value.replace(/\s/g, ''))} aria-invalid={!!key && !validKey} />
+                            <input id="jx-key" className="m-input uppercase !w-[160px]" value={key} maxLength={20} placeholder="Ör. DEMO" disabled={busy} onChange={e => setKey(e.target.value.replace(/\s/g, ''))} aria-invalid={!!key && !validKey} />
                         </Field>
                         <span className="text-[14px] m-text-3 min-h-[44px] inline-flex items-center">{num(candidates.length)} kaydın Jira anahtarı yok · {num(chosen.length)} seçili</span>
                     </div>
@@ -152,7 +152,7 @@ const JiraExport: React.FC<Props> = ({ project, preselect = [], onLinked, onClos
                             <button type="button" className="m-btn m-btn-primary" disabled={!validKey || !chosen.length || busy} onClick={() => setPhase({ kind: 'confirm' })}>
                                 <Icon name="send" size={18} />{busy ? `Gönderiliyor… ${num(phase.done)} / ${num(phase.total)}` : `Jira'da aç${chosen.length ? ` (${num(chosen.length)} kayıt)` : ''}`}
                             </button>
-                            {!validKey && key && <span className="text-[13px] m-ink-bad">Proje anahtarı harf ile başlamalı (ör. MKS).</span>}
+                            {!validKey && key && <span className="text-[13px] m-ink-bad">Proje anahtarı harf ile başlamalı (ör. DEMO).</span>}
                         </div>
                     )}
                 </>

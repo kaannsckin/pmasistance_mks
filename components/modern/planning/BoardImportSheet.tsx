@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Project, Task } from '../../../types';
-import { readWorkbookFile } from '../../../utils/gibFindings';
+import { readWorkbookFile } from '../../../utils/pocFindings';
 import { applyBoardImport, BoardChange, BoardField, BoardImportPlan, BoardRow, parseBoardWorkbook, planBoardImport } from '../../../utils/planning/boardImport';
 import { isProgressPercent, taskProgressPercent } from '../../../utils/progress';
 import { Icon } from '../icons';

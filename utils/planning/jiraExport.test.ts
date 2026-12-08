@@ -9,7 +9,7 @@ const task = (id: string, extra: Partial<Task> = {}): Task => ({
 
 describe("Jira'ya gönderme", () => {
     it('adaylar: anahtarı olmayan, kapanmamış kayıtlar', () => {
-        const ids = jiraExportCandidates({ tasks: [task('a'), task('b', { jiraId: 'MKS-1' }), task('c', { status: TaskStatus.Done }), task('d', { name: '  ' }), task('e', { status: TaskStatus.InProgress })] }).map(t => t.id);
+        const ids = jiraExportCandidates({ tasks: [task('a'), task('b', { jiraId: 'DEMO-1' }), task('c', { status: TaskStatus.Done }), task('d', { name: '  ' }), task('e', { status: TaskStatus.InProgress })] }).map(t => t.id);
         expect(ids).toEqual(['a', 'e']);
     });
 
@@ -22,13 +22,13 @@ describe("Jira'ya gönderme", () => {
 
     it('anahtarlar görevlere yazılır; anahtarı olan görev ezilmez; sonuç özeti', () => {
         const tasks = [task('a'), task('b', { jiraId: 'ESKI-1' }), task('c')];
-        const r = linkJiraKeys(tasks, { a: 'MKS-10', b: 'MKS-11' });
+        const r = linkJiraKeys(tasks, { a: 'DEMO-10', b: 'DEMO-11' });
         expect(r.linked).toBe(1);
-        expect(r.tasks.map(t => t.jiraId)).toEqual(['MKS-10', 'ESKI-1', '']);
+        expect(r.tasks.map(t => t.jiraId)).toEqual(['DEMO-10', 'ESKI-1', '']);
         expect(r.tasks[2]).toBe(tasks[2]);
         expect(linkJiraKeys(tasks, {}).tasks).toBe(tasks);
-        const s = summarizeJiraResults([{ ref: 'a', key: 'MKS-10', dropped: ['timetracking'] }, { ref: 'b', key: 'MKS-11', dropped: ['timetracking', 'priority'] }, { ref: 'c', error: 'Sprint zorunlu' }]);
-        expect(s).toEqual({ links: { a: 'MKS-10', b: 'MKS-11' }, created: 2, failed: [{ ref: 'c', error: 'Sprint zorunlu' }], dropped: ['timetracking', 'priority'] });
+        const s = summarizeJiraResults([{ ref: 'a', key: 'DEMO-10', dropped: ['timetracking'] }, { ref: 'b', key: 'DEMO-11', dropped: ['timetracking', 'priority'] }, { ref: 'c', error: 'Sprint zorunlu' }]);
+        expect(s).toEqual({ links: { a: 'DEMO-10', b: 'DEMO-11' }, created: 2, failed: [{ ref: 'c', error: 'Sprint zorunlu' }], dropped: ['timetracking', 'priority'] });
         expect(chunk([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
     });
 });

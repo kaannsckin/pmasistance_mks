@@ -48,7 +48,7 @@ const task = (o: Partial<Task>): Task => ({
 });
 
 const project = () => {
-    const p = createProject('Safir Posta');
+    const p = createProject('Örnek Ürün');
     p.code = 'P-100';
     p.ragNote = 'Pilot hazırlığı sürüyor';
     p.notes = [
@@ -68,18 +68,18 @@ describe('istem', () => {
     });
 
     it('girdi: yalnız bu haftanın notları, worklog, görüşmeler, riskler, geçen hafta planı', () => {
-        const meeting = { date: '2026-10-05T10:00', customer: 'Gebze Belediyesi', locationType: 'bilgem', location: '', customerParticipants: '', ourParticipants: 'Ürün Yönetimi', agenda: 'Demo', title: 'Demo', decisions: 'Pilot', status: 'held' } as CustomerMeeting;
+        const meeting = { date: '2026-10-05T10:00', customer: 'Örnek Müşteri', locationType: 'kurum', location: '', customerParticipants: '', ourParticipants: 'Ürün Yönetimi', agenda: 'Demo', title: 'Demo', decisions: 'Pilot', status: 'held' } as CustomerMeeting;
         const prev = { nextWeek: [newItem('plan', 'Pilot sunucuları kurulacak.')] } as WeeklyReport;
         const input = buildReportInput({
             project: project(), year: 2026, week: 41,
-            worklog: [{ date: '2026-10-06', author: 'Kaan', issueKey: 'MKS-12', summary: 'Multi-domain', hours: 6, source: 'file' }],
+            worklog: [{ date: '2026-10-06', author: 'Kaan', issueKey: 'DEMO-12', summary: 'Multi-domain', hours: 6, source: 'file' }],
             heldMeetings: [meeting], previous: prev, dictionary: [{ abbr: 'İG', expansion: 'İş Geliştirme' }],
         });
         expect(input).toContain('Hafta: 41. hafta (5–9 Ekim 2026)');
         expect(input).toContain('Gebze demo yapıldı');
         expect(input).not.toContain('eski hafta notu');
-        expect(input).toContain('MKS-12 Multi-domain: 6 sa');
-        expect(input).toContain("BİLGEM'de Demo yapıldı");
+        expect(input).toContain('DEMO-12 Multi-domain: 6 sa');
+        expect(input).toContain("kurum merkezinde Demo yapıldı");
         expect(input).toContain('Yüksek riskler: Sunucu tedariki gecikebilir');
         expect(input).toContain('Geçen hafta planlananlar: Pilot sunucuları kurulacak.');
         expect(input).toContain('İG=İş Geliştirme');
@@ -95,10 +95,10 @@ describe('istem', () => {
 });
 
 describe('zengin girdi (proje kartı, kapanan işler, plan durumu, bütçe)', () => {
-    const meeting = { date: '2026-10-05T10:00', customer: 'Gebze Belediyesi', locationType: 'bilgem', location: '', customerParticipants: '', ourParticipants: 'Ürün Yönetimi', agenda: 'Demo', title: 'Demo', decisions: 'Pilot', status: 'held' } as CustomerMeeting;
+    const meeting = { date: '2026-10-05T10:00', customer: 'Örnek Müşteri', locationType: 'kurum', location: '', customerParticipants: '', ourParticipants: 'Ürün Yönetimi', agenda: 'Demo', title: 'Demo', decisions: 'Pilot', status: 'held' } as CustomerMeeting;
     const base = (p: Project): ReportPromptInput => ({
         project: p, year: 2026, week: 41,
-        worklog: [{ date: '2026-10-06', author: 'Kaan', issueKey: 'MKS-12', summary: 'Multi-domain', hours: 6, source: 'file' }],
+        worklog: [{ date: '2026-10-06', author: 'Kaan', issueKey: 'DEMO-12', summary: 'Multi-domain', hours: 6, source: 'file' }],
         heldMeetings: [meeting], plannedMeetings: [{ ...meeting, date: '2026-10-13T10:00', title: 'Kabul' }],
         previous: { nextWeek: [newItem('plan', 'Pilot sunucuları kurulacak.')] } as WeeklyReport,
         dictionary: [{ abbr: 'İG', expansion: 'İş Geliştirme' }],
@@ -116,7 +116,7 @@ describe('zengin girdi (proje kartı, kapanan işler, plan durumu, bütçe)', ()
         const p = project();
         p.aiProfile = { summary: 'Belediyeler için e-posta ürünü.', glossary: [{ term: 'Multi-domain', explanation: 'Birden fazla alan adını tek kurulumda yönetme' }] };
         p.tasks = [
-            task({ name: 'Pilot kurulum betiği', jiraId: 'MKS-40', status: TaskStatus.Done, resolvedAt: '2026-10-07T12:00:00' }),
+            task({ name: 'Pilot kurulum betiği', jiraId: 'DEMO-40', status: TaskStatus.Done, resolvedAt: '2026-10-07T12:00:00' }),
             task({ name: 'Geçen hafta kapanan', status: TaskStatus.Done, resolvedAt: '2026-10-02T12:00:00' }),
             task({ name: 'Gelecek hafta kapanan', status: TaskStatus.Done, resolvedAt: '2026-10-12T09:00:00' }),
             task({ name: 'Açık ama kapanış tarihli', status: TaskStatus.InProgress, resolvedAt: '2026-10-07T12:00:00' }),
@@ -127,11 +127,11 @@ describe('zengin girdi (proje kartı, kapanan işler, plan durumu, bütçe)', ()
         expect(input).toContain(PROFILE_HEADER);
         expect(input).toContain('- Terimler: Multi-domain = Birden fazla alan adını tek kurulumda yönetme');
         expect(input.indexOf(PROFILE_HEADER)).toBe(input.indexOf('\n', input.indexOf('Hafta:')) + 1);
-        expect(input).toContain('- MKS-40 Pilot kurulum betiği (2026-10-07)');
+        expect(input).toContain('- DEMO-40 Pilot kurulum betiği (2026-10-07)');
         expect(input).not.toContain('Geçen hafta kapanan');
         expect(input).not.toContain('Gelecek hafta kapanan');
         expect(input).not.toContain('Açık ama kapanış tarihli');
-        const closedLines = input.split('\n').filter(l => /^- (MKS-40 |Toplu iş)/.test(l));
+        const closedLines = input.split('\n').filter(l => /^- (DEMO-40 |Toplu iş)/.test(l));
         expect(closedLines).toHaveLength(10);
         expect(input).toContain('Geçen haftanın planı ve durumu: Pilot sunucuları kurulacak. (Ertelendi) | Kabul yapılacak. (değerlendirilmedi)');
         expect(input).not.toContain('Geçen hafta planlananlar:');
@@ -143,11 +143,11 @@ describe('zengin girdi (proje kartı, kapanan işler, plan durumu, bütçe)', ()
         const p = project();
         p.notes = Array.from({ length: 6 }, (_, k) => ({ id: `n${k}`, content: `Önemli not ${k} `.repeat(40), createdAt: '2026-10-06T09:00:00Z', weekNumber: 41, year: 2026, tags: [], mentions: [] }));
         p.aiProfile = { summary: 'Ö'.repeat(600), customers: 'M'.repeat(300), product: 'Ü'.repeat(300), glossary: Array.from({ length: 30 }, (_, k) => ({ term: `Terim${k}`, explanation: 'A'.repeat(200) })) };
-        const worklog = Array.from({ length: 15 }, (_, k) => ({ date: '2026-10-06', author: 'Kaan', issueKey: `MKS-${k}`, summary: 'S'.repeat(90), hours: 2, comment: 'Y'.repeat(200), source: 'file' as const }));
+        const worklog = Array.from({ length: 15 }, (_, k) => ({ date: '2026-10-06', author: 'Kaan', issueKey: `DEMO-${k}`, summary: 'S'.repeat(90), hours: 2, comment: 'Y'.repeat(200), source: 'file' as const }));
         const input = buildReportInput({ ...base(p), worklog });
         expect(input.length).toBeLessThanOrEqual(REPORT_INPUT_BUDGET);
         expect(input).toContain('Önemli not 0');
-        expect(input).toContain('- MKS-0 ');
+        expect(input).toContain('- DEMO-0 ');
         expect(input).not.toContain('Kurum kısaltma sözlüğü');
     });
 });
@@ -157,11 +157,11 @@ describe('bölüm eklemesi önerisi', () => {
         const meeting = { date: '2026-10-06T10:00', customer: 'Kocaeli Valiliği', locationType: 'customer', location: '', customerParticipants: '', ourParticipants: 'İG', agenda: 'İşbirliği görüşmesi', title: 'İşbirliği', decisions: 'Protokol hazırlanacak', status: 'held' } as CustomerMeeting;
         const input = buildDepartmentInput({
             departmentName: 'Yazılım', departmentCode: 'U310', year: 2026, week: 41,
-            projectReports: [{ name: 'Safir Posta', code: 'P-100', report: { thisWeek: [newItem('delivery', 'Sürüm 3.2 teslim edildi.')], nextWeek: [newItem('plan', 'Kabul yapılacak.')] } }],
+            projectReports: [{ name: 'Örnek Ürün', code: 'P-100', report: { thisWeek: [newItem('delivery', 'Sürüm 3.2 teslim edildi.')], nextWeek: [newItem('plan', 'Kabul yapılacak.')] } }],
             heldMeetings: [meeting],
         });
         expect(input.split('\n').slice(0, 2)).toEqual(['Bölüm: Yazılım (U310)', 'Hafta: 41. hafta (5–9 Ekim 2026)']);
-        expect(input).toContain('- Safir Posta (P-100): Sürüm 3.2 teslim edildi. | Plan: Kabul yapılacak.');
+        expect(input).toContain('- Örnek Ürün (P-100): Sürüm 3.2 teslim edildi. | Plan: Kabul yapılacak.');
         expect(input).toContain('Bu hafta yapılan bölüm görüşmeleri (kayıtlı):');
         expect(buildDepartmentInput({ departmentName: 'Yazılım', departmentCode: 'U310', year: 2026, week: 41, projectReports: [] })).toContain('(henüz gönderilmiş rapor yok)');
         const req = buildDepartmentRequest({ ws: { projects: [] }, report: { departmentCode: 'U310' }, input });

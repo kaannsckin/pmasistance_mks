@@ -21,7 +21,7 @@ export const WEEKLY_PY: Guide = {
                 'Başka bir haftaya bakmak için sağ üstteki hafta seçiciyi kullanın; "Bu hafta" sizi geri getirir.',
                 'Üstteki sarı ya da kırmızı kutu, raporun son gününü ve kaç raporun gönderilmediğini söyler.',
             ],
-            scenario: { title: 'Örnek', text: 'Perşembe sabahı sayfayı açtınız. "Son gün: Perşembe 8 Ekim — 2 proje raporu henüz gönderilmedi" yazıyor. Safir Posta satırına dokunup raporu yazmaya başlıyorsunuz.' },
+            scenario: { title: 'Örnek', text: 'Perşembe sabahı sayfayı açtınız. "Son gün: Perşembe 8 Ekim — 2 proje raporu henüz gönderilmedi" yazıyor. Örnek Ürün satırına dokunup raporu yazmaya başlıyorsunuz.' },
             tip: 'Bu rehberi istediğiniz zaman sayfa başlığındaki "i" düğmesiyle yeniden açabilirsiniz.',
         },
         {
@@ -33,7 +33,7 @@ export const WEEKLY_PY: Guide = {
                 'Toplantı seçerseniz beş küçük kutu açılır: tarih, yer, katılımcılar, gündem, kararlar. Hepsini doldurun.',
                 '"Plan ekle" ile gelecek haftanın planını yazın. Bitince "Kaydet"e basın; gönderene kadar istediğiniz kadar düzeltebilirsiniz.',
             ],
-            scenario: { title: 'Örnek madde', text: 'Kötü: "Çalışmalara devam edildi." İyi: "Bu hafta Safir Posta\'da birden fazla alan adını tek kurulumda yönetme (multi-domain) özelliğinin geliştirilmesine devam edildi."' },
+            scenario: { title: 'Örnek madde', text: 'Kötü: "Çalışmalara devam edildi." İyi: "Bu hafta Örnek Ürün\'da birden fazla alan adını tek kurulumda yönetme (multi-domain) özelliğinin geliştirilmesine devam edildi."' },
             tip: 'Maddeleri yukarı-aşağı oklarla sıralayabilir, çöp kutusuyla silebilirsiniz.',
         },
         {
@@ -80,7 +80,7 @@ export const WEEKLY_PY: Guide = {
                 'Bir uyarıya dokunun: ekran o maddeye gider ve kutuya imleç konur.',
                 'Kısaltmayı ya "KYS (Kurumsal Yazışma Sistemi)" diye maddenin içinde açın ya da "Kısaltmalar" bölümüne ekleyin.',
             ],
-            scenario: { title: 'Örnek', text: '"Bazı modüllerde iyileştirme yapıldı" sarı uyarı verir. "Safir Posta arşiv ve arama modüllerinde 3 performans iyileştirmesi 7 Ekim 2026\'da müşteriye teslim edildi" yazınca uyarı kaybolur.' },
+            scenario: { title: 'Örnek', text: '"Bazı modüllerde iyileştirme yapıldı" sarı uyarı verir. "Örnek Ürün arşiv ve arama modüllerinde 3 performans iyileştirmesi 7 Ekim 2026\'da müşteriye teslim edildi" yazınca uyarı kaybolur.' },
         },
         {
             id: 'send', icon: 'send', title: 'Plan değerlendirmesi, puan ve gönderme', mode: 'editor',
@@ -280,7 +280,7 @@ export const WEEKLY_EXEC: Guide = {
                 'Her bölümün altında projeler, her projenin altında "Bu hafta" ve "Gelecek hafta" maddeleri vardır.',
                 'Projelere bağlı olmayan bölüm gelişmeleri "Bölüm genel" başlığındadır.',
             ],
-            scenario: { title: 'Örnek', text: 'Cuma öğleden sonra sayfayı açıyorsunuz: "41. hafta" yayınlanmış. Yazılım bölümünde Safir Posta\'nın Gebze Belediyesi pilotunun onaylandığını okuyorsunuz.' },
+            scenario: { title: 'Örnek', text: 'Cuma öğleden sonra sayfayı açıyorsunuz: "41. hafta" yayınlanmış. Yazılım bölümünde Örnek Ürün\'nın Örnek Müşteri pilotunun onaylandığını okuyorsunuz.' },
             tip: 'Bu rehberi istediğiniz zaman sayfa başlığındaki "i" düğmesiyle yeniden açabilirsiniz.',
         },
         {

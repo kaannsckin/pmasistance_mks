@@ -21,7 +21,7 @@ export interface NodeEnv {
 
 const stop = (e: React.PointerEvent | React.MouseEvent) => e.stopPropagation();
 
-/** Metin: görev referansları (MPS-123, #kimlik) görev kodu düğmesi olur */
+/** Metin: görev referansları (DEMO-123, #kimlik) görev kodu düğmesi olur */
 export const RichText: React.FC<{ text?: string; env: NodeEnv; placeholder?: string }> = ({ text, env, placeholder }) => {
     if (!text?.trim()) return placeholder ? <span className="opacity-40">{placeholder}</span> : null;
     const parts = textSegments(text, env.project.tasks);

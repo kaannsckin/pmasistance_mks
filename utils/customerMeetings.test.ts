@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CustomerMeeting, WorkspaceData } from '../types';
 import {
     awaitingOutcome, canEditMeeting, canPlanMeeting, canReviewMeeting, createMeeting, filterMeetings, markHeld, MeetingDraft, meetingsHeldInWeek,
-    meetingsPlannedInWeek, meetingToDetails, reviewMeeting, updateMeeting, visibleMeetings,
+    meetingLocation, meetingsPlannedInWeek, meetingToDetails, reviewMeeting, updateMeeting, visibleMeetings,
 } from './customerMeetings';
 import { meetingSentence } from './weeklyReport';
 import { createEmptyWorkspace, createProject } from './workspace';
@@ -10,7 +10,7 @@ import { createEmptyWorkspace, createProject } from './workspace';
 const NOW = new Date(2026, 9, 6, 12);
 
 const ws = (): WorkspaceData => {
-    const a = createProject('Safir Posta'); a.id = 'a'; a.pmPersonId = 'pm1';
+    const a = createProject('Örnek Ürün'); a.id = 'a'; a.pmPersonId = 'pm1';
     const b = createProject('Portal'); b.id = 'b'; b.pmPersonId = 'pm2';
     return {
         ...createEmptyWorkspace(),
@@ -26,8 +26,8 @@ const ws = (): WorkspaceData => {
 };
 
 const draft = (over: Partial<MeetingDraft> = {}): MeetingDraft => ({
-    title: ' Safir Posta tanıtım demosu ', customer: 'Gebze Belediyesi', projectId: 'a', date: '2026-10-09T10:00', locationType: 'bilgem', location: '',
-    ourParticipants: 'Ürün Yönetimi, Proje Yönetimi', customerParticipants: 'Bilgi İşlem Müdürü', agenda: 'Safir Posta tanıtım demosu',
+    title: ' Örnek Ürün tanıtım demosu ', customer: 'Örnek Müşteri', projectId: 'a', date: '2026-10-09T10:00', locationType: 'kurum', location: '',
+    ourParticipants: 'Ürün Yönetimi, Proje Yönetimi', customerParticipants: 'Bilgi İşlem Müdürü', agenda: 'Örnek Ürün tanıtım demosu',
     expectedOutcome: 'Pilot kurulum kararı', managementAttendance: true, ...over,
 });
 
@@ -43,7 +43,7 @@ describe('yetki ve akış', () => {
     it('oluştur → onay → sonuç; onaylı görüşme değişirse yeniden onaya düşer', () => {
         const w = ws();
         const m = createMeeting(w, draft(), true, NOW);
-        expect(m).toMatchObject({ title: 'Safir Posta tanıtım demosu', status: 'pending', departmentCode: 'U310', createdByName: 'Ayşe Yılmaz' });
+        expect(m).toMatchObject({ title: 'Örnek Ürün tanıtım demosu', status: 'pending', departmentCode: 'U310', createdByName: 'Ayşe Yılmaz' });
         const approved = reviewMeeting({ ...w, currentRole: 'mudur', currentPersonId: undefined }, m, true, 'Katılacağım', NOW);
         expect(approved).toMatchObject({ status: 'approved', reviewNote: 'Katılacağım', reviewedByName: 'Müdür' });
         expect(updateMeeting(approved, draft({ date: '2026-10-10T10:00' }), false, NOW).status).toBe('pending');
@@ -85,8 +85,15 @@ describe('görünürlük ve süzme', () => {
         const held = meetingsHeldInWeek(list, 'a', 2026, 41);
         expect(held.map(m => m.id)).toEqual(['held']);
         const details = meetingToDetails(held[0]);
-        expect(details).toMatchObject({ date: '2026-10-05', place: 'BİLGEM', decisions: 'Pilot kararı' });
-        expect(meetingSentence(details)).toContain("BİLGEM'de Safir Posta tanıtım demosu yapıldı");
+        expect(details).toMatchObject({ date: '2026-10-05', place: 'Kurum merkezi', decisions: 'Pilot kararı' });
+        expect(meetingSentence(details)).toContain("kurum merkezinde Örnek Ürün tanıtım demosu yapıldı");
         expect(meetingsPlannedInWeek(list, 'b', 2026, 43).map(m => m.id)).toEqual(['pm2-b']);
+    });
+
+    it('eski sürümün kurum merkezi için sakladığı yer adı kurum merkezi olarak okunur', () => {
+        const old = { ...list[0], locationType: 'eski-ad' as unknown as CustomerMeeting['locationType'], location: '' };
+        expect(meetingLocation(old)).toBe('kurum');
+        expect(meetingToDetails(old).place).toBe('Kurum merkezi');
+        expect(meetingLocation({ locationType: 'online' })).toBe('online');
     });
 });

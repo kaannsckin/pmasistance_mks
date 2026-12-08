@@ -52,12 +52,12 @@ const PLANNING: Guide = {
             id: 'jira', icon: 'download', title: "Jira'dan kayıt geçmişi",
             summary: 'Asistanın öğrendiği veri, projenin kapanmış kayıtlarıdır. Jira\'dan durum geçmişiyle birlikte aktarıldığında işe başlama ve kapanış anları kesinleşir.',
             how: [
-                '"Jira\'dan geçmiş" düğmesine basın; proje anahtarı (ör. MKS) projeden dolu gelir.',
+                '"Jira\'dan geçmiş" düğmesine basın; proje anahtarı (ör. DEMO) projeden dolu gelir.',
                 'Dönemi (ör. son 12 ay) ve kapsamı seçin: yalnız kapanmış kayıtlar ya da açık kayıtlar dahil.',
                 '"Jira\'dan getir" ile önizlemeyi görün: kaç kayıt yeni, kaçı güncellenecek, eğitime uygun kayıt sayısı nasıl değişecek.',
                 '"Aktar" ile kayıtları birleştirin. Uygulamadaki sprint, öncül, iş paketi ve kendi tahminleriniz korunur.',
             ],
-            scenario: { title: 'Örnek senaryo', text: 'MKS projesinde son 2 yılda 1.240 kayıt bulunur: 1.180 yeni, 60 güncellenecek. Önizleme "Eğitime uygun kapanmış: 35 → 1.020" der. Aktarımdan sonra yeni kayıt önerileri onlarca benzer kayda dayanır.' },
+            scenario: { title: 'Örnek senaryo', text: 'DEMO projesinde son 2 yılda 1.240 kayıt bulunur: 1.180 yeni, 60 güncellenecek. Önizleme "Eğitime uygun kapanmış: 35 → 1.020" der. Aktarımdan sonra yeni kayıt önerileri onlarca benzer kayda dayanır.' },
             tip: 'Jira bağlantısı sunucuda yapılandırılmamışsa aynı alanları görev listesindeki "İçe / dışa aktar › Jira CSV dosyasından" ile alabilirsiniz (durum geçmişi hariç).',
         },
         {
@@ -153,7 +153,7 @@ const PLANNING: Guide = {
                 '"Jira\'da aç" ve ardından "Onayla ve gönder": tür, önem, birim (Jira\'da aynı adlı bileşen varsa) ve tahmin (ilk tahmin) gider; sorumlu gitmez.',
                 'Açılamayan kayıtlar nedeniyle listelenir ve seçili kalır; düzeltip yeniden gönderebilirsiniz.',
             ],
-            scenario: { title: 'Örnek senaryo', text: 'Sürüm 2.0 planı aktarıldı, 14 görev açıldı. Planın sayfasında "Jira\'da aç (14 kayıt)" denir; Jira\'da MKS-341…MKS-354 açılır. Ekip atamaları Jira\'da yapar, kayıtlar kapandıkça "Jira\'dan geçmiş" ile durum geçmişi geri gelir.' },
+            scenario: { title: 'Örnek senaryo', text: 'Sürüm 2.0 planı aktarıldı, 14 görev açıldı. Planın sayfasında "Jira\'da aç (14 kayıt)" denir; Jira\'da DEMO-341…DEMO-354 açılır. Ekip atamaları Jira\'da yapar, kayıtlar kapandıkça "Jira\'dan geçmiş" ile durum geçmişi geri gelir.' },
             tip: 'Jira\'da kayıt açma sunucuda ayrıca açılmalıdır (JIRA_ALLOW_CREATE); açık değilse panel bunu söyler.',
         },
         {

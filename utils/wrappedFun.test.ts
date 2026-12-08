@@ -3,23 +3,23 @@ import { computeWrapped, WrappedRow } from './wrapped';
 import { songDuration, taskJokes, yearSong } from './wrappedFun';
 
 const opts = { year: 2026, timeZone: 'Europe/Istanbul', tasks: new Map() };
-const row = (o: Partial<WrappedRow>): WrappedRow => ({ issueKey: 'MPS-1', summary: 'İş', author: 'Ayşe Kaya', authorEmail: 'ayse@x.com', date: '2026-03-02', hours: 2, ...o });
+const row = (o: Partial<WrappedRow>): WrappedRow => ({ issueKey: 'ORNEK-1', summary: 'İş', author: 'Ayşe Kaya', authorEmail: 'ayse@x.com', date: '2026-03-02', hours: 2, ...o });
 const days = (k: number, from = 2) => Array.from({ length: k }, (_, i) => `2026-03-${String(from + i).padStart(2, '0')}`);
 
 describe('Wrapped: yılın şarkısı ve görev esprileri', () => {
     it('posta işleri → "Bak Postacı Geliyor" (kapı zili)', () => {
-        const rows = days(10).flatMap(d => [row({ date: d, issueKey: 'MPS-10', summary: 'SMTP mesaj boyutu', hours: 4 }), row({ date: d, issueKey: 'MPS-11', summary: 'IMAP posta kutusu araması', hours: 4 })]);
+        const rows = days(10).flatMap(d => [row({ date: d, issueKey: 'ORNEK-10', summary: 'SMTP mesaj boyutu', hours: 4 }), row({ date: d, issueKey: 'ORNEK-11', summary: 'IMAP posta kutusu araması', hours: 4 })]);
         const song = yearSong(computeWrapped(rows, opts)!);
         expect(song.title).toBe('Bak Postacı Geliyor');
         expect(song.sound).toBe('doorbell');
         expect(song.plays).toBe(20);
     });
     it('toplantı / koordinasyon → Teams zil sesi', () => {
-        const rows = days(10).flatMap(d => [row({ date: d, issueKey: 'MPS-20', summary: 'Proje koordinasyonu', hours: 4 }), row({ date: d, issueKey: 'MPS-21', summary: 'Haftalık toplantı', hours: 4 })]);
+        const rows = days(10).flatMap(d => [row({ date: d, issueKey: 'ORNEK-20', summary: 'Proje koordinasyonu', hours: 4 }), row({ date: d, issueKey: 'ORNEK-21', summary: 'Haftalık toplantı', hours: 4 })]);
         expect(yearSong(computeWrapped(rows, opts)!).id).toBe('ring');
     });
     it('hiçbiri değilse klavye tıkırtısı; espriler kısa ve en fazla dört', () => {
-        const rows = days(10).map(d => row({ date: d, issueKey: 'MPS-30', summary: 'Rapor ekranı', hours: 8 }));
+        const rows = days(10).map(d => row({ date: d, issueKey: 'ORNEK-30', summary: 'Rapor ekranı', hours: 8 }));
         const s = computeWrapped(rows, opts)!;
         expect(yearSong(s).id).toBe('keyboard');
         const jokes = taskJokes(s);
@@ -37,7 +37,7 @@ describe('Wrapped: yılın şarkısı ve görev esprileri', () => {
 describe('Wrapped paylaşım kartı içeriği', () => {
     it('saat, persona, ilk 3 görev, şarkı ve bir espri', async () => {
         const { shareCardContent, SHARE_THEMES } = await import('./wrappedShareCard');
-        const rows = days(10).flatMap(d => [row({ date: d, issueKey: 'MPS-10', summary: 'SMTP mesaj boyutu', hours: 4 }), row({ date: d, issueKey: 'MPS-11', summary: 'IMAP posta kutusu', hours: 4 })]);
+        const rows = days(10).flatMap(d => [row({ date: d, issueKey: 'ORNEK-10', summary: 'SMTP mesaj boyutu', hours: 4 }), row({ date: d, issueKey: 'ORNEK-11', summary: 'IMAP posta kutusu', hours: 4 })]);
         const c = shareCardContent(computeWrapped(rows, opts)!, 'Ayşe Kaya');
         expect(c.kicker).toBe('2026 WRAPPED');
         expect(c.hours).toBe('80');

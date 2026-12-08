@@ -12,14 +12,14 @@ const py = { role: 'py' as const, personId: 'pm1' };
 const rep = (id: string, week: number, patch: Partial<WeeklyReport> = {}): WeeklyReport => ({
     ...createReport({ kind: 'project', projectId: 'a', departmentCode: 'U310', year: 2026, week }, py),
     id, stage: 'approved',
-    thisWeek: [newItem('meeting', `${week % 28 + 1} Ekim 2026 tarihinde Gebze Belediyesi ile Safir Posta demosu yapıldı; Ayşe Yılmaz sundu.`)],
+    thisWeek: [newItem('meeting', `${week % 28 + 1} Ekim 2026 tarihinde Örnek Hizmet Ofisi ile Örnek Ürün demosu yapıldı; Ayşe Yılmaz sundu.`)],
     nextWeek: [newItem('plan', 'Kabul toplantısı yapılacak.')],
-    aiDraft: { generatedAt: '', input: `Proje: Safir Posta\nHafta: ${week}\nNot: Ayşe Yılmaz Gebze demosunu yaptı`, output: '{}', promptVersion: 'rapor-taslak-2' },
+    aiDraft: { generatedAt: '', input: `Proje: Örnek Ürün\nHafta: ${week}\nNot: Ayşe Yılmaz Gebze demosunu yaptı`, output: '{}', promptVersion: 'rapor-taslak-2' },
     ...patch,
 });
 
 const ws = (reports: WeeklyReport[], golden: string[] = []): WorkspaceData => {
-    const a = createProject('Safir Posta'); a.id = 'a'; a.pmPersonId = 'pm1';
+    const a = createProject('Örnek Ürün'); a.id = 'a'; a.pmPersonId = 'pm1';
     return {
         ...createEmptyWorkspace(),
         projects: [a],
@@ -47,7 +47,7 @@ describe('rapor ince ayar veri kümesi', () => {
         const d = buildReportFineTuneDataset(ws([...reports].reverse(), ['r0']));
         const all = `${d.train}\n${d.validation}`;
         expect(all).not.toMatch(/Ayşe Yılmaz/);
-        expect(all).not.toMatch(/Safir Posta/);
+        expect(all).not.toMatch(/Örnek Ürün/);
         expect(d.stats.personRedactions).toBeGreaterThan(0);
         expect(d.stats.entityMasks).toBeGreaterThan(0);
         expect(d.stats).toMatchObject({ train: 16, validation: 3, excludedGolden: 1 });
@@ -58,7 +58,7 @@ describe('rapor ince ayar veri kümesi', () => {
         expect(first.messages[1].content).not.toContain('ÖRNEK GİRDİ');
         expect(JSON.parse(first.messages[2].content).buHafta[0].tur).toBe('meeting');
         const unmasked = buildReportFineTuneDataset(ws(reports), { maskEntities: false });
-        expect(unmasked.train).toContain('Safir Posta');
+        expect(unmasked.train).toContain('Örnek Ürün');
         expect(unmasked.train).not.toMatch(/Ayşe Yılmaz/);
     });
 });

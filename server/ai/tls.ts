@@ -1,15 +1,14 @@
 import * as tls from 'node:tls';
 import { Agent, EnvHttpProxyAgent, fetch as undiciFetch } from 'undici';
-import { TUBITAK_CA_PEM } from './certs.js';
 import { Env } from './config.js';
+import { corporateCaFor } from './corporatePreset.js';
 
 /**
  * Sağlayıcıya giden isteklerde ek güvenilir sertifikalar (kurumsal CA'lar).
  *
- *  - *.tubitak.gov.tr adreslerinde TÜBİTAK Kamu SM zinciri kendiliğinden eklenir
- *    (bkz. certs.ts — BİLGEM sunucusu ara sertifikayı göndermiyor).
- *  - AI_CA_CERTS: başka bir kurumsal CA için PEM metni (bir ya da birden çok
- *    sertifika; tek satırlık değerlerde "\n" kaçışları da kabul edilir).
+ * AI_CA_CERTS ile PEM zinciri, AI_CA_HOSTS ile güvenin uygulanacağı alan adları tanımlanabilir.
+ * Kurum ön ayarındaki zincir (PLANASISTAN_KURUM, bkz. corporatePreset.ts) yalnız
+ * ön ayarın alan adlarına giden isteklerde eklenir.
  *
  * Ek sertifikalar Node.js'in kendi güven listesinin YERİNE değil YANINA konur
  * ve yalnızca bu isteklerde kullanılır; doğrulama hiçbir koşulda kapatılmaz.
@@ -20,19 +19,14 @@ const PEM_BLOCK = /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/
 export const splitPem = (text: string | undefined): string[] =>
     (text || '').replace(/\\n/g, '\n').match(PEM_BLOCK)?.map(p => p.trim()) || [];
 
-const isTubitakHost = (url: string): boolean => {
-    try {
-        const host = new URL(url).hostname.toLowerCase();
-        return host === 'tubitak.gov.tr' || host.endsWith('.tubitak.gov.tr');
-    } catch {
-        return false;
-    }
-};
-
 export const extraCaFor = (url: string, env: Env): string[] => {
-    const certs = splitPem(env.AI_CA_CERTS);
-    if (isTubitakHost(url)) certs.push(...splitPem(TUBITAK_CA_PEM));
-    return [...new Set(certs)];
+    const allowed = env.AI_CA_HOSTS?.toLowerCase().split(',').map(x => x.trim()).filter(Boolean) || [];
+    try {
+        const { hostname, protocol } = new URL(url);
+        if (protocol !== 'https:') return [];
+        const own = allowed.length && !allowed.some(domain => hostname === domain || hostname.endsWith('.' + domain)) ? [] : splitPem(env.AI_CA_CERTS);
+        return [...new Set([...own, ...corporateCaFor(url, env)])];
+    } catch { return []; }
 };
 
 /** Varsayılan güven listesi (NODE_EXTRA_CA_CERTS dahil, Node ≥ 22.15) */

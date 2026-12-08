@@ -4,7 +4,7 @@ import type { JiraIssueRecord } from './integrations';
 import { buildCheckup, checkupStatus, checkupWeeks, doneDay, isCheckupTime, previousWeek } from './weeklyCheckup';
 
 const project = () => {
-    const p = createProject('GİB');
+    const p = createProject('ORN');
     p.settings = { ...p.settings, projectStartDate: '2026-11-16', sprintDuration: 1, globalTestDays: 5, parallelTest: true, sprintNames: { 1: 'RC1', 2: 'RC2', 3: 'RC3', 4: 'RC4' } };
     return p;
 };
@@ -44,18 +44,18 @@ describe('weeklyCheckup', () => {
     it('planlı, kapanan, plan dışı yeni ve açık kalanlar', () => {
         const { rc, week } = checkupWeeks(project(), new Date(2026, 11, 7, 10));
         const c = buildCheckup([
-            rec('GIB-1', { statusCategory: 'done', status: 'Bitti', resolved: '2026-12-02T10:00:00.000+0300' }),
-            rec('GIB-2', { statusCategory: 'done', status: 'Bitti', resolved: '2026-11-27T10:00:00.000+0300' }),
-            rec('GIB-3', { statusCategory: 'indeterminate', status: 'Geliştiriliyor' }),
-            rec('GIB-4', {}),
-            rec('GIB-10', { created: '2026-12-01T11:00:00.000+0300', statusCategory: 'done', resolved: '2026-12-04T10:00:00.000+0300' }),
-            rec('GIB-11', { created: '2026-12-03T11:00:00.000+0300' }),
-            rec('gib-4', {}), // yinelenen kayıt bir kez sayılır
+            rec('DEMO-1', { statusCategory: 'done', status: 'Bitti', resolved: '2026-12-02T10:00:00.000+0300' }),
+            rec('DEMO-2', { statusCategory: 'done', status: 'Bitti', resolved: '2026-11-27T10:00:00.000+0300' }),
+            rec('DEMO-3', { statusCategory: 'indeterminate', status: 'Geliştiriliyor' }),
+            rec('DEMO-4', {}),
+            rec('DEMO-10', { created: '2026-12-01T11:00:00.000+0300', statusCategory: 'done', resolved: '2026-12-04T10:00:00.000+0300' }),
+            rec('DEMO-11', { created: '2026-12-03T11:00:00.000+0300' }),
+            rec('demo-4', {}), // yinelenen kayıt bir kez sayılır
         ], rc!, week);
         expect(c).toMatchObject({ rc: 'RC3', total: 6, planned: 4, done: 3, inProgress: 1, notStarted: 2, rcEnded: true });
-        expect(c.closedLastWeek.map(i => i.key)).toEqual(['GIB-1', 'GIB-10']);
-        expect(c.unplanned.map(i => i.key)).toEqual(['GIB-10', 'GIB-11']);
-        expect(c.open.map(i => i.key)).toEqual(['GIB-3', 'GIB-4', 'GIB-11']);
+        expect(c.closedLastWeek.map(i => i.key)).toEqual(['DEMO-1', 'DEMO-10']);
+        expect(c.unplanned.map(i => i.key)).toEqual(['DEMO-10', 'DEMO-11']);
+        expect(c.open.map(i => i.key)).toEqual(['DEMO-3', 'DEMO-4', 'DEMO-11']);
         expect(checkupStatus(c)).toBe('RC3 bitti: 3 açık kayıt devrediyor (1 kayıt sürüyor, 2 kayıt başlamadı).');
         expect(checkupStatus({ ...c, rcEnded: false })).toBe('RC3 sürüyor: 3 kayıt açık (1 kayıt sürüyor, 2 kayıt başlamadı).');
         expect(checkupStatus({ ...c, done: 6 })).toBe('RC3 tamamlandı: bütün kayıtlar kapandı.');

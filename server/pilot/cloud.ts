@@ -232,11 +232,12 @@ export interface MembershipReport {
  * İzleyici hesapları açılmaz: kişi önce uygulamadan kendisi kayıt olur.
  */
 export const ensureMemberships = async (admin: SupabaseClient, workspaceId: string, users: Record<string, string>, viewers: Viewer[]): Promise<MembershipReport> => {
-    const rows: { workspace_id: string; user_id: string; role: UserRole }[] = [];
+    const rows: { workspace_id: string; user_id: string; role: UserRole; person_id?: string | null }[] = [];
     const report: MembershipReport = { eklenen: [], kayitsiz: [] };
     for (const p of PERSONAS) {
         if (!users[p.id]) continue;
-        rows.push({ workspace_id: workspaceId, user_id: users[p.id], role: p.role });
+        // Kişi eşlemesi: sunucu PY'nin projesini ve notlarını person_id ile tanır
+        rows.push({ workspace_id: workspaceId, user_id: users[p.id], role: p.role, person_id: p.personId ?? null });
         report.eklenen.push({ email: pilotEmail(p.id), rol: p.role });
     }
     if (viewers.length) {
@@ -419,7 +420,11 @@ export const cloudTarget = (cfg: PilotCloudConfig, clients: CloudClients, worksp
         const { data: aWrite } = await ahmet.from('workspace_private').update({ version: (priv as { version: number } | null)?.version ?? 0 }).eq('workspace_id', workspaceId).select('version');
         add('ahmet (müdür): notlara yazamaz (RLS)', !aWrite?.length, aWrite?.length ? 'yazma kabul edildi — RLS politikası eksik!' : 'yazma reddedildi (0 satır)');
         const elif = await signedIn(cfg, clients, personaOf('elif').id);
-        const { data: eRead } = await elif.from('workspace_private').select('version').eq('workspace_id', workspaceId).maybeSingle();
-        add('elif (PY): notlar veritabanından okunur', !!eRead, eRead ? `özel belge sürüm ${(eRead as { version: number }).version}` : 'özel satır görünmüyor — üyelik rolü yanlış olabilir');
+        // PY notları sunucu işleviyle okur; yalnız kendi projelerininkini alır
+        const { data: eView } = await elif.rpc('read_planasistan_workspace', { p_workspace: workspaceId });
+        const eRead = eView as { privateVersion?: number | null } | null;
+        add('elif (PY): notlar veritabanından okunur', eRead?.privateVersion != null, eRead?.privateVersion != null ? `özel belge sürüm ${eRead.privateVersion}` : 'özel belge görünmüyor — üyelik rolü yanlış olabilir');
+        const { data: eRaw } = await elif.from('workspace_private').select('version').eq('workspace_id', workspaceId).maybeSingle();
+        add('elif (PY): başkalarının notlarını içeren ham belgeyi okuyamaz (RLS)', !eRaw, eRaw ? 'ham özel belge döndü — RLS politikası eksik!' : 'ham belge görünmüyor');
     },
 });

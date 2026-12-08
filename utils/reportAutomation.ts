@@ -1,12 +1,12 @@
 import type { Person, ProgressSnapshot, Project, ProjectRoleDef, ReportBlockKey, ReportSchedule, Task, TaskStatus } from '../types';
 import { progressOf } from './progress.js';
-import { computePocScores, pct as pocPct, pocCoefficient, pocSnapshotValue, signedPoints, syncLabel, testTaskId } from './gibPoc.js';
+import { computePocScores, pct as pocPct, pocCoefficient, pocSnapshotValue, signedPoints, syncLabel, testTaskIds } from './pocProject.js';
 
 /**
  * Rapor otomasyonu: zamanlanmış proje ilerleme raporu (Teams, Slack, Notion,
  * e-posta). Saf ve yaprak modül: tarayıcı (yedek gönderici) ve sunucu
  * (Vercel cron, bulut verisi) aynı içeriği üretir. Çalışma zamanında yalnız
- * progress ve gibPoc (PoC skoru) modüllerine bağlıdır.
+ * progress ve pocProject (PoC skoru) modüllerine bağlıdır.
  */
 
 const DAY = 86_400_000;
@@ -178,7 +178,7 @@ export const buildReport = (project: Project, s: Pick<ReportSchedule, 'name' | '
             const prev = ctx.previous?.poc;
             const scopeName = sc.scope.map(l => l.replace(/^[^:]*:\s*/, '')).join(' + ') || 'kapsam';
             const byTask = new Map(project.tasks.map(t => [t.id, t]));
-            const linked = new Set((project.poc?.tests || []).map(testTaskId));
+            const linked = new Set((project.poc?.tests || []).flatMap(testTaskIds));
             // Dönemde durumu değişen PoC maddeleri (skora etkisi katsayıdan)
             const moved = [...linked].map(id => byTask.get(id)).filter((t): t is Task => !!t && (t.statusLog || []).some(c => inPeriod(c.at)));
             sections.push({

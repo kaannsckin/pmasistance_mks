@@ -139,7 +139,7 @@ const JiraSprintPlan = ({ project, onTransfer, onOpenLocalSprint }: Props) => {
             <div className="m-surface rounded-2xl p-4 flex flex-wrap items-end gap-3">
                 <form className="flex flex-wrap gap-2 items-end" onSubmit={e => { e.preventDefault(); loadBoards(); }}>
                     <Field label="Jira proje anahtarı" htmlFor="jira-sprint-project">
-                        <input id="jira-sprint-project" className="m-input !w-auto max-w-full" placeholder="MKS" maxLength={20} value={input} onChange={e => setInput(e.target.value.toUpperCase())} />
+                        <input id="jira-sprint-project" className="m-input !w-auto max-w-full" placeholder="DEMO" maxLength={20} value={input} onChange={e => setInput(e.target.value.toUpperCase())} />
                     </Field>
                     <button type="submit" className="m-btn m-btn-gray" disabled={!/^[A-Z][A-Z0-9_]{1,19}$/.test(keyOf(input))}><Icon name="refresh" size={16} />Panoları getir</button>
                 </form>

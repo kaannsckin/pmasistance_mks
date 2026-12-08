@@ -118,7 +118,7 @@ describe('proje takvimi', () => {
     });
 
     it('gruplama: kişi ve milestone', () => {
-        const tasks = [task({ days: 1, version: 2, labels: ['Milestone-Gib-1'] }), task({ days: 1, version: 2, resourceName: '' })];
+        const tasks = [task({ days: 1, version: 2, labels: ['Milestone-1'] }), task({ days: 1, version: 2, resourceName: '' })];
         expect(buildProjectCalendar({ project: project(tasks), groupBy: 'person', today }).groups.map(g => g.key).sort()).toEqual(['Ali', 'Atanmamış']);
         expect(buildProjectCalendar({ project: project(tasks), groupBy: 'ms', today }).groups.map(g => g.key).sort()).toEqual(['RC dışı']); // kilometre taşı yalnız RC (adlı sprint)
     });
@@ -133,19 +133,19 @@ describe('takvim yardımcıları', () => {
 
     it('paket etiketleri: kural varsa o, yoksa tahmin', () => {
         const tasks = [
-            task({ days: 1, components: ['smtp'], labels: ['smtp', 'Öncelik: 3', 'Milestone-Gib-0', 'GIB', 'hizli_aksiyon'] }),
-            task({ days: 1, components: ['arşiv'], labels: ['arşiv', 'GIB'] }),
-            task({ days: 1, labels: ['GIB', 'Karşılanmadı'] }),
-            task({ days: 1, labels: ['GIB'] }),
+            task({ days: 1, components: ['smtp'], labels: ['smtp', 'Öncelik: 3', 'Milestone-0', 'DEMO', 'hizli_aksiyon'] }),
+            task({ days: 1, components: ['arşiv'], labels: ['arşiv', 'DEMO'] }),
+            task({ days: 1, labels: ['DEMO', 'Karşılanmadı'] }),
+            task({ days: 1, labels: ['DEMO'] }),
         ];
         expect(packageLabelsOf(project(tasks))).toEqual({ labels: ['arşiv', 'smtp'], auto: true });
         expect(packageLabelsOf(project(tasks, { packageLabels: ['smtp'] }))).toEqual({ labels: ['smtp'], auto: false });
     });
 
     it('panodan aktarım yeni paket etiketlerini listeye ekler', () => {
-        const a = task({ days: 1, labels: ['GIB'] }), b = task({ days: 1, components: ['smtp'], labels: ['smtp'] });
+        const a = task({ days: 1, labels: ['DEMO'] }), b = task({ days: 1, components: ['smtp'], labels: ['smtp'] });
         const p = project([a, b], { packageLabels: ['smtp'] });
-        const after = [{ ...a, labels: ['GIB', 'imap', 'Öncelik: 8'] }, b];
+        const after = [{ ...a, labels: ['DEMO', 'imap', 'Öncelik: 8'] }, b];
         expect(mergePackageLabels(p, after)).toEqual(['imap', 'smtp']);
         expect(mergePackageLabels(p, [a, b])).toBeUndefined();
         expect(mergePackageLabels(p, [{ ...a, labels: ['smtp'] }, b])).toBeUndefined();
@@ -172,22 +172,22 @@ describe('takvim yardımcıları', () => {
 
 describe('takvim dışa aktarımı', () => {
     const tasks = [
-        task({ days: 2, version: 2, components: ['smtp'], labels: ['smtp', 'Öncelik: 9'], jiraId: 'MPS-1', name: 'SMTP, kuyruk; yeniden deneme' }),
-        task({ days: 1, version: 6, components: ['arşiv'], labels: ['arşiv'], jiraId: 'MPS-2' }),
+        task({ days: 2, version: 2, components: ['smtp'], labels: ['smtp', 'Öncelik: 9'], jiraId: 'ORNEK-1', name: 'SMTP, kuyruk; yeniden deneme' }),
+        task({ days: 1, version: 6, components: ['arşiv'], labels: ['arşiv'], jiraId: 'ORNEK-2' }),
     ];
     const cal = buildProjectCalendar({ project: project(tasks, { packageLabels: ['smtp', 'arşiv'] }), today });
 
     it('ICS: sürüm cumaları, test haftası, paketler ve hedef; kaçışlı ve CRLF', async () => {
         const { calendarIcs } = await import('./calendarExport');
-        const ics = calendarIcs(cal, 'GİB', { projectId: 'p1', now: new Date(Date.UTC(2026, 10, 30, 9)) });
+        const ics = calendarIcs(cal, 'ORN', { projectId: 'p1', now: new Date(Date.UTC(2026, 10, 30, 9)) });
         expect(ics.startsWith('BEGIN:VCALENDAR\r\n')).toBe(true);
         expect(ics.endsWith('END:VCALENDAR\r\n')).toBe(true);
         const summaries = [...ics.matchAll(/SUMMARY:(.*)\r\n/g)].map(m => m[1]);
-        expect(summaries).toContain('GİB · Sürüm (Sprint 2)');
-        expect(summaries).toContain('GİB · Son sürüm (Sprint 5)');
-        expect(summaries).toContain('GİB · Test ve bulgu haftası');
+        expect(summaries).toContain('ORN · Sürüm (Sprint 2)');
+        expect(summaries).toContain('ORN · Son sürüm (Sprint 5)');
+        expect(summaries).toContain('ORN · Test ve bulgu haftası');
         expect(summaries).toContain('İş paketi: arşiv (hedefe yetişmiyor)');
-        expect(summaries).toContain('GİB · Hedef tarih');
+        expect(summaries).toContain('ORN · Hedef tarih');
         // Sprint 2 sürümü 4 Aralık cuma, tüm gün
         expect(ics).toContain('DTSTART;VALUE=DATE:20261204\r\nDTEND;VALUE=DATE:20261205');
         expect(ics.replace(/\r\n /g, '')).toContain(String.raw`SMTP\, kuyruk\; yeniden deneme`);
@@ -197,18 +197,18 @@ describe('takvim dışa aktarımı', () => {
     it('Excel: dört sayfa, iş satırları', async () => {
         const { calendarWorkbook } = await import('./calendarExport');
         const XLSX = await import('xlsx');
-        const wb = calendarWorkbook(cal, 'GİB');
+        const wb = calendarWorkbook(cal, 'ORN');
         expect(wb.SheetNames).toEqual(['Takvim', 'Haftalık Plan', 'Ekip Yoğunluğu', 'Sürümler']);
         const rows = XLSX.utils.sheet_to_json<Record<string, string>>(wb.Sheets['Haftalık Plan']);
-        expect(rows.map(r => r.Kod)).toEqual(['MPS-1', 'MPS-2']);
+        expect(rows.map(r => r.Kod)).toEqual(['ORNEK-1', 'ORNEK-2']);
         expect(rows[0]['İş paketi']).toBe('smtp');
     });
 
     it('yazdırma sayfası A3 yatay', async () => {
         const { calendarPrintHtml } = await import('./calendarExport');
-        const html = calendarPrintHtml(cal, 'GİB <EMS>', 'alt');
+        const html = calendarPrintHtml(cal, 'ORN <EMS>', 'alt');
         expect(html).toContain('size: A3 landscape');
-        expect(html).toContain('GİB &lt;EMS&gt;');
+        expect(html).toContain('ORN &lt;EMS&gt;');
         expect(html).toContain('smtp');
     });
 });

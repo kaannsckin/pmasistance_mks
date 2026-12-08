@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import type { Task } from '../../../types';
-import { loadFill } from '../../../utils/export/gibAralik/calendar';
+import { loadFill } from '../../../utils/export/pocPlan/calendar';
 import type { RcWeekReport, RcWeekReportRow } from '../../../utils/planning/rcPlanStore';
 import { REPORT_GROUPS, reportCompletion, reportGroupTitle, weekReportMarkdown } from '../../../utils/planning/rcWeekTransition';
 import { Icon } from '../icons';

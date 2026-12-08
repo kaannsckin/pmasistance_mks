@@ -664,7 +664,7 @@ sequenceDiagram
 | **Onaylı değişiklik** | "Şu riski ekle", "görevi tamamlandı yap" → öneri kartı → onay → yetki ve plan kilidi yeniden doğrulanır → denetim günlüğü → geri alınabilir |
 | **Ajan modu** | "ATLAS'ın risklerini aç", "Ayşe'nin profilini göster" → asistan ekranı/kaydı sizin yerinize açar (veri değişmez; menüdeki yetkilerle sınırlı) |
 | **Dosya ekleme** | Sohbete PDF, Word, Excel, CSV, metin, JSON ekleyin (📎, sürükle-bırak, yapıştır); metin tarayıcıda çıkarılır, dosya yüklenmez |
-| **Jira'dan okuma** | "MKS-42 ne durumda?", "MKS'de açık hataları kime atanmış?" → Jira'daki güncel kayıt, arama ve dağılımlar (salt okunur, jeton sunucuda) |
+| **Jira'dan okuma** | "DEMO-42 ne durumda?", "DEMO'da açık hataları kime atanmış?" → Jira'daki güncel kayıt, arama ve dağılımlar (salt okunur, jeton sunucuda) |
 | **Ekran içi AI** | Durum raporundan e-posta, yönetici brifingi, risk önerisi, PESTEL/SWOT taslağı, PERT süre tahmini |
 | **Haftalık rapor asistanı** | Notlar, worklog, görüşmeler ve kapanan işlerden kılavuza uygun taslak; dayanak denetimi (girdide olmayan rakam/tarih/ad vurgulanır); kurum, bölüm, proje ve kişi bazında ölçülebilir öğrenme — [docs/RAPOR_AI.md](docs/RAPOR_AI.md) |
 | **Güvenlik** | Anahtar yalnız sunucuda; erişim kodu ya da Supabase üyeliği; hız sınırı; köken denetimi; yanıtlar HTML yorumlanmadan gösterilir |
@@ -892,7 +892,7 @@ Kurulum ya da Node.js gerektirmeyen tek dosyalık sürüm: arayüz ve sunucu (AI
 1. GitHub sayfasındaki **Releases** bölümünden `PlanAsistan-win-x64.zip` dosyasını indirip bir klasöre açın.
 2. `PlanAsistan.exe` dosyasına çift tıklayın; tarayıcıda `http://localhost:5180` açılır. Kapatmak için komut penceresini kapatın.
 3. Jira ya da yapay zekâ için exe'nin yanında oluşan `planasistan.env` dosyasını Not Defteri ile düzenleyin (ör. `JIRA_BASE_URL`, `JIRA_TOKEN`) ve uygulamayı yeniden açın.
-4. **Yapay zekâ (TÜBİTAK BİLGEM):** uygulamada *Yönetici konsolu → Yapay zekâ → TÜBİTAK ile kur* bölümüne yalnız API anahtarınızı yapıştırın; adres, model (`general` / `code`) ve önerilen ayarlar kendiliğinden gelir. Ortam değişkeniyle: `AI_PROVIDER=tubitak` + `AI_API_KEY`.
+4. **Yapay zekâ:** Yönetici konsolu › Yapay zekâ bölümünden sağlayıcıyı, API adresini ve anahtarını girip bağlantıyı sınayın.
 
 - **Vercel ayarları kendiliğinden gelmez:** Jira ve AI değerlerini Vercel → *Settings → Environment Variables* ekranından `planasistan.env`'e kopyalayın (ya da `vercel env pull planasistan.env`). AI anahtarı uygulamadaki *Yönetici konsolu → Yapay zekâ* panelinden de girilebilir. Vercel'de panelden girilmiş AI ayarlarını ortak kullanmak için `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` ve aynı `AI_CONFIG_SECRET` gerekir; service-role anahtarı tam yetkili olduğundan yalnız gerekiyorsa.
 - **Veriler:** [Supabase bağlantısı](supabase/KURULUM.md) bir kez tanımlandığında kullanıcılar e-posta adresleriyle giriş yapıp yetkili oldukları çalışma alanlarını açabilir. Tarayıcı, çevrimdışı kullanım için proje kopyasını varsayılan olarak saklar. Panelden girilen AI ayarları şifreli olarak `planasistan-veri/` klasöründedir.
@@ -929,7 +929,7 @@ AI asistanını yerelde denemek için `.env.example` dosyasını `.env.local` ol
 | `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL`, `AI_BASE_URL` | `openai` · `azure` · `anthropic` · `gemini` |
 | `AI_ACCESS_TOKEN` ya da `SUPABASE_URL` + `SUPABASE_ANON_KEY` | Yayında erişim koruması (biri zorunlu) |
 | `AI_EMBEDDING_*` | İsteğe bağlı anlamsal arama |
-| `JIRA_BASE_URL` + `JIRA_TOKEN` (ya da `JIRA_EMAIL` + `JIRA_API_TOKEN`) | Jira entegrasyonu; `JIRA_ALLOWED_PROJECTS`, `JIRA_STORY_POINTS_FIELD`, `JIRA_ALLOW_CREATE` isteğe bağlı |
+| `JIRA_BASE_URL` + `JIRA_TOKEN` (ya da `JIRA_EMAIL` + `JIRA_API_TOKEN`) | Jira entegrasyonu; `JIRA_ALLOWED_PROJECTS` bulut bağlantısında zorunlu. `JIRA_STORY_POINTS_FIELD` ve `JIRA_ALLOW_CREATE` isteğe bağlı |
 
 Tam liste: [`.env.example`](.env.example) · [docs/AI_KURULUM.md](docs/AI_KURULUM.md)
 
@@ -957,7 +957,7 @@ Tam liste: [`.env.example`](.env.example) · [docs/AI_KURULUM.md](docs/AI_KURULU
 | [docs/RAPOR_AI_PLANI.md](docs/RAPOR_AI_PLANI.md) | Rapor AI geliştirme planı |
 | [docs/INCE_AYAR_KARARI.md](docs/INCE_AYAR_KARARI.md) | İnce ayar karar kaydı ve uygulama adımları |
 | [docs/AJAN_GOREVI_HAFTALIK_RAPOR_AI.md](docs/AJAN_GOREVI_HAFTALIK_RAPOR_AI.md) | Haftalık rapor AI ajan görevi |
-| [docs/BULGU_TAKIP_AKTARIMI.md](docs/BULGU_TAKIP_AKTARIMI.md) | PoC bulgu takip Excel'inden (GİB) proje aktarımı ve eşleme |
+| [docs/BULGU_TAKIP_AKTARIMI.md](docs/BULGU_TAKIP_AKTARIMI.md) | PoC bulgu takip Excel'inden proje aktarımı ve eşleme |
 | [supabase/KURULUM.md](supabase/KURULUM.md) | Bulut senkronizasyonu kurulumu |
 | [docs/pilot/](docs/pilot/README.md) | Pilot belgeleri (ana kopya) |
 

@@ -49,7 +49,7 @@ export interface BilledHoursRecord {
 const norm = (s: unknown): string =>
     (s == null ? '' : String(s)).trim().replace(/\s+/g, ' ');
 
-/** Kişi/proje eşleştirme anahtarı: parantezli ekleri ("(BILGEM)") at, sadeleştir. */
+/** Kişi/proje eşleştirme anahtarı: parantezli ekleri ("(KURUM)") at, sadeleştir. */
 const matchKey = (s: string): string =>
     norm(s).replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr-TR');
 
@@ -305,7 +305,7 @@ export interface NewProjectPlan {
 export interface NewPersonPlan {
     firstName: string;
     lastName: string;
-    sourceName: string; // pivottaki ham ad ("(BILGEM)" gibi ekler dahil)
+    sourceName: string; // pivottaki ham ad ("(KURUM)" gibi ekler dahil)
 }
 
 export interface PoolAdditionPlan {
@@ -326,7 +326,7 @@ export const parseProjectNameCode = (raw: string): { name: string; code?: string
     return { name: s };
 };
 
-/** "Cevher Cemal BOZKUR (BILGEM)" → { firstName: 'Cevher Cemal', lastName: 'BOZKUR' } */
+/** "Ali Rıza DENEME (KURUM)" → { firstName: 'Ali Rıza', lastName: 'DENEME' } */
 export const parsePersonName = (raw: string): { firstName: string; lastName: string } => {
     const clean = norm(raw).replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
     const parts = clean.split(' ').filter(Boolean);

@@ -105,14 +105,14 @@ describe('kart taşıma', () => {
 
 describe('hızlı filtreler, WIP, kulvarlar', () => {
     const tasks = [
-        task('a', { labels: ['gib'], resourceName: 'Ayşe Kaya', priority: 'Blocker', dueDate: '2026-11-01' }),
+        task('a', { labels: ['demo'], resourceName: 'Ayşe Kaya', priority: 'Blocker', dueDate: '2026-11-01' }),
         task('b', { labels: ['MEB_ticket'], resourceName: 'Mehmet Demir', updatedAt: '2026-11-18T10:00:00Z' }),
         task('c', { resourceName: '', jiraId: 'SPS-96', createdAt: '2026-01-01T00:00:00Z' }),
     ];
     it('seçili filtreler VE ile birleşir; arama anahtar ve etikette de arar', () => {
         const ctx = { me: 'ayşe kaya', now: NOW };
         expect(filterBoardTasks(tasks, [{ id: '1', name: 'Ben', assignee: 'me' }], ctx).map(t => t.id)).toEqual(['a']);
-        expect(filterBoardTasks(tasks, [{ id: '1', name: 'Ben', assignee: 'me' }, { id: '2', name: 'gib', labels: ['GIB'] }], ctx).map(t => t.id)).toEqual(['a']);
+        expect(filterBoardTasks(tasks, [{ id: '1', name: 'Ben', assignee: 'me' }, { id: '2', name: 'demo', labels: ['DEMO'] }], ctx).map(t => t.id)).toEqual(['a']);
         expect(filterBoardTasks(tasks, [{ id: '1', name: 'Geciken', overdue: true }], ctx).map(t => t.id)).toEqual(['a']);
         expect(filterBoardTasks(tasks, [{ id: '1', name: 'Son', recentDays: 7 }], ctx).map(t => t.id)).toEqual(['b']);
         expect(filterBoardTasks(tasks, [], { ...ctx, query: 'sps-96' }).map(t => t.id)).toEqual(['c']);
@@ -136,7 +136,7 @@ describe('hızlı filtreler, WIP, kulvarlar', () => {
     });
 
     it('etiket önerileri ve ayar doğrulaması', () => {
-        expect(topLabels(tasks)).toEqual([{ label: 'gib', count: 1 }, { label: 'MEB_ticket', count: 1 }]);
+        expect(topLabels(tasks)).toEqual([{ label: 'demo', count: 1 }, { label: 'MEB_ticket', count: 1 }]);
         expect(validateBoardConfig(jiraLike())).toEqual([]);
         const dup = { ...defaultBoardConfig(), columns: [...defaultBoardConfig().columns, { id: 'x', name: 'Kopya', statuses: [appKey(TaskStatus.Done)], targetStatus: TaskStatus.Done }] };
         expect(validateBoardConfig(dup).join(' ')).toMatch(/iki kolona/);

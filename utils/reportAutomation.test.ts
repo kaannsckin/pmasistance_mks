@@ -8,7 +8,7 @@ const NOW = new Date('2026-11-26T06:30:00Z');
 const ago = (h: number) => new Date(NOW.getTime() - h * 3600_000).toISOString();
 const t = (id: string, extra: Partial<Task> = {}): Task => ({
     id, name: `İş ${id}`, availability: true, priority: 'Medium', version: 2, predecessor: null, unit: 'U310', resourceName: 'Ayşe Kaya',
-    time: { best: 1, avg: 1, worst: 1 }, jiraId: `MKS-${id}`, notes: '', status: TaskStatus.ToDo, ...extra,
+    time: { best: 1, avg: 1, worst: 1 }, jiraId: `DEMO-${id}`, notes: '', status: TaskStatus.ToDo, ...extra,
 });
 const sched = (x: Partial<ReportSchedule> = {}): ReportSchedule => ({
     id: 's', name: 'Günlük ilerleme', enabled: true, cadence: 'daily', hour: 9, channels: { teams: true }, blocks: ['progress', 'activity', 'bugs', 'overdue', 'sprint', 'milestones', 'teams', 'blockers'],
@@ -55,7 +55,7 @@ describe('rapor otomasyonu', () => {
         expect(by['Dönemde olanlar'].summary).toBe('2 iş tamamlandı, 1 yeni kayıt, 1 işte durum değişti');
         expect(by['Hatalar'].summary).toBe('1 açık hata (+1 açıldı, −1 kapandı) · önceki ölçüm 0');
         expect(by['Hatalar'].lines[0]).toBe("Açık işlerin %50'i hata · tüm kayıtların %50'i hata");
-        expect(by['Geciken işler'].lines).toEqual(['! MKS-3 İş 3 — Ayşe Kaya, 6 gün']);
+        expect(by['Geciken işler'].lines).toEqual(['! DEMO-3 İş 3 — Ayşe Kaya, 6 gün']);
         expect(by['Şu anki sprint'].summary).toBe('%69 · 2/4 bitti · 1 süreçte · 3 gün kaldı');
         expect(by['Kilometre taşları'].lines).toEqual(['! MS1 (hedef 25 Kas): %50, 1/2 bitti — hedef geçti']);
         expect(by['Birim bazında'].lines[0]).toBe('• U310: %69 · 2 biten · 2 açık · 1 geciken');

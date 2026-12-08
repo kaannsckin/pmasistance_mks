@@ -70,7 +70,8 @@ class FakeQuery {
             case 'workspace_projects':
                 return this.role(r.workspace_id) !== null;
             case 'workspace_private':
-                return INPUT_ROLES.includes(this.role(r.workspace_id) || '');
+                // Ham belgenin tamamı yalnız veri sorumlusuna açık; diğer roller sunucu işlevini kullanır
+                return this.role(r.workspace_id) === 'pyb_destek';
             case 'workspace_members':
                 return op === 'select' ? this.role(r.workspace_id) !== null : ADMIN_ROLES.includes(this.role(r.workspace_id) || '');
         }
@@ -179,7 +180,45 @@ const serviceClient = (server: FakeCloudServer): SupabaseClient => ({
     from: (table: Table) => new FakeQuery(server, table, () => 'service'),
 }) as unknown as SupabaseClient;
 
+type PrivateDoc = { notes?: Record<string, unknown>; customerRequests?: Record<string, unknown> };
+const pick = (doc: PrivateDoc, ids: Set<string> | null): PrivateDoc => ({
+    notes: Object.fromEntries(Object.entries(doc.notes || {}).filter(([k]) => !ids || ids.has(k))),
+    customerRequests: Object.fromEntries(Object.entries(doc.customerRequests || {}).filter(([k]) => !ids || ids.has(k))),
+});
+
+/** read_planasistan_workspace ve save_planasistan_project_private: notlar kişinin projeleriyle sınırlı */
+const privateRpc = (server: FakeCloudServer, uid: string | null, name: string, args: Record<string, unknown>): { data: unknown; error: Err } => {
+    const t = server.tables;
+    const ws = args.p_workspace;
+    const m = t.workspace_members.find(r => r.workspace_id === ws && r.user_id === uid);
+    const row = t.workspace_private.find(r => r.workspace_id === ws);
+    const projects = t.workspace_projects.filter(r => r.workspace_id === ws);
+    const own = new Set(projects.filter(p => m?.person_id && (p.data as { pmPersonId?: string }).pmPersonId === m.person_id).map(p => p.project_id as string));
+    if (name === 'read_planasistan_workspace') {
+        if (!m) return { data: null, error: null };
+        const role = m.role as string;
+        const all = role === 'pyb_destek' || role === 'bolum_sorumlu';
+        const doc = row && INPUT_ROLES.includes(role) ? pick(row.data as PrivateDoc, all ? null : own) : null;
+        return { data: { private: doc, privateVersion: doc ? row!.version : null }, error: null };
+    }
+    if (name === 'save_planasistan_project_private') {
+        const denied = { data: null, error: { message: 'Özel proje verilerini düzenleme yetkiniz yok.', code: '42501' } };
+        if (!m || !row || (m.role !== 'pyb_destek' && (m.role !== 'py' || own.size === 0))) return denied;
+        if (row.version !== args.p_version) return { data: null, error: null };
+        const next = args.p_private as PrivateDoc;
+        const before = row.data as PrivateDoc;
+        const keep = (a: Record<string, unknown> = {}, b: Record<string, unknown> = {}) =>
+            ({ ...Object.fromEntries(Object.entries(a).filter(([k]) => !own.has(k))), ...Object.fromEntries(Object.entries(b).filter(([k]) => own.has(k))) });
+        row.data = m.role === 'pyb_destek' ? pick(next, null)
+            : { notes: keep(before.notes, next.notes), customerRequests: keep(before.customerRequests, next.customerRequests) };
+        row.version = (row.version as number) + 1;
+        return { data: row.version, error: null };
+    }
+    return { data: null, error: { message: `bilinmeyen işlev ${name}` } };
+};
+
 const accountClient = (server: FakeCloudServer, email: string): SupabaseClient => ({
+    rpc: async (name: string, args: Record<string, unknown>) => privateRpc(server, server.sessions.get(email)?.user.id || null, name, args),
     auth: {
         getSession: async () => ({ data: { session: server.sessions.get(email) || null }, error: null }),
         signInWithPassword: async (c: { email: string; password: string }) => {

@@ -9,8 +9,7 @@ import { SHARE_THEMES, ShareCardContent } from './wrappedShareCard';
 import { PATTERNS, SongSound } from './wrappedFun';
 
 export const SHARE_PAGE = '/wrapped-paylas.html';
-/** exe'den paylaşılan bağlantı yayındaki sürümü açar (VITE_SHARE_BASE_URL ile değiştirilebilir) */
-export const DEFAULT_SHARE_BASE = 'https://pmasistance-mks-vj4h.vercel.app';
+export const publicWrappedSharingEnabled = () => import.meta.env.VITE_ENABLE_PUBLIC_WRAPPED_SHARING === '1';
 
 export interface SharePayload {
     content: ShareCardContent;
@@ -93,19 +92,21 @@ export const decodeSharePayload = async (hash: string): Promise<SharePayload | n
     }
 };
 
-/** Paylaşım sayfasının kökü: web'de bu site, exe'de (localhost) yayındaki site */
-export const shareBaseUrl = (): string => {
-    const env = import.meta.env?.VITE_SHARE_BASE_URL?.trim();
-    if (env) return env.replace(/\/+$/, '');
-    if (typeof location !== 'undefined' && /^https:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return location.origin;
-    return DEFAULT_SHARE_BASE;
+/** Paylaşım sayfasının HTTPS kökü. Masaüstü kurulumu için açıkça tanımlanır. */
+export const shareBaseUrl = (): string | undefined => {
+    const configured = import.meta.env.VITE_SHARE_BASE_URL?.trim();
+    try {
+        const url = new URL(configured || location.origin);
+        if (url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash
+            && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname)) return url.href.replace(/\/+$/, '');
+    } catch { /* Paylaşım adresi yapılandırılmamış. */ }
 };
 
-export const buildShareLink = async (p: SharePayload, base = shareBaseUrl()): Promise<string> =>
+export const buildShareLink = async (p: SharePayload, base: string): Promise<string> =>
     `${base}${SHARE_PAGE}#${await encodeSharePayload(p)}`;
 
 /** Görev adları bağlantıya eklenmesin mi? (iç iş adları dışarı gitmesin diye varsayılan: gizli) */
-/** Jira anahtarı (MPS-6608) geçen metin */
+/** Jira anahtarı (DEMO-6608) geçen metin */
 const JIRA_KEY = /\b[A-Z][A-Z0-9_]+-\d+\b/;
 export const sharePayloadFor = (content: ShareCardContent, theme: number, sound: SongSound, includeTasks: boolean): SharePayload =>
     ({ content: includeTasks ? content : { ...content, top: [], joke: JIRA_KEY.test(content.joke) ? '' : content.joke }, theme, sound });

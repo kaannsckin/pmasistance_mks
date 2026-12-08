@@ -94,12 +94,13 @@ export const AI_BROWSER_CONNECTION_KEY = 'PLANASISTAN_AI_BROWSER_CONNECTION';
 /** Eski sürümün yalnız Gemini anahtarı (okunduğunda bağlantıya taşınır) */
 const LEGACY_GEMINI_KEY = 'PLANASISTAN_AI_GEMINI_TEST_KEY';
 
-export type BrowserAiProvider = 'tubitak' | 'gemini' | 'openai' | 'anthropic' | 'azure';
+export type BrowserAiProvider = 'kurum' | 'gemini' | 'openai' | 'anthropic' | 'azure';
+export const BROWSER_AI_PROVIDERS: BrowserAiProvider[] = ['kurum', 'gemini', 'openai', 'anthropic', 'azure'];
 
 export interface BrowserConnection {
     provider: BrowserAiProvider;
     apiKey: string;
-    /** Gemini'de boşsa otomatik seçilir, TÜBİTAK'ta general; diğerlerinde zorunlu */
+    /** Gemini'de boşsa otomatik seçilir, kurumsal bağlantıda general; diğerlerinde zorunlu */
     model?: string;
     /** Yalnız Azure: https://KAYNAK.openai.azure.com/openai/v1 */
     baseUrl?: string;
@@ -114,7 +115,10 @@ export const loadBrowserConnection = (): (BrowserConnection & { expiresAt: numbe
         }
     } catch { /* depolama kapalı */ }
     const e = readExpiring<BrowserConnection>(AI_BROWSER_CONNECTION_KEY, () => null);
-    return e && e.value?.apiKey ? { ...e.value, expiresAt: e.expiresAt } : null;
+    if (!e || !e.value?.apiKey) return null;
+    // Eski sürümler kurumsal bağlantıyı başka bir sağlayıcı adıyla saklamıştı
+    const provider = BROWSER_AI_PROVIDERS.includes(e.value.provider) ? e.value.provider : 'kurum';
+    return { ...e.value, provider, expiresAt: e.expiresAt };
 };
 
 export const saveBrowserConnection = (conn: BrowserConnection | null): void => writeExpiring(AI_BROWSER_CONNECTION_KEY, conn);
@@ -197,7 +201,7 @@ export const hasCredentials = async (mode: AiAuthMode): Promise<boolean> =>
 
 export const fetchAiStatus = async (signal?: AbortSignal, browserKey?: BrowserKeyChoice): Promise<AiStatus & { unreachable?: boolean }> => {
     try {
-        const res = await fetch(`${PROXY_BASE}/health`, { signal, cache: 'no-store', headers: browserKeyHeaders(browserKey) });
+        const res = await fetch(`${PROXY_BASE}/health`, { signal, cache: 'no-store', headers: { ...(await authHeaders('supabase')), ...browserKeyHeaders(browserKey) } });
         if (!res.ok) throw new Error(String(res.status));
         return (await res.json()) as AiStatus;
     } catch (e) {

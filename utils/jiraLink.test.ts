@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { JIRA_BROWSE_BASE, jiraIssueUrl } from './jiraLink';
+import { jiraIssueUrl } from './jiraLink';
 
 describe('jiraIssueUrl', () => {
-    it('Jira anahtarını kayıt sayfasına çevirir', () => {
-        expect(JIRA_BROWSE_BASE).toBe('https://jira.bilgem.tubitak.gov.tr/browse');
-        expect(jiraIssueUrl('MPS-6567')).toBe('https://jira.bilgem.tubitak.gov.tr/browse/MPS-6567');
-        expect(jiraIssueUrl(' mks-12 ')).toBe('https://jira.bilgem.tubitak.gov.tr/browse/MKS-12');
-        expect(jiraIssueUrl('MKS_2-7', 'https://jira.kurum.local/browse/')).toBe('https://jira.kurum.local/browse/MKS_2-7');
+    const base = 'https://jira.example.org/jira/browse/';
+
+    it('Jira anahtarını yapılandırılmış kayıt sayfasına çevirir', () => {
+        expect(jiraIssueUrl(' demo-12 ', base)).toBe('https://jira.example.org/jira/browse/DEMO-12');
+        expect(jiraIssueUrl('DEMO_2-7', base)).toBe('https://jira.example.org/jira/browse/DEMO_2-7');
+        expect(jiraIssueUrl('DEMO-12')).toBeUndefined();
     });
-    it('anahtar olmayan değerlere bağlantı vermez', () => {
-        for (const v of [undefined, null, '', 'Görev', 'MPS', 'MPS-', '-12', 'MPS-12/../x', '12-34']) expect(jiraIssueUrl(v)).toBeUndefined();
+
+    it('geçersiz anahtarları ve güvenli olmayan adresleri bağlantıya çevirmez', () => {
+        for (const key of [undefined, null, '', 'Görev', 'DEMO', 'DEMO-', '-12', 'DEMO-12/../x', '12-34']) {
+            expect(jiraIssueUrl(key, base)).toBeUndefined();
+        }
+        expect(jiraIssueUrl('DEMO-12', 'javascript:void(0)')).toBeUndefined();
+        expect(jiraIssueUrl('DEMO-12', 'https://user:pass@jira.example.org/browse')).toBeUndefined();
     });
 });

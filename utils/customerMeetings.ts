@@ -19,11 +19,15 @@ export const MEETING_STATUS_LABELS: Record<MeetingStatus, string> = {
 };
 
 export const LOCATION_LABELS: Record<MeetingLocation, string> = {
-    bilgem: 'BİLGEM',
+    kurum: 'Kurum merkezi',
     customer: 'Müşteri yerinde',
     online: 'Çevrim içi',
     other: 'Diğer',
 };
+
+/** Toplantı yeri; eski sürümlerin kurum merkezi için sakladığı ad da `kurum` sayılır */
+export const meetingLocation = (m: Pick<CustomerMeeting, 'locationType'>): MeetingLocation =>
+    m.locationType in LOCATION_LABELS ? m.locationType : 'kurum';
 
 export const canPlanMeeting = (id: Identity): boolean => (id.role === 'py' || id.role === 'bolum_sorumlu') && !!id.personId;
 export const canReviewMeeting = (id: Identity): boolean => can(id, 'meeting.review');
@@ -138,7 +142,7 @@ export const meetingsHeldInWeek = (list: CustomerMeeting[], projectId: string | 
 
 export const meetingToDetails = (m: CustomerMeeting): MeetingDetails => ({
     date: m.date.slice(0, 10),
-    place: m.locationType === 'online' ? 'çevrim içi' : m.locationType === 'bilgem' ? (m.location || 'BİLGEM') : (m.location || m.customer),
+    place: meetingLocation(m) === 'online' ? 'çevrim içi' : meetingLocation(m) === 'kurum' ? (m.location || 'Kurum merkezi') : (m.location || m.customer),
     participants: [m.customer, m.customerParticipants, m.ourParticipants].filter(Boolean).join('; '),
     agenda: m.agenda || m.title,
     decisions: m.decisions || '',

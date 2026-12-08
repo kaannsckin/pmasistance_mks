@@ -1,14 +1,9 @@
-# Her push'ta tür denetimi, testler ve üç derleme (uygulama, MCP sunucusu, pilot).
-# Pilot veri dalı (claude/pilot-veri) ve yalnız belge değişiklikleri koşturmaz.
 name: CI
 
 on:
   push:
-    branches-ignore:
-      - claude/pilot-veri
-    paths-ignore:
-      - '**.md'
-      - 'pilot-data/**'
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -29,6 +24,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Bağımlılıkları denetle
+        run: npm audit --audit-level=high
+      - name: Görsel tarama araçlarını kur
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-tur
       - name: Tür denetimi
         run: |
           npx tsc --noEmit
@@ -40,3 +41,31 @@ jobs:
           npm run build
           npm run build:mcp
           npm run build:pilot
+          npm run build:local
+      - name: Kurumsal verinin dağıtıma girmediğini doğrula
+        run: node scripts/check-public-data.mjs --ocr dist dist-mcp dist-pilot dist-local
+
+  veritabani:
+    # supabase/schema.sql gerçek PostgreSQL'de iki kez (yükseltme) çalışır; rol ve kapsam kuralları denetlenir
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Şema ve yetki kuralları
+        run: |
+          psql -v ON_ERROR_STOP=1 -q -f supabase/test/supabase_stub.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/schema.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/schema.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/test/rls_test.sql

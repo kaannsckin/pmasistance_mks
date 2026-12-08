@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import ExcelJS from 'exceljs';
+import { DEVELOPER, PLAN_DAY, demoWorkspace } from '../../../tests/fixtures/rc-plan/scenario';
+import { lastPlannedSprint } from '../../timelinePlan';
+import { planPocPlanImport, readPocPlanWorkbook } from './importPlan';
+import { buildPocPlanModel, currentPocScore, loadMatrix } from './model';
+import { buildPocPlanWorkbook } from './workbook';
+
+describe('RC plan Excel gidiş dönüşü', () => {
+    it('görevleri, gizli çalışma sayfalarını, kaynak eşlemesini ve PoC verisini okur', async () => {
+        const ws = demoWorkspace();
+        const project = ws.projects[0];
+        const model = buildPocPlanModel(project, { today: PLAN_DAY });
+        model.target = 0.8;
+        model.poc = [{ no: 'P-1', alan: 'Örnek', onem: 'Yüksek', w: 1, poc: '', keys: ['DEMO-2'], excluded: false, title: 'Örnek test', rc: 'RC3' }];
+        const file = buildPocPlanWorkbook(model);
+        file.getWorksheet('Görevler')!.state = 'hidden';
+        const input = new ExcelJS.Workbook();
+        await input.xlsx.load(await file.xlsx.writeBuffer());
+        const parsed = readPocPlanWorkbook(input);
+        expect(parsed.tasks).toHaveLength(3);
+        expect(parsed.people).toHaveLength(2);
+        expect(parsed.poc).toHaveLength(1);
+        expect(parsed.target).toBe(0.8);
+        const person = parsed.people.find(x => x.name === DEVELOPER)!;
+        person.name = 'Excel adı';
+        person.jiraUser = 'developer';
+        parsed.tasks[0].assignee = person.name;
+        parsed.loads[0].person = person.name;
+        parsed.tasks.push({ ...parsed.tasks[0], key: 'DEMO-4', summary: 'Yeni örnek iş', startRc: 'RC5', rc: 'RC6', group: 'Örnek paket' });
+        const result = planPocPlanImport(project, ws.people!, parsed, { source: 'ornek-plan.xlsx', now: PLAN_DAY });
+        expect(result.added).toEqual(['DEMO-4']);
+        expect(result.aliases['Excel adı']).toBe(DEVELOPER);
+        expect(result.project.tasks.find(t => t.jiraId === 'DEMO-4')).toMatchObject({ resourceName: DEVELOPER, sprintSpan: 2, planLock: { labels: true } });
+        expect(lastPlannedSprint(result.project)).toBe(6);
+        const imported = buildPocPlanModel(result.project, { today: PLAN_DAY });
+        expect(imported.tasks.find(t => t.key === 'DEMO-4')?.group).toBe('Örnek paket');
+        expect(loadMatrix(imported).load(DEVELOPER, 'RC3')).toBe(loadMatrix(model).load(DEVELOPER, 'RC3'));
+        expect(currentPocScore(imported)).toBe(1);
+    });
+});

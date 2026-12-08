@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Project, Task } from '../../types';
 import type { JiraIssueRecord } from '../integrations';
-import { buildGibModel } from '../export/gibAralik/model';
-import { weeklyCalendar } from '../export/gibAralik/calendar';
+import { buildPocPlanModel } from '../export/pocPlan/model';
+import { weeklyCalendar } from '../export/pocPlan/calendar';
 import { createProject } from '../workspace';
 import { issueToTask } from './jiraImport';
 import { alignRcVersions } from './rcPlan';
@@ -66,7 +66,7 @@ const filter = () => [
 ];
 
 const input = (p: Project, now: Date, weeks?: { from: string; to: string }) => ({
-    project: p, model: buildGibModel(p, { today: now }), ...weeks,
+    project: p, model: buildPocPlanModel(p, { today: now }), ...weeks,
     records: jira().filter(r => !filter().some(f => f.key === r.key)), filterRecords: filter(), filterName: 'test-filtresi', now, by: 'PY',
 });
 const run = (p = project(), now = TODAY, opts = {}, weeks?: { from: string; to: string }) => {
@@ -86,7 +86,7 @@ describe('RC planı · haftayı bitir', () => {
     });
 
     it('bitirilecek hafta: ilk kullanımda bugünden önceki hafta, sonra başlatılan hafta', () => {
-        const m = buildGibModel(project(), { today: TODAY });
+        const m = buildPocPlanModel(project(), { today: TODAY });
         expect(transitionWeeks(m)).toEqual({ from: 'RC3', to: 'RC4' });
         expect(finishWeeks(undefined, m, TODAY)).toEqual({ from: 'RC3', to: 'RC4' });
         expect(finishWeeks({ activeWeek: 'RC4' }, m, new Date(2026, 11, 16))).toEqual({ from: 'RC4', to: 'RC5' });
@@ -128,7 +128,7 @@ describe('RC planı · haftayı bitir', () => {
         expect(plan.spills).toEqual({ 'ABC-5': 'RC4', 'ABC-6': 'RC4' });
         expect(plan.tasks['ABC-2']).toMatchObject({ status: 'Testte', jiraStatus: 'Testing', jiraRc: 'RC3' });
         expect(plan.transitions![0]).toMatchObject({ from: 'RC3', to: 'RC4', by: 'PY', counts: { closed: 1, testing: 1, resolved: 1, carried: 3, replanned: 1, pool: 0, added: 2, edited: 0 } });
-        expect(buildGibModel(r.project, { today: new Date(2026, 11, 16) }).cur).toBe('RC4'); // takvim başlatılan haftada kalır
+        expect(buildPocPlanModel(r.project, { today: new Date(2026, 11, 16) }).cur).toBe('RC4'); // takvim başlatılan haftada kalır
     });
 
     it('yük: kapananın sonraki yükü silinir, devreden ve planı değişenin kalanı yeni haftalarına', () => {
@@ -196,7 +196,7 @@ describe('RC planı · haftayı bitir', () => {
 
     it('takvim yeni haftaya geçer: devreden RC3→RC4, testteki iş devretmez, yeni kayıt RC4 hücresinde', () => {
         const r = run();
-        const cal = weeklyCalendar(buildGibModel(r.project, { today: TODAY }));
+        const cal = weeklyCalendar(buildPocPlanModel(r.project, { today: TODAY }));
         const row = cal.teams.flatMap(t => t.rows).find(x => x.person === DEV)!;
         const cell = (w: string) => row.cells.find(c => c.week === w)!.lines.map(l => l[0]).join('\n');
         expect(cell('RC3')).toMatch(/→ ABC-3/);
@@ -222,7 +222,7 @@ describe('RC planı · haftayı bitir', () => {
 
     it('plan Excel\'i olmadan: plan ekrandaki takvimden kurulur ve hafta bitirilir', () => {
         const bare: Project = { ...project(), rcPlan: undefined };
-        const model = buildGibModel(bare, { today: TODAY });
+        const model = buildPocPlanModel(bare, { today: TODAY });
         expect(finishWeeks(undefined, model, TODAY)).toEqual({ from: 'RC3', to: 'RC4' });
         const plan = rcPlanFromModel(model, '2026-12-07T08:00:00.000Z');
         expect(plan.source).toBe(MODEL_PLAN_SOURCE);
@@ -231,7 +231,7 @@ describe('RC planı · haftayı bitir', () => {
         expect(plan.loads.length).toBe(model.load.length);
         // plan kurulunca takvim aynı kalır
         const p: Project = { ...bare, rcPlan: plan };
-        const same = buildGibModel(p, { today: TODAY });
+        const same = buildPocPlanModel(p, { today: TODAY });
         expect(same.tasks.map(t => [t.key, t.startRc, t.rc])).toEqual(model.tasks.map(t => [t.key, t.startRc, t.rc]));
         expect(same.load.length).toBe(model.load.length);
         expect(same.tasks.map(t => [t.status, t.done])).toEqual(model.tasks.map(t => [t.status, t.done]));
@@ -244,6 +244,6 @@ describe('RC planı · haftayı bitir', () => {
         expect(r.project.rcPlan!.activeWeek).toBe('RC4');
         expect(r.project.rcPlan!.source).toBe(MODEL_PLAN_SOURCE);
         expect([r.report.week, r.report.next]).toEqual(['RC3', 'RC4']);
-        expect(buildGibModel(r.project, { today: TODAY }).cur).toBe('RC4');
+        expect(buildPocPlanModel(r.project, { today: TODAY }).cur).toBe('RC4');
     });
 });

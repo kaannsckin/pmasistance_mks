@@ -21,7 +21,7 @@ import { audioContextCtor, fadeOutSong, getSongSound, isLocalApp, playSong, stop
 import { cloudSoundsReachable } from '../../utils/cloudSounds';
 import { PRESENTATION_H, PRESENTATION_W, PresentationFrame, recordPresentationVideo } from '../../utils/wrappedPresentationVideo';
 import { sampleWrappedRows } from '../../utils/wrappedSample';
-import { buildShareLink, sharePayloadFor } from '../../utils/wrappedShareLink';
+import { buildShareLink, publicWrappedSharingEnabled, shareBaseUrl, sharePayloadFor } from '../../utils/wrappedShareLink';
 import { Icon } from './icons';
 import JiraKeyLink from './JiraKeyLink';
 import TaskKeyButton from './TaskKeyButton';
@@ -44,6 +44,7 @@ interface Props {
     leaves: Leave[];
     /** Yöneticinin şarkıları ve kişi atamaları */
     wrappedSongs?: WrappedSongsConfig;
+    personalWorkspace?: boolean;
     /** Yönetici konsolundaki slayt düzeni (gizlenen / sıralanan / eklenen slaytlar) */
     wrappedSlides?: WrappedSlidesConfig;
 }
@@ -593,7 +594,7 @@ const Stat: React.FC<{ label: string; value: React.ReactNode; hint?: React.React
     </div>
 );
 
-const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask, leaves, wrappedSongs, wrappedSlides }) => {
+const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask, leaves, wrappedSongs, wrappedSlides, personalWorkspace }) => {
     const zone = getWorklogTimeZone();
     const today = jiraLocalDay(Date.now(), zone)!;
     const thisYear = Number(today.slice(0, 4));
@@ -726,25 +727,26 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
     };
     const canShare = !!video && typeof navigator !== 'undefined' && !!navigator.canShare?.({ files: [video.file] });
     // Bağlantıyla paylaşım: içerik bağlantının içinde; açan kişi yalnız kartı görür, uygulamaya geçemez
+    const shareBase = personalWorkspace && publicWrappedSharingEnabled() ? shareBaseUrl() : undefined;
     const [shareOpen, setShareOpen] = useState(false);
     const [shareTasks, setShareTasks] = useState(false);
     const [shareLink, setShareLink] = useState('');
     const [linkCopied, setLinkCopied] = useState(false);
     useEffect(() => {
-        if (!shareOpen || !summary || !current || !song) return;
+        if (!shareBase || !shareOpen || !summary || !current || !song) return;
         let alive = true;
         setShareLink('');
-        void buildShareLink(sharePayloadFor(shareCardContent(summary, current.name, song), PERSONA_THEME[summary.persona.id] || 0, song.sound, shareTasks))
+        void buildShareLink(sharePayloadFor(shareCardContent(summary, current.name, song), PERSONA_THEME[summary.persona.id] || 0, song.sound, shareTasks), shareBase)
             .then(l => { if (alive) setShareLink(l); }).catch(() => { if (alive) setShareLink(''); });
         return () => { alive = false; };
-    }, [shareOpen, shareTasks, summary, current, song]);
+    }, [shareBase, shareOpen, shareTasks, summary, current, song]);
     const copyLink = async () => {
-        if (!shareLink) return;
+        if (!shareBase || !shareLink) return;
         try { await navigator.clipboard.writeText(shareLink); setLinkCopied(true); window.setTimeout(() => setLinkCopied(false), 2000); } catch { /* pano izni yok: alan seçili kalır */ }
     };
     const canShareLink = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
     const shareViaSystem = async () => {
-        if (!shareLink || !summary) return;
+        if (!shareBase || !shareLink || !summary) return;
         try { await navigator.share({ title: `${summary.year} Wrapped`, url: shareLink }); } catch { /* vazgeçildi */ }
     };
     const copySummary = async () => {
@@ -842,9 +844,9 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
                                 <div className="flex flex-wrap gap-2 mt-2">
                                     <button type="button" className="wr-play" onClick={() => setStory(true)}><Icon name="play" size={18} /> Hikâyeyi oynat</button>
                                     <button type="button" className="wr-ghost" onClick={() => void copySummary()}><Icon name="copy" size={16} /> {copied ? 'Kopyalandı' : 'Özeti kopyala'}</button>
-                                    <button type="button" className="wr-ghost" onClick={() => setShareOpen(true)} title="Yalnız kartı gösteren bağlantı; açan kişi uygulamaya giremez">
+                                    {shareBase && <button type="button" className="wr-ghost" onClick={() => { setShareLink(''); setShareOpen(true); }} title="Yalnız kartı gösteren bağlantı; açan kişi uygulamaya giremez">
                                         <Icon name="send" size={16} /> Bağlantıyla paylaş
-                                    </button>
+                                    </button>}
                                     <button type="button" className="wr-ghost" onClick={() => void exportVideo()} disabled={!!videoJob} aria-busy={!!videoJob}
                                         title={`Hikâyenin tamamı (${slides.length} slayt, ~${presentationSeconds} sn) uygulamadaki gibi videoya dökülür; şarkı, şarkı slaytından videonun sonuna dek çalar. Hazırlık videonun süresi kadar sürer.`}>
                                         <Icon name="download" size={16} /> {!videoJob ? 'Sunumu video olarak indir'
@@ -899,7 +901,7 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
             {story && summary && current && song && <WrappedStory slides={slides} name={current.name} song={song} onClose={closeStory} />}
             {capture && current && <StoryExportStage slides={slides} name={current.name} signal={capture.signal}
                 onProgress={(done, total) => setVideoJob({ step: 'frames', p: done / total })} onDone={capture.resolve} onError={capture.reject} />}
-            {shareOpen && summary && (
+            {shareBase && shareOpen && summary && (
                 <div className="fixed inset-0 z-[86] flex items-center justify-center p-4 bg-black/60" role="dialog" aria-modal="true" aria-labelledby="wr-share-title" onClick={() => setShareOpen(false)}>
                     <div className="m-surface m-pop rounded-2xl p-5 flex flex-col gap-3 max-w-[480px] w-full" onClick={e => e.stopPropagation()}>
                         <div className="flex items-center justify-between gap-2">

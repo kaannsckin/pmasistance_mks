@@ -119,6 +119,38 @@ returns boolean language sql stable security definer set search_path = '' as $$
             or ((m.project_ids is null or project = any(m.project_ids)) and m.role = 'py' and m.person_id = pm)))
 $$;
 
+-- Rol yetkisi: yöneticinin rol değişikliği (core.rolePermissions) varsa o, yoksa
+-- varsayılan. Yalnız sunucuda zorlanan yetkiler listelenir (utils/permissions.ts).
+create or replace function public.planasistan_role_has(p_core jsonb, p_role text, p_permission text)
+returns boolean language sql immutable set search_path = '' as $$
+    select case when jsonb_typeof(p_core->'rolePermissions'->p_role) = 'array'
+        then (p_core->'rolePermissions'->p_role) ? p_permission
+        else p_permission = any (case p_role
+            when 'pyb_destek' then array['datapool.edit', 'report.review', 'health.rate', 'project.create', 'project.assignOwner']
+            when 'pyb_sorumlu' then array['health.rate', 'plan.approve']
+            when 'mudur' then array['plan.approve']
+            when 'py' then array['project.create']
+            else array[]::text[] end)
+    end
+$$;
+
+-- Çağıran üyenin bu çalışma alanında yetkisi var mı (demo hesabı her yetkiye sahiptir)
+create or replace function public.member_can(ws uuid, p_permission text)
+returns boolean language sql stable security definer set search_path = '' as $$
+    select exists (select 1 from public.workspace_members m join public.workspaces w on w.id = m.workspace_id
+        where m.workspace_id = ws and m.user_id = auth.uid()
+            and (m.all_roles or public.planasistan_role_has(w.core, m.role, p_permission)))
+$$;
+
+-- Yeni çalışma alanını kim açar: kurulumdaki ilk kişi ya da herhangi bir çalışma
+-- alanının tam kapsamlı erişim yöneticisi. Kayıt olan herkes alan açıp başkalarını ekleyemez.
+create or replace function public.can_create_planasistan_workspace()
+returns boolean language sql stable security definer set search_path = '' as $$
+    select auth.uid() is not null and (
+        not exists (select 1 from public.workspaces)
+        or exists (select 1 from public.workspace_members m where m.user_id = auth.uid() and m.access_admin and m.project_ids is null))
+$$;
+
 -- ---------------------------------------------------------------------------
 -- Çalışma alanı oluşturana otomatik üyelik (kurulumu yapan kişi veri havuzu
 -- sorumlusu olarak başlar; rolü sonradan değiştirilebilir)
@@ -161,7 +193,7 @@ create policy "workspaces_select_members" on public.workspaces
 
 drop policy if exists "workspaces_insert_auth" on public.workspaces;
 create policy "workspaces_insert_auth" on public.workspaces
-    for insert with check (auth.uid() = created_by);
+    for insert with check (auth.uid() = created_by and public.can_create_planasistan_workspace());
 
 drop policy if exists "workspaces_update_members" on public.workspaces;
 create policy "workspaces_update_members" on public.workspaces
@@ -179,7 +211,8 @@ create policy "projects_select_members" on public.workspace_projects
 drop policy if exists "projects_insert_members" on public.workspace_projects;
 create policy "projects_insert_members" on public.workspace_projects
     for insert with check (public.has_full_workspace_access(workspace_id)
-        and (public.member_role(workspace_id) = 'py' or public.can_edit_workspace_project(workspace_id, project_id, data->>'pmPersonId')));
+        and public.can_edit_workspace_project(workspace_id, project_id, data->>'pmPersonId')
+        and public.member_can(workspace_id, 'project.create'));
 
 drop policy if exists "projects_update_members" on public.workspace_projects;
 create policy "projects_update_members" on public.workspace_projects
@@ -192,17 +225,26 @@ create policy "projects_delete_members" on public.workspace_projects
 
 -- workspace_private: YÖNETİCİ ROLLERİ (mudur, pyb_sorumlu) OKUYAMAZ/YAZAMAZ.
 -- "Üst yönetim, notlar gibi PM ekranlarını görmemeli" kuralının sunucu tarafı.
+-- Belgenin tamamını yalnız tüm kapsamlı PYB Destek (veri sorumlusu) ve demo hesabı
+-- doğrudan okur ve yazar. PY ve bölüm sorumlusu yalnız kendi projelerinin notlarını
+-- read_planasistan_workspace ile okur, PY save_planasistan_project_private ile yazar.
+create or replace function public.can_manage_workspace_private(ws uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+    select exists (select 1 from public.workspace_members m where m.workspace_id = ws and m.user_id = auth.uid()
+        and m.project_ids is null and (m.role = 'pyb_destek' or m.all_roles))
+$$;
+
 drop policy if exists "private_select_input_roles" on public.workspace_private;
 create policy "private_select_input_roles" on public.workspace_private
-    for select using (public.has_full_workspace_access(workspace_id) and public.member_role(workspace_id) in ('py','bolum_sorumlu','pyb_destek'));
+    for select using (public.can_manage_workspace_private(workspace_id));
 
 drop policy if exists "private_update_input_roles" on public.workspace_private;
 create policy "private_update_input_roles" on public.workspace_private
-    for update using (public.has_full_workspace_access(workspace_id) and public.member_role(workspace_id) in ('py','bolum_sorumlu','pyb_destek'));
+    for update using (public.can_manage_workspace_private(workspace_id));
 
 drop policy if exists "private_insert_input_roles" on public.workspace_private;
 create policy "private_insert_input_roles" on public.workspace_private
-    for insert with check (public.has_full_workspace_access(workspace_id) and public.member_role(workspace_id) in ('py','bolum_sorumlu','pyb_destek'));
+    for insert with check (public.can_manage_workspace_private(workspace_id));
 
 -- workspace_members: üyeler listeyi görür; üye yönetimi pyb_destek ve mudur'da
 drop policy if exists "members_select_members" on public.workspace_members;
@@ -226,6 +268,105 @@ grant select on public.workspace_members to authenticated;
 grant select, insert, update, delete on public.workspace_members to service_role;
 grant select, insert, update on public.workspace_private to authenticated;
 grant select, insert, update, delete on public.app_settings to service_role;
+
+do $$ begin
+    if not exists (select 1 from pg_constraint where conrelid = 'public.workspaces'::regclass and conname = 'workspace_core_object') then
+        alter table public.workspaces add constraint workspace_core_object check (jsonb_typeof(core) = 'object') not valid;
+    end if;
+end $$;
+
+-- Paylaşılan çalışma alanı kaydında her alanı kim değiştirir (utils/permissions.ts ve
+-- utils/rbac.ts ile aynı kural). İzinsiz değişen alan sessizce eski hâline döner;
+-- aynı kayıttaki izinli değişiklikler yazılır. Tam kapsamlı erişim yöneticisi, demo
+-- hesabı ve sunucu rolü her alanı değiştirir.
+--   yönetici ayarları (rol yetkileri, AI, profiller, görünümler, şemalar…): yalnız yönetici
+--   bölüm, rol kataloğu, ünvan                 : veri havuzu yetkisi
+--   personel, tahsis, izin                     : veri havuzu yetkisi; PY ve bölüm sorumlusu
+--                                                personel ekler/günceller, tahsiste yalnız
+--                                                kendi projesi ya da bölümünün satırları
+--   rapor ayarları ve yayınlar                 : rapor denetimi yetkisi
+--   PMO sağlık puanları                        : sağlık puanı yetkisi
+--   diğerleri (kilit/onay, beklenti, görüşme…) : tam kapsamlı her üye
+create or replace function public.protect_planasistan_workspace_policy()
+returns trigger language plpgsql security invoker set search_path = '' as $$
+declare
+    m public.workspace_members%rowtype;
+    k text;
+    allowed boolean;
+begin
+    if current_user <> 'authenticated' then
+        return new;
+    end if;
+    select * into m from public.workspace_members where workspace_id = old.id and user_id = auth.uid();
+    if found and m.project_ids is null and (m.access_admin or m.all_roles) then
+        return new;
+    end if;
+    if jsonb_typeof(new.core) <> 'object' then
+        new.core := old.core;
+        return new;
+    end if;
+    for k in select jsonb_object_keys(old.core) union select jsonb_object_keys(new.core) loop
+        continue when new.core->k is not distinct from old.core->k;
+        allowed := case
+            when k in ('aiPolicy', 'rolePermissions', 'rolePermissionsRev', 'profiles', 'viewConfig', 'healthConfig',
+                'projectSchemes', 'projectRoles', 'wrappedSongs', 'wrappedSlides') then false
+            when k in ('departments', 'roleCatalog', 'titles') then public.planasistan_role_has(old.core, m.role, 'datapool.edit')
+            when public.planasistan_role_has(old.core, m.role, 'datapool.edit') and k in ('people', 'allocations', 'leaves') then true
+            -- PY ve bölüm sorumlusu personel ekler ve günceller (Jira eşitlemesi), kimseyi silmez
+            when k = 'people' then m.role in ('py', 'bolum_sorumlu') and not exists (
+                select 1 from jsonb_array_elements(coalesce(old.core->'people', '[]')) before
+                where not exists (select 1 from jsonb_array_elements(coalesce(new.core->'people', '[]')) after
+                    where after->>'id' = before->>'id'))
+            -- Tahsis: PY yalnız kendi projelerinin, bölüm sorumlusu yalnız bölümünün satırlarını değiştirir
+            when k = 'allocations' then m.role in ('py', 'bolum_sorumlu') and m.person_id is not null and not exists (
+                select 1 from (
+                    (select e from jsonb_array_elements(coalesce(old.core->'allocations', '[]')) e
+                        except all select e from jsonb_array_elements(coalesce(new.core->'allocations', '[]')) e)
+                    union all
+                    (select e from jsonb_array_elements(coalesce(new.core->'allocations', '[]')) e
+                        except all select e from jsonb_array_elements(coalesce(old.core->'allocations', '[]')) e)
+                ) changed(e)
+                where case m.role
+                    when 'py' then not exists (select 1 from public.workspace_projects p
+                        where p.workspace_id = old.id and p.project_id = changed.e->>'projectId' and p.data->>'pmPersonId' = m.person_id)
+                    else changed.e->>'personId' is null or changed.e->>'personId' not in (
+                        select person->>'id' from jsonb_array_elements(coalesce(old.core->'people', '[]')) person
+                        where person->>'departmentCode' = (select me->>'departmentCode' from jsonb_array_elements(coalesce(old.core->'people', '[]')) me
+                            where me->>'id' = m.person_id limit 1))
+                end)
+            when k = 'leaves' then m.role in ('py', 'bolum_sorumlu')
+            when k in ('reportSettings', 'weeklyPublications') then public.planasistan_role_has(old.core, m.role, 'report.review')
+            when k = 'pmoRatings' then public.planasistan_role_has(old.core, m.role, 'health.rate')
+            else m.role is not null
+        end;
+        if not coalesce(allowed, false) then
+            new.core := case when old.core ? k then jsonb_set(new.core, array[k], old.core->k) else new.core - k end;
+        end if;
+    end loop;
+    return new;
+end;
+$$;
+
+drop trigger if exists workspaces_protect_policy on public.workspaces;
+create trigger workspaces_protect_policy before update of core on public.workspaces
+    for each row execute function public.protect_planasistan_workspace_policy();
+
+-- Sınırlı üye de kendi rolünün AI kararına gereken alanları okuyabilir.
+create or replace function public.read_planasistan_ai_policy(p_workspace uuid)
+returns jsonb language sql stable security definer set search_path = '' as $$
+    select jsonb_build_object(
+        'role', m.role,
+        'aiPolicy', w.core->'aiPolicy',
+        'rolePermissions', jsonb_strip_nulls(jsonb_build_object(m.role, w.core->'rolePermissions'->m.role)),
+        'rolePermissionsRev', w.core->'rolePermissionsRev'
+    )
+    from public.workspaces w
+    join public.workspace_members m on m.workspace_id = w.id
+    where w.id = p_workspace and m.user_id = auth.uid()
+$$;
+
+revoke execute on function public.read_planasistan_ai_policy(uuid) from public, anon;
+grant execute on function public.read_planasistan_ai_policy(uuid) to authenticated;
 
 -- İlk aktarım, özel belge dahil, tek işlemde tamamlanır. Çağıranın RLS kuralları geçerlidir.
 create or replace function public.create_planasistan_workspace(
@@ -258,39 +399,12 @@ begin
 end;
 $$;
 
--- auth.users listesini açmadan, yalnız üye yönetme yetkisi olanlara e-posta ile ekleme.
-create or replace function public.add_planasistan_workspace_member(p_workspace uuid, p_email text, p_role text)
-returns boolean
-language plpgsql security definer
-set search_path = ''
-as $$
-declare
-    member_id uuid;
-begin
-    if not exists (select 1 from public.workspace_members where workspace_id = p_workspace and user_id = auth.uid() and access_admin) then
-        raise exception 'Bu çalışma alanına üye ekleme yetkiniz yok.' using errcode = '42501';
-    end if;
-    if p_role is null or p_role not in ('mudur','pyb_sorumlu','pyb_destek','py','bolum_sorumlu') then
-        raise exception 'Geçerli bir çalışma alanı rolü seçin.';
-    end if;
-    begin
-        select id into strict member_id from auth.users
-        where lower(email) = lower(btrim(p_email)) and email_confirmed_at is not null;
-    exception
-        when no_data_found then raise exception 'Bu e-postayla doğrulanmış bir Supabase hesabı bulunamadı.';
-        when too_many_rows then raise exception 'Bu e-postayla birden fazla Supabase hesabı bulundu.';
-    end;
-    insert into public.workspace_members (workspace_id, user_id, role)
-    values (p_workspace, member_id, p_role)
-    on conflict (workspace_id, user_id) do nothing;
-    return found;
-end;
-$$;
+-- Eski e-postayla üye ekleme işlevi yeni üyeye sessizce tüm projeleri açıyordu.
+-- Üyeler save_planasistan_member ile, kapsamı açıkça seçilerek eklenir.
+drop function if exists public.add_planasistan_workspace_member(uuid, text, text);
 
 revoke execute on function public.create_planasistan_workspace(uuid, text, jsonb, jsonb, jsonb) from public, anon;
-revoke execute on function public.add_planasistan_workspace_member(uuid, text, text) from public, anon;
 grant execute on function public.create_planasistan_workspace(uuid, text, jsonb, jsonb, jsonb) to authenticated;
-grant execute on function public.add_planasistan_workspace_member(uuid, text, text) to authenticated;
 
 create or replace function public.list_planasistan_workspaces()
 returns table (id uuid, name text)
@@ -299,14 +413,15 @@ language sql stable security definer set search_path = '' as $$
     where m.user_id = auth.uid() order by w.name, w.id
 $$;
 
-create or replace function public.list_planasistan_members(p_workspace uuid)
-returns table (user_id uuid, email text, role text, person_id text, project_ids text[], access_admin boolean, owner boolean)
+drop function if exists public.list_planasistan_members(uuid);
+create function public.list_planasistan_members(p_workspace uuid)
+returns table (user_id uuid, email text, role text, person_id text, project_ids text[], access_admin boolean, owner boolean, all_roles boolean)
 language plpgsql stable security definer set search_path = '' as $$
 begin
     if not exists (select 1 from public.workspace_members m where m.workspace_id = p_workspace and m.user_id = auth.uid() and m.access_admin) then
         raise exception 'Kullanıcı erişimlerini yönetme yetkiniz yok.' using errcode = '42501';
     end if;
-    return query select m.user_id, u.email::text, m.role, m.person_id, m.project_ids, m.access_admin, w.created_by = m.user_id
+    return query select m.user_id, u.email::text, m.role, m.person_id, m.project_ids, m.access_admin, w.created_by = m.user_id, m.all_roles
     from public.workspace_members m join auth.users u on u.id = m.user_id join public.workspaces w on w.id = m.workspace_id
     where m.workspace_id = p_workspace order by u.email, m.user_id;
 end;
@@ -361,7 +476,8 @@ begin
     insert into public.workspace_members (workspace_id, user_id, role, person_id, project_ids, access_admin)
     values (p_workspace, target_id, p_role, p_person_id, project_ids_normalized, coalesce(p_access_admin, false))
     on conflict (workspace_id, user_id) do update set role = excluded.role, person_id = excluded.person_id,
-        project_ids = excluded.project_ids, access_admin = excluded.access_admin;
+        project_ids = excluded.project_ids, access_admin = excluded.access_admin,
+        all_roles = public.workspace_members.all_roles and excluded.access_admin and excluded.project_ids is null;
 end;
 $$;
 
@@ -374,6 +490,7 @@ declare
     private_row public.workspace_private%rowtype;
     project_rows jsonb;
     workspace_core jsonb;
+    visible_projects text[];
 begin
     select * into member from public.workspace_members where workspace_id = p_workspace and user_id = auth.uid();
     if not found then return null; end if;
@@ -381,8 +498,31 @@ begin
     select coalesce(jsonb_agg(jsonb_build_object('project_id', p.project_id, 'data', p.data, 'version', p.version) order by p.project_id), '[]')
     into project_rows from public.workspace_projects p where p.workspace_id = p_workspace
         and (member.project_ids is null or p.project_id = any(member.project_ids));
-    if member.role in ('py','bolum_sorumlu','pyb_destek') then
+    if member.role in ('py','bolum_sorumlu','pyb_destek') or member.all_roles then
         select * into private_row from public.workspace_private where workspace_id = p_workspace;
+    end if;
+    -- Notlar ve müşteri istekleri: tam kapsamlı PYB Destek ve demo hesabı hepsini görür.
+    -- Seçili projelerle sınırlı üye o projeleri, PY sahibi olduğu projeleri, bölüm
+    -- sorumlusu bölümünün personelinin çalıştığı projeleri görür.
+    if private_row.data is not null and not (member.project_ids is null and (member.role = 'pyb_destek' or member.all_roles)) then
+        if member.project_ids is not null then
+            visible_projects := member.project_ids;
+        elsif member.role = 'py' then
+            select coalesce(array_agg(p.project_id), '{}') into visible_projects from public.workspace_projects p
+            where p.workspace_id = p_workspace and member.person_id is not null and p.data->>'pmPersonId' = member.person_id;
+        else
+            select coalesce(array_agg(distinct a->>'projectId'), '{}') into visible_projects
+            from jsonb_array_elements(coalesce(stored.core->'allocations', '[]')) a
+            where a->>'personId' in (
+                select person->>'id' from jsonb_array_elements(coalesce(stored.core->'people', '[]')) person
+                where person->>'departmentCode' = (
+                    select me->>'departmentCode' from jsonb_array_elements(coalesce(stored.core->'people', '[]')) me
+                    where member.person_id is not null and me->>'id' = member.person_id limit 1));
+        end if;
+        private_row.data := jsonb_build_object(
+            'notes', (select coalesce(jsonb_object_agg(key, value), '{}') from jsonb_each(coalesce(private_row.data->'notes', '{}')) where key = any(visible_projects)),
+            'customerRequests', (select coalesce(jsonb_object_agg(key, value), '{}') from jsonb_each(coalesce(private_row.data->'customerRequests', '{}')) where key = any(visible_projects))
+        );
     end if;
     workspace_core := stored.core;
     if member.project_ids is not null then
@@ -399,12 +539,6 @@ begin
             'planLocks', (select coalesce(jsonb_agg(value), '[]') from jsonb_array_elements(coalesce(stored.core->'planLocks','[]'))
                 where value->>'projectId' = any(member.project_ids))
         );
-        if private_row.data is not null then
-            private_row.data := jsonb_build_object(
-                'notes', (select coalesce(jsonb_object_agg(key, value), '{}') from jsonb_each(coalesce(private_row.data->'notes', '{}')) where key = any(member.project_ids)),
-                'customerRequests', (select coalesce(jsonb_object_agg(key, value), '{}') from jsonb_each(coalesce(private_row.data->'customerRequests', '{}')) where key = any(member.project_ids))
-            );
-        end if;
     end if;
     return jsonb_build_object('core', workspace_core, 'version', stored.version, 'projects', project_rows,
         'private', private_row.data, 'privateVersion', private_row.version,
@@ -416,14 +550,23 @@ $$;
 create or replace function public.save_planasistan_project_private(p_workspace uuid, p_version bigint, p_private jsonb)
 returns bigint language plpgsql security definer set search_path = '' as $$
 declare
+    member public.workspace_members%rowtype;
     allowed_projects text[];
     updated_version bigint;
 begin
     perform 1 from public.workspaces where id = p_workspace for share;
+    select * into member from public.workspace_members where workspace_id = p_workspace and user_id = auth.uid();
+    if not found then raise exception 'Özel proje verilerini düzenleme yetkiniz yok.' using errcode = '42501'; end if;
+    if member.project_ids is null and (member.role = 'pyb_destek' or member.all_roles) then
+        update public.workspace_private set version = version + 1, data = jsonb_build_object(
+            'notes', coalesce(p_private->'notes', '{}'), 'customerRequests', coalesce(p_private->'customerRequests', '{}')
+        ) where workspace_id = p_workspace and version = p_version returning version into updated_version;
+        return updated_version;
+    end if;
     select array_agg(p.project_id) into allowed_projects from public.workspace_projects p
-    join public.workspace_members m on m.workspace_id = p.workspace_id and m.user_id = auth.uid()
-    where p.workspace_id = p_workspace and m.role = 'py' and m.person_id = p.data->>'pmPersonId'
-        and p.project_id = any(m.project_ids);
+    where p.workspace_id = p_workspace and member.role = 'py' and member.person_id is not null
+        and member.person_id = p.data->>'pmPersonId'
+        and (member.project_ids is null or p.project_id = any(member.project_ids));
     if allowed_projects is null then raise exception 'Özel proje verilerini düzenleme yetkiniz yok.' using errcode = '42501'; end if;
     update public.workspace_private set version = version + 1, data = jsonb_build_object(
         'notes', (coalesce(data->'notes', '{}') - allowed_projects) ||
@@ -711,13 +854,31 @@ begin
 end;
 $$;
 
+-- Yayın gönderme: pano kanalında içerik (op, canlı sürükleme, imleç) yalnız panoyu
+-- düzenleyebilenlerden gelir; görüntüleyen yalnız varlığını bildirir. Proje kanalındaki
+-- mesajlar içerik taşımaz: alıcı yalnız "sunucudan yeniden oku" bildirimine uyar.
+create or replace function public.can_send_whiteboard_topic(topic text, extension text)
+returns boolean language plpgsql stable security definer set search_path = '' as $$
+declare
+    parts text[] := string_to_array(topic, ':');
+begin
+    if not public.can_join_whiteboard_topic(topic) then
+        return false;
+    end if;
+    if parts[1] = 'wbb' and extension is distinct from 'presence' then
+        return public.whiteboard_access_level(parts[2]::uuid, parts[3], parts[4]) in ('manage', 'edit');
+    end if;
+    return true;
+end;
+$$;
+
 do $$
 begin
     if to_regclass('realtime.messages') is not null then
         execute 'drop policy if exists "wb_realtime_read" on realtime.messages';
         execute 'create policy "wb_realtime_read" on realtime.messages for select to authenticated using (public.can_join_whiteboard_topic(realtime.topic()))';
         execute 'drop policy if exists "wb_realtime_write" on realtime.messages';
-        execute 'create policy "wb_realtime_write" on realtime.messages for insert to authenticated with check (public.can_join_whiteboard_topic(realtime.topic()))';
+        execute 'create policy "wb_realtime_write" on realtime.messages for insert to authenticated with check (public.can_send_whiteboard_topic(realtime.topic(), realtime.messages.extension))';
     end if;
 end $$;
 

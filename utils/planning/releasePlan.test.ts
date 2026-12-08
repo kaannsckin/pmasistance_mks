@@ -31,13 +31,13 @@ const plan = (items = [
 describe('kayıt girişi', () => {
     it('mevcut görevi Türkçe başlıktan veya Jira anahtarından bulur, tam eşleşmeyi öne alır', () => {
         const tasks = [
-            task('a', { name: 'İlk iş akışını hazırla', jiraId: 'MKS-11' }),
-            task('b', { name: 'İş akışı', jiraId: 'MKS-12' }),
-            task('c', { name: 'İş akışı ekranı', jiraId: 'MKS-13' }),
+            task('a', { name: 'İlk iş akışını hazırla', jiraId: 'DEMO-11' }),
+            task('b', { name: 'İş akışı', jiraId: 'DEMO-12' }),
+            task('c', { name: 'İş akışı ekranı', jiraId: 'DEMO-13' }),
         ];
         expect(matchReleaseTasks(tasks, 'IS  AKISI').map(t => t.id)).toEqual(['b', 'c', 'a']);
-        expect(matchReleaseTasks(tasks, 'mks-12').map(t => t.id)).toEqual(['b']);
-        expect(matchReleaseTasks(tasks, 'akis mks-13').map(t => t.id)).toEqual(['c']);
+        expect(matchReleaseTasks(tasks, 'demo-12').map(t => t.id)).toEqual(['b']);
+        expect(matchReleaseTasks(tasks, 'akis demo-13').map(t => t.id)).toEqual(['c']);
         expect(matchReleaseTasks(tasks, 'eşleşmeyen görev')).toEqual([]);
     });
 

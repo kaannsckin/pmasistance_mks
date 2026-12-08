@@ -16,7 +16,7 @@ const task = (labels: string[], extra: Partial<Task> = {}): Task => ({
 
 const project = (): Project => {
     n = 0;
-    const p = createProject('Safir Posta', { code: 'SP' });
+    const p = createProject('Örnek Ürün', { code: 'SP' });
     p.workPackages = [{ id: 'ep1', name: 'EP-01 · Kimlik ve Oturum', color: '#000' } as unknown as Project['workPackages'][number], { id: 'ep2', name: 'EP-02 · Temel Mesajlaşma', color: '#000' } as unknown as Project['workPackages'][number]];
     p.tasks = [
         task(['MS0', 'Zorunlu', 'Rapor 5.1', 'PoC: Karşılanmadı'], { status: TaskStatus.Done, workPackageId: 'ep1', dueDate: '2026-11-10', resolvedAt: '2026-11-09T10:00:00Z', createdAt: '2026-11-01T10:00:00Z' }),
@@ -142,14 +142,14 @@ describe('dashboard verisi', () => {
 
 describe('projeye özel göstergeler', () => {
     it('ölçüm ekleme, hedefe ilerleme, değişim, biçim', () => {
-        let k: ProjectKpi = { id: 'k1', name: 'PoC skoru', unit: 'percent', target: 87.2, points: [] };
-        k = addKpiPoint(k, { date: '2026-11-01', value: 40.8 });
-        k = addKpiPoint(k, { date: '2026-11-20', value: 45.8 });
-        k = addKpiPoint(k, { date: '2026-11-20', value: 45.76 }); // aynı gün: yerine geçer
-        expect(k.points.map(p => p.value)).toEqual([40.8, 45.76]);
-        expect(kpiDelta(k)).toBeCloseTo(4.96, 5);
-        expect(kpiProgress(k)).toBeCloseTo(45.76 / 87.2, 5);
-        expect(formatKpi(45.76, 'percent')).toBe('%45,8');
+        let k: ProjectKpi = { id: 'k1', name: 'PoC skoru', unit: 'percent', target: 80, points: [] };
+        k = addKpiPoint(k, { date: '2026-11-01', value: 48.8 });
+        k = addKpiPoint(k, { date: '2026-11-20', value: 53.8 });
+        k = addKpiPoint(k, { date: '2026-11-20', value: 53.26 }); // aynı gün: yerine geçer
+        expect(k.points.map(p => p.value)).toEqual([48.8, 53.26]);
+        expect(kpiDelta(k)).toBeCloseTo(4.46, 5);
+        expect(kpiProgress(k)).toBeCloseTo(53.26 / 80, 5);
+        expect(formatKpi(53.26, 'percent')).toBe('%53,3');
         expect(formatKpi(undefined, 'number')).toBe('—');
     });
 });

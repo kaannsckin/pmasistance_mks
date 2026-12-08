@@ -183,7 +183,7 @@ Değişiklik varsayılanda **kapalıdır**. `PLANASISTAN_MCP_WRITE=1` ile ve Sup
 | "bulutta daha yeni bir sürüm var" | Başkası aynı anda değiştirdi; Claude'dan tekrar denemesini isteyin |
 | Değişiklik araçları yok | `planasistan_durum` nedenini söyler: `PLANASISTAN_MCP_WRITE`, kaynak, rol ya da yönetici politikası |
 
-## Plan araçları (GİB şablonu, toplu plan yaması)
+## Plan araçları (RC plan şablonu, toplu plan yaması)
 
 | Araç | Ne yapar | Yazar mı |
 |---|---|---|
@@ -191,7 +191,7 @@ Değişiklik varsayılanda **kapalıdır**. `PLANASISTAN_MCP_WRITE=1` ile ve Sup
 | `apply_plan_patch` | `{ P, N }` biçiminde toplu plan yaması (`app_settings` `import:*` kayıtlarıyla aynı); dryRun'da fark listesi; değişen görevlere plan kilidi | Evet |
 | `set_resource_capacity` | Kaynak katılımı ya da tek ayın aylık planı (ay 1–12 → 0 tabanlı anahtar) | Evet |
 | `add_leave` | Çalışma alanına izin (yıl, ay, AA, neden) | Evet |
-| `export_excel` | Şablonlu Excel (`gib-aralik`) üretir, dosya bağlantısı + güncel PoC skoru döndürür | Hayır |
+| `export_excel` | Şablonlu Excel (`rc-plan`; eski şablon kimliği de kabul edilir) üretir, dosya bağlantısı + güncel PoC skoru döndürür | Hayır |
 | `restore_backup` | Yedekleri listeler / onayla geri yükler | Evet |
 
 Yazan araçlar varsayılan olarak **dryRun** çalışır; yazmak için `dryRun:false` ve `confirm:true` gerekir. Her yazımdan

@@ -21,11 +21,11 @@ AYARLAR (Jira, yapay zekâ, Teams, e-posta)
 
   Bu dosyada jeton ve parolalar vardır: başkasıyla paylaşmayın.
 
-  Yapay zekâ (TÜBİTAK BİLGEM): uygulamada Yönetici konsolu → Yapay zekâ →
-  "TÜBİTAK ile kur" bölümüne yalnız API anahtarınızı yapıştırın. Ya da bu
-  dosyaya şu iki satırı yazın (adres ve model kendiliğinden gelir):
+  Yapay zekâ: Yönetici konsolu → Yapay zekâ bölümünde sağlayıcı, adres,
+  model ve anahtarı girip bağlantıyı sınayın. Sunucu ayarlarını bu klasördeki
+  planasistan.env dosyasından da yönetebilirsiniz.
 
-      AI_PROVIDER=tubitak
+      AI_PROVIDER=openai
       AI_API_KEY=<anahtarınız>
 
   Vercel'deki ayarlar exe'ye kendiliğinden gelmez. Vercel → Project →
@@ -54,8 +54,8 @@ SORUN GİDERME
   - "Port kullanımda": planasistan.env dosyasına PORT=5190 yazın. Port
     değişince tarayıcı verileri başka adreste arar; önce eski adresten
     yedek alın.
-  - Jira / AI adresinde sertifika (TLS) hatası: TÜBİTAK kök sertifikası
-    hazırdır; başka bir kurum sertifikası gerekiyorsa PEM dosyasının yolunu
-    AI_CA_CERTS_FILE=C:/yol/sertifika.pem olarak yazın.
+  - Jira veya AI sertifika hatasında yetkili yöneticiden PEM zincirini alın.
+    AI_CA_CERTS ile tanımlayın, AI_CA_HOSTS ile uygulanacağı alanları ayarlayın.
+
   - Jira yalnız kurum ağından erişilebiliyorsa bilgisayarın kurum ağında
     (ya da VPN'de) olması gerekir.

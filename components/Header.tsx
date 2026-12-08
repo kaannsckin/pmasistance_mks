@@ -294,7 +294,7 @@ const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onOpenGuid
               <span className="text-lg font-bold tracking-tight leading-none text-gray-800 dark:text-white">
                 Plan<span style={{ color: 'var(--app-primary)' }}>Asistan</span>
               </span>
-              <span className="text-[10px] font-medium tracking-[0.3em] leading-none mt-1 text-gray-400">MKS</span>
+              <span className="text-[10px] font-medium tracking-[0.3em] leading-none mt-1 text-gray-400">PLANLAMA</span>
             </span>
           </button>
 

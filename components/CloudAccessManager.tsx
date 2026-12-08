@@ -71,7 +71,7 @@ const CloudAccessManager: React.FC<Props> = ({ workspaceId, userId, workspace, o
       <label className="block font-medium">Kullanıcı
         <select aria-label="Kullanıcı" className={input} value={selection?.id ?? ''} disabled={busy} onChange={e => select(members.find(member => member.id === e.target.value) ?? null)}>
           <option value="">Yeni kullanıcı ekle</option>
-          {members.map(member => <option key={member.id} value={member.id}>{member.email} · {ROLE_LABELS[member.role]}{member.owner ? ' (sahip)' : ''}</option>)}
+          {members.map(member => <option key={member.id} value={member.id}>{member.email} · {ROLE_LABELS[member.role]}{member.owner ? ' (sahip)' : ''}{member.allRoles ? ' (demo: tüm roller)' : ''}</option>)}
         </select>
       </label>
       <form className="space-y-3" onSubmit={e => { e.preventDefault(); void save(); }}>
@@ -115,6 +115,7 @@ const CloudAccessManager: React.FC<Props> = ({ workspaceId, userId, workspace, o
             <input type="checkbox" checked={draft.accessAdmin} onChange={e => setDraft({ ...draft, accessAdmin: e.target.checked, projectIds: e.target.checked ? null : [] })} />
             Kullanıcı erişimlerini yönetebilir
           </label>}
+          {selection?.allRoles && <p className="text-amber-700 dark:text-amber-300">Bu hesap demo hesabıdır: tüm rollere geçer ve sunucuda tam yetkilidir. Kapsamı daraltmak ya da yönetici erişimini kaldırmak demo işaretini de kaldırır.</p>}
           <div className="flex flex-wrap gap-2">
             <button disabled={!email.trim()} className={`${button} bg-[var(--app-primary)] text-white`}>Erişimi kaydet</button>
             {selection && !selection.owner && <button type="button" className={`${button} text-red-700 dark:text-red-300`} onClick={() => void save(true)}>Erişimi kaldır</button>}

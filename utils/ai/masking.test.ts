@@ -3,19 +3,19 @@ import { buildMasker, collectMaskEntries, harmonizeSuffix, mapStrings, MaskEntry
 
 const ENTRIES: MaskEntry[] = [
     { kind: 'person', name: 'Ali Veli', aliases: ['Veli Ali'] },
-    { kind: 'person', name: 'Murat Kaan Seçkin', aliases: ['Seçkin Murat Kaan'] },
+    { kind: 'person', name: 'Deniz Örnek', aliases: ['Örnek Deniz'] },
     { kind: 'person', name: 'İsmail Işık' },
     { kind: 'project', name: 'Safir' },
-    { kind: 'customer', name: 'Gebze Belediyesi' },
+    { kind: 'customer', name: 'Örnek Hizmet Ofisi' },
 ];
 const m = buildMasker(ENTRIES);
 const tokenOf = (name: string) => m.mask(name);
 
 describe('ad maskeleme', () => {
     it('kişi, proje ve kurum adları takma adla gider; geri çevrilince aynı metin', () => {
-        const text = 'Ali Veli ve Murat Kaan Seçkin, Safir projesinde Gebze Belediyesi için çalışıyor.';
+        const text = 'Ali Veli ve Deniz Örnek, Safir projesinde Örnek Hizmet Ofisi için çalışıyor.';
         const masked = m.mask(text);
-        expect(masked).not.toMatch(/Ali|Veli|Murat|Seçkin|Safir|Gebze/);
+        expect(masked).not.toMatch(/Ali|Veli|Deniz|Safir|Hizmet Ofisi/);
         expect(masked).toMatch(/^Kişi-\d{4} ve Kişi-\d{4}, Proje-\d{4} projesinde Kurum-\d{4} için çalışıyor\.$/);
         expect(m.unmask(masked)).toBe(text);
         expect(m.size).toBe(5);
@@ -33,7 +33,7 @@ describe('ad maskeleme', () => {
         expect(m.mask('ALİ VELİ')).toBe(t);
         expect(m.mask('veli  ali')).toBe(t);
         expect(m.mask('ismail ışık')).toBe(tokenOf('İsmail Işık'));
-        expect(m.mask('murat kaan seçkin')).toBe(tokenOf('Murat Kaan Seçkin'));
+        expect(m.mask('deniz örnek')).toBe(tokenOf('Deniz Örnek'));
     });
 
     it('kelime sınırı: başka kelimenin içi maskelenmez; kesme işaretli ek korunur', () => {
@@ -42,13 +42,13 @@ describe('ad maskeleme', () => {
     });
 
     it('modelin takma ada getirdiği ek gerçek adın ses uyumuna göre düzeltilir', () => {
-        const ali = tokenOf('Ali Veli'), murat = tokenOf('Murat Kaan Seçkin'), gebze = tokenOf('Gebze Belediyesi'), safir = tokenOf('Safir');
+        const ali = tokenOf('Ali Veli'), murat = tokenOf('Deniz Örnek'), gebze = tokenOf('Örnek Hizmet Ofisi'), safir = tokenOf('Safir');
         expect(m.unmask(`${ali}'in kapasitesi`)).toBe("Ali Veli'nin kapasitesi");
-        expect(m.unmask(`${murat}'ün görevi`)).toBe("Murat Kaan Seçkin'in görevi");
+        expect(m.unmask(`${murat}'ün görevi`)).toBe("Deniz Örnek'in görevi");
         expect(m.unmask(`${ali}'e atandı`)).toBe("Ali Veli'ye atandı");
         expect(m.unmask(`${safir}'de gecikme`)).toBe("Safir'de gecikme");
-        expect(m.unmask(`${gebze}'dan geldi`)).toBe("Gebze Belediyesi'den geldi");
-        expect(m.unmask(`${murat}'la görüşüldü`)).toBe("Murat Kaan Seçkin'le görüşüldü");
+        expect(m.unmask(`${gebze}'dan geldi`)).toBe("Örnek Hizmet Ofisi'den geldi");
+        expect(m.unmask(`${murat}'la görüşüldü`)).toBe("Deniz Örnek'le görüşüldü");
     });
 
     it('bilinmeyen takma ad ve 5 haneli sayı dokunulmadan kalır', () => {
@@ -65,7 +65,7 @@ describe('ad maskeleme', () => {
     });
 
     it('araç argümanları iç içe maskelenir ve geri çevrilir', () => {
-        const args = { kisi: 'Ali Veli', liste: ['Safir', { ad: 'Gebze Belediyesi' }], n: 3 };
+        const args = { kisi: 'Ali Veli', liste: ['Safir', { ad: 'Örnek Hizmet Ofisi' }], n: 3 };
         const masked = mapStrings(args, m.mask);
         expect(JSON.stringify(masked)).not.toMatch(/Ali|Safir|Gebze/);
         expect(mapStrings(masked, m.unmask)).toEqual(args);
@@ -106,14 +106,14 @@ describe('çalışma alanından adlar', () => {
             projects: [{
                 id: 'x', name: 'Safir', resources: [{ id: 'r1', name: 'Ayşe Kaya' }],
                 tasks: [{ id: 't', name: 'Görev', resourceName: 'Mehmet Demir, Zeynep Ak' }],
-                customerRequests: [{ id: 'c', customerName: 'Gebze Belediyesi' }],
+                customerRequests: [{ id: 'c', customerName: 'Örnek Hizmet Ofisi' }],
             }],
             weeklyReports: [{ id: 'w', authorName: 'Elif Su', history: [{ byName: 'Can Öz' }] }],
         } as never;
         const entries = collectMaskEntries(ws);
         const names = entries.map(e => `${e.kind}:${e.name}`);
         expect(names).toEqual(expect.arrayContaining([
-            'person:Ali Veli', 'project:Safir', 'person:Ayşe Kaya', 'person:Mehmet Demir', 'person:Zeynep Ak', 'customer:Gebze Belediyesi', 'person:Elif Su', 'person:Can Öz',
+            'person:Ali Veli', 'project:Safir', 'person:Ayşe Kaya', 'person:Mehmet Demir', 'person:Zeynep Ak', 'customer:Örnek Hizmet Ofisi', 'person:Elif Su', 'person:Can Öz',
         ]));
         expect(entries.find(e => e.name === 'Ali Veli')?.aliases).toEqual(['Veli Ali']);
         const masker = buildMasker(entries);

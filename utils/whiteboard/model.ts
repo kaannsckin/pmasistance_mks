@@ -358,7 +358,7 @@ export const sectionWithTasks = (title: string, tasks: Pick<Task, 'id'>[], origi
 export type TextSegment = { text: string } | { task: Task; raw: string };
 
 /**
- * Metni parçalar: projedeki görevlerin Jira anahtarları (MPS-123) ve #kimlik
+ * Metni parçalar: projedeki görevlerin Jira anahtarları (DEMO-123) ve #kimlik
  * referansları görev parçası olur (pano bunları görev kodu düğmesi olarak çizer).
  */
 export const textSegments = (text: string, tasks: Task[]): TextSegment[] => {

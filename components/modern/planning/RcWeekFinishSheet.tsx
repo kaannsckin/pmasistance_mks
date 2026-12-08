@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { Project, Task, WorkspaceData } from '../../../types';
-import { buildGibModel, GibModel } from '../../../utils/export/gibAralik/model';
-import { loadFill, takeCalendarSnapshot } from '../../../utils/export/gibAralik/calendar';
+import { buildPocPlanModel, PocPlanModel } from '../../../utils/export/pocPlan/model';
+import { loadFill, takeCalendarSnapshot } from '../../../utils/export/pocPlan/calendar';
 import { fetchIntegrationHealth, fetchJiraSyncPage, JiraIssueRecord, JiraSyncSource } from '../../../utils/integrations';
 import { jiraSettingsOf } from '../../../utils/planning/jiraProjectSettings';
 import {
@@ -76,7 +76,7 @@ const Steps: React.FC<{ step: Step; from: string; to: string }> = ({ step, from,
 interface Props {
     project: Project;
     workspace: Pick<WorkspaceData, 'people' | 'leaves'>;
-    model: GibModel;
+    model: PocPlanModel;
     me?: string;
     onApply: (project: Project, label: string) => void;
     onViewTask: (task: Task) => void;
@@ -120,7 +120,7 @@ const RcWeekFinishSheet: React.FC<Props> = ({ project, workspace, model, me, onA
                 setState({ status: 'loading', text: `Plandaki ${keys.length + inFilter.size} kaydın Jira'daki hâli okunuyor…` });
                 const read = await readKeys(keys, health.authMode, ctrl.signal);
                 // Biten haftanın takvimi, kararlar uygulanmadan önceki hâliyle saklanır
-                const prev = buildGibModel(project, { week: from, people: workspace.people, leaves: workspace.leaves || [] });
+                const prev = buildPocPlanModel(project, { week: from, people: workspace.people, leaves: workspace.leaves || [] });
                 const now = new Date();
                 const snapshot = takeCalendarSnapshot(prev, { id: `rcs-${now.getTime().toString(36)}`, now, by: me, note: `Haftayı bitir öncesi (${from} → ${to})` });
                 const input: TransitionInput = { project, model, from, to, records: read.issues, filterRecords, filterName: filter?.name, missing: read.missing, now, by: me, snapshot };
@@ -142,7 +142,7 @@ const RcWeekFinishSheet: React.FC<Props> = ({ project, workspace, model, me, onA
     }, [ready, decisions, exclude, note]);
     const nextModel = useMemo(() => {
         if (!result) return null;
-        try { return buildGibModel(result.project, { people: workspace.people, leaves: workspace.leaves || [] }); } catch { return null; }
+        try { return buildPocPlanModel(result.project, { people: workspace.people, leaves: workspace.leaves || [] }); } catch { return null; }
     }, [result, workspace.people, workspace.leaves]);
 
     const review = useMemo(() => {
@@ -210,7 +210,7 @@ const RcWeekFinishSheet: React.FC<Props> = ({ project, workspace, model, me, onA
                 {!filter && step === 1 && (
                     <div role="status" className="rounded-xl m-tone-warn px-3 py-2 text-[14px]">
                         Testler ve yeni kayıtlar için filtre seçilmedi; yalnız plandaki kayıtlar okunur.
-                        {onOpenSettings && <> <button type="button" className="m-btn m-btn-plain !min-h-[32px] !px-1" onClick={() => { onClose(); onOpenSettings(); }}>Ayarlar › Jira</button> › RC planı filtresini seçin (ör. gib_test_aralık).</>}
+                        {onOpenSettings && <> <button type="button" className="m-btn m-btn-plain !min-h-[32px] !px-1" onClick={() => { onClose(); onOpenSettings(); }}>Ayarlar › Jira</button> › RC planı filtresini seçin.</>}
                     </div>
                 )}
                 {state.status === 'loading' && <p className="m-0 text-[14px] m-text-3" role="status">{state.text}</p>}

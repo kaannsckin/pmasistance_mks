@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Env } from './config.js';
 import { handleAiRequest } from './handler.js';
+import { setClientPeer } from './auth.js';
 
 /**
  * Node (connect) ara katmanı — Vite geliştirme/önizleme sunucusunda /api/ai/*
@@ -51,7 +52,11 @@ export const createAiMiddleware = (getEnv: () => Env, opts: { isDev?: boolean; m
             const method = req.method || 'GET';
             const body = method === 'GET' || method === 'HEAD' || method === 'OPTIONS' ? undefined : await readBody(req);
             const request = new Request(url, { method, headers, body, signal: abort.signal });
-            const response = await (opts.handler || handleAiRequest)(request, getEnv(), { isDev: opts.isDev });
+            setClientPeer(request, req.socket.remoteAddress);
+            const localHost = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])(?::\d+)?$/i.test(host);
+            const localPeer = /^(127\.|::ffff:127\.)/.test(req.socket.remoteAddress || '') || req.socket.remoteAddress === '::1';
+            const direct = !headers.has('forwarded') && !headers.has('x-forwarded-for') && !headers.has('x-forwarded-host');
+            const response = await (opts.handler || handleAiRequest)(request, getEnv(), { isDev: !!opts.isDev && localHost && localPeer && direct });
 
             res.statusCode = response.status;
             response.headers.forEach((value, key) => res.setHeader(key, value));

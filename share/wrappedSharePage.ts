@@ -3,13 +3,18 @@
  * bulut bağlantısı ya da uygulamaya giden bağlantı yoktur; yalnız bağlantıdaki kartı oynatır.
  */
 import '@fontsource-variable/plus-jakarta-sans';
-import { decodeSharePayload } from '../utils/wrappedShareLink';
+import { decodeSharePayload, publicWrappedSharingEnabled } from '../utils/wrappedShareLink';
 import { drawShareFrame, REVEAL, SHARE_THEMES, VIDEO_SECONDS } from '../utils/wrappedShareCard';
 import { audioContextCtor, scheduleSong } from '../utils/wrappedSounds';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const main = async () => {
+    if (!publicWrappedSharingEnabled()) {
+        $('msg').textContent = 'Bu kurulumda Wrapped bağlantıları kapalı.';
+        $('msg').hidden = false;
+        return;
+    }
     // Bağlantı verisi yalnız `#` kısmında: sunucu günlüklerine düşmez
     const payload = await decodeSharePayload(location.hash);
     if (!payload) { $('msg').hidden = false; return; }

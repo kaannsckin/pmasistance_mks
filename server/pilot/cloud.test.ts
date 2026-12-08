@@ -29,7 +29,7 @@ describe('pilot bulut ayarları', () => {
         expect(cloudConfigFromEnv({ PILOT_SUPABASE_URL: 'https://x.supabase.co/' }).missing).toEqual(['PILOT_SUPABASE_ANON_KEY', 'PILOT_SUPABASE_SERVICE_ROLE_KEY']);
         expect(cloudConfigFromEnv(valid).config).toEqual({ url: 'https://x.supabase.co', anonKey: valid.PILOT_SUPABASE_ANON_KEY, serviceKey: valid.PILOT_SUPABASE_SERVICE_ROLE_KEY, password: valid.PILOT_PASSWORD });
         // Yeni biçim anahtarlar da geçerlidir
-        expect(cloudConfigFromEnv({ ...valid, PILOT_SUPABASE_ANON_KEY: 'sb_publishable_abcdefghijklmnopqrstuvwx', PILOT_SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_abcdefghijklmnopqrstuvwxyz' }).config).not.toBeNull();
+        expect(cloudConfigFromEnv({ ...valid, PILOT_SUPABASE_ANON_KEY: 'sb_publishable_abcdefghijklmnopqrstuvwx', PILOT_SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_' + 'a'.repeat(26) }).config).not.toBeNull();
     });
 
     it('yer tutucu ya da yer değiştirmiş anahtarlar adıyla reddedilir; değerler mesaja girmez', () => {

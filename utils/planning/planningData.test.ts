@@ -99,12 +99,12 @@ describe('Jira alanları', () => {
     it('CSV içe aktarma yaşam döngüsü alanlarını alır', () => {
         const csv = [
             'Issue key,Summary,Issue Type,Status,Priority,Created,Resolved,Original Estimate,Time Spent,Custom field (Story Points),Fix Version/s',
-            'MKS-1,Giriş hatası,Bug,Done,High,2026-10-01 09:00,2026-10-05 16:00,57600,72000,3,v2.1',
-            'MKS-2,Rapor ekranı,Story,In Progress,Medium,2026-10-02 10:00,,,,,',
+            'DEMO-1,Giriş hatası,Bug,Done,High,2026-10-01 09:00,2026-10-05 16:00,57600,72000,3,v2.1',
+            'DEMO-2,Rapor ekranı,Story,In Progress,Medium,2026-10-02 10:00,,,,,',
         ].join('\n');
         const { tasks } = parseJiraCsv(csv);
         expect(tasks[0]).toMatchObject({
-            jiraId: 'MKS-1', issueType: 'bug', status: TaskStatus.Done, priority: 'High', time: { best: 2, avg: 2, worst: 2 }, estimateSource: 'jira',
+            jiraId: 'DEMO-1', issueType: 'bug', status: TaskStatus.Done, priority: 'High', time: { best: 2, avg: 2, worst: 2 }, estimateSource: 'jira',
             originalEstimateHours: 16, actualHours: 20, storyPoints: 3, fixVersion: 'v2.1', includeInSprints: false,
         });
         expect(taskDurations(tasks[0]).leadDays).toBe(3);

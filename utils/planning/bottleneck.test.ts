@@ -25,8 +25,8 @@ describe('yardımcılar', () => {
         expect(testHoursFor(0, 0.2, [2, 4, 6])).toBe(0);
     });
     it('milestone sırası etiketteki sayıdan', () => {
-        expect(milestoneRank(['GIB', 'Milestone-Gib-0'])).toBe(0);
-        expect(milestoneRank(['MileStone-Gib-3'])).toBe(3);
+        expect(milestoneRank(['DEMO', 'Milestone-0'])).toBe(0);
+        expect(milestoneRank(['MileStone-3'])).toBe(3);
         expect(milestoneRank(['aksiyon'])).toBe(99);
     });
     it('varsayılan başlangıç: cuma ise sonraki pazartesi', () => {
@@ -106,8 +106,8 @@ describe('planBottleneck', () => {
 
     it('kapsam: yalnız seçilen milestone hedeflenir', () => {
         const tasks = [
-            ...Array.from({ length: 3 }, () => task({ days: 4, resourceName: 'Ali', labels: ['Milestone-Gib-0'] })),
-            ...Array.from({ length: 10 }, () => task({ days: 5, resourceName: 'Ali', labels: ['MileStone-Gib-3'] })),
+            ...Array.from({ length: 3 }, () => task({ days: 4, resourceName: 'Ali', labels: ['Milestone-0'] })),
+            ...Array.from({ length: 10 }, () => task({ days: 5, resourceName: 'Ali', labels: ['MileStone-3'] })),
         ];
         const r = planBottleneck({ project: { tasks, resources: team }, settings: settings({ scopeMilestone: 0 }), scenario: 'capacity' });
         expect(r.extra).toHaveLength(0);

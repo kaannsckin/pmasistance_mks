@@ -79,7 +79,7 @@ const JiraSettingsPanel: React.FC<Props> = ({ project, value, onChange, disabled
                 {meta.projects.map(p => <option key={p.key} value={p.key}>{p.key} · {p.name}</option>)}
             </select>
         ) : (
-            <input id={id} className="m-input uppercase" value={cur} maxLength={20} placeholder="Ör. MKS" disabled={disabled} onChange={e => onPick(e.target.value.replace(/\s/g, ''))} />
+            <input id={id} className="m-input uppercase" value={cur} maxLength={20} placeholder="Ör. DEMO" disabled={disabled} onChange={e => onPick(e.target.value.replace(/\s/g, ''))} />
         )
     );
 
@@ -120,7 +120,7 @@ const JiraSettingsPanel: React.FC<Props> = ({ project, value, onChange, disabled
                             {projectSelect('pj-sync-project', sync.projectKey || '', k => setSync({ projectKey: k || undefined }))}
                         </Field>
                         <Field label="Etiket(ler)" htmlFor="pj-sync-labels" hint="Virgülle ayırın; herhangi biri eşleşir">
-                            <input id="pj-sync-labels" className="m-input" value={labelText} placeholder="Ör. mks-takip" disabled={disabled}
+                            <input id="pj-sync-labels" className="m-input" value={labelText} placeholder="Ör. demo-takip" disabled={disabled}
                                 onChange={e => { setLabelText(e.target.value); const l = parseLabels(e.target.value); setSync({ labels: l.length ? l : undefined }); }} />
                         </Field>
                         <Field label="Kayıtlı filtre" htmlFor="pj-sync-filter">
@@ -145,7 +145,7 @@ const JiraSettingsPanel: React.FC<Props> = ({ project, value, onChange, disabled
                     </div>
                     <div className="rounded-xl m-fill-2 p-3.5 flex flex-col gap-2">
                         <span className="text-[14.5px] font-semibold m-text">RC planı · haftayı bitir</span>
-                        <Field label="Testler ve yeni kayıtlar filtresi" htmlFor="pj-rcplan-filter" hint="Planlama › RC planı › Haftayı bitir. Test durumları ve planda olmayan yeni kayıtlar bu filtreden okunur (ör. gib_test_aralık); açık ve kapalı tüm kayıtlar.">
+                        <Field label="Testler ve yeni kayıtlar filtresi" htmlFor="pj-rcplan-filter" hint="Planlama › RC planı › Haftayı bitir. Test durumları ve planda olmayan yeni kayıtlar bu filtreden okunur; açık ve kapalı tüm kayıtlar.">
                             <FilterPicker id="pj-rcplan-filter" meta={meta} disabled={disabled} value={sync.rcPlanFilter} onChange={f => setSync({ rcPlanFilter: f })} />
                         </Field>
                     </div>

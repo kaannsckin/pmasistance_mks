@@ -33,7 +33,7 @@ export const statusKeyLabel = (k: BoardStatusKey, wf?: WorkflowConfig): string =
     k.startsWith('app:') ? APP_STATUS_LABELS[k.slice(4) as TaskStatus] || k.slice(4) : workflowLabel(k.slice(5), wf);
 export const isJiraKey = (k: BoardStatusKey): boolean => k.startsWith('jira:');
 
-/** Büyük/küçük ve ı/i duyarsız karşılaştırma ("GIB" = "gib", "İSTEMCİ" = "istemci") */
+/** Büyük/küçük ve ı/i duyarsız karşılaştırma ("EMS" = "ems", "İSTEMCİ" = "istemci") */
 const norm = (s: string) => s.trim().toLocaleLowerCase('tr-TR').replace(/ı/g, 'i');
 let seq = 0;
 export const boardId = (prefix: string): string => `${prefix}-${Date.now().toString(36)}-${(++seq).toString(36)}`;

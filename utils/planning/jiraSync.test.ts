@@ -14,14 +14,14 @@ const OPTS = { importedAt: '2026-11-13T08:00:00.000Z', defaultUnit: 'Genel' };
 const page = (issues: JiraIssueRecord[], next: string | null = null, missing: string[] = []): JiraSyncPage => ({ issues, total: issues.length, next, missing });
 
 describe('Jira canlı eşitleme', () => {
-    const tasks = [task('a', 'MKS-1'), task('b', 'mks-2', TaskStatus.ToDo), task('c', 'MKS-3', TaskStatus.Done), task('d', ''), task('e', 'serbest metin')];
+    const tasks = [task('a', 'DEMO-1'), task('b', 'demo-2', TaskStatus.ToDo), task('c', 'DEMO-3', TaskStatus.Done), task('d', ''), task('e', 'serbest metin')];
 
     it('tarih aralığında yalnız kaynaktan gelen Jira kayıtlarını çeker ve günceller', async () => {
         const range = { start: '2026-12-01', end: '2026-12-31' };
         const settings: JiraSyncSettings = { filterId: '7', discover: false, autoMinutes: 15, fields: { summary: 'push', status: 'pull' } };
         const calls: unknown[] = [];
         const writes: string[] = [];
-        const fetched = [issue('MKS-1', 'done', { due: range.start }), issue('MKS-99', 'new', { due: range.end })];
+        const fetched = [issue('DEMO-1', 'done', { due: range.start }), issue('DEMO-99', 'new', { due: range.end })];
         const r = await runFullSync({ tasks, resources: [], jiraSync: settings }, async o => {
             calls.push(o);
             return page(fetched);
@@ -30,48 +30,48 @@ describe('Jira canlı eşitleme', () => {
             return { applied: ['summary'], errors: [] };
         }, { period: range });
         expect(calls).toEqual([{ source: { filterId: '7', duePeriod: range }, cursor: null, openOnly: false }]);
-        expect(writes).toEqual(['MKS-1']);
+        expect(writes).toEqual(['DEMO-1']);
         expect(r.addNew).toBe(false);
         expect(r.preview.closed).toBe(1);
         expect(r.preview.added).toBe(0);
     });
 
     it('yalnız Jira anahtarlı açık kayıtlar yenilenir; kaynak ancak keşif açıkken sorgulanır', async () => {
-        expect(linkedOpenKeys(tasks)).toEqual(['MKS-1', 'MKS-2']);
-        expect(parseLabels(' mks-takip, acil  acil;x ')).toEqual(['mks-takip', 'acil', 'x']);
+        expect(linkedOpenKeys(tasks)).toEqual(['DEMO-1', 'DEMO-2']);
+        expect(parseLabels(' demo-takip, acil  acil;x ')).toEqual(['demo-takip', 'acil', 'x']);
         expect(sourceOf({ discover: false, autoMinutes: 0 })).toBeNull();
-        expect(sourceLabel({ projectKey: 'mks', labels: ['a'], filterId: '7', filterName: 'Açıklar', discover: true, autoMinutes: 5 })).toBe('proje MKS · etiket a · filtre Açıklar');
+        expect(sourceLabel({ projectKey: 'demo', labels: ['a'], filterId: '7', filterName: 'Açıklar', discover: true, autoMinutes: 5 })).toBe('proje DEMO · etiket a · filtre Açıklar');
 
         const calls: unknown[] = [];
-        const r = await collectJiraSync(tasks, { labels: ['mks-takip'], discover: false, autoMinutes: 0 }, async o => { calls.push(o); return page([issue('MKS-1'), issue('MKS-2', 'done')], null, []); });
-        expect(calls).toEqual([{ keys: ['MKS-1', 'MKS-2'] }]); // kaynak sorgulanmadı, kapanmış MKS-3 istenmedi
+        const r = await collectJiraSync(tasks, { labels: ['demo-takip'], discover: false, autoMinutes: 0 }, async o => { calls.push(o); return page([issue('DEMO-1'), issue('DEMO-2', 'done')], null, []); });
+        expect(calls).toEqual([{ keys: ['DEMO-1', 'DEMO-2'] }]); // kaynak sorgulanmadı, kapanmış DEMO-3 istenmedi
         expect(r).toMatchObject({ fromSource: 0, truncated: false, missing: [] });
     });
 
     it('keşif: kaynak sayfa sayfa, kaynakta dönmeyen bağlı kayıtlar anahtarla tamamlanır', async () => {
-        const settings: JiraSyncSettings = { projectKey: 'mks', labels: ['mks-takip'], discover: true, autoMinutes: 15 };
+        const settings: JiraSyncSettings = { projectKey: 'demo', labels: ['demo-takip'], discover: true, autoMinutes: 15 };
         const calls: unknown[] = [];
         const r = await collectJiraSync(tasks, settings, async o => {
             calls.push(o);
-            if ('keys' in o) return page([issue('MKS-2', 'done')], null, []);
-            return o.cursor ? page([issue('MKS-9')]) : page([issue('MKS-1')], '100');
+            if ('keys' in o) return page([issue('DEMO-2', 'done')], null, []);
+            return o.cursor ? page([issue('DEMO-9')]) : page([issue('DEMO-1')], '100');
         });
         expect(calls).toEqual([
-            { source: { projectKey: 'MKS', labels: ['mks-takip'] }, cursor: null },
-            { source: { projectKey: 'MKS', labels: ['mks-takip'] }, cursor: '100' },
-            { keys: ['MKS-2'] }, // MKS-1 kaynaktan geldi; MKS-2 açık listede yok → kapanmış olabilir
+            { source: { projectKey: 'DEMO', labels: ['demo-takip'] }, cursor: null },
+            { source: { projectKey: 'DEMO', labels: ['demo-takip'] }, cursor: '100' },
+            { keys: ['DEMO-2'] }, // DEMO-1 kaynaktan geldi; DEMO-2 açık listede yok → kapanmış olabilir
         ]);
-        expect(r.issues.map(i => i.key)).toEqual(['MKS-1', 'MKS-9', 'MKS-2']);
+        expect(r.issues.map(i => i.key)).toEqual(['DEMO-1', 'DEMO-9', 'DEMO-2']);
         expect(r.fromSource).toBe(2);
     });
 
     it('kaynak: elle eşitleme tamamını okur, ilerleme bildirir; otomatik sınırda, durdurulunca sayfa sonunda kalır', async () => {
-        const settings: JiraSyncSettings = { projectKey: 'mks', discover: true, autoMinutes: 0 };
+        const settings: JiraSyncSettings = { projectKey: 'demo', discover: true, autoMinutes: 0 };
         // 125 sayfa × 100 kayıt (12.500 kayıt), sayfa imleci = sayfa numarası; Jira Server/DC toplamı bildirir
         const fetch = async (o: Parameters<Parameters<typeof collectJiraSync>[2]>[0]) => {
             if ('keys' in o) return page([], null, []);
             const n = Number(o.cursor || 0);
-            return { ...page(Array.from({ length: 100 }, (_, i) => issue(`MKS-${n * 100 + i + 1}`)), n < 124 ? String(n + 1) : null), total: 12500 };
+            return { ...page(Array.from({ length: 100 }, (_, i) => issue(`DEMO-${n * 100 + i + 1}`)), n < 124 ? String(n + 1) : null), total: 12500 };
         };
         // otomatik eşitleme (varsayılan sınır): 5.000'de durur
         const auto = await collectJiraSync([], settings, fetch);
@@ -91,37 +91,37 @@ describe('Jira canlı eşitleme', () => {
         expect(stopped).toMatchObject({ fromSource: 3000, truncated: true, stopped: true });
         expect(syncSummary({ added: 3000, updated: 0, unchanged: 0, closed: 0 }, stopped)).toContain('durduruldu: kaynaktan 3.000 / 12.500 açık kayıt okundu');
         // sınır kadar kayıtlı kaynakta kesilme yok
-        const exact = await collectJiraSync([], settings, async o => ('keys' in o ? page([], null, []) : page(Array.from({ length: 100 }, (_, i) => issue(`MKS-${Number(o.cursor || 0) * 100 + i + 1}`)), Number(o.cursor || 0) < 49 ? String(Number(o.cursor || 0) + 1) : null)));
+        const exact = await collectJiraSync([], settings, async o => ('keys' in o ? page([], null, []) : page(Array.from({ length: 100 }, (_, i) => issue(`DEMO-${Number(o.cursor || 0) * 100 + i + 1}`)), Number(o.cursor || 0) < 49 ? String(Number(o.cursor || 0) + 1) : null)));
         expect(exact).toMatchObject({ fromSource: 5000, truncated: false });
     });
 
     it('kaynak: okuma sırasında sayfalar kayarsa aynı kayıt bir kez alınır', async () => {
-        const settings: JiraSyncSettings = { projectKey: 'mks', discover: true, autoMinutes: 0 };
+        const settings: JiraSyncSettings = { projectKey: 'demo', discover: true, autoMinutes: 0 };
         const r = await collectJiraSync([], settings, async o => ('keys' in o ? page([], null, [])
-            : o.cursor ? page([issue('MKS-2'), issue('MKS-3')]) : page([issue('MKS-1'), issue('MKS-2')], '2')));
-        expect(r.issues.map(i => i.key)).toEqual(['MKS-1', 'MKS-2', 'MKS-3']);
+            : o.cursor ? page([issue('DEMO-2'), issue('DEMO-3')]) : page([issue('DEMO-1'), issue('DEMO-2')], '2')));
+        expect(r.issues.map(i => i.key)).toEqual(['DEMO-1', 'DEMO-2', 'DEMO-3']);
         expect(r.fromSource).toBe(3);
     });
 
     it('uygulama: Jira\'da kapanan kayıt kapanır, planlama alanları korunur; keşif kapalıyken yeni kayıt eklenmez', () => {
-        const issues = [issue('MKS-1', 'indeterminate', { summary: 'Yeni başlık' }), issue('MKS-2', 'done'), issue('MKS-9')];
+        const issues = [issue('DEMO-1', 'indeterminate', { summary: 'Yeni başlık' }), issue('DEMO-2', 'done'), issue('DEMO-9')];
         const off = applyJiraSync(tasks, issues, OPTS, false);
         expect(off).toMatchObject({ added: 0, updated: 2, closed: 1 });
         expect(off.tasks.find(t => t.id === 'a')).toMatchObject({ name: 'Yeni başlık', version: 2, time: { best: 1, avg: 2, worst: 3 } });
         expect(off.tasks.find(t => t.id === 'b')).toMatchObject({ status: TaskStatus.Done, resolvedAt: '2026-11-12T10:00:00.000Z' });
         const on = applyJiraSync(tasks, issues, OPTS, true);
         expect(on.added).toBe(1);
-        expect(on.tasks.at(-1)).toMatchObject({ jiraId: 'MKS-9', id: 'jira-mks-9' });
+        expect(on.tasks.at(-1)).toMatchObject({ jiraId: 'DEMO-9', id: 'jira-demo-9' });
         // İkinci tur: değişiklik yok
         expect(applyJiraSync(off.tasks, issues, OPTS, false)).toMatchObject({ added: 0, updated: 0, closed: 0 });
-        expect(syncSummary(off, { missing: ['MKS-4'], truncated: false })).toBe("2 kayıt güncellendi · 1 kayıt Jira'da kapanmış · Jira'da bulunamayan: MKS-4");
+        expect(syncSummary(off, { missing: ['DEMO-4'], truncated: false })).toBe("2 kayıt güncellendi · 1 kayıt Jira'da kapanmış · Jira'da bulunamayan: DEMO-4");
         expect(syncSummary({ added: 0, updated: 0, unchanged: 3, closed: 0 }, { missing: [], truncated: false })).toBe('değişiklik yok (3 kayıt güncel)');
     });
 
     it('çalıştırma önizler; otomatik eşitleme zamanı', async () => {
         const project = { tasks, resources: [{ unit: 'Yazılım' }, { unit: 'Yazılım' }, { unit: 'Test' }], jiraSync: { discover: false, autoMinutes: 15 } };
-        const r = await runProjectSync(project, async () => page([issue('MKS-2', 'done')], null, ['MKS-1']), undefined, new Date('2026-11-13T08:00:00Z'));
-        expect(r).toMatchObject({ addNew: false, opts: { defaultUnit: 'Yazılım', importedAt: '2026-11-13T08:00:00.000Z' }, preview: { updated: 1, closed: 1 }, fetched: { missing: ['MKS-1'] } });
+        const r = await runProjectSync(project, async () => page([issue('DEMO-2', 'done')], null, ['DEMO-1']), undefined, new Date('2026-11-13T08:00:00Z'));
+        expect(r).toMatchObject({ addNew: false, opts: { defaultUnit: 'Yazılım', importedAt: '2026-11-13T08:00:00.000Z' }, preview: { updated: 1, closed: 1 }, fetched: { missing: ['DEMO-1'] } });
         expect(hasSyncWork(project)).toBe(true);
         expect(hasSyncWork({ tasks: [task('x', '')], jiraSync: { discover: true, autoMinutes: 5 } })).toBe(false); // kaynak yok
         expect(hasSyncWork({ tasks: [], jiraSync: { labels: ['a'], discover: true, autoMinutes: 5 } })).toBe(true);
@@ -134,23 +134,23 @@ describe('Jira canlı eşitleme', () => {
     });
 
     it('fark ve Jira\'ya yazılacak değişiklikler; Jira\'daki hâli almak termini de getirir', () => {
-        const t = task('a', 'MKS-1', TaskStatus.Done, { name: 'Uygulamadaki ad', priority: 'High', dueDate: '2026-12-01' });
-        const i = issue('MKS-1', 'indeterminate', { summary: 'Jira adı', priority: 'Low', due: '2026-11-20' });
+        const t = task('a', 'DEMO-1', TaskStatus.Done, { name: 'Uygulamadaki ad', priority: 'High', dueDate: '2026-12-01' });
+        const i = issue('DEMO-1', 'indeterminate', { summary: 'Jira adı', priority: 'Low', due: '2026-11-20' });
         const diff = jiraDiff(t, i);
         expect(diff.map(d => d.field)).toEqual(['summary', 'priority', 'status', 'dueDate']);
         expect(diff[2]).toMatchObject({ local: 'Kapandı', remote: 'Devam Ediyor' });
         expect(diffToChanges(t, ['summary', 'status', 'dueDate'])).toEqual({ summary: 'Uygulamadaki ad', status: 'done', dueDate: '2026-12-01' });
         expect(diffToChanges({ ...t, dueDate: undefined }, ['dueDate'])).toEqual({ dueDate: null });
-        expect(jiraDiff(task('a', 'MKS-1', TaskStatus.InProgress, { name: 'Jira MKS-1' }), issue('MKS-1'))).toEqual([]);
+        expect(jiraDiff(task('a', 'DEMO-1', TaskStatus.InProgress, { name: 'Jira DEMO-1' }), issue('DEMO-1'))).toEqual([]);
         // Etiket, bileşen ve sürüm de Jira'ya yazılabilen farklardır (liste sırası önemsiz)
-        const tl = task('a', 'MKS-1', TaskStatus.InProgress, { name: 'Jira MKS-1', labels: ['b', 'a'], components: ['Sunucu'], fixVersion: '8.2' });
-        const il = issue('MKS-1', 'indeterminate', { labels: ['a', 'b'], components: [], fixVersions: ['8.1'] });
+        const tl = task('a', 'DEMO-1', TaskStatus.InProgress, { name: 'Jira DEMO-1', labels: ['b', 'a'], components: ['Sunucu'], fixVersion: '8.2' });
+        const il = issue('DEMO-1', 'indeterminate', { labels: ['a', 'b'], components: [], fixVersions: ['8.1'] });
         expect(jiraDiff(tl, il).map(d => d.field)).toEqual(['components', 'fixVersion']);
         expect(diffToChanges(tl, ['labels', 'components', 'fixVersion'])).toEqual({ labels: ['b', 'a'], components: ['Sunucu'], fixVersions: ['8.2'] });
 
-        const pulled = pullIssueIntoTasks([t, task('z', 'MKS-5')], i, OPTS);
+        const pulled = pullIssueIntoTasks([t, task('z', 'DEMO-5')], i, OPTS);
         expect(pulled[0]).toMatchObject({ name: 'Jira adı', priority: 'Low', status: TaskStatus.InProgress, dueDate: '2026-11-20' });
-        expect(pulled[1]).toEqual(task('z', 'MKS-5'));
+        expect(pulled[1]).toEqual(task('z', 'DEMO-5'));
         expect('dueDate' in pullIssueIntoTasks([t], { ...i, due: null }, OPTS)[0]).toBe(false);
     });
 });

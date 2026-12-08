@@ -1,3 +1,5 @@
+import { authHeaders } from './client';
+
 /**
  * Yönetici panelinden AI bağlantı ayarları için istemci. Ayarlar sunucuda
  * (şifreli) tutulur; API anahtarı tarayıcıya yalnız gönderilirken girer,
@@ -21,6 +23,8 @@ export interface AiAdminState {
     panel: AiSettingValues;
     /** Ortam değişkenlerindeki değerler (anahtarlar yalnız son 4 haneyle) */
     env: AiSettingValues;
+    /** Sunucuda kurum ön ayarı var: kurumsal bağlantıda adres boş bırakılabilir */
+    corporateDefault?: boolean;
     effective: {
         configured: boolean; provider?: string; model?: string; baseUrl?: string; problem?: string; embeddingModel?: string; embeddingProblem?: string;
         /** Gemini'de anahtarın model listesinden otomatik seçilenler */
@@ -46,7 +50,7 @@ const call = async <T>(action: 'get' | 'save' | 'clear' | 'test' | 'models', tok
     try {
         res = await fetch('/api/ai/admin', {
             method: 'POST',
-            headers: { 'content-type': 'application/json', ...(token ? { 'x-admin-token': token } : {}) },
+            headers: { 'content-type': 'application/json', ...(await authHeaders('supabase')), ...(token ? { 'x-admin-token': token } : {}) },
             body: JSON.stringify({ action, ...(values ? { values } : {}) }),
         });
     } catch {
@@ -79,17 +83,8 @@ export const geminiQuickValues = (apiKey: string): AiSettingValues => ({
     AI_EMBEDDING_PROVIDER: 'gemini', AI_EMBEDDING_BASE_URL: GEMINI_BASE_URL, AI_EMBEDDING_MODEL: 'auto', AI_EMBEDDING_API_KEY: apiKey.trim(),
 });
 
-/** TÜBİTAK BİLGEM AI API (OpenAI uyumlu kurum ağ geçidi); bkz. server/ai/config.ts */
-export const TUBITAK_AI_BASE_URL = 'https://ai-api.bilgem.tubitak.gov.tr/v1';
-
-/**
- * TÜBİTAK hızlı kurulumu: yalnız anahtar. Adres, model (general) ve önerilen
- * üretim ayarları açıkça yazılır; ortamda başka sağlayıcının ayarı (adres,
- * embedding) olsa da karışmaz. Kurum API'sinde embedding yok: anlamsal arama
- * kapalı, bilgi bankası anahtar kelimeyle aranır.
- */
-export const tubitakQuickValues = (apiKey: string, model = 'general'): AiSettingValues => ({
-    AI_PROVIDER: 'tubitak', AI_BASE_URL: TUBITAK_AI_BASE_URL, AI_MODEL: model, AI_API_KEY: apiKey.trim(),
+export const corporateQuickValues = (apiKey: string, baseUrl: string, model = 'general'): AiSettingValues => ({
+    AI_PROVIDER: 'kurum', AI_BASE_URL: baseUrl.trim(), AI_MODEL: model, AI_API_KEY: apiKey.trim(),
     AI_TEMPERATURE: '', AI_MAX_OUTPUT_TOKENS: '8192', AI_REASONING_EFFORT: 'medium', AI_EXTRA_BODY: '',
     AI_EMBEDDING_PROVIDER: '', AI_EMBEDDING_BASE_URL: '', AI_EMBEDDING_MODEL: 'none', AI_EMBEDDING_API_KEY: '',
 });
@@ -111,8 +106,8 @@ export const draftValues = (form: AiSettingValues, removeSecrets: Partial<Record
 };
 
 export const PROVIDER_LABELS: Record<string, string> = {
-    tubitak: 'TÜBİTAK BİLGEM AI API', openai: 'OpenAI uyumlu (OpenAI, vLLM, Ollama, kurum ağ geçidi)', azure: 'Azure OpenAI', anthropic: 'Anthropic', gemini: 'Google Gemini (Google AI Studio anahtarı)',
+    kurum: 'Kurumsal ağ geçidi (eski ayarlarla uyumlu)', openai: 'OpenAI uyumlu (OpenAI, vLLM, Ollama, kurum ağ geçidi)', azure: 'Azure OpenAI', anthropic: 'Anthropic', gemini: 'Google Gemini (Google AI Studio anahtarı)',
 };
 export const DEFAULT_BASE_URLS: Record<string, string> = {
-    tubitak: TUBITAK_AI_BASE_URL, openai: 'https://api.openai.com/v1', anthropic: 'https://api.anthropic.com', gemini: 'https://generativelanguage.googleapis.com/v1beta', azure: '',
+    kurum: '', openai: 'https://api.openai.com/v1', anthropic: 'https://api.anthropic.com', gemini: 'https://generativelanguage.googleapis.com/v1beta', azure: '',
 };

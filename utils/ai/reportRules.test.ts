@@ -42,7 +42,7 @@ describe('düzenleme adayları', () => {
     });
     it('belirsiz ifade kaldırma, tarih ekleme ve rutin madde silme sayılır', () => {
         const reports = [1, 2, 3].map(k => rep(`r${k}`, 'U310', [
-            ai('Bazı geliştirmeler yapıldı.', `Safir Posta arşiv modülü ${k}. sürümü 7 Ekim 2026 tarihinde teslim edildi.`),
+            ai('Bazı geliştirmeler yapıldı.', `Örnek Ürün arşiv modülü ${k}. sürümü 7 Ekim 2026 tarihinde teslim edildi.`),
         ], JSON.stringify({ buHafta: [{ tur: 'ongoing', metin: 'Bazı geliştirmeler yapıldı.' }, { tur: 'ongoing', metin: 'Sprint planlama toplantısı yapıldı.' }] })));
         const c = editRuleCandidates({ weeklyReports: [...reports, rep('draft', 'U310', [ai('Bazı işler.', '7 Ekim 2026 iş.')], '{}', 'draft')] });
         const ids = c.map(x => x.id).sort();

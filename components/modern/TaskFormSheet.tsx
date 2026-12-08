@@ -315,7 +315,7 @@ const TaskFormSheet: React.FC<TaskFormSheetProps> = ({ task, tasks, resources, p
                             </select>
                         </Field>
                         <Field label="Jira kayıt no" htmlFor="tf-jira">
-                            <input id="tf-jira" className="m-input" value={d.jiraId} placeholder="Ör. MKS-123" onChange={e => set({ jiraId: e.target.value })} />
+                            <input id="tf-jira" className="m-input" value={d.jiraId} placeholder="Ör. DEMO-123" onChange={e => set({ jiraId: e.target.value })} />
                         </Field>
                         <Field label="Etiketler" htmlFor="tf-labels" hint="Virgülle ayırın">
                             <input id="tf-labels" className="m-input" value={labelText} placeholder="arayüz, güvenlik" onChange={e => setLabelText(e.target.value)} />
