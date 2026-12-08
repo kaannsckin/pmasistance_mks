@@ -47,6 +47,13 @@ buradan alır (`.github/workflows/exe.yml`).
 - Eski sürümlerin kaydettiği kurumsal sağlayıcı ayarı (sunucu ayarı, ortam değişkeni, tarayıcı bağlantısı) yeniden kurulum gerektirmeden **Kurumsal ağ geçidi** olarak okunur. Yönetici konsolundaki hızlı kurulumda adres boş bırakılabilir.
 - Müşteri toplantılarında kurum merkezi için eski sürümlerin sakladığı yer bilgisi "Kurum merkezi" olarak okunur.
 
+## v3.27.1
+
+**RC planı: "Haftayı bitir" düğmesi hep görünür**
+- Düğme artık yalnız plan Excel'i içe aktarılmış projede değil, RC takvimi olan her projede Planlama › RC planı'nın başında görünür.
+- Plan henüz içe aktarılmadıysa "Haftayı bitir" önce biten haftanın plan Excel'ini sorar; "Uygula ve haftayı bitir" ile içe aktarım uygulanır ve akış (son durum → rapor → yeni hafta) hemen açılır.
+- Akış açılamıyorsa (düzenleme yetkisi yok, takvim son haftada) düğme pasif kalır ve nedeni altında yazar.
+
 ## v3.27.0
 
 **RC planı: Haftayı bitir (son durum → rapor → yeni hafta)**

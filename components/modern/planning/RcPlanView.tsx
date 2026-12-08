@@ -74,6 +74,8 @@ const RcPlanView: React.FC<Props> = ({ project, workspace, canEdit, me, onViewTa
     const [preview, setPreview] = useState<{ result: PocPlanImportResult; file: string } | null>(null);
     const [snapId, setSnapId] = useState<string | null>(null);
     const [finishOpen, setFinishOpen] = useState(false);
+    /** Plan yokken "Haftayı bitir": önce Excel içe aktarılır, sonra akış açılır */
+    const [finishAfterImport, setFinishAfterImport] = useState(false);
     const [reportId, setReportId] = useState<string | null>(null);
     const tasksByKey = useMemo(() => new Map(project.tasks.filter(t => t.jiraId).map(t => [t.jiraId!.trim().toUpperCase(), t] as const)), [project.tasks]);
     const fileRef = useRef<HTMLInputElement>(null);
@@ -98,7 +100,7 @@ const RcPlanView: React.FC<Props> = ({ project, workspace, canEdit, me, onViewTa
             const parsed = imp.readPocPlanWorkbook(wb);
             setPreview({ result: imp.planPocPlanImport(project, workspace.people, parsed, { source: f.name }), file: f.name });
         } catch (e) {
-            setError(`Excel okunamadı: ${e instanceof Error ? e.message : String(e)}`);
+            setError(`Excel okunamadı: ${e instanceof Error ? e.message : String(e)}`); setFinishAfterImport(false);
         } finally { setBusy(false); }
     };
     const exportExcel = async () => {
@@ -121,6 +123,13 @@ const RcPlanView: React.FC<Props> = ({ project, workspace, canEdit, me, onViewTa
     const overdue = !!plan && weekOverdue(plan, model, today);
     const lastTransition = plan?.transitions?.[plan.transitions.length - 1];
     const canFinish = canEdit && !!onApplyImport && !!plan && !!finish;
+    // Düğme hep görünür; açılamıyorsa nedeni yazılır
+    const finishBlock = !canEdit || !onApplyImport ? 'Haftayı proje sorumlusu bitirir (düzenleme yetkisi gerekir).' : !finish ? 'Bitirilecek hafta yok: takvim son haftada.' : null;
+    const startFinish = () => {
+        if (plan) { setFinishOpen(true); return; }
+        setFinishAfterImport(true);
+        fileRef.current?.click();
+    };
     const LW = W.slice(W.indexOf(cur));
     const lm = loadMatrix(model);
     const poc = pocRows(model);
@@ -142,13 +151,20 @@ const RcPlanView: React.FC<Props> = ({ project, workspace, canEdit, me, onViewTa
                         {plan ? `Plan: ${plan.source} · ${new Date(plan.importedAt).toLocaleString('tr-TR')} · durumlar canlı (Jira)` : 'Plan içe aktarılmadı: haftalık yük kurallarla hesaplanıyor. Güncel plan Excel\'ini içe aktarın.'}
                         {lastTransition && ` · ${lastTransition.from} haftası ${new Date(lastTransition.at).toLocaleDateString('tr-TR')} tarihinde bitirildi`}
                     </p>
+                    {!plan && finish && !finishBlock && (
+                        <p className="m-0 mt-1 text-[14px] m-ink-warn">Haftayı bitirmek için biten haftanın ({finish.from}) plan Excel'i gerekir: "Haftayı bitir" dosyayı sorar, içe aktarınca son durum, rapor ve yeni hafta adımları açılır.</p>
+                    )}
+                    {finishBlock && <p className="m-0 mt-1 text-[14px] m-text-3">{finishBlock}</p>}
                     {overdue && finish && (
                         <p className="m-0 mt-1 text-[14px] m-ink-warn">Takvim {finish.from} haftasında; bugün {dateWeek(model, today) === 'TEST' ? 'final test' : dateWeek(model, today)} haftası. {canFinish ? `"Haftayı bitir" ile ${finish.from} haftasının son durumunu Jira'dan okuyup raporlayın ve ${finish.to === 'TEST' ? 'final test' : finish.to} haftasını başlatın.` : 'Haftayı proje sorumlusu bitirir.'}</p>
                     )}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                    {canFinish && <button type="button" className={`m-btn ${overdue ? 'm-btn-primary' : 'm-btn-gray'}`} disabled={busy} onClick={() => setFinishOpen(true)} title="Haftanın son durumunu Jira'dan okur ve düzenletir, raporunu çıkarır, yeni haftayı başlatır"><Icon name="calendarCheck" size={18} />Haftayı bitir · {finish!.from}</button>}
-                    {canEdit && onApplyImport && <button type="button" className="m-btn m-btn-gray" disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="upload" size={18} />Excel'den içe aktar</button>}
+                    <button type="button" className={`m-btn ${overdue || (!plan && !finishBlock) ? 'm-btn-primary' : 'm-btn-gray'}`} disabled={busy || !!finishBlock} onClick={startFinish}
+                        title={finishBlock || (canFinish ? "Haftanın son durumunu Jira'dan okur ve düzenletir, raporunu çıkarır, yeni haftayı başlatır" : "Önce biten haftanın plan Excel'i içe aktarılır, ardından hafta bitirilir")}>
+                        <Icon name="calendarCheck" size={18} />Haftayı bitir{finish ? ` · ${finish.from}` : ''}
+                    </button>
+                    {canEdit && onApplyImport && <button type="button" className="m-btn m-btn-gray" disabled={busy} onClick={() => { setFinishAfterImport(false); fileRef.current?.click(); }}><Icon name="upload" size={18} />Excel'den içe aktar</button>}
                     <button type="button" className="m-btn m-btn-gray" disabled={busy} onClick={() => void exportExcel()}><Icon name="download" size={18} />Excel'e aktar</button>
                     {canEdit && plan && onSaveRcPlan && <button type="button" className="m-btn m-btn-primary" onClick={snapshot} title="Haftalık takvimin bugünkü hâlini saklar"><Icon name="calendar" size={18} />Bu haftanın görüntüsünü al</button>}
                     <input ref={fileRef} type="file" accept=".xlsx" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ''; }} />
@@ -372,11 +388,14 @@ const RcPlanView: React.FC<Props> = ({ project, workspace, canEdit, me, onViewTa
             )}
 
             {preview && (
-                <Sheet title="Plan Excel'ini içe aktar" subtitle={preview.file} xl onClose={() => setPreview(null)}
+                <Sheet title="Plan Excel'ini içe aktar" subtitle={finishAfterImport ? `${preview.file} · ardından haftayı bitir` : preview.file} xl onClose={() => { setPreview(null); setFinishAfterImport(false); }}
                     footer={(
                         <div className="flex justify-end gap-2">
-                            <button type="button" className="m-btn m-btn-gray" onClick={() => setPreview(null)}>Vazgeç</button>
-                            <button type="button" className="m-btn m-btn-primary" onClick={() => { onApplyImport?.(preview.result.project, `Plan Excel'i içe aktarıldı (${preview.file})`); setPreview(null); }}>Uygula</button>
+                            <button type="button" className="m-btn m-btn-gray" onClick={() => { setPreview(null); setFinishAfterImport(false); }}>Vazgeç</button>
+                            <button type="button" className="m-btn m-btn-primary" onClick={() => {
+                                onApplyImport?.(preview.result.project, `Plan Excel'i içe aktarıldı (${preview.file})`); setPreview(null);
+                                if (finishAfterImport) { setFinishAfterImport(false); setFinishOpen(true); }
+                            }}>{finishAfterImport ? 'Uygula ve haftayı bitir' : 'Uygula'}</button>
                         </div>
                     )}>
                     <div className="flex flex-col gap-3 text-[14px] m-text">
