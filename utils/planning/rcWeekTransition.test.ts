@@ -7,7 +7,7 @@ import { createProject } from '../workspace';
 import { issueToTask } from './jiraImport';
 import { alignRcVersions } from './rcPlan';
 import type { RcPlan } from './rcPlanStore';
-import { analyzeWeek, finishWeek, finishWeeks, jiraWorkState, makeDecision, transitionWeeks, weekOverdue, weekReportMarkdown } from './rcWeekTransition';
+import { analyzeWeek, finishWeek, finishWeeks, jiraWorkState, makeDecision, MODEL_PLAN_SOURCE, rcPlanFromModel, transitionWeeks, weekOverdue, weekReportMarkdown } from './rcWeekTransition';
 
 // Kurgusal proje: kişi adları, anahtarlar ve özetler uydurmadır.
 const DEV = 'Geliştirici A', TESTER = 'Testçi B';
@@ -218,5 +218,32 @@ describe('RC planı · haftayı bitir', () => {
         const d = (k: string) => next.items.find(i => i.key === k)!;
         expect([d('ABC-6').change, d('ABC-6').decision]).toEqual(['stale', { outcome: 'carry', startRc: 'RC3', rc: 'RC5' }]);
         expect(d('ABC-5').decision.outcome).toBe('carry');
+    });
+
+    it('plan Excel\'i olmadan: plan ekrandaki takvimden kurulur ve hafta bitirilir', () => {
+        const bare: Project = { ...project(), rcPlan: undefined };
+        const model = buildPocPlanModel(bare, { today: TODAY });
+        expect(finishWeeks(undefined, model, TODAY)).toEqual({ from: 'RC3', to: 'RC4' });
+        const plan = rcPlanFromModel(model, '2026-12-07T08:00:00.000Z');
+        expect(plan.source).toBe(MODEL_PLAN_SOURCE);
+        expect(Object.keys(plan.tasks)).toEqual(expect.arrayContaining(['ABC-1', 'ABC-3', 'ABC-7']));
+        expect(plan.people.map(x => x.name)).toContain(DEV);
+        expect(plan.loads.length).toBe(model.load.length);
+        // plan kurulunca takvim aynı kalır
+        const p: Project = { ...bare, rcPlan: plan };
+        const same = buildPocPlanModel(p, { today: TODAY });
+        expect(same.tasks.map(t => [t.key, t.startRc, t.rc])).toEqual(model.tasks.map(t => [t.key, t.startRc, t.rc]));
+        expect(same.load.length).toBe(model.load.length);
+        expect(same.tasks.map(t => [t.status, t.done])).toEqual(model.tasks.map(t => [t.status, t.done]));
+
+        const i = { ...input(p, TODAY), model };
+        const a = analyzeWeek(i);
+        const out = (k: string) => a.items.find(x => x.key === k)!.decision.outcome;
+        expect(['ABC-1', 'ABC-2', 'ABC-3', 'ABC-4'].map(out)).toEqual(['closed', 'testing', 'carry', 'replan']);
+        const r = finishWeek(i, a);
+        expect(r.project.rcPlan!.activeWeek).toBe('RC4');
+        expect(r.project.rcPlan!.source).toBe(MODEL_PLAN_SOURCE);
+        expect([r.report.week, r.report.next]).toEqual(['RC3', 'RC4']);
+        expect(buildPocPlanModel(r.project, { today: TODAY }).cur).toBe('RC4');
     });
 });

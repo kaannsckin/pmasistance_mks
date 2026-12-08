@@ -232,6 +232,38 @@ const context = (input: TransitionInput): Ctx => {
     };
 };
 
+/** "Haftayı bitir"de plan Excel'i içe aktarılmamışsa planın kaynağı */
+export const MODEL_PLAN_SOURCE = 'Uygulamadaki takvim (Jira etiketleri)';
+
+/**
+ * Plan Excel'i içe aktarılmamış projede RC planını ekrandaki takvimden kurar: işler ve
+ * RC pencereleri Jira etiketlerinden, kişiler, yükler ve test atamaları kurallarla
+ * hesaplanan modelden gelir. "Haftayı bitir" böylece Excel olmadan da çalışır; bitirilen
+ * hafta ve sonrası bu planın üzerine kaydedilir.
+ */
+export const rcPlanFromModel = (m: PocPlanModel, at: string): RcPlan => {
+    const test = m.weeks.find(w => w.code === 'TEST');
+    const meta = (g: GTask): RcPlanTaskMeta => {
+        const x: RcPlanTaskMeta = { type: g.type, team: g.team, status: g.status, scope: g.scope };
+        const opt: [keyof RcPlanTaskMeta, string | null][] = [['group', g.group], ['epic', g.epic], ['reviewer', g.reviewer], ['jiraStatus', g.jiraStatus], ['boardStatus', g.boardStatus],
+            ['boardRc', g.boardRc], ['jiraRc', g.jiraRc], ['effortSource', g.effortSrc], ['source', g.src]];
+        for (const [k, v] of opt) if (v) (x as Record<string, unknown>)[k] = v;
+        return x;
+    };
+    return {
+        source: MODEL_PLAN_SOURCE, importedAt: at, target: m.target,
+        ...(test && test.factor !== 1 ? { testWeekFactor: test.factor } : {}),
+        people: m.resources.map(([name, team, role, weeklyDays, jiraUser]) => ({
+            name, team, role, weeklyDays, ...(jiraUser ? { jiraUser } : {}),
+            availability: Object.fromEntries(m.W.flatMap(w => { const v = m.avail.get(`${name}|${w}`); return v === undefined ? [] : [[w, v]]; })),
+        })),
+        loads: m.load.map(l => ({ person: l.p, team: l.team, week: l.w, kind: l.kind, ref: l.key, days: l.d })),
+        tests: m.tests.map(t => ({ key: t.key, week: t.week, testedRc: t.rc, tester: t.tester, days: t.eff })),
+        tasks: Object.fromEntries(m.tasks.map(g => [g.key, meta(g)])),
+        poc: m.poc.map(r => [r.no, r.alan, r.onem, r.w, r.poc, r.keys[0] ?? null, r.excluded, r.title] as RcPlan['poc'][number]),
+    };
+};
+
 /** Biten haftanın planı ile Jira'nın karşılaştırması; her iş için varsayılan karar */
 export const analyzeWeek = (input: TransitionInput): WeekAnalysis => {
     const c = context(input);

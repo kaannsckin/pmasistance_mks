@@ -47,6 +47,12 @@ buradan alır (`.github/workflows/exe.yml`).
 - Eski sürümlerin kaydettiği kurumsal sağlayıcı ayarı (sunucu ayarı, ortam değişkeni, tarayıcı bağlantısı) yeniden kurulum gerektirmeden **Kurumsal ağ geçidi** olarak okunur. Yönetici konsolundaki hızlı kurulumda adres boş bırakılabilir.
 - Müşteri toplantılarında kurum merkezi için eski sürümlerin sakladığı yer bilgisi "Kurum merkezi" olarak okunur.
 
+## v3.27.2
+
+**RC planı: "Haftayı bitir" plan Excel'i olmadan çalışır**
+- Plan Excel'i içe aktarılmamış projede "Haftayı bitir" artık dosya sormaz: plan ekrandaki takvimden kurulur (işler ve RC pencereleri Jira etiketlerinden, kişiler, yükler ve test atamaları takvimden) ve akış doğrudan açılır.
+- Bitirilen hafta, rapor ve yeni hafta bu planın üzerine kaydedilir; sonraki haftalarda da aynı plan kullanılır. Excel'den içe aktarma isteğe bağlı olarak durur.
+
 ## v3.27.1
 
 **RC planı: "Haftayı bitir" düğmesi hep görünür**
