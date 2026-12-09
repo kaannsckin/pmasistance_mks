@@ -271,7 +271,7 @@ export const hazirBekle = async (page, ms = 15000) => {
 /** Seçeneklerden görünür ilk düğmeyi (menü öğesi, sekme, bağlantı) tıklar; tıklananı döner, yoksa null */
 export const tikla = async (page, secenekler, { bekle = 500 } = {}) => {
     for (const re of [].concat(secenekler)) {
-        for (const role of ['button', 'menuitem', 'tab', 'link']) {
+        for (const role of ['button', 'menuitem', 'tab', 'link', 'radio', 'switch', 'checkbox', 'menuitemradio', 'option']) {
             const loc = page.getByRole(role, { name: re });
             const n = await loc.count();
             for (let i = 0; i < n; i++) {
