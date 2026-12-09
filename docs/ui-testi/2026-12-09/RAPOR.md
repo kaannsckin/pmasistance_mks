@@ -1,0 +1,146 @@
+# UI/UX çarpışma testi raporu · üçüncü koşu · 2026-12-09
+
+**Sonuç:** Bugünkü main kullanıcıya verilmeye hazır değil. 6 doğrulanmış engelleyici (K1) bulgunun altısı da veri kaybı ya da sessiz veri bozulması. Altısı da Kasım'daki iki koşuda bulunmuştu ve `claude/zealous-tesla-hidbc9` dalında düzeltilmişti, ama o dal main'e hiç alınmadı.
+
+- Ayarlar'da "Yerel Kayıt" kapatılınca bütün projeler sorulmadan siliniyor (5 → 0).
+- Bozuk bir `meta` kaydında ikinci açılışta gerçek projeler kalıcı olarak siliniyor.
+- Aynı proje iki sekmede açıksa son kaydeden ötekinin değişikliğini sessizce siliyor.
+- Uygulamanın kendi Excel dışa aktarımı geri yüklenince bütün görevler çift oluyor (72 → 144).
+- Tahsis tablosu 99 AA'yı kabul ediyor; "0,5" yazınca 5 kaydediliyor.
+- Depodaki tek bozuk görev kaydı uygulamayı kalıcı beyaz ekrana düşürüyor.
+
+72 bulgunun 41'i Kasım'da da vardı (37'si aynı, 4'ü benzer). 31'i yeni; yeni bulguların çoğu Kasım'dan sonra eklenen ekranlarda: Haftayı bitir / RC planı, Jira ayarları ve düğmeleri, Takvim, Görüşmeler, Beklentiler, Wrapped. Tek yeni K1 adayı telefonda haftalık rapor gönderimi (UI-AKS-16).
+
+| | |
+|---|---|
+| Kod | `main` @ `26d7b1c` (çalışma dalı `claude/busy-albattani-sr8me4`; uygulama kodu main ile aynı) |
+| Veri | `pilot` (5 proje, 24 kişi), `bos`, `asiri` (71 proje, 1981 görev, 200 kişi; Tolga üretti) |
+| Ajanlar | Deniz (görsel), Cem (akış), Tolga (kırıcı), Ece (erişilebilirlik) · Tur 1 paralel, Tur 2 halka |
+| Betik | Tur 1: 21 + 32 + 33 + 24 · Tur 2: 10 + 19 + 14 + 10 |
+
+## Özet
+
+| Önem | Doğrulandı | Aday | Toplam |
+|---|---|---|---|
+| K1 Engelleyici | 6 | 1 | 7 |
+| K2 Ciddi | 15 | 4 | 19 |
+| K3 Orta | 25 | 16 | 41 |
+| K4 Kozmetik | 3 | 2 | 5 |
+| **Toplam** | **49** | **23** | **72** |
+
+Uzlaşmadan sonra: UI-ERS-01 K2 → K3, UI-ERS-11 K3 → K4 (Cem'in iş etkisi görüşü). Tablo Tur 3 öncesi önemleri gösterir; ayrıntı `tablo.md`.
+
+| Ajan | Tur 1 bulgu | Tur 2 yeni | Tur 2'de doğruladığı | Doğrulama sonucu |
+|---|---|---|---|---|
+| Deniz | 12 | 6 | Tolga'nın 11'i | 11 doğrulandı |
+| Cem | 15 | 4 | Ece'nin 14'ü | 12 doğrulandı, 2 önem değişmeli |
+| Tolga | 11 | 5 | Cem'in 14'ü | 14 doğrulandı |
+| Ece | 14 | 5 | Deniz'in 10'u | 10 doğrulandı |
+
+Çapraz doğrulamada 50 karardan 0 ret, 0 üretilemedi. Tur 2'de çıkan 20 yeni bulgu tek ajanın gözlemi olduğu için "aday".
+
+## Engelleyici bulgular (K1)
+
+| Bulgu | Kasım karşılığı | Kasım düzeltmesi (`claude/zealous-tesla-hidbc9`) |
+|---|---|---|
+| UI-KRC-01 Yerel Kayıt kapatılınca projeler siliniyor | 2. koşu UI-AKS-31 | `2540ccc` |
+| UI-KRC-02 bozuk `meta` kaydı, ikinci açılışta veri siliniyor | 1. koşu UI-KRC-01, 2. koşu UI-KRC-21 | `6ea3630`, `2540ccc` |
+| UI-KRC-03 iki sekmede son yazan kazanıyor | 1. koşu UI-KRC-02, UI-KRC-13 | `0da1439` |
+| UI-KRC-04 Excel geri yüklemesi görevleri çiftliyor | 2. koşu UI-KRC-18 | `2540ccc` |
+| UI-KRC-05 tahsiste 99 AA ve "0,5" → 5 | 2. koşu UI-AKS-20 (+ UI-ERS-22) | `c20fefe` |
+| UI-KRC-06 tek bozuk görev kaydı beyaz ekran | 1. koşu UI-KRC-06, UI-KRC-08 · 2. koşu UI-KRC-22 | `81204cd`, `2540ccc` |
+| UI-AKS-16 (aday) telefonda "Bölüm sorumlusuna gönder" alt gezinmenin altında; dokununca Ekip ve tahsis açılıyor, rapor siliniyor | yeni (Kasım'da benzeri: UI-ERS-17 yapışkan alt şerit) | — |
+
+UI-AKS-16'yı yalnız Cem üretti (375, 360 ve 414 px'te, her birinde). Kök neden UI-KRC-12 ile ortak: haftalık rapor ekranından ayrılırken kaydedilmemiş iş korunmuyor. Bu yüzden düzeltmesi aynı.
+
+## Ciddi bulgular (K2)
+
+| Bulgu | Durum | Kasım | Olası kök neden |
+|---|---|---|---|
+| UI-AKS-01 proje sağlığı Portföy'de "Yolunda", Yönetim'de "Sorunlu" | doğrulandı | yeni | Portföy elle girilen durumu, Yönetim hesaplanan skoru kullanıyor (`ModernPortfolio.tsx:172-173,293`) |
+| UI-AKS-02 yeni görev geçmiş "Sprint 1"e düşüyor | doğrulandı | 1. koşu UI-AKS-01, `7c98907` | `TaskFormSheet.tsx:47`, `TaskFormModal.tsx:32,93` |
+| UI-AKS-03 "Haftayı bitir" bulunamıyor; ipucu olmayan bir ayarı gösteriyor | doğrulandı | yeni | RC planı yalnız sprint adları RC1, RC2… ise çıkıyor |
+| UI-AKS-13 aynı sprint Pano'da "42 gün geçti", Zaman çizelgesinde "14 Ara'da başlıyor" | doğrulandı | yeni | iki ekran farklı tarih kaynağı |
+| UI-ERS-02 Uygulama Ayarları 58 Tab uzakta, Esc kapatmıyor | doğrulandı | 1. koşu UI-ERS-01, `eeb79ae` | `SettingsModal.tsx:166` |
+| UI-ERS-03 Takvim › Ekip doluluk yalnız renkle; döteranopide Aşırı = Uygun | doğrulandı | benzer: 1. koşu UI-GRS-08 (tahsis ısı haritası) | yeni ekran, aynı kalıp |
+| UI-ERS-04 zorlu renkte alanlarda odak görünmüyor | doğrulandı | 1. koşu UI-ERS-04, `eeb79ae` | `.m-input` |
+| UI-ERS-05 zorlu renkte grafik, ilerleme çubuğu, sınırlar kayboluyor | doğrulandı | 1. koşu UI-ERS-04, `eeb79ae` | |
+| UI-ERS-15 (aday) klasikte 768 px altında gezinme yok | aday | 2. koşu UI-ERS-27, `5cfb08c` | `Header.tsx:301` (`hidden md:flex`) |
+| UI-GRS-01 klasik üst çubuk 1280–1440 px'e sığmıyor | doğrulandı | 1. koşu UI-KRC-11, 2. koşu UI-GRS-22 = UI-AKS-24, `5cfb08c` | `Header.tsx:301,314` |
+| UI-GRS-02 klasik Gece'de vurgu yazıları 1,8–2,9:1 | doğrulandı | 2. koşu UI-GRS-19, `5cfb08c` | `index.html:58` `.text-primary` |
+| UI-GRS-08 klasik Portföy kartında tarih ve "Yolunda" okunmuyor | doğrulandı | 2. koşu UI-GRS-29, `5cfb08c` | |
+| UI-GRS-09 klasik tahsiste kilitli plan değerleri okunmuyor / Gece'de kilit görünmüyor | doğrulandı | yeni | |
+| UI-GRS-13 (aday) Gece'de "yalnız PY düzenleyebilir" bildirimi %84 saydam | aday | yeni | |
+| UI-KRC-07 görev formunda süre ondalık kabul etmiyor ("1,5" → 1) | doğrulandı | 1. koşu UI-KRC-05, `7c98907` | |
+| UI-KRC-08 çevrimdışı açılış yok; `sw.js` ve `manifest.json` derlemede yok | doğrulandı | 1. koşu UI-KRC-07, `81204cd` | |
+| UI-KRC-12 (aday) haftalık rapor taslağı kenar çubuğuyla gezinince siliniyor | aday | 1. koşu UI-KRC-04, `81204cd` | kodda `beforeunload` ya da gezinme koruması yok |
+| UI-KRC-13 (aday) klasik Portföy'de PY projesini onaysız devrediyor ve geri dönemiyor | aday | 1. koşu "sahiplik devri onayı" (2.2), `81204cd` | |
+
+## Orta ve kozmetik bulgular (K3, K4), kök nedene göre
+
+| Grup | Bulgular | Kasım |
+|---|---|---|
+| Kaydedilmemiş iş | UI-KRC-09 (yenileme), UI-KRC-14 (Esc, Geri tuşu) — UI-KRC-12 ve UI-AKS-16 ile tek düzeltme | 1. koşu UI-KRC-04, UI-KRC-09 (`81204cd`); 2. koşu UI-KRC-24 |
+| Haftayı bitir / RC planı | UI-AKS-04 yanlış gerekçe, UI-AKS-05 Jira yokken çıkmaz, UI-KRC-15 yinelenen RC adları | yeni |
+| Jira yokken | UI-AKS-06 "Jira'dan güncelle" yalnız hata söylüyor, öteki Jira düğmeleri açık | yeni |
+| Rakamlar ekrandan ekrana | UI-AKS-08 "Kritik proje yok" ↔ "kritik durumda", UI-AKS-14 teklif projesi, UI-AKS-17 açık işler üç adla iki sayı | UI-AKS-08 ≈ 1. koşu UI-AKS-03 (`8c947fb`, müdür tarafı açık kalmıştı) |
+| Geri bildirim | UI-AKS-11 = UI-ERS-06 görev eklenince iz yok, UI-AKS-07 görüşme sonrası boş sekme, UI-GRS-17 soluk "Kaydedilmedi" | 1. koşu UI-AKS-05, UI-ERS-09 (`8c90f9b`) |
+| Konum | UI-AKS-12 yenileyince Portföy'e dönülüyor, UI-ERS-09 projeye geçince sayfa üste kaymıyor | UI-AKS-12 = 1. koşu UI-AKS-13 (`8c90f9b`) |
+| Kenar çubuğu Projeler listesi | UI-AKS-09 = UI-GRS-05 = UI-ERS-10 | yeni |
+| Ayarlar "Vazgeç" | UI-GRS-03 = UI-AKS-18 Gece/Gündüz geri alınmıyor | 2. koşu UI-GRS-28 (`1b96e96`) |
+| Klavye ve menüler | UI-ERS-01 (K3) pencereye odak geçmiyor, UI-ERS-07 komut paleti, UI-ERS-08 proje sekmeleri, UI-ERS-11 (K4) telefon çekmecesi, UI-ERS-14 "İçeriğe atla" yok, UI-ERS-16 klasik tahsis kip seçici, UI-ERS-17 menüler Esc ile kapanmıyor, UI-ERS-18 görüşme formu | 1. koşu UI-ERS-06/07/08/10/14, 2. koşu UI-ERS-20/21/28 (`eeb79ae`, `955cb06`, `8d35de1`) |
+| Renk ve kontrast | UI-ERS-12 risk matrisi renk körlüğü, UI-GRS-06 takvim lejantı ve matris, UI-GRS-07 Gün Batımı "Normal" turuncu, UI-ERS-19 "VERİLERİ SIFIRLA" 2,92:1, UI-GRS-11 (K4) koyu menüler | 1. koşu UI-ERS-05, UI-GRS-06, UI-GRS-09 (`955cb06`, `a7add43`, `434829a`) |
+| Klasik ↔ modern | UI-AKS-10 klasik formda Termin yok, UI-GRS-04 klasiğe gömülü modern ekranlar, UI-GRS-14 açılışta klasik üst çubuk | 1. koşu UI-AKS-06, UI-GRS-07, UI-GRS-12 (`9a87299`, `1268d3e`, `ef9ecb6`) |
+| Taşma ve katman | UI-KRC-10 Takvim, UI-KRC-11 tahsis seçicisi, UI-GRS-15 taşan takvimde zemin, UI-GRS-16 yarı saydam pencere, UI-GRS-18 (K4) telefonda saydam çubuklar, UI-GRS-10 Wrapped süsleri | benzer: 1. koşu UI-KRC-10, -12 (`a7add43`); ekranlar yeni |
+| Yakınlaştırma | UI-ERS-13 yalnız yazı büyütme | 1. koşu UI-ERS-13 (`955cb06`) |
+| Dil | UI-AKS-15 (K4) SPI, CPI, AA açıklanmıyor, UI-AKS-19 (K4) ham markdown, UI-GRS-12 (K4) Ayarlar'da gündüz parçaları | UI-AKS-15 = 1. koşu UI-AKS-14 (`ef9ecb6`) |
+| Beklenti | UI-KRC-16 geçmiş tarih kabul ediliyor, "9840 gün gecikti" | yeni |
+
+## Kasım düzeltmeleri ve main
+
+`claude/zealous-tesla-hidbc9` dalında 39 commit main'de yok; aralarında iki koşunun bütün K1 ve K2 düzeltmeleri var. Dalın main ile ortak atası 13 Kasım (`d3c6feb`); main o günden bu yana 208 commit ilerledi. Deneme birleştirmesi 26 dosyada çakışıyor (`App.tsx`, `types.ts`, `utils/workspace.ts`, `utils/rbac.ts`, `components/SettingsModal.tsx`, `components/AllocationView.tsx`, modern bileşenlerin çoğu).
+
+Bu koşu, o düzeltmelerin 37 bulgu için hâlâ gerekli olduğunu gösteriyor. Önerilen sıra:
+
+1. **K1 veri düzeltmeleri önce:** `6ea3630`, `0da1439`, `81204cd`, `c20fefe`, `2540ccc`, `7c98907`. Hepsi depo, içe aktarma ve form katmanında; main'in yeni ekranlarından görece bağımsız.
+2. Sonra erişilebilirlik ve tema (`eeb79ae`, `955cb06`, `1268d3e`, `5cfb08c`).
+3. Bu koşunun yeni bulguları (Haftayı bitir, Jira'sız durum, rakam tutarsızlıkları) ayrı iş.
+
+Bir sonraki koşu, birleştirmeden sonra yalnız bu 41 bulguyu yeniden sınamalı (ikinci koşudaki "regresyon" biçimi).
+
+## Test ortamı notları
+
+- **Pilot komut satırı main'de çalışmıyor.** `npm run build:pilot` derleniyor ama `dist-pilot/pilot.mjs` açılışta `@aws-sdk/client-s3` arıyor (`unzipper` üzerinden pakete giriyor) ve paket kurulu değil. Hazırlık için yalnız bu kapsayıcıda `node_modules/@aws-sdk/client-s3` boş taslağı kondu; kod değişmedi. Pilot rutinleri ve `npm run pilot` bu hâliyle kırık.
+- **Ortak betikte iki hata düzeltildi** (çalışma dalında): Gece/Gündüz koşulu `settings.colorScheme`'e yazılıyordu, main `colorMode` okuyor (Deniz, Tur 1); `tikla()` radyo, anahtar ve onay kutusu rollerini bulmuyordu (Deniz, Tur 2). Tur 1'deki `gece` koşulları Tur 2'de yeniden koşuldu; sonuç değişmedi.
+- Dış simge sunucuları (flaticon, gvt1) vekilde engelli; bulgu sayılmadı.
+
+## Uzlaşma gerektirenler
+
+- **UI-ERS-19** "VERİLERİ SIFIRLA" 2,92:1: ölçek 3:1'in altını K2 sayıyor, Ece tek kalın etiket olduğu için K3 önerdi. Raporda K3.
+- **UI-AKS-16** tek ajanın K1 adayı; düzeltmeden önce ikinci bir üretim önerilir.
+
+## Ajanların değerlendirmesi
+
+- Tolga'nın veri yolu saldırıları bu koşuda da en ağır bulguları verdi; altısı Kasım'dakilerle aynı çıktı.
+- Cem'in "rakamlar ekrandan ekrana tutmuyor" şeridi (UI-AKS-01, -08, -13, -14, -17) yeni ve öteki ajanların hiçbirinin görmediği bir alan; müdür ve PY için en görünür sorunlar burada.
+- Deniz, ortak betiğin Gece/Gündüz hatasını yakaladı; bu yakalanmasa tema matrisinin yarısı geçersiz kalacaktı.
+- Ece'nin zorlu renk ve klavye bulguları Cem'in gerçek iş denemesinde K3'e indi (UI-ERS-01); telefonda gerçek iş denemesi ise yeni bir K1 çıkardı (UI-AKS-16).
+- Bir sonraki koşu için odak: Kasım düzeltmeleri main'e alınınca regresyon; telefon genişliğinde form ve editörler; Jira bağlıyken Haftayı bitir akışı.
+
+## Kalıcı kopya
+
+`docs/ui-testi/2026-12-09/`: bu rapor, `tablo.md`, ajanların Tur 1 dosyaları (`tur1/<ajan>/`) ve Tur 2 çıktıları (`tur2/<ajan>.md`). Seçilmiş kanıtlar `kanit/`:
+
+| Dosya | Bulgu |
+|---|---|
+| `krc01-yerel-kayit-kapali.jpg` | UI-KRC-01: Yerel Kayıt kapatılıp yenilenince projeler yok |
+| `krc03-iki-sekme.jpg` | UI-KRC-03: iki sekme |
+| `krc04-excel-144-gorev.jpg` | UI-KRC-04: "72 görev içe aktarıldı", liste 144 |
+| `krc06-bozuk-gorev-beyaz-ekran.jpg` | UI-KRC-06: beyaz ekran |
+| `aks16-telefon-gonder-once.jpg`, `aks16-telefon-gonder-sonra.jpg` | UI-AKS-16: "Gönder"e dokununca Tahsis açılıyor |
+| `aks01-portfoy-yolunda.jpg`, `aks01-yonetim-sorunlu.jpg` | UI-AKS-01: aynı projeler iki ekranda iki durumda |
+| `grs01-klasik-ust-cubuk-1440.jpg` | UI-GRS-01: klasik üst çubuk 1440 px |
+| `grs02-klasik-gece-tahsis.jpg` | UI-GRS-02: klasik Gece kontrastı |
+| `ers03-doteranopi-takvim-ekip.jpg` | UI-ERS-03: döteranopide doluluk |
+
+Tam ekran görüntüleri (yaklaşık 200 MB) ve betikler bulut kapsayıcısındaki `ui-testi/2026-12-09/` altında; kapsayıcı kapanınca silinir.
