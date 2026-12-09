@@ -144,3 +144,5 @@ Bir sonraki koşu, birleştirmeden sonra yalnız bu 41 bulguyu yeniden sınamal�
 | `ers03-doteranopi-takvim-ekip.jpg` | UI-ERS-03: döteranopide doluluk |
 
 Tam ekran görüntüleri (yaklaşık 200 MB) ve betikler bulut kapsayıcısındaki `ui-testi/2026-12-09/` altında; kapsayıcı kapanınca silinir.
+
+UI/UX iyileştirme değişiklik talepleri (Deniz, Cem, Ece): [`CR.md`](./CR.md).
