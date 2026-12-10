@@ -337,7 +337,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
 
               <button 
                 onClick={() => { if(window.confirm('Tüm veriler silinecek! Onaylıyor musunuz?')) onResetData?.(); }}
-                className="w-full mt-4 py-2.5 rounded-xl border border-red-200 text-red-600 text-xs font-bold hover:bg-red-50 transition-colors"
+                className="w-full mt-4 py-2.5 rounded-xl border border-red-200 dark:border-red-400/50 text-red-600 dark:text-red-300 text-xs font-bold hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
               >
                   VERİLERİ SIFIRLA
               </button>
