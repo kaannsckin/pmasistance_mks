@@ -3,6 +3,25 @@
 Her sürümün başlığı `## vX.Y.Z` biçimindedir; GitHub sürüm sayfası bu bölümü
 buradan alır (`.github/workflows/exe.yml`).
 
+## Yayımlanmamış
+
+**Veri kaybına karşı koruma** (UI/UX çarpışma testi K1–K2 bulguları)
+- Tarayıcı deposu okunamazsa uygulama artık üzerine yazmaz; kurtarma ekranı açılır, ham veri indirilir ve "Yedekten yükle" ile geri yüklenir. Bulut üyeliği yedekten ve ham veriden alınmaz.
+- Aynı çalışma alanı iki sekmede açıkken yalnız etkin sekme yazar; "Burada kullan" önce kaydedilmemiş işi sorar.
+- Haftalık rapor taslağı ve görev formu kaydedilmeden kapatılınca, ekran, proje ya da kimlik değişince ve sayfa yenilenince sorulur.
+- Çift tıkla iki görev ya da iki proje silinmez; silme onayı neyin silineceğini yazar. Geri al yalnız kendi işlemini çevirir; arada yapılan değişiklikler silinmez (Jira eşitlemesi ve AI önerileri arada değişiklik yoksa geri alınır).
+- Ondalık alanlar (tahsis, kapasite, izin, süre, Jira kalan süre) "0,5" ve "0.5" kabul eder; "0,5" artık 5 AA kaydedilmez. Ok tuşu ve fare tekerleği değeri sessizce değiştirmez.
+- Yeni görevin sürümü etkin sprint olur; bozuk görev kaydı beyaz ekran yerine onarılır, bir ekran çökerse "Bu ekran açılamadı" gösterilir.
+- Excel/CSV içe aktarma projede zaten olan görevi yeniden eklemez. Okunamayan bir proje kaydı açılmaz ama silinmez, uyarıda adıyla söylenir.
+- Yerel çalışma alanında "Yerel Kayıt" kapatılınca kayıtlı projeler silinmez, yalnız yeni değişiklikler yazılmaz; kalıcı uyarı gösterilir. Bulut çalışma alanında kapalıyken projelerin tarayıcı kopyası tutulmaz (veri bulutta).
+
+**Çalışma alanı adı**
+- Sol üstteki "… çalışma alanı" yazısı Yönetici konsolu › Uygulama › Çalışma alanı adı'ndan girilir; bulutla bütün kullanıcılara gelir, yalnız yönetici değiştirir. Kurum ve ekip adı depoda tutulmaz. Supabase'de bir kez `supabase/schema.sql` yeniden çalıştırılmalıdır.
+
+**Çevrimdışı açılış ve dış kaynak**
+- Derlenmiş uygulama bağlantı yokken son kopyasıyla açılır (servis çalışanı önce ağı dener). Yalnız uygulama dosyaları önbelleğe alınır; API yanıtları ve kişisel veri alınmaz.
+- Uygulama simgesi dış siteden yüklenmiyor; yerel simge kullanılır.
+
 ## v3.28.0
 
 **Kurumsal veri ve erişim güvenliği**

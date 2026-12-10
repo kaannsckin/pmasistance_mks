@@ -22,6 +22,8 @@ export interface SidebarPerson {
 }
 
 interface ModernSidebarProps {
+    /** Sol üstteki alt yazı: "<ad> çalışma alanı" */
+    workspaceLabel?: string;
     isOpen: boolean; // dar ekranda çekmece açık mı
     onClose: () => void;
     currentView: View;
@@ -173,7 +175,7 @@ const ModernSidebar: React.FC<ModernSidebarProps> = (props) => {
                 className={`m-sidebar m-surface border-r m-sep h-screen lg:sticky top-0 flex flex-col gap-5 px-3 py-4 overflow-y-auto ${isOpen ? 'is-open' : ''} ${compact ? 'is-collapsed' : ''}`}
             >
                 <div className="m-sidebar-head flex items-center justify-between gap-1">
-                    <span className="m-sidebar-logo"><RocketLogo onOpenGuide={onOpenGuide} /></span>
+                    <span className="m-sidebar-logo"><RocketLogo onOpenGuide={onOpenGuide} subtitle={props.workspaceLabel} /></span>
                     {onToggleCollapsed && !compact && (
                         <button type="button" className="m-icon-btn m-sidebar-collapse" aria-controls="modern-sidebar" aria-expanded="true"
                             aria-label="Menüyü daralt" title="Menüyü daralt" onClick={onToggleCollapsed}>

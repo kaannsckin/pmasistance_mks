@@ -194,6 +194,7 @@ import { reportAttention } from './utils/reportAttention';
 import { Icon } from './components/modern/icons';
 import { createSequenceDetector, createWordDetector, EggTrigger, TYPED_EGGS } from './utils/easterEggs';
 import { mergeImport } from './utils/importMerge';
+import { cleanWorkspaceName, workspaceLabel } from './utils/branding';
 
 const THEME_COLORS: Record<string, string> = {
   classic: '#2563eb',
@@ -1579,6 +1580,16 @@ const App: React.FC = () => {
       ? appendAudit({ ...ws, viewConfig: updateRoleView(ws.viewConfig, role, patch) }, 'config.update', `${ROLE_LABELS[role]} görünümü: ${label}`)
       : ws));
   }, [updateWorkspace]);
+  // Çalışma alanı adı (sol üst): yalnız yönetici; boş ad varsayılana döner
+  const handleSaveWorkspaceName = useCallback((name: string | undefined) => {
+    updateWorkspace(ws => {
+      if (!can(identityOf(ws), 'screen.admin')) return ws;
+      const clean = cleanWorkspaceName(name);
+      if (clean === cleanWorkspaceName(ws.branding?.workspaceName)) return ws;
+      return appendAudit({ ...ws, branding: clean ? { ...ws.branding, workspaceName: clean } : undefined }, 'config.update',
+        `Çalışma alanı adı: ${clean ? `"${clean}"` : 'varsayılan'}`);
+    });
+  }, [updateWorkspace]);
   const handleApplyViewPreset = useCallback((role: UserRole, key: ViewPresetKey) => {
     updateWorkspace(ws => (can(identityOf(ws), 'screen.admin')
       ? appendAudit({ ...ws, viewConfig: applyPreset(ws.viewConfig, role, key) }, 'config.update', `${ROLE_LABELS[role]} görünümü: "${VIEW_PRESETS.find(p => p.key === key)?.label}" uygulandı`)
@@ -2471,6 +2482,7 @@ const App: React.FC = () => {
           onAddProfile={handleAddProfile}
           onRemoveProfile={handleRemoveProfile}
           onUpdateRoleView={handleUpdateRoleView}
+          onSaveWorkspaceName={handleSaveWorkspaceName}
           onApplyViewPreset={handleApplyViewPreset}
           onResetRoleView={handleResetRoleView}
           onSaveHealthConfig={handleSaveHealthConfig}
@@ -3506,6 +3518,7 @@ const App: React.FC = () => {
       {isModern ? (
         <div className="flex min-h-screen">
           <ModernSidebar
+            workspaceLabel={workspaceLabel(workspace)}
             isOpen={isSidebarOpen}
             onClose={() => setIsSidebarOpen(false)}
             currentView={currentView}

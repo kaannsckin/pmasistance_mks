@@ -355,7 +355,7 @@ export const EggGuide: React.FC<{ theme: ModernTheme; onTry: (id: EggTrigger) =>
     );
 };
 
-export const RocketLogo: React.FC<{ onOpenGuide: () => void }> = ({ onOpenGuide }) => (
+export const RocketLogo: React.FC<{ onOpenGuide: () => void; subtitle?: string }> = ({ onOpenGuide, subtitle = 'Ekip çalışma alanı' }) => (
     <button
         type="button"
         onClick={onOpenGuide}
@@ -370,7 +370,7 @@ export const RocketLogo: React.FC<{ onOpenGuide: () => void }> = ({ onOpenGuide 
         </span>
         <span className="m-nav-label flex flex-col leading-tight">
             <span className="text-[17px] font-semibold m-text">PlanAsistan</span>
-            <span className="text-[13px] m-text-3">Ekip çalışma alanı</span>
+            <span className="text-[13px] m-text-3 truncate max-w-[180px]" title={subtitle}>{subtitle}</span>
         </span>
     </button>
 );

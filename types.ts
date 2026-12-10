@@ -799,6 +799,16 @@ export interface RoleViewConfig {
 }
 export type ViewConfig = Partial<Record<UserRole, RoleViewConfig>>;
 
+/**
+ * Çalışma alanının görünen adı (admin ayarlar; bulutla tüm üyelere gelir).
+ * Kurum ve ekip adları depoya yazılmaz: ürün nötr varsayılanla ("Ekip") gelir,
+ * kurulumda yönetici konsolundan girilir.
+ */
+export interface WorkspaceBranding {
+  /** Kısa ad, ör. ekip ya da birim kısaltması; "çalışma alanı" eki eklenerek gösterilir */
+  workspaceName?: string;
+}
+
 /** Sağlık puanı yöntemi (admin ayarlar): girdi ağırlıkları (0 = kapalı) ve bant eşikleri */
 export interface HealthConfig {
   weights?: Partial<Record<HealthFactorKey, number>>;
@@ -1539,6 +1549,7 @@ export interface WorkspaceData {
   rolePermissions?: RolePermissions; // Admin'in rol yetkisi değişiklikleri
   rolePermissionsRev?: number; // yetki kataloğu sürümü (yeni yetkilerin geçişi için)
   viewConfig?: ViewConfig; // Admin'in rol bazlı görünüm, filtre ve sıralama ayarları
+  branding?: WorkspaceBranding; // Admin'in çalışma alanı adı (sol üstte "<ad> çalışma alanı")
   aiPolicy?: AiPolicy; // Admin'in yapay zekâ politikası
   wrappedSongs?: WrappedSongsConfig; // Admin'in Wrapped şarkı listesi ve kişi atamaları (ses dosyası değil, yalnız adı)
   wrappedSlides?: WrappedSlidesConfig; // Admin'in Wrapped slayt düzeni: gizlenen / sıralanan hazır slaytlar ve eklenen slaytlar

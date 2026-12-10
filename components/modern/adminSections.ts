@@ -15,5 +15,5 @@ export const ADMIN_SECTIONS: { key: AdminSection; label: string; icon: IconName;
     { key: 'profiles', label: 'Profiller', icon: 'users', description: 'Profil değiştirme penceresindeki kişi ↔ rol eşleşmeleri' },
     { key: 'wrapped', label: 'Wrapped', icon: 'gift', description: "Hikâyenin slaytları (gizle, sırala, yeni slayt ekle) ve kişilere atanan şarkılar (ses dosyaları buluta yüklenir; exe'de planasistan-sesler klasöründen de okunur)" },
     { key: 'audit', label: 'Denetim günlüğü', icon: 'history', description: 'Kim, ne zaman, ne yaptı' },
-    { key: 'app', label: 'Uygulama', icon: 'database', description: 'Yedek, veri sağlığı ve bulut eşitleme' },
+    { key: 'app', label: 'Uygulama', icon: 'database', description: 'Çalışma alanı adı, yedek, veri sağlığı ve bulut eşitleme' },
 ];
