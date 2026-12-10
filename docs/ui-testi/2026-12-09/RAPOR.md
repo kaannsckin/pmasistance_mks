@@ -150,3 +150,23 @@ UI/UX iyileştirme değişiklik talepleri (Deniz, Cem, Ece): [`CR.md`](./CR.md).
 ## Karar: klasik arayüz atıl (10 Aralık)
 
 Klasik arayüze yatırım yapılmayacak. Yalnız klasikte görülen 9 bulgu kapsam dışı: UI-ERS-15, UI-GRS-01, UI-GRS-02, UI-GRS-04, UI-GRS-07, UI-GRS-08, UI-GRS-09, UI-ERS-16, UI-AKS-10. UI-KRC-13 (klasik Portföy'de onaysız proje devri) veri bütünlüğü sorunu olduğu için kapsamda kalır. Kapsamdaki bulgu sayısı: 72 − 9 = 63 (K1 7, K2 14, K3 37, K4 5).
+
+## Düzeltme durumu (10 Aralık)
+
+Kasım'daki altı K1 düzeltmesi ve kurtarma ekranını tamamlayan `8a1a457` main'in güncel koduna uyarlanarak `claude/busy-albattani-sr8me4` dalına alındı. Her biri `cherry-pick -x` ile kaynağını taşır; main'e uyarlama notları commit iletilerinde.
+
+| Bulgu | Düzeltme | Tarayıcıda doğrulama (düzeltilmiş derleme, pilot verisi) |
+|---|---|---|
+| UI-KRC-01 Yerel Kayıt kapatılınca projeler siliniyor | `2540ccc` | Kapatıp yenileyince 5 proje kaydı yerinde, ekranda NEHİR var; kalıcı uyarı ve "Kaydı aç". Bulut çalışma alanında main'in davranışı korundu (tarayıcı kopyası tutulmaz). |
+| UI-KRC-02 bozuk `meta` | `6ea3630`, `2540ccc` | Bozuk ve eksik meta: kurtarma ekranı, iki açılışta da 5 proje kaydı korunuyor. Tek bozuk liste alanı (ör. tahsisler metin) artık uygulamayı açıyor, uyarı ve ham veri indirme. |
+| UI-KRC-03 iki sekme | `0da1439`, `8a1a457` | İkinci sekme "PlanAsistan başka bir sekmede açık" gösteriyor; birinci sekmenin eklediği görev (72 → 73) ikinci sekmeden sonra da yerinde. |
+| UI-KRC-04 Excel geri yüklemesi çiftliyor | `2540ccc` | Dışa aktarılan dosya geri yüklenince 72 → 72: "Yeni görev yok: dosyadaki 72 görev bu projede zaten var; değiştirilmedi." |
+| UI-KRC-05 tahsiste "0,5" → 5 | `c20fefe` | "0,5" yazınca 0,5, "1,25" yapıştırınca 1,25 kaydedildi, yenilemeden sonra da; "99" geçersiz işaretlendi ve bırakınca 0,5'e döndü. |
+| UI-KRC-06 bozuk görev beyaz ekran | `81204cd`, `2540ccc` | Bozuk görevli proje listesi açılıyor, çökme ve konsol hatası yok. |
+| UI-KRC-12 / UI-AKS-16 haftalık rapor taslağı | `81204cd` | Yazılmış madde varken kenar çubuğuna basınca "kaydedilmemiş değişiklikler var" sorusu; vazgeçince taslak yerinde. Telefonda yerleşim (UI-AKS-16'nın ikinci yarısı) ayrıca ele alınacak. |
+
+Taşıma sırasında ek olarak: servis çalışanı yalnız uygulama dosyalarını önbelleğe alıyor (güncelleme denetimi önbelleği büyütmüyor, API yanıtı önbelleğe girmiyor); simge ve manifest dış siteden yüklenmiyor; yedekten ve ham veriden geri yüklemede bulut üyeliği dosyadan alınmıyor; main'de sonradan eklenen "Jira kalan süre" alanı da ondalık virgül kabul ediyor.
+
+Sol üstteki "… çalışma alanı" yazısı Yönetici konsolu › Uygulama › Çalışma alanı adı'ndan girilir (bulutta yalnız yönetici değiştirir; Supabase'de `supabase/schema.sql` bir kez yeniden çalıştırılmalı). Kurum ve ekip adı depoya yazılmaz.
+
+Doğrulama: `tsc` temiz, 210 dosyada 1653 birim testi, Supabase yetki testleri (yeni: PY çalışma alanı adını değiştiremez), dört derleme ve OCR dahil yayın taraması geçti.
