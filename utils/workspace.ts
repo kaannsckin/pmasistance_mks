@@ -1,7 +1,8 @@
-import { Project, ProjectData, ProjectSettings, WorkspaceData } from '../types';
+import { Project, ProjectData, ProjectSettings, Task, TaskStatus, WorkspaceData } from '../types';
 import { alignRcVersions } from './planning/rcPlan';
 import { migrateRolePermissions, PERMISSIONS_REV } from './permissions';
 import { migrateReleaseVersions } from './projectLists';
+import { inspectStored, isReadableProject } from './workspaceStore';
 
 export const APP_VERSION = '3.28.0';
 export const WORKSPACE_SCHEMA_VERSION = 3; // 3: veri havuzu + tahsis + plan kilidi
@@ -64,10 +65,47 @@ export const createEmptyWorkspace = (): WorkspaceData => ({
 });
 
 /** Eski tek proje verisini (v1.x yedek/localStorage) bir Project'e dönüştürür. */
+const TASK_STATUSES = new Set<string>(Object.values(TaskStatus));
+const TASK_PRIORITIES = new Set<string>(['Blocker', 'High', 'Medium', 'Low']);
+const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
+const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+
+/**
+ * Eksik ya da bozuk alanlı görevi ekranların güvenle çizebileceği biçime getirir (UI-KRC-06).
+ * Bozuk bir yedekten gelen `{}` görevi uygulamayı beyaz ekrana düşürüyordu; depoya yazıldıysa
+ * her açılışta. Geçerli görev aynı nesne olarak döner (gereksiz yeniden yazım olmaz).
+ */
+export const normalizeTask = (raw: unknown, index = 0): Task => {
+    const t = (raw && typeof raw === 'object' ? raw : {}) as Partial<Task> & Record<string, unknown>;
+    const time = (t.time && typeof t.time === 'object' ? t.time : {}) as Partial<Task['time']>;
+    const valid = typeof t.id === 'string' && t.id !== '' && typeof t.name === 'string'
+        && TASK_STATUSES.has(t.status as string) && TASK_PRIORITIES.has(t.priority as string)
+        && typeof t.version === 'number' && typeof time.best === 'number' && typeof time.avg === 'number' && typeof time.worst === 'number'
+        && typeof t.unit === 'string' && typeof t.resourceName === 'string' && typeof t.jiraId === 'string' && typeof t.notes === 'string';
+    if (valid) return t as Task;
+    return {
+        ...t,
+        id: typeof t.id === 'string' && t.id ? t.id : `task-onarildi-${index}-${Math.random().toString(36).slice(2, 7)}`,
+        name: typeof t.name === 'string' && t.name.trim() ? t.name : 'Adsız görev',
+        status: TASK_STATUSES.has(t.status as string) ? (t.status as TaskStatus) : TaskStatus.ToDo,
+        priority: TASK_PRIORITIES.has(t.priority as string) ? (t.priority as Task['priority']) : 'Medium',
+        version: typeof t.version === 'number' && Number.isFinite(t.version) ? t.version : 0,
+        predecessor: typeof t.predecessor === 'string' ? t.predecessor : null,
+        unit: str(t.unit),
+        resourceName: str(t.resourceName),
+        jiraId: str(t.jiraId),
+        notes: str(t.notes),
+        time: { best: num(time.best), avg: num(time.avg), worst: num(time.worst) },
+        availability: typeof t.availability === 'boolean' ? t.availability : num(time.avg) > 0,
+    } as Task;
+};
+
+const normalizeTasks = (tasks: unknown): Task[] => (Array.isArray(tasks) ? tasks.map(normalizeTask) : []);
+
 export const legacyToProject = (legacy: ProjectData, name: string): Project => {
     const s = legacy.settings || ({} as ProjectData['settings']);
     return createProject(name, {
-        tasks: legacy.tasks || [],
+        tasks: normalizeTasks(legacy.tasks),
         resources: legacy.resources || [],
         notes: legacy.notes || [],
         customerRequests: legacy.customerRequests || [],
@@ -110,7 +148,7 @@ export const normalizeWorkspace = (raw: Partial<WorkspaceData>): WorkspaceData =
         ...p,
         id: p.id || createProjectId(),
         status: p.status || 'devam',
-        tasks: p.tasks || [],
+        tasks: normalizeTasks(p.tasks),
         resources: p.resources || [],
         notes: p.notes || [],
         customerRequests: p.customerRequests || [],
@@ -142,8 +180,28 @@ export const normalizeWorkspace = (raw: Partial<WorkspaceData>): WorkspaceData =
     };
 };
 
+/**
+ * Yedekten ya da ham veriden gelen çalışma alanında dizi olması gereken alan dizi değilse (bozuk kayıt)
+ * boş alınır ve kullanıcıya söylenir; yükleme yarıda kalıp "mesajsız" başarısız olmaz (UI-KRC-08).
+ */
+const LIST_LABELS: Record<string, string> = {
+    projects: 'Projeler', people: 'Kişiler', departments: 'Bölümler', roleCatalog: 'Rol kataloğu', titles: 'Ünvanlar',
+    allocations: 'Tahsisler', planLocks: 'Plan kilitleri', snapshots: 'Anlık görüntüler',
+};
+export const sanitizeLists = (raw: Record<string, unknown>, warnings: string[]): Partial<WorkspaceData> => {
+    const out = { ...raw };
+    const empty = createEmptyWorkspace() as unknown as Record<string, unknown>;
+    Object.keys(empty).forEach(k => {
+        if (Array.isArray(empty[k]) && out[k] !== undefined && out[k] !== null && !Array.isArray(out[k])) {
+            warnings.push(`"${LIST_LABELS[k] || k}" kaydı okunamadı, boş alındı.`);
+            out[k] = [];
+        }
+    });
+    return out as Partial<WorkspaceData>;
+};
+
 export type ImportResult =
-    | { kind: 'workspace'; workspace: WorkspaceData }
+    | { kind: 'workspace'; workspace: WorkspaceData; warnings?: string[] }
     | { kind: 'legacyProject'; project: Project }
     | { kind: 'invalid'; error: string };
 
@@ -163,8 +221,29 @@ export const parseImportedJson = (text: string, legacyName = 'İçe Aktarılan P
     }
     const obj = parsed as Record<string, unknown>;
 
+    // Kurtarma ekranının "Ham veriyi indir" dosyası (UI-KRC-20): ekran "veri bu dosyadan geri kazanılabilir"
+    // diyor; yedekten yükleme bu dosyayı tanımıyordu, talimata uyup veriyi silen kullanıcı geri dönemiyordu
+    // Bulut üyeliği ve çalışma alanı bağı dosyadan alınmaz (yedekle yetki taşınmaz), sunucudan gelir.
+    if (obj.tur === 'planasistan-ham-depo' && obj.kayitlar && typeof obj.kayitlar === 'object') {
+        const state = inspectStored(new Map(Object.entries(obj.kayitlar as Record<string, unknown>)));
+        if (state.kind === 'empty') return { kind: 'invalid', error: 'Ham veri dosyası boş.' };
+        if (state.kind === 'unreadable') {
+            return { kind: 'invalid', error: state.reason === 'format'
+                ? `Bu ham veri PlanAsistan'ın daha yeni bir sürümüne ait (kayıt biçimi ${String(state.format)}). Bu sürüm onu okuyamaz; uygulama güncellenince yeniden deneyin. Dosyayı saklayın.`
+                : 'Ham veri dosyasında çalışma alanı kaydı (meta) yok ya da bozuk; otomatik geri yüklenemez. Dosyayı saklayıp destek ekibine iletin.' };
+        }
+        const warnings = state.damaged.map(d => `"${d.name}" projesinin kaydı okunamadı, alınmadı.`);
+        return { kind: 'workspace', workspace: normalizeWorkspace(sanitizeLists({ ...state.workspace as unknown as Record<string, unknown>, cloudMembership: undefined, cloudWorkspaceId: undefined }, warnings)), warnings };
+    }
+
     if (Array.isArray(obj.projects) && typeof obj.schemaVersion === 'number') {
-        return { kind: 'workspace', workspace: normalizeWorkspace({ ...obj as Partial<WorkspaceData>, cloudMembership: undefined, cloudWorkspaceId: undefined }) };
+        const warnings: string[] = [];
+        const projects = obj.projects.filter(p => {
+            if (isReadableProject(p)) return true;
+            warnings.push(`"${(p as { name?: string } | null)?.name || 'Adsız'}" projesinin kaydı okunamadı, alınmadı.`);
+            return false;
+        });
+        return { kind: 'workspace', workspace: normalizeWorkspace(sanitizeLists({ ...obj, projects, cloudMembership: undefined, cloudWorkspaceId: undefined }, warnings)), warnings };
     }
     if (Array.isArray(obj.tasks) || Array.isArray(obj.resources)) {
         return { kind: 'legacyProject', project: legacyToProject(obj as unknown as ProjectData, legacyName) };

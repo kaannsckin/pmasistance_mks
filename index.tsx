@@ -2,6 +2,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import ErrorBoundary from './components/ErrorBoundary';
 import '@fortawesome/fontawesome-free/css/all.min.css';
 // Modern arayüz temalarının yazı tipleri uygulamayla birlikte paketlenir: kurum ağı
 // dış yazı tipi sunucularını engellese de temalar kendi yazısıyla açılır. Tarayıcı
@@ -22,6 +23,15 @@ if (!rootElement) {
 const root = ReactDOM.createRoot(rootElement);
 root.render(
   <React.StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </React.StrictMode>
 );
+
+// Çevrimdışı açılış (UI-KRC-07): yalnız derlenmiş uygulamada; geliştirmede önbellek karışmasın
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(e => console.warn('Servis çalışanı kaydedilemedi', e));
+  });
+}

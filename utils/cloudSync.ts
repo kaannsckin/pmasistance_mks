@@ -133,6 +133,8 @@ export const splitWorkspaceDoc = (ws: WorkspaceData): { core: Record<string, unk
         rolePermissionsRev: ws.rolePermissionsRev,
         profiles: ws.profiles || [],
         viewConfig: ws.viewConfig || {},
+        // Admin'in çalışma alanı adı (sol üst); yalnız tam kapsamlı yönetici değiştirir
+        branding: ws.branding,
         // Admin'in proje yapılandırma şemaları (iş akışı, alanlar, pano) tüm kullanıcılara uygulanır
         projectSchemes: ws.projectSchemes || [],
         projectRoles: ws.projectRoles,

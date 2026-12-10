@@ -21,6 +21,7 @@ import {
 } from '../../utils/viewConfig';
 import { flowStages, reportFlowOf, reportSettingsOf, STAGE_LABELS, WEEKDAYS } from '../../utils/weeklyReport';
 import { AdminSection, ADMIN_SECTIONS } from './adminSections';
+import { cleanWorkspaceName, DEFAULT_WORKSPACE_NAME, WORKSPACE_NAME_MAX, workspaceLabel } from '../../utils/branding';
 import ProjectSchemes from './admin/ProjectSchemes';
 import type { BoardConfig, ProjectRoleDef, ProjectScheme, WrappedSlidesConfig, WrappedSongsConfig } from '../../types';
 import { Icon } from './icons';
@@ -88,6 +89,8 @@ export interface ModernAdminProps {
     /** Wrapped şarkıları ve kişi atamaları */
     onSaveWrappedSongs: (cfg: WrappedSongsConfig, label: string) => void;
     onSaveWrappedSlides: (cfg: WrappedSlidesConfig, label: string) => void;
+    /** Çalışma alanı adı (sol üst); boş = varsayılan */
+    onSaveWorkspaceName: (name: string | undefined) => void;
 }
 
 const SHORT_ROLE: Record<UserRole, string> = {
@@ -825,7 +828,32 @@ const RecordDataPanel: React.FC<{ workspace: WorkspaceData }> = ({ workspace }) 
 
 // ------------------------------------------------------------------ uygulama araçları
 
-const AppTools: React.FC<Pick<ModernAdminProps, 'workspace' | 'onSaveBackup' | 'onLoadBackup' | 'onApplyHealthFix' | 'cloudLinked' | 'onOpenCloud'>> = ({ workspace, onSaveBackup, onLoadBackup, onApplyHealthFix, cloudLinked, onOpenCloud }) => {
+/** Çalışma alanı adı: sol üstte "<ad> çalışma alanı" olarak tüm kullanıcılara görünür */
+const WorkspaceNameCard: React.FC<Pick<ModernAdminProps, 'workspace' | 'onSaveWorkspaceName' | 'cloudLinked'>> = ({ workspace, onSaveWorkspaceName, cloudLinked }) => {
+    const saved = cleanWorkspaceName(workspace.branding?.workspaceName) || '';
+    const [draft, setDraft] = useState(saved);
+    useEffect(() => setDraft(saved), [saved]);
+    const next = cleanWorkspaceName(draft) || '';
+    const changed = next !== saved;
+    const save = () => { if (changed) onSaveWorkspaceName(next || undefined); };
+    return (
+        <Card title="Çalışma alanı adı" subtitle={`Sol üstte görünür: "${workspaceLabel({ branding: { workspaceName: next } })}"`}>
+            <form className="flex flex-wrap items-end gap-2.5" onSubmit={e => { e.preventDefault(); save(); }}>
+                <div className="flex-1 min-w-[180px]">
+                    <Field label="Ad" htmlFor="ad-ws-name">
+                        <input id="ad-ws-name" className="m-input" value={draft} maxLength={WORKSPACE_NAME_MAX + 16} autoComplete="off"
+                            aria-describedby="ad-ws-name-hint" placeholder={DEFAULT_WORKSPACE_NAME} onChange={e => setDraft(e.target.value)} />
+                    </Field>
+                </div>
+                <button type="submit" className="m-btn m-btn-primary" disabled={!changed}><Icon name="check" size={16} />Kaydet</button>
+            </form>
+            <p id="ad-ws-name-hint" className="m-0 text-[13px] m-text-3">Ekip ya da birim adı; en çok {WORKSPACE_NAME_MAX} karakter. Boş bırakılırsa "{DEFAULT_WORKSPACE_NAME}" yazar.</p>
+            <p className="m-0 text-[13px] m-text-3">{cloudLinked ? 'Bulut eşitlemesiyle bütün kullanıcılara uygulanır; yalnız yönetici değiştirir.' : 'Bu çalışma alanında görünür; yedekle birlikte taşınır.'} Denetim günlüğüne yazılır.</p>
+        </Card>
+    );
+};
+
+const AppTools: React.FC<Pick<ModernAdminProps, 'workspace' | 'onSaveBackup' | 'onLoadBackup' | 'onApplyHealthFix' | 'cloudLinked' | 'onOpenCloud' | 'onSaveWorkspaceName'>> = ({ workspace, onSaveBackup, onLoadBackup, onApplyHealthFix, cloudLinked, onOpenCloud, onSaveWorkspaceName }) => {
     const fileRef = useRef<HTMLInputElement>(null);
     const stats = [
         { label: 'Proje', value: workspace.projects.length },
@@ -844,6 +872,7 @@ const AppTools: React.FC<Pick<ModernAdminProps, 'workspace' | 'onSaveBackup' | '
                 ))}
             </section>
             <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))' }}>
+                <WorkspaceNameCard workspace={workspace} onSaveWorkspaceName={onSaveWorkspaceName} cloudLinked={cloudLinked} />
                 {(onSaveBackup || onLoadBackup) && (
                     <Card title="Yedek" subtitle="Çalışma alanının tamamı tek JSON dosyasında">
                         <div className="flex flex-wrap gap-2.5">

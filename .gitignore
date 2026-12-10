@@ -41,3 +41,6 @@ release
 .cache
 planasistan.env
 planasistan-veri/
+
+# UI/UX çarpışma testi çıktıları (docs/UI_AJANLARI.md)
+/ui-testi/

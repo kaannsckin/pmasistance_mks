@@ -61,11 +61,12 @@ select pg_temp.check((select jsonb_array_length(core->'planLocks') = 1 from ws),
 -- PY: bölüm ve AI ayarını değiştiremez; kimseyi silemez; tahsiste yalnız kendi projesi
 set role authenticated;
 select pg_temp.login(3);
-update public.workspaces set core = core || '{"departments":[{"code":"Z"}],"aiPolicy":{"on":false}}' where id = '11111111-1111-1111-1111-111111111111';
+update public.workspaces set core = core || '{"departments":[{"code":"Z"}],"aiPolicy":{"on":false},"branding":{"workspaceName":"X"}}' where id = '11111111-1111-1111-1111-111111111111';
 update public.workspaces set core = '{}' where id = '11111111-1111-1111-1111-111111111111';
 update public.workspaces set core = core || '{"allocations":[{"projectId":"A","personId":"p1","plan":{"1":0.5}}]}' where id = '11111111-1111-1111-1111-111111111111';
 reset role;
 select pg_temp.check((select core->'departments' = '[]' and core->'aiPolicy' = '{"on":true}' from ws), 'PY bölüm ve AI ayarını değiştiremez');
+select pg_temp.check((select not (core ? 'branding') from ws), 'PY çalışma alanı adını değiştiremez');
 select pg_temp.check((select jsonb_array_length(core->'people') = 4 from ws), 'PY personeli silemez');
 select pg_temp.check((select core->'allocations' = '[{"projectId":"A","personId":"p1"},{"projectId":"B","personId":"p4"}]' from ws), 'PY başka projenin tahsis satırını silemez');
 set role authenticated;

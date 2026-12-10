@@ -9,6 +9,7 @@ import {
   createProject,
   parseImportedJson,
   normalizeWorkspace,
+  sanitizeLists,
   resolveWorkspaceFromStorage,
   serializeWorkspace,
 } from './utils/workspace';
@@ -66,7 +67,12 @@ import { applyBilledHoursActuals, planBilledHoursPoolAdditions, suggestBilledHou
 import { buildTodoItems, TodoItem } from './utils/todoItems';
 import { applyCloudMembership, getCloudMembership, loadCloudConfig, markCachedCloudWorkspace, pullWorkspace, sameCloudMembership, scheduleAutoPush } from './utils/cloudSync';
 import { isDarkResolved, resolveColorMode, resolveModernTheme } from './utils/theme';
-import { joinStored, openIndexedDbStore, requestPersistentStorage, WorkspacePersister } from './utils/workspaceStore';
+import { inspectStored, KvStore, openIndexedDbStore, rawStoreDump, requestPersistentStorage, WorkspacePersister } from './utils/workspaceStore';
+import StoreRecovery, { StoreProblem } from './components/StoreRecovery';
+import OtherTabNotice from './components/OtherTabNotice';
+import { createTabLock, TabLock, TabRole } from './utils/tabLock';
+import { confirmLeave, unsavedSummary } from './utils/unsavedGuard';
+import { confirmDestructive } from './utils/confirmOnce';
 import CloudSyncModal from './components/CloudSyncModal';
 import Header from './components/Header';
 import TaskGallery from './components/TaskGallery';
@@ -188,6 +194,8 @@ import {
 import { reportAttention } from './utils/reportAttention';
 import { Icon } from './components/modern/icons';
 import { createSequenceDetector, createWordDetector, EggTrigger, TYPED_EGGS } from './utils/easterEggs';
+import { mergeImport } from './utils/importMerge';
+import { cleanWorkspaceName, workspaceLabel } from './utils/branding';
 
 const THEME_COLORS: Record<string, string> = {
   classic: '#2563eb',
@@ -212,7 +220,12 @@ const MODERN_PROJECT_VIEWS: View[] = [View.Dashboard, View.Whiteboard, View.Test
 const PROJECT_EDIT_DENIED = "Bu projeyi yalnız projenin PY'si düzenleyebilir; değişiklik kaydedilmedi.";
 
 const App: React.FC = () => {
-  const [currentView, setCurrentView] = useState<View>(View.Portfolio);
+  const [currentView, setCurrentViewState] = useState<View>(View.Portfolio);
+  // Ekran değişikliği kaydedilmemiş işi (haftalık rapor taslağı, görev formu) sormadan atmaz (UI-KRC-04)
+  const setCurrentView = useCallback((v: React.SetStateAction<View>) => {
+    if (!confirmLeave()) return;
+    setCurrentViewState(v);
+  }, []);
   const [projectPeriods, setProjectPeriods] = useState(() => new Map<string, DayRange>());
   const [planningEntry, setPlanningEntry] = useState<{ projectId: string; query?: string; jiraPeriod?: DayRange; releaseTasks?: string[]; sprintTasks?: string[]; sprint?: number; planningMode?: 'plan' | 'record' | 'release' | 'simulate' | 'jira-sprints' } | null>(null);
   useEffect(() => { if (planningEntry) setPlanningEntry(null); }, [planningEntry]);
@@ -266,7 +279,10 @@ const App: React.FC = () => {
   }), []);
   const [newProjectRequest, setNewProjectRequest] = useState(0);
   const [egg, setEgg] = useState<EggEvent | null>(null);
-  const [undo, setUndo] = useState<{ message: string; snapshot: WorkspaceData } | null>(null);
+  // Geri al yalnız kendi işlemini geri çevirir (UI-KRC-26): eskiden tüm çalışma alanının anlık görüntüsü
+  // geri yazılıyor, aradaki 7 sn içinde yapılan başka değişiklikler sessizce siliniyordu.
+  // revert null dönerse geri alma güvenli değildir (ör. AI önerisinden sonra başka değişiklik yapıldı).
+  const [undo, setUndo] = useState<{ message: string; revert: (ws: WorkspaceData) => WorkspaceData | null } | null>(null);
   // İş akışı kuralı bildirimi (izin verilmeyen geçiş, eksik zorunlu alan)
   const [flowNotice, setFlowNotice] = useState<string | null>(null);
   // Projeye özel iş akışı penceresi (proje kimliği)
@@ -279,6 +295,8 @@ const App: React.FC = () => {
   const [reportSheetProject, setReportSheetProject] = useState<string | null>(null);
   useEffect(() => { if (!flowNotice) return; const id = window.setTimeout(() => setFlowNotice(null), 6000); return () => window.clearTimeout(id); }, [flowNotice]);
   const [storageFull, setStorageFull] = useState(false);
+  // Yerel kayıt kapalıyken depoya yazılan son hâl (UI-AKS-31)
+  const lastPersisted = useRef<WorkspaceData | null>(null);
   const [storageWarnClosed, setStorageWarnClosed] = useState(false);
   const undoTimer = useRef<number | undefined>(undefined);
   const workspaceRef = useRef<WorkspaceData | null>(null);
@@ -321,76 +339,119 @@ const App: React.FC = () => {
 
   // ---- Açılış: IndexedDB → (taşıma) localStorage v2 → v1 migration → örnek proje ----
   // Kalıcı depo IndexedDB (parçalı, kota sorunu yok); yoksa localStorage
+  // Açılamayan depo: uygulama hiçbir şey yazmaz, kurtarma ekranı gösterilir (UI-KRC-01).
+  // Okunamayan veri "boş" sayılıp üzerine örnek çalışma alanı yazılırsa geri dönülmez biçimde kaybolur.
+  const [storeProblem, setStoreProblem] = useState<StoreProblem | null>(null);
+  // Okunamayan, açılmayan ama depoda korunan proje kayıtları (UI-KRC-21)
+  const [damagedProjects, setDamagedProjects] = useState<{ id: string; name: string }[]>([]);
+  // Okunamayıp boş alınan liste alanları (açılışta)
+  const [storeWarnings, setStoreWarnings] = useState<string[]>([]);
+  const rawStore = useRef<{ kv: KvStore | null; records: Map<string, unknown> | null }>({ kv: null, records: null });
   useEffect(() => {
     let cancelled = false;
     const controller = new AbortController();
+    const fail = (problem: StoreProblem) => { if (!cancelled) setStoreProblem(problem); };
+    const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
     (async () => {
       const kv = await openIndexedDbStore();
-      let stored: ReturnType<typeof joinStored> = null;
+      rawStore.current.kv = kv;
+      let stored: { workspace: WorkspaceData; orphans: string[]; damaged: { id: string; name: string }[] } | null = null;
       if (kv) {
-        try { stored = joinStored(await kv.readAll()); } catch (e) { console.error('Tarayıcı deposu okunamadı', e); }
+        let records: Map<string, unknown>;
+        try { records = await kv.readAll(); } catch (e) {
+          console.error('Tarayıcı deposu okunamadı', e);
+          fail({ reason: 'read', detail: message(e) });
+          return;
+        }
+        rawStore.current.records = records;
+        const state = inspectStored(records);
+        if (state.kind === 'unreadable') {
+          fail(state.reason === 'format' ? { reason: 'format', format: state.format } : { reason: 'meta' });
+          return;
+        }
+        if (state.kind === 'ok') stored = state;
       }
       if (cancelled) return;
-      // IndexedDB'de veri varsa o esastır; yarıda kalmış taşımadan kalan localStorage kopyası silinir
-      if (stored) { try { localStorage.removeItem(WORKSPACE_STORAGE_KEY); localStorage.removeItem(LEGACY_STORAGE_KEY); } catch { /* yok */ } }
-      const fromLocal = stored ? null : resolveWorkspaceFromStorage(
-        localStorage.getItem(WORKSPACE_STORAGE_KEY),
-        localStorage.getItem(LEGACY_STORAGE_KEY)
-      ).workspace;
-      const resolved = stored ? normalizeWorkspace(stored.workspace) : fromLocal;
-      const cloudConfig = loadCloudConfig();
-      let initial: WorkspaceData;
-      let clearCachedAccess = false;
-      if (cloudConfig?.workspaceId) {
-        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
-        const access = await getCloudMembership(cloudConfig.workspaceId, signal).catch(() => null);
-        if (cancelled) return;
-        if (access?.membership && cloudConfig.linkedUserId === access.userId && resolved?.cloudWorkspaceId === cloudConfig.workspaceId && resolved.settings.isLocalPersistenceEnabled !== false
-          && sameCloudMembership(resolved.cloudMembership, access.membership) && sameCloudMembership(cloudConfig.membership, access.membership)) {
-          markCachedCloudWorkspace(cloudConfig);
-          initial = applyCloudMembership(resolved, access.membership, cloudConfig.workspaceId);
-        } else {
-          const retrySignal = AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]);
-          const result = access?.membership ? await pullWorkspace(cloudConfig.workspaceId, retrySignal).catch(() => null) : null;
-          if (cancelled) return;
-          const empty = createEmptyWorkspace();
-          const device = resolved ? { ...empty, settings: resolved.settings } : empty;
-          if (result?.workspace) initial = result.workspace(device);
-          else {
-            initial = device;
-            clearCachedAccess = !!access && !access.error && (access.userId !== cloudConfig.linkedUserId
-              || !access.membership || !sameCloudMembership(access.membership, cloudConfig.membership));
-            markCachedCloudWorkspace(null);
-            setCloudStartupProblem(access?.error || result?.message || 'Çalışma alanı erişimi doğrulanamadı. Oturumunuzu veya yönetici atamanızı kontrol edin.');
-            setIsCloudModalOpen(true);
-          }
+      try {
+        // IndexedDB'de veri varsa o esastır; yarıda kalmış taşımadan kalan localStorage kopyası silinir
+        if (stored) { try { localStorage.removeItem(WORKSPACE_STORAGE_KEY); localStorage.removeItem(LEGACY_STORAGE_KEY); } catch { /* yok */ } }
+        const v2Json = stored ? null : localStorage.getItem(WORKSPACE_STORAGE_KEY);
+        const legacyJson = stored ? null : localStorage.getItem(LEGACY_STORAGE_KEY);
+        const fromLocal = stored ? null : resolveWorkspaceFromStorage(v2Json, legacyJson).workspace;
+        // localStorage'da veri var ama okunamıyorsa üzerine yazılmaz
+        if (!stored && !fromLocal && (v2Json || legacyJson)) {
+          const local: [string, unknown][] = [];
+          if (v2Json) local.push([WORKSPACE_STORAGE_KEY, v2Json]);
+          if (legacyJson) local.push([LEGACY_STORAGE_KEY, legacyJson]);
+          rawStore.current.records = new Map(local);
+          fail({ reason: 'local' });
+          return;
         }
-      } else if (resolved) {
-        // Ayın ilk açılışında otomatik baseline (plan kayması trendi için) ve
-        // haftalık sağlık fotoğrafı (sağlık modelinin eğitim verisi)
-        const local = resolved.cloudMembership ? { ...createEmptyWorkspace(), settings: resolved.settings } : resolved;
-        const withBaseline = ensureMonthlySnapshot(local) || local;
-        initial = ensureWeeklyHealthSnapshot(withBaseline) || withBaseline;
-      } else {
-        const sample = createSampleProject();
-        initial = { ...createEmptyWorkspace(), projects: [sample], activeProjectId: sample.id };
-      }
-      if (kv) {
-        // localStorage'daki veri ilk başarılı yazımdan sonra silinir (kotayı boşaltır, eski kopya kalmaz)
-        let migrate = !stored;
-        // Taban: depodaki hâlin normalize edilmiş biçimi (proje nesneleri aynı kalır; açılışta yeniden yazılmaz)
-        persister.current = new WorkspacePersister(kv, stored ? resolved : null, ok => {
-          setStorageFull(!ok);
-          if (ok) {
-            setStorageWarnClosed(false);
-            if (migrate) { migrate = false; try { localStorage.removeItem(WORKSPACE_STORAGE_KEY); localStorage.removeItem(LEGACY_STORAGE_KEY); } catch { /* yok */ } }
+        // Dizi olması gereken tek bir alanın bozuk olması (ör. kişiler null) bütün çalışma alanını
+        // kilitlemesin: alan boş alınır, kullanıcıya söylenir; özgün kayıt "Ham veriyi indir"le alınabilir
+        const listWarnings: string[] = [];
+        const resolved = stored ? normalizeWorkspace(sanitizeLists(stored.workspace as unknown as Record<string, unknown>, listWarnings)) : fromLocal;
+        if (listWarnings.length) setStoreWarnings(listWarnings);
+        const cloudConfig = loadCloudConfig();
+        let initial: WorkspaceData;
+        let clearCachedAccess = false;
+        if (cloudConfig?.workspaceId) {
+          const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
+          const access = await getCloudMembership(cloudConfig.workspaceId, signal).catch(() => null);
+          if (cancelled) return;
+          if (access?.membership && cloudConfig.linkedUserId === access.userId && resolved?.cloudWorkspaceId === cloudConfig.workspaceId && resolved.settings.isLocalPersistenceEnabled !== false
+            && sameCloudMembership(resolved.cloudMembership, access.membership) && sameCloudMembership(cloudConfig.membership, access.membership)) {
+            markCachedCloudWorkspace(cloudConfig);
+            initial = applyCloudMembership(resolved, access.membership, cloudConfig.workspaceId);
+          } else {
+            const retrySignal = AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]);
+            const result = access?.membership ? await pullWorkspace(cloudConfig.workspaceId, retrySignal).catch(() => null) : null;
+            if (cancelled) return;
+            const empty = createEmptyWorkspace();
+            const device = resolved ? { ...empty, settings: resolved.settings } : empty;
+            if (result?.workspace) initial = result.workspace(device);
+            else {
+              initial = device;
+              clearCachedAccess = !!access && !access.error && (access.userId !== cloudConfig.linkedUserId
+                || !access.membership || !sameCloudMembership(access.membership, cloudConfig.membership));
+              markCachedCloudWorkspace(null);
+              setCloudStartupProblem(access?.error || result?.message || 'Çalışma alanı erişimi doğrulanamadı. Oturumunuzu veya yönetici atamanızı kontrol edin.');
+              setIsCloudModalOpen(true);
+            }
           }
-        }, stored?.orphans);
-        requestPersistentStorage();
+        } else if (resolved) {
+          // Ayın ilk açılışında otomatik baseline (plan kayması trendi için) ve
+          // haftalık sağlık fotoğrafı (sağlık modelinin eğitim verisi)
+          const local = resolved.cloudMembership ? { ...createEmptyWorkspace(), settings: resolved.settings } : resolved;
+          const withBaseline = ensureMonthlySnapshot(local) || local;
+          initial = ensureWeeklyHealthSnapshot(withBaseline) || withBaseline;
+        } else {
+          const sample = createSampleProject();
+          initial = { ...createEmptyWorkspace(), projects: [sample], activeProjectId: sample.id };
+        }
+        if (kv) {
+          // localStorage'daki veri ilk başarılı yazımdan sonra silinir (kotayı boşaltır, eski kopya kalmaz)
+          let migrate = !stored;
+          // Taban: depodaki hâlin normalize edilmiş biçimi (proje nesneleri aynı kalır; açılışta yeniden yazılmaz)
+          persister.current = new WorkspacePersister(kv, stored ? resolved : null, ok => {
+            setStorageFull(!ok);
+            if (ok) {
+              setStorageWarnClosed(false);
+              if (migrate) { migrate = false; try { localStorage.removeItem(WORKSPACE_STORAGE_KEY); localStorage.removeItem(LEGACY_STORAGE_KEY); } catch { /* yok */ } }
+            }
+          }, stored?.orphans, stored?.damaged.map(d => d.id));
+          requestPersistentStorage();
+        }
+        if (clearCachedAccess) cacheClearedWorkspace(initial);
+        if (stored?.damaged.length) setDamagedProjects(stored.damaged);
+        setWorkspace(initial);
+        setIsInitialized(true);
+      } catch (e) {
+        // Bozuk alanlı kayıt ya da engellenmiş depo: sonsuz yükleme yerine kurtarma ekranı (UI-KRC-08)
+        console.error('Çalışma alanı açılamadı', e);
+        persister.current = null;
+        fail({ reason: 'open', detail: message(e) });
       }
-      if (clearCachedAccess) cacheClearedWorkspace(initial);
-      setWorkspace(initial);
-      setIsInitialized(true);
     })();
     return () => { cancelled = true; controller.abort(); };
   }, [cacheClearedWorkspace]);
@@ -440,16 +501,57 @@ const App: React.FC = () => {
     };
   }, [activeCloudId, clearCloudViews, clearCloudWorkspace]);
 
+  // ---- Tek etkin sekme (UI-KRC-02, UI-KRC-13): yalnız kilidi tutan sekme depoya yazar ----
+  const [tabRole, setTabRole] = useState<TabRole>('checking');
+  const tabLock = useRef<TabLock | null>(null);
+  const releasedUnsaved = useRef<string | null>(null);
+  useEffect(() => {
+    // Sayfa ömründe bir kez: StrictMode'un deneme amaçlı söküp yeniden kurması kilidi bırakıp
+    // sekmeyi yanlışlıkla edilgen yapmasın. Sayfa kapanınca tarayıcı kilidi kendisi bırakır.
+    if (tabLock.current) return;
+    tabLock.current = createTabLock({
+      onRole: setTabRole,
+      // Devirden önce bekleyen yazımlar biter; bu sekme bir daha yazmaz. Kaydedilmemiş iş (form,
+      // rapor taslağı) depoya hiç girmemiştir: devreden sekme bunu "kaydedildi" diye geçmez (UI-KRC-19)
+      beforeRelease: async () => { releasedUnsaved.current = unsavedSummary(); await persister.current?.pause(); },
+      unsaved: unsavedSummary,
+    });
+    tabLock.current.start();
+  }, []);
+
+  const handleDownloadRawStore = useCallback(() => {
+    const records = rawStore.current.records;
+    if (!records || !records.size) return;
+    const blob = new Blob([rawStoreDump(records)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `planasistan-ham-depo-${new Date().toISOString().split('T')[0]}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, []);
+  // Yalnız kullanıcı açıkça onaylayınca: depoyu boşaltıp baştan açar
+  const handleRecoveryReset = useCallback(async () => {
+    try { await rawStore.current.kv?.clear(); } catch (e) { console.error('Tarayıcı deposu temizlenemedi', e); }
+    try { localStorage.removeItem(WORKSPACE_STORAGE_KEY); localStorage.removeItem(LEGACY_STORAGE_KEY); } catch { /* yok */ }
+    window.location.reload();
+  }, []);
+
   const settings = workspace?.settings;
   // Aktif projenin admin yapılandırma şeması (iş akışı, kayıt türleri, zorunlu alanlar, pano)
   const activeScheme = useMemo(
     () => effectiveScheme({ projectSchemes: workspace?.projectSchemes }, workspace?.projects.find(p => p.id === workspace.activeProjectId)),
     [workspace?.projectSchemes, workspace?.projects, workspace?.activeProjectId]
   );
-  const activeProject = useMemo(
-    () => workspace?.projects.find(p => p.id === workspace.activeProjectId) ?? null,
-    [workspace]
-  );
+  // Açık proje yalnız kimliğin kapsamından seçilir (UI-AKS-02): PY başka PY'nin projesini (görevleri,
+  // notları) hiçbir yoldan açamaz; kayıtlı ya da bir ekranın verdiği kapsam dışı activeProjectId yok sayılır
+  const activeProject = useMemo(() => {
+    if (!workspace?.activeProjectId) return null;
+    const project = workspace.projects.find(p => p.id === workspace.activeProjectId);
+    return project && visibleProjectIds(workspace, identityOf(workspace)).has(project.id) ? project : null;
+  }, [workspace]);
 
   // Sprint tamamlama animasyonu: etkin projede bir sprintin son açık görevi hangi yoldan
   // (pano, liste, görev ayrıntısı, toplu düzenleme, eşitleme) biterse bitsin bir kez gösterilir.
@@ -539,9 +641,10 @@ const App: React.FC = () => {
   const attention = useMemo(() => (workspace ? reportAttention(workspace) : { reportBadge: 0, meetingBadge: 0, items: [] }), [workspace]);
 
   const handleTodoNavigate = useCallback((item: TodoItem) => {
+    if (!confirmLeave()) return;
     // Proje bağlamı gerekiyorsa önce o projeyi aç, sonra ekrana geç
     if (item.projectId) {
-      setWorkspace(prev => (prev ? { ...prev, activeProjectId: item.projectId! } : prev));
+      setWorkspace(prev => (prev && visibleProjectIds(prev, identityOf(prev)).has(item.projectId!) ? { ...prev, activeProjectId: item.projectId! } : prev));
     }
     setCurrentView(item.view);
   }, []);
@@ -573,12 +676,38 @@ const App: React.FC = () => {
     if (themeColor) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor);
   }, [settings, isDark, colorMode, modernTheme]);
 
+  // Yerel kayıt kapalıyken kaydedilmemiş değişiklik varsa sayfa kapanırken tarayıcı sorar (UI-AKS-31)
+  const persistenceOffDirty = !!workspace && !workspace.cloudWorkspaceId && workspace.settings.isLocalPersistenceEnabled === false && !!lastPersisted.current
+    && Object.keys(workspace).some(k => k !== 'settings' && (workspace as unknown as Record<string, unknown>)[k] !== (lastPersisted.current as unknown as Record<string, unknown>)[k]);
+  useEffect(() => {
+    if (!persistenceOffDirty) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [persistenceOffDirty]);
+
   // ---- Kalıcılık ----
   useEffect(() => {
-    if (!isInitialized || !workspace || cloudStartupProblem) return;
-    const toPersist = workspace.settings.isLocalPersistenceEnabled !== false
-      ? workspace
-      : { ...workspace, projects: [], activeProjectId: null };
+    // Yalnız etkin sekme yazar; kilit durumu belli olana kadar ve devirden sonra yazılmaz
+    if (!isInitialized || !workspace || cloudStartupProblem || tabRole !== 'active') return;
+    // Yerel kayıt kapalıyken:
+    // - Bulut çalışma alanında projelerin tarayıcıdaki kopyası tutulmaz (veri bulutta; paylaşılan
+    //   bilgisayarda iz kalmaz).
+    // - Yerel çalışma alanında depodaki veri silinmez, yalnız yeni değişiklikler yazılmaz (UI-AKS-31):
+    //   eskiden boş proje listesi yazılıyor, kayıtlı bütün projeler uyarısız siliniyordu. Ayar
+    //   değişikliği (kaydın kapalı olduğu bilgisi) yine yazılır; açılınca güncel hâl yazılır.
+    let toPersist = workspace;
+    if (workspace.settings.isLocalPersistenceEnabled === false) {
+      if (workspace.cloudWorkspaceId) {
+        toPersist = { ...workspace, projects: [], activeProjectId: null };
+        lastPersisted.current = null;
+      } else {
+        if (!lastPersisted.current) lastPersisted.current = workspace;
+        toPersist = { ...lastPersisted.current, settings: workspace.settings };
+      }
+    } else {
+      lastPersisted.current = workspace;
+    }
     if (persister.current) {
       // Yalnız değişen projeler ve meta yazılır; hata (kota) sonucu geri bildirimle gelir
       persister.current.save(toPersist);
@@ -595,7 +724,7 @@ const App: React.FC = () => {
     }
     // Bulut bağlıysa değişiklikleri gecikmeli gönder (yerel-öncelikli senkron)
     scheduleAutoPush(workspace);
-  }, [workspace, isInitialized, cloudStartupProblem]);
+  }, [workspace, isInitialized, cloudStartupProblem, tabRole]);
 
   // ---- Merkezi güncelleme yardımcıları ----
   const updateWorkspace = useCallback((updater: (ws: WorkspaceData) => WorkspaceData) => {
@@ -648,16 +777,48 @@ const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Geri-al bildirimi (silme gibi yıkıcı aksiyonlar için)
-  const showUndo = useCallback((message: string, snapshot: WorkspaceData) => {
-    window.clearTimeout(undoTimer.current);
-    setUndo({ message, snapshot });
-    undoTimer.current = window.setTimeout(() => setUndo(null), 7000);
+  // Kısa bildirim ve ekran okuyucu duyurusu (geri al sonucu gibi)
+  const [notice, setNotice] = useState<string | null>(null);
+  const [liveText, setLiveText] = useState('');
+  const noticeTimer = useRef<number | undefined>(undefined);
+  const announce = useCallback((message: string, visual = true) => {
+    setLiveText('');
+    window.setTimeout(() => setLiveText(message), 50);
+    if (!visual) return;
+    window.clearTimeout(noticeTimer.current);
+    setNotice(message);
+    noticeTimer.current = window.setTimeout(() => setNotice(null), 4000);
   }, []);
+  useEffect(() => () => { window.clearTimeout(noticeTimer.current); window.clearTimeout(undoTimer.current); }, []);
+
+  // Geri-al bildirimi (silme gibi yıkıcı aksiyonlar için)
+  const showUndo = useCallback((message: string, revert: (ws: WorkspaceData) => WorkspaceData | null) => {
+    announce(message, false);
+    window.clearTimeout(undoTimer.current);
+    setUndo({ message, revert });
+    undoTimer.current = window.setTimeout(() => setUndo(null), 7000);
+  }, [announce]);
+  // Birden çok yeri değiştiren işlem (AI önerisi, Jira eşitlemesi): işlemden hemen sonraki hâl
+  // kaydedilir; geri al yalnız o hâl hâlâ duruyorsa (arada başka değişiklik yoksa) öncekine döner.
+  // İşlem durumu sonraki çizimde oturduğundan "sonraki hâl" bir etkiyle yakalanır.
+  const undoApplied = useRef<WorkspaceData | null | undefined>(undefined);
+  const showUndoSnapshot = useCallback((message: string, before: WorkspaceData) => {
+    undoApplied.current = undefined;
+    showUndo(message, ws => (undoApplied.current !== undefined && ws === undoApplied.current ? before : null));
+  }, [showUndo]);
+  useEffect(() => {
+    if (undo && undoApplied.current === undefined) undoApplied.current = workspace;
+  }, [undo, workspace]);
   const handleUndo = useCallback(() => {
-    if (undo) setWorkspace(undo.snapshot);
+    if (!undo) return;
     setUndo(null);
-  }, [undo]);
+    const current = workspaceRef.current;
+    const next = current ? undo.revert(current) : null;
+    if (!next) { announce('Geri alınamadı: bu işlemden sonra başka değişiklik yapıldı.'); return; }
+    workspaceRef.current = next;
+    setWorkspace(next);
+    announce('Geri alındı.');
+  }, [undo, announce]);
 
   // ---- Bildirim şeması: yerel görev değişikliklerinden olay → alıcılar ----
   // Güncelleyici içinde kuyruğa alınır (anahtarla tekilleştirilir), çizimden sonra gönderilir.
@@ -848,6 +1009,15 @@ const App: React.FC = () => {
 
   const setTasks = makeListSetter<Task>('tasks');
   const setResources = makeListSetter<Resource>('resources');
+  // İçe aktarma: projede zaten olan görev yeniden eklenmez (UI-KRC-18); sonuç arayüzde özetlenir
+  const handleDataImport = (nt: Task[], nr: Resource[]): { added: number; skipped: number } => {
+    const ws0 = workspaceRef.current;
+    if (!activeProject || !ws0 || !canEditProjectContent(ws0, identityOf(ws0), activeProject.id)) return { added: 0, skipped: nt.length };
+    const m = mergeImport(activeProject.tasks, activeProject.resources || [], nt, nr);
+    if (m.tasks.length) setTasks(prev => [...prev, ...m.tasks]);
+    if (m.resources.length) setResources(prev => [...prev, ...m.resources]);
+    return { added: m.tasks.length, skipped: m.skipped };
+  };
   const setNotes = makeListSetter<Note>('notes');
   const setCustomerRequests = makeListSetter<CustomerRequest>('customerRequests');
   const setObjectives = makeListSetter<Objective>('objectives');
@@ -890,6 +1060,21 @@ const App: React.FC = () => {
   }, [updateWorkspace, projectHomeView]);
 
   const handleSetProjectOwner = useCallback((projectId: string, personId: string | undefined) => {
+    // Geri dönülmesi zor değişiklikler onaysız yapılmaz (UI-KRC-14): PY kendi projesini devrederse
+    // projeyi bir daha göremez; sahipsiz proje hiçbir PY'nin kapsamında değildir
+    const ws0 = workspaceRef.current;
+    const project0 = ws0?.projects.find(p => p.id === projectId);
+    if (ws0 && project0 && project0.pmPersonId !== personId) {
+      const me = identityOf(ws0);
+      const name = personId ? (() => { const o = ws0.people.find(p => p.id === personId); return o ? `${o.firstName} ${o.lastName}`.trim() : personId; })() : '';
+      const givingAway = me.role === 'py' && !!me.personId && project0.pmPersonId === me.personId;
+      const message = givingAway
+        ? (personId
+          ? `"${project0.name}" projesini ${name} adlı kişiye devretmek üzeresiniz. Devrettikten sonra bu projeyi göremez ve düzenleyemezsiniz. Devam edilsin mi?`
+          : `"${project0.name}" projesini sahipsiz bırakmak üzeresiniz. Sonra bu projeyi göremez ve düzenleyemezsiniz. Devam edilsin mi?`)
+        : (!personId ? `"${project0.name}" projesi sahipsiz kalacak; hiçbir proje yöneticisi göremeyecek. Devam edilsin mi?` : null);
+      if (message && !window.confirm(message)) return;
+    }
     updateWorkspace(ws => {
       const project = ws.projects.find(p => p.id === projectId);
       if (!canAssignProjectOwner(ws, identityOf(ws), projectId)) { setFlowNotice(PROJECT_EDIT_DENIED); return ws; }
@@ -926,7 +1111,8 @@ const App: React.FC = () => {
   }, [updateWorkspace, projectHomeView]);
 
   const handleOpenProject = useCallback((projectId: string) => {
-    updateWorkspace(ws => ({ ...ws, activeProjectId: projectId }));
+    if (!confirmLeave()) return;
+    updateWorkspace(ws => (visibleProjectIds(ws, identityOf(ws)).has(projectId) ? { ...ws, activeProjectId: projectId } : ws));
     setCurrentView(projectHomeView);
   }, [updateWorkspace, projectHomeView]);
 
@@ -948,7 +1134,16 @@ const App: React.FC = () => {
       };
       return appendAudit(next, 'project.delete', `"${removed?.name || projectId}" projesi silindi`);
     });
-    if (snapshot) showUndo(`"${removed?.name || 'Proje'}" silindi`, snapshot);
+    if (removed) {
+      const index = snapshot.projects.findIndex(p => p.id === projectId);
+      const wasActive = snapshot.activeProjectId === projectId;
+      showUndo(`"${removed.name}" silindi`, ws => {
+        if (ws.projects.some(p => p.id === projectId)) return ws;
+        const projects = [...ws.projects];
+        projects.splice(Math.min(index, projects.length), 0, removed);
+        return appendAudit({ ...ws, projects, activeProjectId: wasActive ? projectId : ws.activeProjectId }, 'project.delete', `"${removed.name}" projesinin silinmesi geri alındı`);
+      });
+    }
   }, [updateWorkspace, showUndo]);
 
   const handleRenameProject = useCallback((projectId: string, name: string) => {
@@ -985,6 +1180,7 @@ const App: React.FC = () => {
   // ---- Kimlik / RBAC ----
   const handleChangeIdentity = useCallback((role: UserRole, personId?: string) => {
     if (loadCloudConfig()?.workspaceId && !workspaceRef.current?.cloudMembership?.allRoles) return;
+    if (!confirmLeave()) return;
     updateWorkspace(ws => {
       const next = { ...ws, currentRole: role, currentPersonId: personId };
       // Kapsam değişince görünmeyen bir proje aktifse ilk görünür projeye/portföye geç
@@ -1141,8 +1337,9 @@ const App: React.FC = () => {
       }
       if (result.kind === 'workspace') {
         const incoming = result.workspace;
+        const notes = result.warnings?.length ? `\n\nUyarılar:\n${result.warnings.slice(0, 6).join('\n')}` : '';
         const ok = window.confirm(
-          `Bu dosya ${incoming.projects.length} proje içeren bir çalışma alanı yedeği. Mevcut çalışma alanının TAMAMI bu yedekle değiştirilecek. Devam edilsin mi?`
+          `Bu dosya ${incoming.projects.length} proje ve ${incoming.people.length} kişi içeren bir çalışma alanı. Mevcut çalışma alanının TAMAMI bununla değiştirilecek. Devam edilsin mi?${notes}`
         );
         if (!ok) return;
         setWorkspace(prev => prev?.cloudMembership && prev.cloudWorkspaceId
@@ -1392,6 +1589,16 @@ const App: React.FC = () => {
     updateWorkspace(ws => (can(identityOf(ws), 'screen.admin')
       ? appendAudit({ ...ws, viewConfig: updateRoleView(ws.viewConfig, role, patch) }, 'config.update', `${ROLE_LABELS[role]} görünümü: ${label}`)
       : ws));
+  }, [updateWorkspace]);
+  // Çalışma alanı adı (sol üst): yalnız yönetici; boş ad varsayılana döner
+  const handleSaveWorkspaceName = useCallback((name: string | undefined) => {
+    updateWorkspace(ws => {
+      if (!can(identityOf(ws), 'screen.admin')) return ws;
+      const clean = cleanWorkspaceName(name);
+      if (clean === cleanWorkspaceName(ws.branding?.workspaceName)) return ws;
+      return appendAudit({ ...ws, branding: clean ? { ...ws.branding, workspaceName: clean } : undefined }, 'config.update',
+        `Çalışma alanı adı: ${clean ? `"${clean}"` : 'varsayılan'}`);
+    });
   }, [updateWorkspace]);
   const handleApplyViewPreset = useCallback((role: UserRole, key: ViewPresetKey) => {
     updateWorkspace(ws => (can(identityOf(ws), 'screen.admin')
@@ -1934,6 +2141,7 @@ const App: React.FC = () => {
 
   // Arayüz tercihi (Ayarlar → Arayüz ya da profil menüsündeki kısayol): anında geçiş
   const handleSetUiStyle = useCallback((uiStyle: UiStyle) => {
+    if (!confirmLeave()) return;
     updateWorkspace(ws => ({ ...ws, settings: { ...ws.settings, uiStyle } }));
     // Genel bakış yalnız modern arayüzde var
     if (uiStyle === 'classic') setCurrentView(v => (v === View.Overview || v === View.Dashboard || v === View.Whiteboard || v === View.Tests ? View.Roadmap : v));
@@ -2284,6 +2492,7 @@ const App: React.FC = () => {
           onAddProfile={handleAddProfile}
           onRemoveProfile={handleRemoveProfile}
           onUpdateRoleView={handleUpdateRoleView}
+          onSaveWorkspaceName={handleSaveWorkspaceName}
           onApplyViewPreset={handleApplyViewPreset}
           onResetRoleView={handleResetRoleView}
           onSaveHealthConfig={handleSaveHealthConfig}
@@ -2632,10 +2841,26 @@ const App: React.FC = () => {
     );
     const viewTask = (t: Task) => { setViewingTask(t); setIsDetailModalOpen(true); };
     const editTask = (t: Task) => { setEditingTask(t); setIsFormModalOpen(true); };
+    // Görev silme: onay hangi görevin silineceğini yazar, çift tıkın ikinci tıkı yok sayılır,
+    // silme geri alınabilir (UI-KRC-03)
     const deleteTask = (taskId: string) => {
-      if (!window.confirm('Emin misiniz?')) return;
-      const r = handleDeleteTasks(activeProject.id, new Set([taskId]));
-      if ('error' in r) window.alert(r.error);
+      const target = tasks.find(t => t.id === taskId);
+      if (!target || !confirmDestructive(`"${target.name}" görevi silinecek. Emin misiniz?`)) return;
+      const projectId = activeProject.id;
+      const index = tasks.findIndex(t => t.id === taskId);
+      // Silme, bu göreve bağlı öncül bağlantılarını da kaldırır; geri al onları da yerine koyar
+      const linked = new Set(tasks.filter(t => t.predecessor === taskId).map(t => t.id));
+      const r = handleDeleteTasks(projectId, new Set([taskId]));
+      if ('error' in r) { window.alert(r.error); return; }
+      showUndo(`"${target.name}" silindi`, ws => {
+        const p0 = ws.projects.find(p => p.id === projectId);
+        if (!p0 || p0.tasks.some(t => t.id === taskId)) return ws;
+        const list = p0.tasks.map(t => (linked.has(t.id) && !t.predecessor ? { ...t, predecessor: taskId } : t));
+        list.splice(Math.min(index, list.length), 0, target);
+        const restored = { ...p0, tasks: list, updatedAt: new Date().toISOString() };
+        return appendAudit({ ...ws, projects: ws.projects.map(p => (p.id === projectId ? restored : p)) }, 'task.delete',
+          `${p0.name} · "${target.name}" görevinin silinmesi geri alındı`, projectId);
+      });
     };
     const notifyTask = (t: Task) => { setTeamsTask(t); setIsTeamsModalOpen(true); };
     const newTask = () => { setEditingTask(null); setIsFormModalOpen(true); };
@@ -2935,7 +3160,7 @@ const App: React.FC = () => {
           onEditTask={editTask}
           onDeleteTask={deleteTask}
           onNotifyTask={notifyTask}
-          onDataImport={(nt: Task[], nr: Resource[]) => { setTasks(prev => [...prev, ...nt]); setResources(prev => [...prev, ...nr]); }}
+          onDataImport={handleDataImport}
           onCelebrate={celebrate}
           minPriority={roleView.minTaskPriority}
           sortKey={roleView.taskSort}
@@ -2953,7 +3178,7 @@ const App: React.FC = () => {
             onEditTask={(t) => { setEditingTask(t); setIsFormModalOpen(true); }} onViewTask={(t) => { setViewingTask(t); setIsDetailModalOpen(true); }}
             onNotifyTask={(t) => { setTeamsTask(t); setIsTeamsModalOpen(true); }} onNewTask={() => { setEditingTask(null); setIsFormModalOpen(true); }}
             onDeleteTask={deleteTask}
-            onDataImport={(nt, nr) => { setTasks(prev => [...prev, ...nt]); setResources(prev => [...prev, ...nr]); }}
+            onDataImport={handleDataImport}
             onTaskStatusChange={(id, s) => setTasks(prev => prev.map(t => t.id === id ? { ...t, status: s } : t))}
           />
         );
@@ -3087,7 +3312,7 @@ const App: React.FC = () => {
           const r = await runFullSync(project, o => fetchJiraSyncPage(o, health.authMode), update);
           if (r.shouldApply) handleApplyJiraSync(project.id, r.issues, r.opts, r.addNew, 'asistan', r.pushed);
           writeSyncState(project.id, { at: new Date().toISOString(), ok: true, text: r.text });
-          if (r.preview.updated || r.preview.added) showUndo(`Jira eşitlemesi uygulandı: ${project.name}`, current);
+          if (r.preview.updated || r.preview.added) showUndoSnapshot(`Jira eşitlemesi uygulandı: ${project.name}`, current);
           return { ok: true, message: `${project.name}: ${r.text}${r.pushed?.done.length ? " (Jira'ya yazılanlar geri alınmaz)" : ''}` };
         } catch (e) {
           writeSyncState(project.id, { at: new Date().toISOString(), ok: false, text: (e as Error).message });
@@ -3121,7 +3346,8 @@ const App: React.FC = () => {
       return { ok: false, message: (e as Error).message || 'Uygulanamadı.' };
     }
     if (opts.undo === false) return { ok: true, message: summary };
-    showUndo(`AI önerisi uygulandı: ${summary}`, current);
+    // AI önerisi birden çok yeri değiştirebilir: yalnız arada başka değişiklik yoksa geri alınır
+    showUndoSnapshot(`AI önerisi uygulandı: ${summary}`, current);
     return { ok: true, message: `${summary} (Geri almak için alttaki "Geri Al").` };
   }, [showUndo, handleApplyJiraSync]);
 
@@ -3134,7 +3360,7 @@ const App: React.FC = () => {
       ? { ok: false, message: 'Jira eşitlemesi kartından tek başına uygulanır.' }
       : handleApplyAiAction(a, { undo: false }) as { ok: boolean; message: string }));
     const done = results.filter(r => r.ok).length;
-    if (done) showUndo(`AI önerileri uygulandı: ${done} öneri`, start);
+    if (done) showUndoSnapshot(`AI önerileri uygulandı: ${done} öneri`, start);
     return results;
   }, [handleApplyAiAction, showUndo]);
 
@@ -3263,6 +3489,30 @@ const App: React.FC = () => {
   }, [workspace, visibleProjects, identity, handleOpenProject, activeCloudId, activeProject, consoleMode, canAudit, canDataHealth, isModern, openProfile, roleView]);
 
   const updateAvailable = useAppUpdate();
+
+  // Başka sekme etkinken bu sekme hiçbir şey göstermez ve yazmaz; kurtarma ekranı da açılmaz
+  // (oradaki "baştan başla" etkin sekmenin verisini silerdi)
+  if (tabRole === 'passive' || tabRole === 'released') {
+    return <OtherTabNotice role={tabRole} lostUnsaved={tabRole === 'released' ? releasedUnsaved.current : null} onTakeOver={async () => {
+      // Öteki sekmede kaydedilmemiş iş varsa devralmadan önce sorulur (UI-KRC-19)
+      const dirty = await tabLock.current?.askUnsaved();
+      if (dirty && !window.confirm(`Öteki sekmede kaydedilmemiş iş var: ${dirty}\n\nBurada açarsanız o iş kaybolur. Önce öteki sekmeye dönüp kaydetmeniz önerilir.\n\nYine de bu sekmede açılsın mı?`)) return false;
+      await tabLock.current?.takeOver();
+      return true;
+    }} />;
+  }
+  if (storeProblem) {
+    return (
+      <StoreRecovery
+        problem={storeProblem}
+        canDownload={!!rawStore.current.records?.size}
+        onDownload={handleDownloadRawStore}
+        onRetry={() => window.location.reload()}
+        onReset={handleRecoveryReset}
+      />
+    );
+  }
+
   return (
     <JiraBrowseContext.Provider value={jiraBrowse?.scope === jiraBrowseScope ? jiraBrowse?.base : undefined}>
     <AssistantProvider enabled={isAIEnabled && !consoleMode}
@@ -3278,6 +3528,7 @@ const App: React.FC = () => {
       {isModern ? (
         <div className="flex min-h-screen">
           <ModernSidebar
+            workspaceLabel={workspaceLabel(workspace)}
             isOpen={isSidebarOpen}
             onClose={() => setIsSidebarOpen(false)}
             currentView={currentView}
@@ -3453,6 +3704,7 @@ const App: React.FC = () => {
           sprintDuration={activeProject?.settings.sprintDuration ?? 3}
           projectStartDate={activeProject?.settings.projectStartDate ?? new Date().toISOString().split('T')[0]}
           isLocalPersistenceEnabled={settings?.isLocalPersistenceEnabled !== false}
+          cloudLinked={!!workspace?.cloudWorkspaceId}
           isAIEnabled={settings?.isAIEnabled !== false}
           currentTheme={settings?.theme || 'classic'}
           colorMode={colorMode}
@@ -3646,6 +3898,39 @@ const App: React.FC = () => {
       {jiraRun && (
         <div className={isModern ? '' : modernScope}>
           <JiraSyncProgressPanel projectName={jiraRun.projectName} progress={jiraRun.progress} stopping={jiraRun.stopping} onStop={stopJiraRun} />
+        </div>
+      )}
+      {damagedProjects.length > 0 && (
+        <div role="alert" className="fixed top-3 left-1/2 -translate-x-1/2 z-[260] w-[min(640px,calc(100vw-32px))] flex items-start gap-3 bg-amber-50 dark:bg-amber-950 text-amber-900 dark:text-amber-100 border border-amber-300 dark:border-amber-800 rounded-xl shadow-2xl px-4 py-3">
+          <i className="fa-solid fa-triangle-exclamation mt-0.5" aria-hidden="true"></i>
+          <span className="text-sm flex-1">
+            {damagedProjects.length === 1 ? `"${damagedProjects[0].name}" projesinin kaydı okunamadı` : `${damagedProjects.length} projenin kaydı okunamadı (${damagedProjects.map(d => d.name).join(', ')})`}; açılmadı. Kayıt silinmedi, bu tarayıcıda olduğu gibi duruyor. Ham veriyi indirip destek ekibine iletebilirsiniz.
+          </span>
+          <button type="button" onClick={handleDownloadRawStore} className="text-sm font-semibold underline underline-offset-2 whitespace-nowrap">Ham veriyi indir</button>
+          <button type="button" onClick={() => setDamagedProjects([])} className="opacity-70 hover:opacity-100" aria-label="Uyarıyı kapat"><i aria-hidden="true" className="fa-solid fa-xmark text-sm"></i></button>
+        </div>
+      )}
+      {storeWarnings.length > 0 && damagedProjects.length === 0 && (
+        <div role="alert" className="fixed top-3 left-1/2 -translate-x-1/2 z-[260] w-[min(640px,calc(100vw-32px))] flex items-start gap-3 bg-amber-50 dark:bg-amber-950 text-amber-900 dark:text-amber-100 border border-amber-300 dark:border-amber-800 rounded-xl shadow-2xl px-4 py-3">
+          <i className="fa-solid fa-triangle-exclamation mt-0.5" aria-hidden="true"></i>
+          <span className="text-sm flex-1">
+            Çalışma alanının bir kısmı okunamadı: {storeWarnings.join(' ')} Diğer veriler açıldı. Özgün kaydı ham veri olarak indirip destek ekibine iletebilirsiniz.
+          </span>
+          <button type="button" onClick={handleDownloadRawStore} className="text-sm font-semibold underline underline-offset-2 whitespace-nowrap">Ham veriyi indir</button>
+          <button type="button" onClick={() => setStoreWarnings([])} className="opacity-70 hover:opacity-100" aria-label="Uyarıyı kapat"><i aria-hidden="true" className="fa-solid fa-xmark text-sm"></i></button>
+        </div>
+      )}
+      {isInitialized && settings && settings.isLocalPersistenceEnabled === false && !workspace?.cloudWorkspaceId && (
+        <div role="status" className="fixed bottom-3 left-3 z-[240] max-w-[min(420px,calc(100vw-24px))] flex items-start gap-3 bg-amber-50 dark:bg-amber-950 text-amber-900 dark:text-amber-100 border border-amber-300 dark:border-amber-800 rounded-xl shadow-xl px-4 py-3">
+          <i className="fa-solid fa-floppy-disk mt-0.5" aria-hidden="true"></i>
+          <span className="text-sm flex-1">Yerel kayıt kapalı: değişiklikler bu tarayıcıya kaydedilmiyor. Sayfa yenilenince son kaydedilen hâl açılır.</span>
+          <button type="button" onClick={() => updateWorkspace(ws => ({ ...ws, settings: { ...ws.settings, isLocalPersistenceEnabled: true } }))} className="text-sm font-semibold underline underline-offset-2 whitespace-nowrap">Kaydı aç</button>
+        </div>
+      )}
+      <div role="status" aria-live="polite" className="sr-only">{liveText}</div>
+      {notice && (
+        <div aria-hidden="true" className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[250] flex items-center gap-2 bg-gray-900 text-white rounded-xl shadow-2xl px-4 py-2.5 border border-gray-700 text-sm font-semibold">
+          <i className="fa-solid fa-circle-check text-emerald-300"></i>{notice}
         </div>
       )}
       {undo && (

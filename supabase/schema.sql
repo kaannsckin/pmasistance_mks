@@ -279,7 +279,7 @@ end $$;
 -- utils/rbac.ts ile aynı kural). İzinsiz değişen alan sessizce eski hâline döner;
 -- aynı kayıttaki izinli değişiklikler yazılır. Tam kapsamlı erişim yöneticisi, demo
 -- hesabı ve sunucu rolü her alanı değiştirir.
---   yönetici ayarları (rol yetkileri, AI, profiller, görünümler, şemalar…): yalnız yönetici
+--   yönetici ayarları (rol yetkileri, AI, profiller, görünümler, şemalar, çalışma alanı adı…): yalnız yönetici
 --   bölüm, rol kataloğu, ünvan                 : veri havuzu yetkisi
 --   personel, tahsis, izin                     : veri havuzu yetkisi; PY ve bölüm sorumlusu
 --                                                personel ekler/günceller, tahsiste yalnız
@@ -309,7 +309,7 @@ begin
         continue when new.core->k is not distinct from old.core->k;
         allowed := case
             when k in ('aiPolicy', 'rolePermissions', 'rolePermissionsRev', 'profiles', 'viewConfig', 'healthConfig',
-                'projectSchemes', 'projectRoles', 'wrappedSongs', 'wrappedSlides') then false
+                'projectSchemes', 'projectRoles', 'wrappedSongs', 'wrappedSlides', 'branding') then false
             when k in ('departments', 'roleCatalog', 'titles') then public.planasistan_role_has(old.core, m.role, 'datapool.edit')
             when public.planasistan_role_has(old.core, m.role, 'datapool.edit') and k in ('people', 'allocations', 'leaves') then true
             -- PY ve bölüm sorumlusu personel ekler ve günceller (Jira eşitlemesi), kimseyi silmez
@@ -530,7 +530,8 @@ begin
             'schemaVersion', stored.core->'schemaVersion',
             'projectOrder', to_jsonb(member.project_ids),
             'rolePermissions', stored.core->'rolePermissions', 'rolePermissionsRev', stored.core->'rolePermissionsRev',
-            'viewConfig', stored.core->'viewConfig', 'projectSchemes', coalesce(stored.core->'projectSchemes', '[]'),
+            'viewConfig', stored.core->'viewConfig', 'branding', stored.core->'branding',
+            'projectSchemes', coalesce(stored.core->'projectSchemes', '[]'),
             'projectRoles', stored.core->'projectRoles',
             'people', (select coalesce(jsonb_agg(value), '[]') from jsonb_array_elements(coalesce(stored.core->'people','[]'))
                 where value->>'id' = member.person_id),
