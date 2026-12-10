@@ -3664,7 +3664,10 @@ const App: React.FC = () => {
                   sections={roleView.projectSections}
                 />
               )}
-              <div className={usesModernScreen ? '' : 'm-legacy'}>{renderView()}</div>
+              {/* Proje görünümünde içerik, başlıktaki sekmelerin paneli (UI-ERS-08) */}
+              <div id="m-project-panel" role={inProjectView && activeProject ? 'tabpanel' : undefined}
+                aria-labelledby={inProjectView && activeProject ? `m-tab-${currentView}` : undefined}
+                className={usesModernScreen ? '' : 'm-legacy'}>{renderView()}</div>
             </main>
             {modernTheme === 'bubble' && !consoleMode && (
               <MobileDock view={currentView} sections={inProjectView ? roleView.projectSections : undefined} menuOpen={isSidebarOpen}

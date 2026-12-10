@@ -1,5 +1,5 @@
 import JiraTimesheet from './JiraTimesheet';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Allocation, Leave, Person, PlanLock, PlanLockStatus, Project, TitleDef, UserRole } from '../../types';
 import { EffortField, MONTHS_TR } from '../../utils/allocations';
 import { BilledApplyMode, BilledHoursOptions, BilledHoursRecord } from '../../utils/billedHours';
@@ -10,6 +10,7 @@ import AllocationView, { AllocationControlState, AllocationMode, AllocationTab }
 import { Icon, IconName } from './icons';
 import ModernWorkforce from './ModernWorkforce';
 import { uniq } from './taskMeta';
+import { useMenuKeys, useTablistKeys } from './useMenuKeys';
 
 /**
  * Modern "Ekip ve tahsis": varsayılan görünüm kişi × ay doluluk tablosu ve
@@ -95,10 +96,15 @@ const ModernAllocation: React.FC<ModernAllocationProps> = (props) => {
     const { allocations, people, projects, leaves, identity, onViewPerson } = props;
     const thisYear = new Date().getFullYear();
     const [page, setPage] = useState<'allocation' | 'workforce' | 'timesheet'>('allocation');
+    // Sekmeler okla gezilir, Tab'da yalnız seçili sekme durak (UI-ERS-08)
+    const tablistRef = useRef<HTMLDivElement>(null);
+    useTablistKeys(tablistRef);
     const [ctl, setCtl] = useState<AllocationControlState>({ year: thisYear, mode: 'plan', tab: 'grid', projectFilter: 'all', deptFilter: 'all' });
     const [view, setView] = useState<ViewKey>('heat');
     const [tool, setTool] = useState<ToolKey | null>(null);
     const [toolsOpen, setToolsOpen] = useState(false);
+    const toolsMenuRef = useRef<HTMLDivElement>(null);
+    useMenuKeys(toolsMenuRef, toolsOpen, () => setToolsOpen(false));
     const [staffPreset, setStaffPreset] = useState<{ key: number; role: string; from: number; to: number; aa: number } | undefined>();
     const [billedRequest, setBilledRequest] = useState(0);
     const [picked, setPicked] = useState<{ personId: string; month: number } | null>(null);
@@ -171,7 +177,7 @@ const ModernAllocation: React.FC<ModernAllocationProps> = (props) => {
     const toolMeta = tool ? TOOLS.find(t => t.id === tool) : undefined;
 
     const pageTabs = props.workforce ? (
-        <div className="m-segmented mt-3" role="tablist" aria-label="Ekip ve tahsis sayfası">
+        <div ref={tablistRef} className="m-segmented mt-3" role="tablist" aria-label="Ekip ve tahsis sayfası">
             <button type="button" role="tab" className="m-segment" aria-selected={page === 'allocation'} onClick={() => setPage('allocation')}>Tahsis</button>
             <button type="button" role="tab" className="m-segment" aria-selected={page === 'workforce'} onClick={() => setPage('workforce')}>İş güçleri</button>
             <button type="button" role="tab" className="m-segment" aria-selected={page === 'timesheet'} onClick={() => setPage('timesheet')}>Zaman çizelgesi</button>
@@ -228,8 +234,8 @@ const ModernAllocation: React.FC<ModernAllocationProps> = (props) => {
                         </button>
                         {toolsOpen && (
                             <>
-                                <div className="fixed inset-0 z-40" onClick={() => setToolsOpen(false)} aria-hidden="true"></div>
-                                <div role="menu" className="absolute right-0 top-full mt-2 w-72 m-surface m-pop rounded-2xl py-1.5 z-50">
+                                
+                                <div ref={toolsMenuRef} role="menu" className="absolute right-0 top-full mt-2 w-72 m-surface m-pop rounded-2xl py-1.5 z-50">
                                     {TOOLS.map(t => (
                                         <button key={t.id} type="button" role="menuitem" onClick={() => openTool(t.id)} className="m-row-link w-full flex items-center gap-3 min-h-[52px] px-3.5 text-left">
                                             <span className="m-text-3"><Icon name={t.icon} size={18} /></span>

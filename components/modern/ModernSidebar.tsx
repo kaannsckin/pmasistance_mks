@@ -8,6 +8,7 @@ import { useAssistantOptional } from '../assistant/AssistantContext';
 import { RocketLogo } from './Eggs';
 import { Icon, IconName } from './icons';
 import { AdminSection, ADMIN_SECTIONS } from './adminSections';
+import { useMenuKeys } from './useMenuKeys';
 
 export interface SidebarProject {
     id: string;
@@ -131,6 +132,9 @@ export const projectInitials = (name: string): string => {
 
 /** "Diğer" menüsü: yedek, bulut, veri sağlığı, denetim ve arayüz (profil seçimi ayrı pencerede) */
 const ToolsMenu: React.FC<Pick<ModernSidebarProps, 'onSwitchToClassic' | 'onSaveBackup' | 'onLoadBackup' | 'cloudLinked' | 'onOpenCloud' | 'healthAlerts' | 'onOpenHealth' | 'onOpenAudit' | 'onOpenAbout' | 'onOpenProfile' | 'consoleMode'> & { onDone: () => void; onPickBackup: () => void; style?: React.CSSProperties; floating?: boolean }> = (p) => {
+    // Menü yalnız açıkken çizilir: oklar, Esc, Tab ve dışarı tıklama ortak kancada (UI-ERS-17)
+    const menuRef = useRef<HTMLDivElement>(null);
+    useMenuKeys(menuRef, true, p.onDone);
     const item = (icon: IconName, label: string, run: () => void, trailing?: React.ReactNode) => (
         <button type="button" role="menuitem" onClick={() => { run(); p.onDone(); }} className="m-row-link w-full flex items-center gap-3 min-h-[44px] px-3.5 text-[15px]">
             <span className="m-text-3"><Icon name={icon} size={18} /></span>
@@ -139,7 +143,7 @@ const ToolsMenu: React.FC<Pick<ModernSidebarProps, 'onSwitchToClassic' | 'onSave
         </button>
     );
     return (
-        <div role="menu" aria-label="Diğer araçlar" style={p.style}
+        <div ref={menuRef} role="menu" aria-label="Diğer araçlar" style={p.style}
             className={`${p.floating ? 'fixed w-[280px]' : 'absolute bottom-full left-2 right-2 mb-2'} m-surface m-pop rounded-2xl py-1.5 z-[90] max-h-[70vh] overflow-y-auto`}>
             {item('userCog', p.cloudLinked ? 'Bulut hesabı' : 'Profil değiştir', p.onOpenProfile)}
             <div className="border-t m-sep my-1"></div>
@@ -317,13 +321,11 @@ const ModernSidebar: React.FC<ModernSidebarProps> = (props) => {
                         <button ref={moreRef} type="button" className="m-icon-btn m-sidebar-more" aria-label="Diğer araçlar" title="Diğer araçlar" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(o => !o)}><Icon name="more" /></button>
                         {menuOpen && !compact && (
                             <>
-                                <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} aria-hidden="true"></div>
                                 <ToolsMenu {...props} onOpenProfile={() => { onOpenProfile(); onClose(); }} onDone={() => setMenuOpen(false)} onPickBackup={() => backupRef.current?.click()} />
                             </>
                         )}
                         {menuOpen && compact && menuPos && portalHost && createPortal(
                             <>
-                                <div className="fixed inset-0 z-[85]" onClick={() => setMenuOpen(false)} aria-hidden="true"></div>
                                 <ToolsMenu {...props} floating style={menuPos} onOpenProfile={() => { onOpenProfile(); onClose(); }} onDone={() => setMenuOpen(false)} onPickBackup={() => backupRef.current?.click()} />
                             </>,
                             portalHost,

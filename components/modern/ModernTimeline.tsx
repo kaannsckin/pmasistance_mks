@@ -24,6 +24,7 @@ import ProjectCalendarSheet from './planning/ProjectCalendarSheet';
 import { applyPlanChanges } from '../../utils/planning/planOptimizer';
 import { mergePackageLabels } from '../../utils/planning/projectCalendar';
 import { checkPlanReadiness, PlanReadiness } from '../../utils/planning/planReadiness';
+import { useMenuKeys } from './useMenuKeys';
 
 /**
  * Modern zaman çizelgesi (sprint planı). Üstte tüm sprintleri ve test
@@ -96,19 +97,15 @@ const LaneMenu: React.FC<{ label: string; items: { label: string; danger?: boole
             ? { position: 'fixed', top: Math.min(r.bottom + 4, Math.max(8, window.innerHeight - height - 8)), right }
             : { position: 'fixed', bottom: window.innerHeight - r.top + 4, right });
     };
-    useEffect(() => {
-        if (!pos) return;
-        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setPos(null); ref.current?.focus(); } };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [pos]);
+    // Esc, oklar, Tab ve dışarı tıklama ortak menü kancasında (UI-ERS-17)
+    const menuRef = useRef<HTMLDivElement>(null);
+    useMenuKeys(menuRef, !!pos, () => setPos(null));
     return (
         <>
             <button ref={ref} type="button" className="m-icon-btn" aria-label={label} aria-haspopup="menu" aria-expanded={!!pos} onClick={toggle}><Icon name="more" /></button>
             {pos && (
                 <>
-                    <div className="fixed inset-0 z-40" onClick={() => setPos(null)} aria-hidden="true"></div>
-                    <div role="menu" className="w-56 m-surface m-pop rounded-2xl py-1.5 z-50" style={pos}>
+                    <div ref={menuRef} role="menu" className="w-56 m-surface m-pop rounded-2xl py-1.5 z-50" style={pos}>
                         {items.map(it => (
                             <button key={it.label} type="button" role="menuitem" onClick={() => { setPos(null); it.run(); }} className={`m-row-link w-full flex items-center min-h-[44px] px-3.5 text-[15px] ${it.danger ? 'm-ink-bad' : ''}`}>{it.label}</button>
                         ))}

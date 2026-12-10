@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { ExpectationUrgency, PlanLockStatus, ProjectStatus, UserRole, View, WorkspaceData } from '../../types';
 import { actorLabel } from '../../utils/audit';
 import { orgCapacity } from '../../utils/deptScorecard';
@@ -22,6 +22,7 @@ import { RAG_DOT } from './ModernSidebar';
 import { URGENCY_TONE } from './ModernExpectations';
 import { latestPublication, weekLabel } from '../../utils/weeklyReport';
 import { BAND_META, Card, LinkButton, rowSep } from './ui';
+import { useMenuKeys } from './useMenuKeys';
 
 /**
  * Modern yönetim ekranı. Yönetici 30+ projeyi tek tek görmek yerine:
@@ -215,6 +216,8 @@ const ModernExecutive: React.FC<ModernExecutiveProps> = ({ workspace, currentRol
     const [screen, setScreen] = useState<Screen>('overview');
     const [projectsBand, setProjectsBand] = useState<BandFilter>('all');
     const [reportsOpen, setReportsOpen] = useState(false);
+    const reportsMenuRef = useRef<HTMLDivElement>(null);
+    useMenuKeys(reportsMenuRef, reportsOpen, () => setReportsOpen(false));
     const [showBrief, setShowBrief] = useState(false);
     const [pptBusy, setPptBusy] = useState(false);
     const [healthInfo, setHealthInfo] = useState(false);
@@ -338,8 +341,8 @@ const ModernExecutive: React.FC<ModernExecutiveProps> = ({ workspace, currentRol
                         </button>
                         {reportsOpen && (
                             <>
-                                <div className="fixed inset-0 z-40" onClick={() => setReportsOpen(false)} aria-hidden="true"></div>
-                                <div role="menu" className="absolute right-0 top-full mt-2 w-64 m-surface m-pop rounded-2xl py-1.5 z-50">
+                                
+                                <div ref={reportsMenuRef} role="menu" className="absolute right-0 top-full mt-2 w-64 m-surface m-pop rounded-2xl py-1.5 z-50">
                                     {reportItems.map(it => (
                                         <button key={it.label} type="button" role="menuitem" disabled={it.disabled} onClick={() => { setReportsOpen(false); it.run(); }} className="m-row-link w-full flex items-center gap-3 min-h-[44px] px-3.5 text-[15px] disabled:opacity-50">
                                             <span className="m-text-3"><Icon name={it.icon} size={18} /></span>{it.label}

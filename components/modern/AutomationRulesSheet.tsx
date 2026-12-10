@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import {
     AutomationAction, AutomationCondition, AutomationField, AutomationGroup, AutomationOp, AutomationRule, AutomationTrigger,
     Person, Project, ProjectRoleDef, Task, TaskStatus, WorkflowConfig,
@@ -11,6 +11,7 @@ import { Icon } from './icons';
 import TaskKeyButton from './TaskKeyButton';
 import JiraKeyLink from './JiraKeyLink';
 import { Sheet, ToggleSwitch } from './ui';
+import { useTablistKeys } from './useMenuKeys';
 
 /**
  * Kural setleri (otomasyon): tetikleyici → koşul → eylem. Basit kipte tek
@@ -88,6 +89,9 @@ const AutomationRulesSheet: React.FC<{
     onRunNow?: (ruleId: string) => void;
 }> = ({ project, workflow, people, roleDefs, canEdit, jiraConnected, onClose, onSave, onViewTask, onRunNow }) => {
     const [rules, setRules] = useState<AutomationRule[]>(() => JSON.parse(JSON.stringify(project.automationRules || [])));
+    // Sekmeler okla gezilir, Tab'da yalnız seçili sekme durak (UI-ERS-08)
+    const tablistRef = useRef<HTMLDivElement>(null);
+    useTablistKeys(tablistRef);
     const [tab, setTab] = useState<'rules' | 'log'>('rules');
     const [editing, setEditing] = useState<Draft | null>(null);
     const [summary, setSummary] = useState<string[]>([]);
@@ -138,7 +142,7 @@ const AutomationRulesSheet: React.FC<{
                 </>
             )}>
             {!editing && (
-                <div role="tablist" className="flex gap-1 p-1 rounded-xl m-fill-2 self-start">
+                <div ref={tablistRef} role="tablist" className="flex gap-1 p-1 rounded-xl m-fill-2 self-start">
                     {([['rules', `Kurallar (${rules.length})`], ['log', `Geçmiş (${log.length})`]] as const).map(([k, l]) => (
                         <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
                             className={`h-8 px-3 rounded-lg border-0 cursor-pointer text-[14px] ${tab === k ? 'm-surface font-semibold m-text' : 'bg-transparent m-text-2'}`}>{l}</button>

@@ -3,6 +3,7 @@ import { useModalFocus } from '../useModalFocus';
 import { HealthBand } from '../../utils/executive';
 import { Icon } from './icons';
 import { animateGlassLens, LensBounds, paintedLensBounds, sameLensBounds } from './glassSelectionMotion';
+import { useTablistKeys } from './useMenuKeys';
 
 /** Modern ekranların ortak küçük yapı taşları */
 
@@ -33,6 +34,8 @@ export const SelectionStrip: React.FC<{
     const animations = useRef<Animation[]>([]);
 
     useLayoutEffect(() => () => animations.current.forEach(animation => animation.cancel()), []);
+    // Sekme listesi: ←/→/Home/End ve tek Tab durağı (UI-ERS-08); radyo grubu aşağıda kendi tuşlarıyla
+    useTablistKeys(groupRef, role === 'tablist');
 
     useLayoutEffect(() => {
         const group = groupRef.current;

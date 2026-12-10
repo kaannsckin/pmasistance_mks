@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { WbShape } from '../../../types';
 import { ELEMENT_GROUPS } from '../../../utils/whiteboard/model';
 import { iconSvg, IconLib, loadIconLib, searchIcons } from '../../../utils/whiteboard/icons';
 import { svgDataUrl } from '../../../utils/whiteboard/svg';
 import { Icon } from '../icons';
 import { shapePath } from './WbNodeView';
+import { useTablistKeys } from '../useMenuKeys';
 
 /**
  * Öğeler paneli (Canva'daki gibi): tüm şekiller ve gruplanmış hazır çizimler
@@ -39,6 +40,9 @@ export const WbElements: React.FC<{
     onClose: () => void;
 }> = ({ onShape, onEmoji, onIcon, onClose }) => {
     const [group, setGroup] = useState(1);
+    // Sekmeler okla gezilir, Tab'da yalnız seçili sekme durak (UI-ERS-08)
+    const tablistRef = useRef<HTMLDivElement>(null);
+    useTablistKeys(tablistRef);
     const ICONS = ELEMENT_GROUPS.length;
     const [lib, setLib] = useState<IconLib | null>(null);
     const [libError, setLibError] = useState(false);
@@ -68,7 +72,7 @@ export const WbElements: React.FC<{
                     </button>
                 ))}
             </div>
-            <div className="flex flex-wrap gap-1" role="tablist" aria-label="Çizim grupları">
+            <div ref={tablistRef} className="flex flex-wrap gap-1" role="tablist" aria-label="Çizim grupları">
                 {[...ELEMENT_GROUPS.map(g => g.label), 'İkonlar'].map((label, i) => (
                     <button key={label} type="button" role="tab" aria-selected={group === i} className={`h-7 px-2.5 rounded-full border-0 cursor-pointer text-[12.5px] ${group === i ? 'm-tone-accent font-semibold' : 'm-fill-2 m-text-2'}`} onClick={() => setGroup(i)}>{label}</button>
                 ))}
