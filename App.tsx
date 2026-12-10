@@ -3032,6 +3032,7 @@ const App: React.FC = () => {
           onUpdateCalendar={(c: CalendarSettings) => updateActiveProject(p => ({ ...p, settings: { ...p.settings, ...c } }))}
           onApplyRcImport={(next: Project) => updateActiveProject(p => (p.id === next.id ? { ...next, updatedAt: new Date().toISOString() } : p))}
           onSaveRcPlan={(plan: RcPlan) => updateActiveProject(p => ({ ...p, rcPlan: plan }))}
+          onNameSprints={(names: Record<number, string>, label: string) => { setSprintNames(prev => ({ ...prev, ...names })); announce(label); }}
           onUpdatePlanRules={(planRules: PlanRules) => updateActiveProject(p => ({ ...p, settings: { ...p.settings, planRules } }))}
           initialMode={entry?.planningMode}
         />

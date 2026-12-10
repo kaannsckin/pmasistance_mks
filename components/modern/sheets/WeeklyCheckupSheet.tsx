@@ -122,7 +122,7 @@ const WeeklyCheckupSheet: React.FC<{ project: Project; onClose: () => void; onVi
     return (
         <Sheet wide title="Haftalık check-up" subtitle={subtitle} onClose={onClose}
             headerAction={plan.rc && jiraKey ? <button type="button" className="m-icon-btn" aria-label="Jira'dan yenile" title="Jira'dan yenile" disabled={state.status === 'loading'} onClick={() => setRefresh(n => n + 1)}><Icon name="refresh" /></button> : undefined}>
-            {!plan.rc && <p className="m-0 text-[14px] m-text-3">Bu projede adlı sprint (RC1, RC2 …) yok. Check-up, sprint adıyla etiketlenen Jira kayıtlarını okur; sprint adlarını proje ayarlarında tanımlayın.</p>}
+            {!plan.rc && <p className="m-0 text-[14px] m-text-3">Bu projede adlı sprint (RC1, RC2 …) yok. Check-up, sprint adıyla etiketlenen Jira kayıtlarını okur; sprintleri Planlama › RC planı'ndan ya da Zaman çizelgesi › Planı düzenle › sprint başlığındaki ⋯ › Yeniden adlandır ile adlandırın.</p>}
             {plan.rc && !jiraKey && (
                 <p className="m-0 text-[14px] m-text-3">Projenin Jira anahtarı yok.{onOpenSettings && <> <button type="button" className="m-btn m-btn-plain !min-h-[32px] !px-1" onClick={onOpenSettings}>Ayarlar › Jira</button> sekmesinden ekleyin.</>}</p>
             )}

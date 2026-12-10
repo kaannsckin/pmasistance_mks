@@ -88,8 +88,20 @@ const LaneMenu: React.FC<{ label: string; items: { label: string; danger?: boole
     const toggle = () => {
         if (pos) { setPos(null); return; }
         const r = ref.current!.getBoundingClientRect();
-        setPos({ position: 'fixed', top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) });
+        const right = Math.max(8, window.innerWidth - r.right);
+        // Altta yer yoksa yukarı açılır: menü pencerenin dışına taşmaz (UI-AKS-03; 1440×900'de "Yeniden adlandır" görünmüyordu)
+        const height = items.length * 44 + 12;
+        const below = window.innerHeight - r.bottom - 8;
+        setPos(below >= height || r.top < height
+            ? { position: 'fixed', top: Math.min(r.bottom + 4, Math.max(8, window.innerHeight - height - 8)), right }
+            : { position: 'fixed', bottom: window.innerHeight - r.top + 4, right });
     };
+    useEffect(() => {
+        if (!pos) return;
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setPos(null); ref.current?.focus(); } };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [pos]);
     return (
         <>
             <button ref={ref} type="button" className="m-icon-btn" aria-label={label} aria-haspopup="menu" aria-expanded={!!pos} onClick={toggle}><Icon name="more" /></button>
