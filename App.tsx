@@ -572,6 +572,10 @@ const App: React.FC = () => {
 
   // ---- Kimlik + kapsam ----
   const identity = useMemo(() => (workspace ? identityOf(workspace) : { role: 'py' as UserRole }), [workspace]);
+  // Yazma hakkı biterse (kimlik ya da açık proje değişti) açık görev formu kapanır; hak geri
+  // geldiğinde eski form kendiliğinden yeniden görünmez
+  const canWriteActive = !!workspace && !!activeProject && canEditProjectContent(workspace, identity, activeProject.id);
+  useEffect(() => { if (isFormModalOpen && !canWriteActive) setIsFormModalOpen(false); }, [isFormModalOpen, canWriteActive]);
   // Bölüm sorumluları uygun kişi aramasında aday sayılmaz (B-008)
   const departmentLeads = useMemo(() => departmentLeadIds(workspace?.departments), [workspace?.departments]);
   // Ekran yetkileri (admin değiştirebilir; not gizliliği kilitli)
@@ -942,6 +946,18 @@ const App: React.FC = () => {
     });
   }, [storeProjectChange, updateWorkspace]);
   const updateActiveProject = useCallback((updater: (p: Project) => Project) => updateProjectById(null, updater), [updateProjectById]);
+  // Görev formu yalnız projeye yazabilene açılır: kaydı merkezi koruma zaten reddeder, ama
+  // yazamayan kişi formu doldurup sonra reddedilmemeli (yazma koruması, UI-AKS-02)
+  const openTaskForm = useCallback((task: Task | null): boolean => {
+    const ws = workspaceRef.current;
+    if (!ws?.activeProjectId || !canEditProjectContent(ws, identityOf(ws), ws.activeProjectId)) {
+      setFlowNotice(PROJECT_EDIT_DENIED);
+      return false;
+    }
+    setEditingTask(task);
+    setIsFormModalOpen(true);
+    return true;
+  }, []);
 
   // Kural setleri: günlük (zamanlanmış) kurallar açılışta ve uygulama açıkken yarım saatte bir denetlenir
   const runDailyRules = useCallback(() => {
@@ -2840,7 +2856,7 @@ const App: React.FC = () => {
       />
     );
     const viewTask = (t: Task) => { setViewingTask(t); setIsDetailModalOpen(true); };
-    const editTask = (t: Task) => { setEditingTask(t); setIsFormModalOpen(true); };
+    const editTask = (t: Task) => { openTaskForm(t); };
     // Görev silme: onay hangi görevin silineceğini yazar, çift tıkın ikinci tıkı yok sayılır,
     // silme geri alınabilir (UI-KRC-03)
     const deleteTask = (taskId: string) => {
@@ -2863,12 +2879,10 @@ const App: React.FC = () => {
       });
     };
     const notifyTask = (t: Task) => { setTeamsTask(t); setIsTeamsModalOpen(true); };
-    const newTask = () => { setEditingTask(null); setIsFormModalOpen(true); };
+    const newTask = () => { openTaskForm(null); };
     const celebrate = (message: string) => setEgg({ kind: 'celebrate', message });
     const convertRequest = (r: CustomerRequest) => {
-      setConvertingRequestId(r.id);
-      setEditingTask(taskDraftFromRequest(r, resources[0]?.name || ''));
-      setIsFormModalOpen(true);
+      if (openTaskForm(taskDraftFromRequest(r, resources[0]?.name || ''))) setConvertingRequestId(r.id);
     };
 
     // Sprint ekleme/silme (klasik pano ve modern zaman çizelgesi ortak)
@@ -3175,8 +3189,8 @@ const App: React.FC = () => {
         return (
           <TaskGallery
             tasks={tasks} resources={resources}
-            onEditTask={(t) => { setEditingTask(t); setIsFormModalOpen(true); }} onViewTask={(t) => { setViewingTask(t); setIsDetailModalOpen(true); }}
-            onNotifyTask={(t) => { setTeamsTask(t); setIsTeamsModalOpen(true); }} onNewTask={() => { setEditingTask(null); setIsFormModalOpen(true); }}
+            onEditTask={(t) => { openTaskForm(t); }} onViewTask={(t) => { setViewingTask(t); setIsDetailModalOpen(true); }}
+            onNotifyTask={(t) => { setTeamsTask(t); setIsTeamsModalOpen(true); }} onNewTask={() => { openTaskForm(null); }}
             onDeleteTask={deleteTask}
             onDataImport={handleDataImport}
             onTaskStatusChange={(id, s) => setTasks(prev => prev.map(t => t.id === id ? { ...t, status: s } : t))}
@@ -3213,7 +3227,7 @@ const App: React.FC = () => {
             onInsertSprint={insertSprint}
             onDeleteSprint={deleteSprint}
             onOpenSettings={() => setIsSettingsModalOpen(true)}
-            onNewTask={() => { setEditingTask(null); setIsFormModalOpen(true); }}
+            onNewTask={() => { openTaskForm(null); }}
             onViewTaskDetails={(taskId) => { const t = tasks.find(x => x.id === taskId); if(t) { setViewingTask(t); setIsDetailModalOpen(true); } }}
           />
           )}
@@ -3229,9 +3243,9 @@ const App: React.FC = () => {
             tasks={tasks}
             resources={resources}
             onTaskStatusChange={(id, s) => setTasks(prev => prev.map(t => t.id === id ? { ...t, status: s } : t))}
-            onNewTask={() => { setEditingTask(null); setIsFormModalOpen(true); }}
+            onNewTask={() => { openTaskForm(null); }}
             onViewTask={(t) => { setViewingTask(t); setIsDetailModalOpen(true); }}
-            onEditTask={(t) => { setEditingTask(t); setIsFormModalOpen(true); }}
+            onEditTask={(t) => { openTaskForm(t); }}
             onDeleteTask={deleteTask}
           />
         );
@@ -3588,7 +3602,7 @@ const App: React.FC = () => {
                   aiEnabled={isAIChatEnabled}
                   onStatusReport={() => setIsStatusReportOpen(true)}
                   onWeeklyCheckup={() => setCheckupProjectId(activeProject.id)}
-                  onNewTask={canEditProjectContent(workspace, identity, activeProject.id) ? () => { setEditingTask(null); setIsFormModalOpen(true); } : undefined}
+                  onNewTask={canEditProjectContent(workspace, identity, activeProject.id) ? () => { openTaskForm(null); } : undefined}
                   onOpenWorkPackages={() => setIsWpManagerOpen(true)}
                   onOpenAutomation={() => setAutomationSheetProject(activeProject.id)}
                   onOpenReports={() => setReportSheetProject(activeProject.id)}
@@ -3642,7 +3656,7 @@ const App: React.FC = () => {
         </>
       )}
 
-      {isFormModalOpen && activeProject && workspace && (isModern ? (
+      {isFormModalOpen && activeProject && workspace && canWriteActive && (isModern ? (
         <TaskFormSheet
           task={editingTask}
           tasks={activeProject.tasks}
@@ -3686,7 +3700,7 @@ const App: React.FC = () => {
           authorName={currentActorName}
           canEdit={canEditProjectContent(workspace, identity, activeProject.id)}
           onClose={() => setIsDetailModalOpen(false)}
-          onEdit={(t: Task) => { setIsDetailModalOpen(false); setEditingTask(t); setIsFormModalOpen(true); }}
+          onEdit={(t: Task) => { if (openTaskForm(t)) setIsDetailModalOpen(false); }}
           onSave={handleUpdateTask}
           onJiraPull={canEditProjectContent(workspace, identity, activeProject.id) ? issue => handleJiraPull(activeProject.id, issue) : undefined}
           workflow={activeScheme.workflow}
@@ -3696,7 +3710,7 @@ const App: React.FC = () => {
           titles={workspace.titles}
         />
       ) : (
-        <TaskDetailModal task={liveViewingTask} onClose={() => setIsDetailModalOpen(false)} onEdit={(t) => { setIsDetailModalOpen(false); setEditingTask(t); setIsFormModalOpen(true); }} onSave={handleUpdateTask} />
+        <TaskDetailModal task={liveViewingTask} onClose={() => setIsDetailModalOpen(false)} onEdit={(t) => { if (openTaskForm(t)) setIsDetailModalOpen(false); }} onSave={handleUpdateTask} />
       ))}
       {isTeamsModalOpen && teamsTask && <TeamsMessageModal task={teamsTask} onClose={() => setIsTeamsModalOpen(false)} />}
       {isSettingsModalOpen && (
