@@ -237,3 +237,19 @@ Bu daldan sonra açık K2: UI-ERS-01 (görev ayrıntısı ve proje ayarları pen
 | UI-ERS-05 grafik, çubuk, sınırlar kayboluyor | Büyük bölümü `eeb79ae` ile gelmişti: kartlar, grafik çizgileri, durum ve ilerleme çubukları, takvim ve tahsis ısı haritaları görünüyor. Kalan: dolgulu düğmeler ("Yeni görev", "Durum raporu", "Düzenle", "Araçlar") ve filtre hapları ("2026", "Tüm projeler") sınırsız düz yazıya dönüşüyordu. | Zorlu renkte `.m-btn-primary`, `.m-btn-gray` ve `.m-pill` 1 px `ButtonText` sınır alır, birincil düğme 2 px. Yazı düğmeleri tasarım gereği sınırsız kaldı. | Pano 4/4, Ekip ve tahsis 7/7 dolgulu düğme ve hap sınırlı (açık ve koyu); diğer üç temada 4/4. Zorlu renk kapalıyken sınır 0/4 ve alan odağı eskisi gibi gölgeyle: normal görünüş değişmedi. Konsol hatası yok. |
 
 Bu daldan sonra K2'de yalnız UI-ERS-01 kalıyor (K3'e indirildi). Klasik arayüzdeki zorlu renk sorunları kapsam dışı (klasik atıl).
+
+### Pencere odağı (10 Aralık, yedinci dal)
+
+`claude/odak-pencere-17969060` dalı (main üstünde). Bulgudaki adımlarla klavyeyle ölçüldü (Burak, NEHİR, 1440×900). "D" pencere dışı, "İ" içi.
+
+| Yol | Main | Dal |
+|---|---|---|
+| Görev kodu (NHR-17) › görev ayrıntısı | Düzelmişti (`useModalFocus`, #113): açılışta odak pencerede, 40 Tab'ın 40'ı içeride, Esc ve Tamam odağı NHR-17'ye döndürüyor | Aynı (bozulmadı) |
+| Diğer › Ayarlar › proje ayarları | Açılış ve Tab doğru (40/40 içeride); **kapanınca odak `body`'ye düşüyordu**, çünkü açan menü satırı menüyle birlikte sayfadan kalkıyor | Kapanınca odak "Diğer" düğmesine dönüyor |
+| Planlama › Takvime aktar › "İş gücü eksik" uyarısı | **Kancasızdı:** odak uyarının dışında (12 Tab'ın 12'si dışarıda), Esc kapatınca odak açık takvim penceresinin arkasındaki "Takvime aktar"a düşüyor, sonra takvimde 20 Tab'ın 20'si dışarıda | Uyarıda 12/12 içeride; Esc yalnız uyarıyı kapatıyor, odak takvim penceresine geçiyor, takvimde 20/20 içeride; takvim kapanınca odak "Takvime aktar"a dönüyor |
+
+Kök neden ve düzeltme (`components/useModalFocus.ts`): Açan öğe bir menünün içindeyse menüyü açan düğme yedek dönüş yeri olarak tutulur. Pencere kapanınca altta açık bir kalıcı pencere varsa odak onun arkasına değil, ona döner. Kancayı kullanmayan üç kalıcı pencere kancaya bağlandı: takvim uyarısı, Wrapped "Bağlantıyla paylaş" ve "Video hazır". Wrapped pencereleri tarayıcıda açılmadı (kişisel çalışma alanı ve paylaşım ya da video dışa aktarma gerekiyor); yalnız kodla ve tür denetimiyle doğrulandı.
+
+Kapsam dışı kalan, ayrı konu: proje sekmelerindeki Diğer menüsü Enter ile açılınca odak düğmede kalıyor. Satırlara Tab ile ulaşılıyor ("Ayarlar" 10. Tab), ama aşağı ok menüye girmiyor; menü klavye gezinmesi K3 menü bulgularıyla (UI-ERS-17) birlikte ele alınmalı.
+
+Bu daldan sonra modern arayüzde açık K1 ya da K2 bulgu kalmadı; klasik arayüzdeki bulgular kapsam dışı (klasik atıl).

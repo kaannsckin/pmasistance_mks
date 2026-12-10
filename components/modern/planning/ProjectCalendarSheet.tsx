@@ -15,6 +15,7 @@ import { Icon } from '../icons';
 import { SelectionStrip, Sheet } from '../ui';
 import { sprintSpanOf as sprintSpanOfTask } from '../../../utils/sprintSpan';
 import TaskKeyButton from '../TaskKeyButton';
+import { useModalFocus } from '../../useModalFocus';
 
 /**
  * Proje takvimi (Planlama → Takvime aktar): sprint planını haftalık takvime
@@ -83,6 +84,9 @@ const ProjectCalendarSheet: React.FC<Props> = ({ project, people, leaves, canEdi
     const cal = useMemo(() => buildProjectCalendar({ project: edited, people, leaves, groupBy, unit }), [edited, people, leaves, groupBy, unit]);
     const changes = useMemo(() => calendarChanges(project.tasks, edits), [project.tasks, edits]);
     const calRef = useRef(cal);
+    // Aşırı yük uyarısı kalıcı pencere: odak içeride döner, Esc kapatır (UI-ERS-01)
+    const overloadRef = useRef<HTMLDivElement>(null);
+    useModalFocus(overloadRef, () => setOverloadOpen(false), overloadOpen && cal.overloads.length > 0);
     calRef.current = cal;
     const N = cal.sprints.length;
     const taskById = useMemo(() => new Map(edited.tasks.map(t => [t.id, t])), [edited.tasks]);
@@ -690,7 +694,7 @@ const ProjectCalendarSheet: React.FC<Props> = ({ project, people, leaves, canEdi
 
             {overloadOpen && cal.overloads.length > 0 && createPortal(
                 <div className="fixed inset-0 z-[80] flex items-center justify-center p-4" style={{ background: 'rgba(15,23,42,.35)' }}>
-                    <div role="alertdialog" aria-modal="true" aria-labelledby="pc-ov-title" className="m-surface rounded-2xl p-5 max-w-[560px] w-full flex flex-col gap-3 shadow-xl">
+                    <div ref={overloadRef} role="alertdialog" aria-modal="true" aria-labelledby="pc-ov-title" className="m-surface rounded-2xl p-5 max-w-[560px] w-full flex flex-col gap-3 shadow-xl">
                         <div className="flex items-center gap-2">
                             <Icon name="alert" size={20} className="m-ink-warn" />
                             <h2 id="pc-ov-title" className="m-0 text-[18px] font-bold m-text">İş gücü eksik planlanmış haftalar</h2>

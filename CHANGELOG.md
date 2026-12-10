@@ -29,6 +29,7 @@ buradan alır (`.github/workflows/exe.yml`).
 
 **Erişilebilirlik ve görünüm**
 - Açılır pencereler (Uygulama Ayarları dahil) açılınca odağı alır, Tab içeride döner, Esc kapatır, kapanınca odak açan düğmeye döner. Dar ekranda kapalı menü klavye sırasında yer almaz.
+- Menüden açılan pencere (ör. Diğer › Ayarlar) kapanınca odak sayfanın başına düşmez, menüyü açan düğmeye döner. Proje takvimindeki "İş gücü eksik" uyarısı ve Wrapped paylaşım ve video pencereleri de odağı içeride tutar ve Esc ile kapanır; uyarı kapanınca odak takvim penceresine döner, arkasına kaçmaz.
 - Ayarlar'da Gündüz/Gece ve renk teması seçilince hemen uygulanır; "Vazgeç", kapatma ve Esc seçimi geri alır.
 - Yüksek karşıtlık kipinde seçili öğeler, kart ve pencere sınırları ve veri renkleri görünür; koyu modda "Verileri sıfırla" okunur.
 - Takvim › Ekip doluluk tablosunda kapasitesi aşılan hücre yalnız renkle değil, ▲ işareti ve kalın kenarla da gösterilir; açıklamada "▲ Aşırı (kapasite aşıldı)" yazar. Renk körlüğünde "Aşırı" ile "Uygun" artık karışmaz.

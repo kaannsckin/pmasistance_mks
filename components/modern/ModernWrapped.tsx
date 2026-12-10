@@ -21,6 +21,7 @@ import { audioContextCtor, fadeOutSong, getSongSound, isLocalApp, playSong, stop
 import { cloudSoundsReachable } from '../../utils/cloudSounds';
 import { PRESENTATION_H, PRESENTATION_W, PresentationFrame, recordPresentationVideo } from '../../utils/wrappedPresentationVideo';
 import { sampleWrappedRows } from '../../utils/wrappedSample';
+import { useModalFocus } from '../useModalFocus';
 import { buildShareLink, publicWrappedSharingEnabled, shareBaseUrl, sharePayloadFor } from '../../utils/wrappedShareLink';
 import { Icon } from './icons';
 import JiraKeyLink from './JiraKeyLink';
@@ -740,6 +741,11 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
             .then(l => { if (alive) setShareLink(l); }).catch(() => { if (alive) setShareLink(''); });
         return () => { alive = false; };
     }, [shareBase, shareOpen, shareTasks, summary, current, song]);
+    // Paylaşım ve video pencereleri kalıcı: odak içeride döner, Esc kapatır (UI-ERS-01)
+    const shareRef = useRef<HTMLDivElement>(null);
+    const videoRef = useRef<HTMLDivElement>(null);
+    useModalFocus(shareRef, () => setShareOpen(false), !!(shareBase && shareOpen && summary));
+    useModalFocus(videoRef, () => setVideo(undefined), !!video);
     const copyLink = async () => {
         if (!shareBase || !shareLink) return;
         try { await navigator.clipboard.writeText(shareLink); setLinkCopied(true); window.setTimeout(() => setLinkCopied(false), 2000); } catch { /* pano izni yok: alan seçili kalır */ }
@@ -902,7 +908,7 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
             {capture && current && <StoryExportStage slides={slides} name={current.name} signal={capture.signal}
                 onProgress={(done, total) => setVideoJob({ step: 'frames', p: done / total })} onDone={capture.resolve} onError={capture.reject} />}
             {shareBase && shareOpen && summary && (
-                <div className="fixed inset-0 z-[86] flex items-center justify-center p-4 bg-black/60" role="dialog" aria-modal="true" aria-labelledby="wr-share-title" onClick={() => setShareOpen(false)}>
+                <div ref={shareRef} className="fixed inset-0 z-[86] flex items-center justify-center p-4 bg-black/60" role="dialog" aria-modal="true" aria-labelledby="wr-share-title" onClick={() => setShareOpen(false)}>
                     <div className="m-surface m-pop rounded-2xl p-5 flex flex-col gap-3 max-w-[480px] w-full" onClick={e => e.stopPropagation()}>
                         <div className="flex items-center justify-between gap-2">
                             <h2 id="wr-share-title" className="m-0 text-[17px] font-semibold m-text">Bağlantıyla paylaş</h2>
@@ -924,7 +930,7 @@ const ModernWrapped: React.FC<Props> = ({ projects, people, identity, onOpenTask
                 </div>
             )}
             {video && (
-                <div className="fixed inset-0 z-[86] flex items-center justify-center p-4 bg-black/60" role="dialog" aria-modal="true" aria-label="Wrapped videosu" onClick={() => setVideo(undefined)}>
+                <div ref={videoRef} className="fixed inset-0 z-[86] flex items-center justify-center p-4 bg-black/60" role="dialog" aria-modal="true" aria-label="Wrapped videosu" onClick={() => setVideo(undefined)}>
                     <div className="m-surface m-pop rounded-2xl p-4 flex flex-col gap-3 max-w-[420px] w-full" onClick={e => e.stopPropagation()}>
                         <div className="flex items-center justify-between gap-2">
                             <h2 className="m-0 text-[17px] font-semibold m-text">Video hazır</h2>
