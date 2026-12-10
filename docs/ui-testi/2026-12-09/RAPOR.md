@@ -226,3 +226,14 @@ PY'nin kendi projesini devredebilmesi (rol tasarımı) değiştirilmedi; onay ve
 | UI-GRS-13 Gece'de uyarı bildirimi %84 saydam | Bildirim yeni `.m-notice-bad` sınıfıyla çiziliyor: kırmızı ton opak yüzeyin ve zeminin üstüne bindiriliyor; renk, kenar ve gölge aynı. Klasik ve modern aynı bildirimi kullanıyor. | Klasik (Gece ve Gündüz), Mert: Görevler › "Sil" onay sormadan "yalnız projenin PY'si düzenleyebilir" bildirimini gösteriyor; arkaya yeşil/mor desen konunca bildirimin pikselleri değişmiyor. Modern'de salt okunur kullanıcıya yazma düğmesi gösterilmediği için bildirim bu yoldan tetiklenemiyor; aynı işaretleme `.ui-modern` köküne konup gerçek CSS ile ölçüldü (Gece, varsayılan ve cam tema): opak. Eski sınıflarla (`m-tone-bad m-pop`) aynı ölçüm saydam çıkıyor, yani ölçüm farkı yakalıyor. |
 
 Bu daldan sonra açık K2: UI-ERS-01 (görev ayrıntısı ve proje ayarları penceresinde odak içeri taşınmıyor; K3'e indirildi), UI-ERS-04 ve UI-ERS-05 (zorlu renk kipinde elle sınanmadı).
+
+### Zorlu renk (10 Aralık, altıncı dal)
+
+`claude/zorlu-renk-17969055` dalı (main üstünde). Ölçüm Chromium'un zorlu renk öykünmesiyle yapıldı (`forcedColors: 'active'`, açık ve koyu sistem); gerçek Windows yüksek karşıtlık temalarında elle denenmedi.
+
+| Konu | Main'deki durum | Düzeltme | Doğrulama |
+|---|---|---|---|
+| UI-ERS-04 alanlarda odak görünmüyor | Açık kaldı: `.m-input:focus` odağı yalnız kenar rengi ve gölgeyle veriyordu, zorlu renkte ikisi de siliniyor. Görev formunda metin alanı 30/1348, seçim kutusu 11/1348 piksel (ZAYIF). | Zorlu renkte alan odağı ve beyaz tahta tuvali 2 px `Highlight` çerçeve alır. | Görev formu, açık ve koyu: metin 2710/1348, seçim 2691/1348 (GÖRÜNÜR). Aurora, Pro, Kil × açık/koyu: 6/6 görünür. |
+| UI-ERS-05 grafik, çubuk, sınırlar kayboluyor | Büyük bölümü `eeb79ae` ile gelmişti: kartlar, grafik çizgileri, durum ve ilerleme çubukları, takvim ve tahsis ısı haritaları görünüyor. Kalan: dolgulu düğmeler ("Yeni görev", "Durum raporu", "Düzenle", "Araçlar") ve filtre hapları ("2026", "Tüm projeler") sınırsız düz yazıya dönüşüyordu. | Zorlu renkte `.m-btn-primary`, `.m-btn-gray` ve `.m-pill` 1 px `ButtonText` sınır alır, birincil düğme 2 px. Yazı düğmeleri tasarım gereği sınırsız kaldı. | Pano 4/4, Ekip ve tahsis 7/7 dolgulu düğme ve hap sınırlı (açık ve koyu); diğer üç temada 4/4. Zorlu renk kapalıyken sınır 0/4 ve alan odağı eskisi gibi gölgeyle: normal görünüş değişmedi. Konsol hatası yok. |
+
+Bu daldan sonra K2'de yalnız UI-ERS-01 kalıyor (K3'e indirildi). Klasik arayüzdeki zorlu renk sorunları kapsam dışı (klasik atıl).
