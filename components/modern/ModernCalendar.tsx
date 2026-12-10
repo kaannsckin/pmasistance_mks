@@ -195,8 +195,9 @@ const ModernCalendar: React.FC<ModernCalendarProps> = ({ workspace, identity, on
                                                     return (
                                                         <td key={i} className="p-0">
                                                             <div title={title} aria-label={`${row.label}, ${title}`}
-                                                                className={`relative h-10 rounded-lg flex items-center justify-center text-[13px] font-semibold m-tabular ${TONE_CLASS[tone]}`}
+                                                                className={`relative h-10 rounded-lg flex items-center justify-center text-[13px] font-semibold m-tabular ${TONE_CLASS[tone]} ${tone === 'over' ? 'm-cell-over' : ''}`}
                                                                 style={isThisYear && i === m ? { boxShadow: 'inset 0 0 0 2px var(--m-accent)' } : undefined}>
+                                                                {tone === 'over' && <span aria-hidden="true" className="mr-0.5">▲</span>}
                                                                 {label}
                                                                 {!tasksMetric && c.tasks > 0 && (
                                                                     <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full m-accent-bg text-[11px] font-bold flex items-center justify-center">{c.tasks}</span>
@@ -245,7 +246,7 @@ const ModernCalendar: React.FC<ModernCalendarProps> = ({ workspace, identity, on
                                     <>
                                         <span className="inline-flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded m-tone-ok"></span>Uygun</span>
                                         <span className="inline-flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded m-tone-warn"></span>Dolu (%85+)</span>
-                                        <span className="inline-flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded m-tone-bad"></span>Aşırı</span>
+                                        <span className="inline-flex items-center gap-1.5"><span className="h-3.5 px-0.5 rounded m-tone-bad m-cell-over inline-flex items-center text-[10px] leading-none" aria-hidden="true">▲</span>Aşırı (kapasite aşıldı)</span>
                                         <span className="inline-flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded m-tone-hold"></span>İzin</span>
                                         <span className="inline-flex items-center gap-1.5"><span className="w-[18px] h-[18px] rounded-full m-accent-bg text-[11px] font-bold inline-flex items-center justify-center">2</span>Görev termini</span>
                                     </>
