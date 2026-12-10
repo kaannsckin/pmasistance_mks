@@ -113,6 +113,7 @@ import { AiAction, applyAction, validateAction } from './utils/ai/actions';
 import WorkPackageManager from './components/WorkPackageManager';
 import CalendarView from './components/CalendarView';
 import { analyzeDataHealth, applyHealthFix, HealthFix } from './utils/dataHealth';
+import { revertOwnerChange } from './utils/ownerChange';
 import { appendAudit, AUDIT_ACTION_LABELS } from './utils/audit';
 import { riskScore } from './utils/risks';
 import { upsertLeave } from './utils/availability';
@@ -1092,17 +1093,22 @@ const App: React.FC = () => {
         : (!personId ? `"${project0.name}" projesi sahipsiz kalacak; hiçbir proje yöneticisi göremeyecek. Devam edilsin mi?` : null);
       if (message && !window.confirm(message)) return;
     }
+    let changed: { name: string; previous: string | undefined; ownerName: string } | null = null;
     updateWorkspace(ws => {
       const project = ws.projects.find(p => p.id === projectId);
       if (!canAssignProjectOwner(ws, identityOf(ws), projectId)) { setFlowNotice(PROJECT_EDIT_DENIED); return ws; }
       const ownerName = personId ? (() => { const o = ws.people.find(p => p.id === personId); return o ? `${o.firstName} ${o.lastName}`.trim() : personId; })() : 'boş';
+      if (project && (project.pmPersonId || undefined) !== (personId || undefined)) changed = { name: project.name, previous: project.pmPersonId, ownerName };
       const next = {
         ...ws,
         projects: ws.projects.map(p => p.id === projectId ? { ...p, pmPersonId: personId, updatedAt: new Date().toISOString() } : p),
       };
       return appendAudit(next, 'project.owner', `"${project?.name || projectId}" sahibi: ${ownerName}`, projectId);
     });
-  }, [updateWorkspace]);
+    // Yanlışlıkla devredilen proje geri alınabilir (UI-KRC-13); proje hâlâ yeni sahibindeyse
+    const c = changed as { name: string; previous: string | undefined; ownerName: string } | null;
+    if (c) showUndo(personId ? `"${c.name}" sahibi: ${c.ownerName}` : `"${c.name}" sahipsiz bırakıldı`, revertOwnerChange(projectId, c.previous, personId));
+  }, [updateWorkspace, showUndo]);
 
   // PoC Bulgu Takip Excel'i → proje (yeni ya da Test No eşleşmesiyle güncelleme); PY gerekirse havuza açılır
   const handleApplyPocImport = useCallback((pkg: PocImportPackage, choice: PocImportChoice) => {
