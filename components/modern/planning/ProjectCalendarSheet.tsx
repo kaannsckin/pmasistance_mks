@@ -187,14 +187,19 @@ const ProjectCalendarSheet: React.FC<Props> = ({ project, people, leaves, canEdi
 
     const weekHead = (compact = false) => (
         <div className="pc-row">
-            <div className="pc-lab" />
+            {/* Bugün hiçbir sütunda değilse (ör. önceki sprintin test haftası) sütunlardan önce yazılır */}
+            <div className="pc-lab">
+                {!compact && cal.todayAt.index < 0 && (
+                    <span className="pc-k is-today">Bugün {dm(today)}{cal.todayAt.testOf ? ` · ${cal.todayAt.testOf.name || `Sprint ${cal.todayAt.testOf.version}`} testi` : ''}</span>
+                )}
+            </div>
             {cal.sprints.map((s, i) => (
                 <button key={s.version} type="button" className={`pc-wk ${s.kind === 'test' ? 'is-test' : s.kind === 'after' ? 'is-after' : ''}`} aria-pressed={col === i} onClick={() => setWeek(i)}
                     aria-label={`H${i + 1}, Sprint ${s.version}, ${dm(s.start)} – ${dm(s.end)}: hafta özeti`}>
                     <span className="pc-t">H{i + 1}{compact ? '' : ` · Sprint ${s.version}`}</span>
                     <span className="pc-d">{dm(s.start)}{compact ? '' : ` – ${dm(s.end)}`}</span>
                     {!compact && <span className="pc-k">{weekKind(cal, i)}</span>}
-                    {!compact && i === 0 && <> <span className="pc-k is-today">Bugün {dm(today)}</span></>}
+                    {!compact && i === cal.todayAt.index && <> <span className="pc-k is-today">Bugün {dm(today)}</span></>}
                     {!compact && i === cal.targetIndex && target && <> <span className="pc-k is-target">Hedef {dm(target)}</span></>}
                 </button>
             ))}

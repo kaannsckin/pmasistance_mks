@@ -823,6 +823,7 @@ html.dark .ui-modern .m-dialog { box-shadow: 0 0 0 1px #545458, var(--m-pop-shad
 .ui-modern .pc-wk.is-after { opacity: 0.8; }
 .ui-modern .pc-wk.is-after .pc-k, .ui-modern .pc-k.is-target { background: var(--m-bad-tint); color: var(--m-bad-ink); }
 .ui-modern .pc-k.is-today { background: var(--m-accent-tint); color: var(--m-accent-ink); }
+.ui-modern .pc-lab .pc-k { white-space: normal; }
 .ui-modern .pc-sec { padding: 14px 2px 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--m-label-3); }
 .ui-modern .pc-track { grid-column: 2 / -1; position: relative; min-height: 46px;
   background-image: repeating-linear-gradient(to right, transparent 0, transparent calc(100% / var(--n) - 1px), var(--m-sep) calc(100% / var(--n) - 1px), var(--m-sep) calc(100% / var(--n))); }

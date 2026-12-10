@@ -3,6 +3,7 @@ import { Project, ProjectKpi, Task, TaskStatus } from '../../types';
 import { createEmptyWorkspace, createProject } from '../workspace';
 import { DEFAULT_WORKFLOW } from '../workflow';
 import { applyFilter, breakdown, burnup, dimValues, labelFamilies, labelMatchesPrefix, milestonePlan, pivot, plannedDue, taskTotals } from './data';
+import { buildSprintWindows } from '../taskToAllocation';
 import { addKpiPoint, formatKpi, kpiDelta, kpiProgress, METRIC_BY_KEY, METRICS } from './metrics';
 import { addWidget, createWidget, defaultLayout, duplicateWidget, moveWidget, moveWidgetTo, removeWidget, sanitizeLayout, TEMPLATES, updateWidget } from './model';
 
@@ -87,6 +88,27 @@ describe('dashboard verisi', () => {
         const ms = milestonePlan(p.tasks, { kind: 'labels', prefix: 'MS' }, ctx(p), 'count', NOW);
         expect(ms.find(r => r.key === 'MS1')).toMatchObject({ start: '2026-12-01', end: '2026-12-31' });
         expect(breakdown(p.tasks, { kind: 'labels', prefix: 'PoC:' }, ctx(p)).map(r => r.key)).toEqual(['Karşılanmadı', 'Kısmen karşılandı', 'PoC yok']);
+    });
+
+    it('sprint taşlarının tarihleri sprint takviminden; görev terminleri sprinti "gecikti" yapmaz (UI-AKS-13)', () => {
+        const p = { ...project(), settings: { ...project().settings, projectStartDate: '2026-11-02', sprintDuration: 2, globalTestDays: 0, parallelTest: false } as Project['settings'] };
+        // Terminleri sprintten çok önce kalmış (eski veri) iki açık görev ve havuzdaki bir görev
+        p.tasks = [
+            { ...p.tasks[2], version: 2, dueDate: '2026-09-01', createdAt: '2026-08-15T00:00:00Z' },
+            { ...p.tasks[3], version: 3, dueDate: '2026-09-15' },
+            { ...p.tasks[4], version: 0, dueDate: '2026-12-01' },
+        ];
+        const ms = milestonePlan(p.tasks, { kind: 'sprint' }, ctx(p), 'count', NOW);
+        const byKey = Object.fromEntries(ms.map(r => [r.key, r]));
+        // Zaman çizelgesi ve proje takviminin kullandığı pencereyle birebir aynı
+        const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const [, w2, w3] = buildSprintWindows(p, 3);
+        expect(byKey['Sprint 2']).toMatchObject({ start: iso(w2.start), end: iso(w2.end), state: 'active' });
+        expect(byKey['Sprint 3']).toMatchObject({ start: iso(w3.start), end: iso(w3.end), state: 'planned' });
+        expect(iso(w2.start) <= '2026-11-20' && '2026-11-20' <= iso(w2.end)).toBe(true); // bugün Sprint 2'de
+        expect(byKey['Sprint 3'].daysLeft).toBeGreaterThan(0);
+        // Havuz sprint değildir: tarihleri kayıtlardan
+        expect(byKey['Havuz']).toMatchObject({ end: '2026-12-01' });
     });
 
     it('termin yoksa sprint planındaki bitiş, sürüm tarihinden önce gelir', () => {
