@@ -272,8 +272,8 @@ const TaskFormSheet: React.FC<TaskFormSheetProps> = ({ task, tasks, resources, p
                     </div>
                     {d.jiraId.trim() && (
                         <Field label="Jira kalan süre (saat)" htmlFor="tf-remaining" hint="Yerel kalan süreyi düzenler. Jira’ya yazmak için eşitleme yönünü seçin.">
-                            <input id="tf-remaining" type="number" min={0} max={10000} step="any" className="m-input" value={d.remainingEstimateHours ?? ''}
-                                onChange={e => set({ remainingEstimateHours: e.target.value === '' ? undefined : Math.min(10000, Math.max(0, e.target.valueAsNumber)) })} />
+                            <DecimalInput id="tf-remaining" max={10000} className="m-input m-tabular" value={d.remainingEstimateHours}
+                                onValue={n => set({ remainingEstimateHours: n })} onEmpty={() => set({ remainingEstimateHours: undefined })} />
                         </Field>
                     )}
                     <div className="grid gap-3 sm:grid-cols-2">
