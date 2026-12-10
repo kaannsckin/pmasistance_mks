@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useModalFocus } from './useModalFocus';
 import { ColorMode, ModernTheme, UiStyle } from '../types';
 import { COLOR_MODES, MODERN_THEMES } from '../utils/theme';
 import { SelectionStrip, ToggleSwitch } from './modern/ui';
@@ -163,10 +164,13 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
   const handleSave = () => {
     onSave(duration, startDate, persistenceEnabled, aiEnabled, theme);
   };
+  // Pencere davranışı (UI-ERS-01): odak içeri girer, Tab içeride döner, Esc kapatır, kapanınca odak geri döner
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useModalFocus(dialogRef, onClose);
 
   return (
     <div className="m-sheet-backdrop fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex justify-center items-center p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby="app-settings-title" className="m-app-dialog m-appearance-dialog bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-fade-in-up">
+      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="app-settings-title" className="m-dialog m-app-dialog m-appearance-dialog bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-fade-in-up">
         <div className="m-app-dialog-header flex justify-between items-center p-5 border-b dark:border-gray-700">
           <h2 id="app-settings-title" className="text-lg font-bold flex items-center text-gray-800 dark:text-white">
             <i aria-hidden="true" className="fa-solid fa-sliders mr-3 text-primary"></i>

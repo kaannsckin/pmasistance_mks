@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useModalFocus } from '../useModalFocus';
 import { RagStatus, UserRole, View } from '../../types';
 import { ROLE_LABELS } from '../../utils/allocations';
 import { useAssistantOptional } from '../assistant/AssistantContext';
@@ -161,6 +162,11 @@ const ModernSidebar: React.FC<ModernSidebarProps> = (props) => {
     // Yedek dosyası seçici menünün dışında: menü kapanınca (öğe tıklanınca) kaldırılırsa seçilen dosya okunmuyordu
     const backupRef = useRef<HTMLInputElement>(null);
     const assistant = useAssistantOptional();
+    // Dar ekranda açık çekmece pencere gibi davranır (UI-ERS-08): odak içeri girer, Tab içeride döner,
+    // Esc kapatır, kapanınca odak "Menüyü aç"a döner. Geniş ekranda kenar çubuğu sayfanın parçasıdır.
+    const navRef = useRef<HTMLElement>(null);
+    const drawerMode = isOpen && typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches;
+    useModalFocus(navRef, onClose, drawerMode);
     const person = people.find(p => p.id === currentPersonId);
     const go = (view: View) => { onNavigate(view); onClose(); };
     // Proje içindeyken üst menüde hiçbir genel ekran seçili görünmez
@@ -170,6 +176,7 @@ const ModernSidebar: React.FC<ModernSidebarProps> = (props) => {
         <>
             {isOpen && <div className="m-sidebar-overlay lg:hidden fixed inset-0 z-[65] bg-black/30" onClick={onClose} aria-hidden="true"></div>}
             <nav
+                ref={navRef}
                 id="modern-sidebar"
                 aria-label="Ana menü"
                 className={`m-sidebar m-surface border-r m-sep h-screen lg:sticky top-0 flex flex-col gap-5 px-3 py-4 overflow-y-auto ${isOpen ? 'is-open' : ''} ${compact ? 'is-collapsed' : ''}`}
