@@ -18,6 +18,20 @@ buradan alır (`.github/workflows/exe.yml`).
 **Proje kapsamı**
 - Proje yöneticisi başka bir yöneticinin projesini hiçbir yoldan (kayıtlı son proje, Yapılacaklar, asistan) açamaz; Yapılacaklar yalnız kapsamdaki projeleri listeler.
 
+**Yazma koruması**
+- Projeye yazamayan kullanıcıya (müdür, başka bir PY, PYB) görev formu açılmaz; "Düzenle" görevi görüntüler, "Sil" onay sormadan nedenini söyler. Proje başlığında "Salt okunur" etiketi görünür.
+- Tahsis hücresi, tahsis satırı ve plan onayı ekrandan bağımsız olarak da denetlenir: kilitli ya da onaydaki plana satır eklenmez, plan hücresi yazılmaz; onay, ret ve kilit açma yalnız "Tahsis planını onaylar" yetkisiyle ve sırayla yapılır.
+
+**Tahsis planı**
+- "Onayla & Kilitle" onay sorar, "Reddet" gerekçe ister; gerekçe tabloda ve proje yöneticisinin Yapılacaklar listesinde görünür.
+- Proje silinince tahsis satırları ve plan kilidi de silinir, geri al hepsini getirir; eskiden kalmış satırlar "Silinmiş proje" başlığıyla görünür ve silinebilir.
+- "Görevlerden öner" kişinin var olan satırına yazar, kaç hücrenin değiştiğini söyler ve geri alınabilir.
+
+**Erişilebilirlik ve görünüm**
+- Açılır pencereler (Uygulama Ayarları dahil) açılınca odağı alır, Tab içeride döner, Esc kapatır, kapanınca odak açan düğmeye döner. Dar ekranda kapalı menü klavye sırasında yer almaz.
+- Ayarlar'da Gündüz/Gece ve renk teması seçilince hemen uygulanır; "Vazgeç", kapatma ve Esc seçimi geri alır.
+- Yüksek karşıtlık kipinde seçili öğeler, kart ve pencere sınırları ve veri renkleri görünür; koyu modda "Verileri sıfırla" okunur.
+
 **Çalışma alanı adı**
 - Sol üstteki "… çalışma alanı" yazısı Yönetici konsolu › Uygulama › Çalışma alanı adı'ndan girilir; bulutla bütün kullanıcılara gelir, yalnız yönetici değiştirir. Kurum ve ekip adı depoda tutulmaz. Supabase'de bir kez `supabase/schema.sql` yeniden çalıştırılmalıdır.
 

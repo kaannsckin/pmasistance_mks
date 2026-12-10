@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useModalFocus } from './useModalFocus';
 import { ColorMode, ModernTheme, UiStyle } from '../types';
 import { COLOR_MODES, MODERN_THEMES } from '../utils/theme';
 import { SelectionStrip, ToggleSwitch } from './modern/ui';
@@ -163,16 +164,32 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
   const handleSave = () => {
     onSave(duration, startDate, persistenceEnabled, aiEnabled, theme);
   };
+  // Pencere davranışı (UI-ERS-01): odak içeri girer, Tab içeride döner, Esc kapatır, kapanınca odak geri döner
+  const dialogRef = useRef<HTMLDivElement>(null);
+  // Görünüm (Gündüz/Gece/Sistem) ve renk teması seçildiği an uygulanır ve kaydedilir; "Vazgeç",
+  // "Kapat" ve Esc pencere açıldığındaki görünüme döndürür (UI-GRS-03, UI-AKS-18). Arayüz seçimi
+  // (klasik/modern) bilerek hemen kalıcıdır: altındaki açıklama bunu söyler.
+  const openedWith = useRef({ colorMode, modernTheme });
+  const cancel = () => {
+    const initial = openedWith.current;
+    const patch = {
+      ...(colorMode !== initial.colorMode ? { colorMode: initial.colorMode } : {}),
+      ...(modernTheme !== initial.modernTheme ? { modernTheme: initial.modernTheme } : {}),
+    };
+    if (Object.keys(patch).length) onChangeAppearance(patch);
+    onClose();
+  };
+  useModalFocus(dialogRef, cancel);
 
   return (
     <div className="m-sheet-backdrop fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex justify-center items-center p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby="app-settings-title" className="m-app-dialog m-appearance-dialog bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-fade-in-up">
+      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="app-settings-title" className="m-dialog m-app-dialog m-appearance-dialog bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-fade-in-up">
         <div className="m-app-dialog-header flex justify-between items-center p-5 border-b dark:border-gray-700">
           <h2 id="app-settings-title" className="text-lg font-bold flex items-center text-gray-800 dark:text-white">
             <i aria-hidden="true" className="fa-solid fa-sliders mr-3 text-primary"></i>
             Uygulama Ayarları
           </h2>
-          <button aria-label="Kapat" onClick={onClose} className="m-app-dialog-close text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors">
+          <button aria-label="Kapat" onClick={cancel} className="m-app-dialog-close text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors">
             <i aria-hidden="true" className="fa-solid fa-times"></i>
           </button>
         </div>
@@ -320,7 +337,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
 
               <button 
                 onClick={() => { if(window.confirm('Tüm veriler silinecek! Onaylıyor musunuz?')) onResetData?.(); }}
-                className="w-full mt-4 py-2.5 rounded-xl border border-red-200 text-red-600 text-xs font-bold hover:bg-red-50 transition-colors"
+                className="w-full mt-4 py-2.5 rounded-xl border border-red-200 dark:border-red-400/50 text-red-600 dark:text-red-300 text-xs font-bold hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
               >
                   VERİLERİ SIFIRLA
               </button>
@@ -328,7 +345,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         <div className="flex justify-end items-center p-4 bg-gray-50 dark:bg-gray-900/50 border-t dark:border-gray-700">
-          <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-bold text-gray-500 dark:text-gray-300 hover:text-gray-800 dark:hover:text-white transition-colors">Vazgeç</button>
+          <button type="button" onClick={cancel} className="px-4 py-2 text-sm font-bold text-gray-500 dark:text-gray-300 hover:text-gray-800 dark:hover:text-white transition-colors">Vazgeç</button>
           <button
             type="button" onClick={handleSave}
             className="px-8 py-2.5 rounded-xl bg-primary text-white font-bold hover:opacity-90 shadow-lg shadow-primary/20 transition-all"

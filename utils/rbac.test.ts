@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    canAddAllocationToProject, canApplyProjectChange, canCreateProject, canEditActualCell, canEditAllocationCell,
+    canAddAllocationRow, canAddAllocationToProject, canApplyProjectChange, canChangePlanLock, canCreateProject, canDeleteAllocationRow, canWriteAllocationCell, canEditActualCell, canEditAllocationCell,
     canEditPlanCell, canEditProjectContent, Identity, identityNeedsPerson, identityOf, keepScopedWorkspaceEdits,
     managesPerson, ownsProject, seesAllProjects, visiblePersonIds, visibleProjectIds,
 } from './rbac';
@@ -186,5 +186,63 @@ describe('başkasının projesi', () => {
         expect(canApplyProjectChange(ws, py('pm1'), other, { ...other, whiteboards: [], updatedAt: 'now' })).toBe(true);
         expect(canApplyProjectChange(ws, py('pm2'), other, { ...other, name: 'x' })).toBe(true);
         expect(canApplyProjectChange(ws, { role: 'pyb_destek' }, other, { ...other, name: 'x' })).toBe(false);
+    });
+});
+
+describe('tahsis yazma kuralları veri katmanında', () => {
+    const lockWs = (status: 'draft' | 'submitted' | 'locked') => {
+        const ws = buildWs();
+        if (status !== 'draft') ws.planLocks = [{ projectId: ws.projects[1].id, year: 2026, status }];
+        return ws;
+    };
+
+    it('kilitli ya da onaydaki plana satır eklenmez, hücresi yazılmaz, satırı silinmez; gerçekleşen yazılır (UI-KRC-28)', () => {
+        for (const status of ['submitted', 'locked'] as const) {
+            const ws = lockWs(status);
+            const row = ws.allocations[0];
+            expect(canAddAllocationRow(ws, py('pm2'), ws.projects[1].id, 'pm1', 2026)).toBe(false);
+            expect(canWriteAllocationCell(ws, py('pm2'), row, 'plan')).toBe(false);
+            expect(canWriteAllocationCell(ws, py('pm2'), row, 'actual')).toBe(true);
+            expect(canDeleteAllocationRow(ws, py('pm2'), row)).toBe(false);
+        }
+        const ws = lockWs('draft');
+        expect(canAddAllocationRow(ws, py('pm2'), ws.projects[1].id, 'pm1', 2026)).toBe(true);
+        expect(canWriteAllocationCell(ws, py('pm2'), ws.allocations[0], 'plan')).toBe(true);
+        expect(canDeleteAllocationRow(ws, py('pm2'), ws.allocations[0])).toBe(true);
+    });
+
+    it('başka PY\'nin projesine ve salt okunur rollere tahsis yazılmaz', () => {
+        const ws = lockWs('draft');
+        const row = ws.allocations[0];
+        for (const id of [py('pm1'), { role: 'mudur' } as Identity, { role: 'pyb_destek' } as Identity]) {
+            expect(canWriteAllocationCell(ws, id, row, 'plan')).toBe(false);
+            expect(canWriteAllocationCell(ws, id, row, 'actual')).toBe(false);
+            expect(canDeleteAllocationRow(ws, id, row)).toBe(false);
+            expect(canAddAllocationRow(ws, id, ws.projects[1].id, 'worker', 2026)).toBe(false);
+        }
+    });
+
+    it('projesi silinmiş satırı tahsis giren roller temizler, salt okunur roller temizleyemez (UI-KRC-29)', () => {
+        const ws = buildWs();
+        const orphan = { ...ws.allocations[0], id: 'o1', projectId: 'silinmis' };
+        expect(canDeleteAllocationRow(ws, py('pm1'), orphan)).toBe(true);
+        expect(canDeleteAllocationRow(ws, { role: 'mudur' }, orphan)).toBe(false);
+    });
+
+    it('plan kilidi geçişi sırayı ve yetkiyi korur', () => {
+        const pB = (ws: WorkspaceData) => ws.projects[1].id;
+        const draft = lockWs('draft');
+        expect(canChangePlanLock(draft, py('pm2'), pB(draft), 2026, 'submitted')).toBe(true);
+        expect(canChangePlanLock(draft, py('pm1'), pB(draft), 2026, 'submitted')).toBe(false); // başka PY
+        expect(canChangePlanLock(draft, { role: 'mudur' }, pB(draft), 2026, 'locked')).toBe(false); // onaya gönderilmeden kilit yok
+        const sub = lockWs('submitted');
+        expect(canChangePlanLock(sub, { role: 'mudur' }, pB(sub), 2026, 'locked')).toBe(true);
+        expect(canChangePlanLock(sub, { role: 'mudur' }, pB(sub), 2026, 'draft')).toBe(true); // ret
+        expect(canChangePlanLock(sub, py('pm2'), pB(sub), 2026, 'locked')).toBe(false); // PY kendi planını onaylayamaz
+        expect(canChangePlanLock(sub, py('pm2'), pB(sub), 2026, 'draft')).toBe(false);
+        const locked = lockWs('locked');
+        expect(canChangePlanLock(locked, { role: 'mudur' }, pB(locked), 2026, 'draft')).toBe(true); // kilit açma
+        expect(canChangePlanLock(locked, py('pm2'), pB(locked), 2026, 'draft')).toBe(false);
+        expect(canChangePlanLock(locked, { role: 'mudur' }, 'yok', 2026, 'draft')).toBe(false);
     });
 });

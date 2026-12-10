@@ -172,3 +172,24 @@ Taşıma sırasında ek olarak: servis çalışanı yalnız uygulama dosyaların
 Sol üstteki "… çalışma alanı" yazısı Yönetici konsolu › Uygulama › Çalışma alanı adı'ndan girilir (bulutta yalnız yönetici değiştirir; Supabase'de `supabase/schema.sql` bir kez yeniden çalıştırılmalı). Kurum ve ekip adı depoya yazılmaz.
 
 Doğrulama: `tsc` temiz, 210 dosyada 1653 birim testi, Supabase yetki testleri (yeni: PY çalışma alanı adını değiştiremez), dört derleme ve OCR dahil yayın taraması geçti.
+
+### Yazma koruması ve K2 (10 Aralık, ikinci dal)
+
+`claude/yazma-korumasi-k2-179688614510583` dalı (PR #112'nin üstünde):
+
+| Konu | Düzeltme | Tarayıcıda doğrulama |
+|---|---|---|
+| Yazma koruması: görev formu | yeni (main'in merkezi korumasını tamamlar) | Müdür ATLAS'ta "Salt okunur" görüyor, "Yeni görev" ve panoda "+ Görev" yok; Burak NEHİR'de formu açıyor. |
+| Yazma koruması: tahsis ve plan kilidi | yeni, `rbac` kuralları ve birim testleri | Kurallar birim testlerinde; arayüz akışları aşağıda. |
+| UI-ERS-02 Ayarlar Esc, odak (ve Sheet'ler) | `eeb79ae` uyarlandı | Açılınca odak içeride, 40 Tab boyunca dışarı çıkmıyor; Esc kapatıyor, odak "Ayarlar"a dönüyor. 1023 px'te kapalı çekmece ilk 6 Tab'da yok. |
+| UI-ERS-04, UI-ERS-05 zorlu renk | `eeb79ae` uyarlandı | CSS kuralları; elle sınanmadı. |
+| UI-GRS-03 = UI-AKS-18 Vazgeç | `1b96e96`'nın amacı main'e göre yeniden yazıldı | Gece seçilince koyu, Vazgeç'te açık ve kayıtta Gündüz; Gece + Uygula kalıcı. |
+| UI-ERS-19 "VERİLERİ SIFIRLA" | yeni | Koyu modda eşik altı metin 1 → 0. |
+| UI-AKS-21 ret gerekçesi | `a97eb80` | Gerekçe ve reddeden kayıtta, tabloda ve Burak'ın Yapılacaklar'ında; gerekçesiz ret yapılmıyor. |
+| UI-KRC-28 kilitli plana satır | `a97eb80` + veri katmanı | Onaydaki PUSULA "Yeni Satır" listesinde yok, NEHİR var. |
+| UI-KRC-29 silinen projenin tahsisi | `a97eb80` | ATLAS silinince 9 satır ve kilit gidiyor; Geri Al proje, 9 satır ve kilidi getiriyor. |
+| UI-AKS-22, UI-AKS-23 salt okunur | `ddbe7dd`'nin modern kısmı | Yukarıdaki müdür doğrulaması. |
+
+`1268d3e` (tema ve kontrast) taşınmadı: main Gece/Gündüz'ü kendi yoluyla çözmüş; modern arayüzde Portföy, Yönetim, Tahsis, Takvim, Riskler ve Ayarlar koyu ve açık modda ölçüldü, kalan tek gerçek sorun UI-ERS-19'du. Klasik arayüz parçaları kararla kapsam dışı.
+
+Doğrulama: `tsc` temiz, 210 dosyada 1661 birim testi, dört derleme ve OCR dahil yayın taraması geçti; K1 tarayıcı doğrulamaları yeniden 6/6.

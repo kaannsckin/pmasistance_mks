@@ -29,6 +29,8 @@ interface ModernProjectHeaderProps {
     ownerName?: string;
     currentView: View;
     onNavigate: (view: View) => void;
+    /** Kullanıcı bu projeye yazamıyor: başlıkta "Salt okunur" etiketi görünür (UI-AKS-23) */
+    readOnly?: boolean;
     onBack: () => void;
     exec: boolean;
     aiEnabled: boolean;
@@ -67,7 +69,7 @@ const fmt = (iso?: string) => {
     return isNaN(d.getTime()) ? '' : d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
-const ModernProjectHeader: React.FC<ModernProjectHeaderProps> = ({ project, ownerName, currentView, onNavigate, onBack, exec, aiEnabled, onStatusReport, onWeeklyCheckup, onNewTask, onOpenWorkPackages, onOpenAutomation, onOpenReports, onOpenSettings, sections }) => {
+const ModernProjectHeader: React.FC<ModernProjectHeaderProps> = ({ project, ownerName, currentView, onNavigate, readOnly = false, onBack, exec, aiEnabled, onStatusReport, onWeeklyCheckup, onNewTask, onOpenWorkPackages, onOpenAutomation, onOpenReports, onOpenSettings, sections }) => {
     const [moreOpen, setMoreOpen] = useState(false);
     const shows = (s?: ProjectSectionKey) => !s || !sections || sections.has(s);
     // Testler sekmesi test panosu kurulu projede; kurulmamışsa "Daha fazla" menüsünden açılır
@@ -106,6 +108,8 @@ const ModernProjectHeader: React.FC<ModernProjectHeaderProps> = ({ project, owne
                             <h1 className="m-project-title m-0 text-[34px] leading-tight font-bold tracking-[-0.02em] m-text">{project.name}</h1>
                             {rag && <span className={`inline-flex items-center h-7 px-3 rounded-full text-[13px] font-semibold ${rag.tone}`}>{rag.label}</span>}
                             {!rag && <span className="inline-flex items-center h-7 px-3 rounded-full text-[13px] font-semibold m-tone-hold">{PROJECT_STATUS_LABEL[project.status]}</span>}
+                            {/* Yazma yetkisi yoksa ekranda söylenir: düzenleme düğmelerinin neden olmadığı anlaşılsın */}
+                            {readOnly && <span className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full text-[13px] font-semibold m-tone-hold" title="Bu projeyi görüntüleyebilir, değiştiremezsiniz"><Icon name="eye" size={14} />Salt okunur</span>}
                         </div>
                         <p className="m-0 text-[15px] m-text-3">{meta}</p>
                     </div>
