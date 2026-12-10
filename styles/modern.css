@@ -326,6 +326,8 @@
 .ui-modern .m-tone-ok { background-color: var(--m-ok-tint); color: var(--m-ok-ink); }
 .ui-modern .m-tone-warn { background-color: var(--m-warn-tint); color: var(--m-warn-ink); }
 .ui-modern .m-tone-bad { background-color: var(--m-bad-tint); color: var(--m-bad-ink); }
+/* Kapasite aşımı yalnız renkle anlatılmaz: kalın kenar ve ▲ (UI-ERS-03) */
+.ui-modern .m-cell-over { border: 2px solid var(--m-bad); }
 .ui-modern .m-tone-hold { background-color: var(--m-hold-tint); color: var(--m-hold-ink); }
 .ui-modern .m-tone-accent { background-color: var(--m-accent-tint); color: var(--m-accent-ink); }
 .ui-modern .m-ink-ok { color: var(--m-ok-ink); }
