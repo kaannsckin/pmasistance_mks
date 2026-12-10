@@ -545,10 +545,13 @@ const App: React.FC = () => {
     () => effectiveScheme({ projectSchemes: workspace?.projectSchemes }, workspace?.projects.find(p => p.id === workspace.activeProjectId)),
     [workspace?.projectSchemes, workspace?.projects, workspace?.activeProjectId]
   );
-  const activeProject = useMemo(
-    () => workspace?.projects.find(p => p.id === workspace.activeProjectId) ?? null,
-    [workspace]
-  );
+  // Açık proje yalnız kimliğin kapsamından seçilir (UI-AKS-02): PY başka PY'nin projesini (görevleri,
+  // notları) hiçbir yoldan açamaz; kayıtlı ya da bir ekranın verdiği kapsam dışı activeProjectId yok sayılır
+  const activeProject = useMemo(() => {
+    if (!workspace?.activeProjectId) return null;
+    const project = workspace.projects.find(p => p.id === workspace.activeProjectId);
+    return project && visibleProjectIds(workspace, identityOf(workspace)).has(project.id) ? project : null;
+  }, [workspace]);
 
   // Sprint tamamlama animasyonu: etkin projede bir sprintin son açık görevi hangi yoldan
   // (pano, liste, görev ayrıntısı, toplu düzenleme, eşitleme) biterse bitsin bir kez gösterilir.
@@ -641,7 +644,7 @@ const App: React.FC = () => {
     if (!confirmLeave()) return;
     // Proje bağlamı gerekiyorsa önce o projeyi aç, sonra ekrana geç
     if (item.projectId) {
-      setWorkspace(prev => (prev ? { ...prev, activeProjectId: item.projectId! } : prev));
+      setWorkspace(prev => (prev && visibleProjectIds(prev, identityOf(prev)).has(item.projectId!) ? { ...prev, activeProjectId: item.projectId! } : prev));
     }
     setCurrentView(item.view);
   }, []);
