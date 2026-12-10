@@ -611,11 +611,12 @@ const App: React.FC = () => {
     const ids = visibleProjectIds(workspace, identity);
     return workspace.projects.filter(p => ids.has(p.id) && projectPassesView(roleView, p));
   }, [workspace, identity, roleView, consoleMode]);
-  // Portföy sağlık sırası için skorlar (yalnız admin bu sırayı seçtiyse hesaplanır)
-  const portfolioScores = useMemo(() => {
-    if (!workspace || roleView.projectSort !== 'health') return undefined;
-    return new Map(portfolioHealth(workspace, new Date().getFullYear()).projects.map(h => [h.projectId, h.score]));
-  }, [workspace, roleView.projectSort]);
+  // Portföy sağlığı: Yönetim ekranıyla aynı hesaplanan skor ve bant (UI-AKS-01).
+  // Kenar çubuğu noktaları da buna dayanır (71 projede ~13 ms).
+  const portfolioHealthById = useMemo(() => {
+    if (!workspace || consoleMode) return undefined;
+    return new Map(portfolioHealth(workspace, new Date().getFullYear()).projects.map(h => [h.projectId, { score: h.score, band: h.band }] as const));
+  }, [workspace, consoleMode]);
   const needsPerson = useMemo(() => computeNeedsPerson(identity), [identity]);
   const visibleProjectIdSet = useMemo(() => new Set(visibleProjects.map(p => p.id)), [visibleProjects]);
 
@@ -2818,7 +2819,7 @@ const App: React.FC = () => {
           onSetOwner={handleSetProjectOwner}
           createRequest={newProjectRequest}
           sortKey={roleView.projectSort}
-          healthScores={portfolioScores}
+          health={portfolioHealthById}
         />
       );
     }
@@ -3602,7 +3603,7 @@ const App: React.FC = () => {
             expectationBadge={expectationBadge}
             reportBadge={attention.reportBadge}
             meetingBadge={attention.meetingBadge}
-            projects={visibleProjects.map(p => ({ id: p.id, name: p.name, rag: p.rag, openTasks: p.tasks.filter(t => t.status !== TaskStatus.Done).length }))}
+            projects={visibleProjects.map(p => ({ id: p.id, name: p.name, rag: p.rag, health: portfolioHealthById ? portfolioHealthById.get(p.id)?.band ?? 'none' : undefined, openTasks: p.tasks.filter(t => t.status !== TaskStatus.Done).length }))}
             activeProjectId={activeProject?.id ?? null}
             onOpenProject={handleOpenProject}
             canCreateProject={canCreateProject(identity)}

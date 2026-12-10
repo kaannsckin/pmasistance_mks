@@ -137,6 +137,12 @@ export interface ProjectCalendar {
     sprints: CalSprint[];
     /** Hedefin düştüğü sütun (yoksa -1) */
     targetIndex: number;
+    /**
+     * Bugünün yeri. index: bugünü kapsayan sütun (yoksa -1). Takvim geliştirmesi
+     * bitmiş sprinti göstermez; bugün o sprintin test haftasındaysa testOf onu
+     * adlandırır (ör. Sprint 13), böylece bugün gelecek sprintin sütununa yazılmaz.
+     */
+    todayAt: { index: number; testOf?: { version: number; name?: string } };
     /** Son sürüm sütunu (hedef - 1, test ekibi varsa) */
     lastRelease: number;
     targetDate?: string;
@@ -294,6 +300,15 @@ export const buildProjectCalendar = (input: CalendarInput): ProjectCalendar => {
         kind: targetIndex < 0 || i < targetIndex ? 'dev' : i === targetIndex && hasTesters ? 'test' : i > targetIndex ? 'after' : 'dev',
     }));
     const col = (version: number) => Math.max(0, Math.min(N - 1, version - 1 - first));
+    const todayDay = dayStart(today);
+    const todayIndex = sprints.findIndex(s => dayStart(s.start) <= todayDay && todayDay <= dayStart(s.end));
+    const prevWin = first > 0 ? all[first - 1] : undefined;
+    const inPrevTest = todayIndex < 0 && !!prevWin && dayStart(prevWin.testStart) <= todayDay && todayDay <= dayStart(prevWin.testEnd);
+    const prevName = prevWin ? project.settings.sprintNames?.[prevWin.sprint]?.trim() : '';
+    const todayAt: ProjectCalendar['todayAt'] = {
+        index: todayIndex,
+        ...(inPrevTest && prevWin ? { testOf: { version: prevWin.sprint, ...(prevName ? { name: prevName } : {}) } } : {}),
+    };
 
     // Gruplama anahtarı
     // İş paketi = Jira bileşeni; epic = Jira epic (workPackages); milestone = RC (adlı sprint)
@@ -474,7 +489,7 @@ export const buildProjectCalendar = (input: CalendarInput): ProjectCalendar => {
         people: peopleRows.filter(p => p.name !== UNASSIGNED && used3(p, c) > p.limit[c] + 0.05).map(p => ({ name: p.name, load: round2(used3(p, c)), limit: p.limit[c] })),
     })).filter(o => o.people.length);
     return {
-        sprints, targetIndex, lastRelease, targetDate: rules.targetDate, groupBy, groups, releases, people: peopleRows, team,
+        sprints, targetIndex, todayAt, lastRelease, targetDate: rules.targetDate, groupBy, groups, releases, people: peopleRows, team,
         packageLabels: pk.labels, packageLabelsAuto: pk.auto, parents, parentOf, overloads,
         unplanned: open.filter(t => !(t.version || 0) && pertOf(t) > 0),
         unestimated: open.filter(t => !(pertOf(t) > 0)),

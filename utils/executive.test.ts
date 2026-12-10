@@ -90,8 +90,13 @@ describe('executiveSummary', () => {
     it('proje sayısı, kritik ve sağlık yüzdesi içerir', () => {
         const s = executiveSummary(buildWs(), 2026, NOW);
         expect(s).toContain('2 proje');
-        expect(s).toContain('1 kritik');
-        expect(s).toContain('Portföy sağlığı %');
+        expect(s).toContain('Haftalık durum: 1 kritik');
+        expect(s).toMatch(/Portföy sağlığı %\d+ \((\d+ (sorunlu|izlemede|sağlıklı)(, )?)+\)\./);
+        // Sağlık sayıları hesaplanan bantlardan; elle verilen durum ondan sonra ve adıyla
+        const h = portfolioHealth(buildWs(), 2026, undefined, NOW);
+        const bad = h.projects.filter(p => p.band === 'bad').length;
+        if (bad) expect(s).toContain(`${bad} sorunlu`);
+        expect(s.indexOf('Portföy sağlığı')).toBeLessThan(s.indexOf('Haftalık durum'));
         expect(s).toContain('aşırı tahsis');
     });
 });

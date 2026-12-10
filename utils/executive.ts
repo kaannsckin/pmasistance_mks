@@ -152,12 +152,17 @@ export const executiveSummary = (ws: WorkspaceData, year: number, now: Date = ne
 
     const parts: string[] = [];
     parts.push(`${year}: ${projects.length} proje (${devam} devam, ${teklif} teklif).`);
+    // Sağlık sayıları hesaplanan skordan (Yönetim ve Portföy'deki "Sağlık" ile aynı);
+    // PY'nin elle verdiği durum ayrı ve adıyla ("Haftalık durum") söylenir (UI-AKS-01)
+    const band = { bad: 0, warn: 0, good: 0 };
+    health.projects.forEach(h => { band[h.band]++; });
+    const bandBits = [band.bad && `${band.bad} sorunlu`, band.warn && `${band.warn} izlemede`, band.good && `${band.good} sağlıklı`].filter(Boolean);
+    parts.push(`Portföy sağlığı %${health.orgScore}${bandBits.length ? ` (${bandBits.join(', ')})` : ''}.`);
     const ragBits: string[] = [];
     if (rag.red) ragBits.push(`${rag.red} kritik`);
     if (rag.amber) ragBits.push(`${rag.amber} riskli`);
     if (rag.green) ragBits.push(`${rag.green} yolunda`);
-    if (ragBits.length) parts.push(`${ragBits.join(', ')}.`);
-    parts.push(`Portföy sağlığı %${health.orgScore}.`);
+    if (ragBits.length) parts.push(`Haftalık durum: ${ragBits.join(', ')}.`);
     parts.push(`Plan ${planAA} AA, gerçekleşen ${actualAA} AA.`);
     if (over > 0) parts.push(`${over} kişi-ay aşırı tahsis var.`);
     if (highRisk > 0) parts.push(`${highRisk} yüksek risk izleniyor.`);

@@ -106,7 +106,7 @@ const ModernProjectHeader: React.FC<ModernProjectHeaderProps> = ({ project, owne
                     <div className="min-w-0 flex flex-col gap-1.5">
                         <div className="flex flex-wrap items-center gap-3">
                             <h1 className="m-project-title m-0 text-[34px] leading-tight font-bold tracking-[-0.02em] m-text">{project.name}</h1>
-                            {rag && <span className={`inline-flex items-center h-7 px-3 rounded-full text-[13px] font-semibold ${rag.tone}`}>{rag.label}</span>}
+                            {rag && <span className={`inline-flex items-center h-7 px-3 rounded-full text-[13px] font-semibold ${rag.tone}`} title="PY'nin elle verdiği haftalık durum; hesaplanan sağlık Portföy ve Yönetim'de"><span className="font-medium">Haftalık durum:</span>&nbsp;{rag.label}</span>}
                             {!rag && <span className="inline-flex items-center h-7 px-3 rounded-full text-[13px] font-semibold m-tone-hold">{PROJECT_STATUS_LABEL[project.status]}</span>}
                             {/* Yazma yetkisi yoksa ekranda söylenir: düzenleme düğmelerinin neden olmadığı anlaşılsın */}
                             {readOnly && <span className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full text-[13px] font-semibold m-tone-hold" title="Bu projeyi görüntüleyebilir, değiştiremezsiniz"><Icon name="eye" size={14} />Salt okunur</span>}

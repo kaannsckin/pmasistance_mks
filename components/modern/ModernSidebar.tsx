@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalFocus } from '../useModalFocus';
 import { RagStatus, UserRole, View } from '../../types';
+import type { HealthBand } from '../../utils/healthModel';
 import { ROLE_LABELS } from '../../utils/allocations';
 import { useAssistantOptional } from '../assistant/AssistantContext';
 import { RocketLogo } from './Eggs';
@@ -12,6 +13,12 @@ export interface SidebarProject {
     id: string;
     name: string;
     rag?: RagStatus;
+    /**
+     * Hesaplanan sağlık bandı (Portföy ve Yönetim'deki "Sağlık" ile aynı); 'none':
+     * skorlanmayan proje. Verilmişse nokta rengi ve sıra buna dayanır, elle verilen
+     * haftalık durum (rag) kullanılmaz (UI-AKS-01).
+     */
+    health?: HealthBand | 'none';
     openTasks: number;
 }
 
@@ -77,9 +84,16 @@ interface ModernSidebarProps {
 /** Kenar çubuğunda en fazla bu kadar proje; açık proje her zaman görünür, önce sorunlular */
 export const SIDEBAR_PROJECT_LIMIT = 8;
 const RAG_ORDER: Record<RagStatus | 'none', number> = { red: 0, amber: 1, none: 2, green: 3 };
+/** Sağlık bandı renkleri (ui.tsx BAND_META.dot ile aynı) */
+const BAND_DOT: Record<HealthBand, string> = { bad: 'var(--m-bad)', warn: 'var(--m-warn)', good: 'var(--m-ok)' };
+const HEALTH_ORDER: Record<HealthBand | 'none', number> = { bad: 0, warn: 1, none: 2, good: 3 };
+const rankOf = (p: SidebarProject) => (p.health ? HEALTH_ORDER[p.health] : RAG_ORDER[p.rag || 'none']);
+/** Projenin nokta rengi: hesaplanan sağlık, yoksa elle verilen haftalık durum */
+export const projectDot = (p: Pick<SidebarProject, 'rag' | 'health'>): string | undefined =>
+    p.health ? (p.health === 'none' ? undefined : BAND_DOT[p.health]) : p.rag ? RAG_DOT[p.rag] : undefined;
 export const sidebarProjects = (projects: SidebarProject[], activeId: string | null): SidebarProject[] => {
     if (projects.length <= SIDEBAR_PROJECT_LIMIT) return projects;
-    const sorted = [...projects].sort((a, b) => RAG_ORDER[a.rag || 'none'] - RAG_ORDER[b.rag || 'none'] || a.name.localeCompare(b.name, 'tr'));
+    const sorted = [...projects].sort((a, b) => rankOf(a) - rankOf(b) || a.name.localeCompare(b.name, 'tr'));
     const top = sorted.slice(0, SIDEBAR_PROJECT_LIMIT);
     const active = activeId ? projects.find(p => p.id === activeId) : undefined;
     return active && !top.some(p => p.id === active.id) ? [active, ...top.slice(0, SIDEBAR_PROJECT_LIMIT - 1)] : top;
@@ -253,8 +267,8 @@ const ModernSidebar: React.FC<ModernSidebarProps> = (props) => {
                                 className={`m-nav-item m-nav-project relative w-full flex items-center gap-3 min-h-[44px] px-2.5 rounded-[10px] text-[15px] text-left ${active ? 'm-accent-tint font-semibold' : 'm-row-link m-text'}`}
                             >
                                 {compact
-                                    ? <span aria-hidden="true" className="m-project-tile" style={p.rag ? { boxShadow: `inset 0 0 0 2px ${RAG_DOT[p.rag]}` } : undefined}>{projectInitials(p.name)}</span>
-                                    : <span aria-hidden="true" className="m-project-dot w-2.5 h-2.5 rounded-full flex-none" style={{ background: RAG_DOT[p.rag || 'none'] }}></span>}
+                                    ? <span aria-hidden="true" className="m-project-tile" style={projectDot(p) ? { boxShadow: `inset 0 0 0 2px ${projectDot(p)}` } : undefined}>{projectInitials(p.name)}</span>
+                                    : <span aria-hidden="true" className="m-project-dot w-2.5 h-2.5 rounded-full flex-none" style={{ background: projectDot(p) || RAG_DOT.none }}></span>}
                                 <span className="m-nav-label flex-1 min-w-0 truncate">{p.name}</span>
                                 {p.openTasks > 0 && <span className="m-nav-label text-[13px] m-text-3 m-tabular" aria-label={`${p.openTasks} açık görev`}>{p.openTasks}</span>}
                             </button>

@@ -29,6 +29,21 @@ describe('proje takvimi', () => {
         expect(cal.sprints.map(s => s.kind)).toEqual(['dev', 'dev', 'dev', 'dev', 'test', 'after']);
     });
 
+    it('bugün: kendi sütununda; önceki sprintin test haftasındaysa sütunlardan önce, o sprintin adıyla (UI-AKS-13)', () => {
+        expect(buildProjectCalendar({ project: project([]), today }).todayAt).toEqual({ index: 0 });
+        // Ardışık test: Sprint 13 geliştirme 17 Kas – 7 Ara, test 8–11 Ara; Sprint 14 14 Ara'da başlar
+        const seq = {
+            tasks: [], resources: team, workPackages: [], progressModel: undefined,
+            settings: { projectStartDate: '2026-01-01', sprintDuration: 3, globalTestDays: 4, sprintNames: { 13: 'RC2' } },
+        } as unknown as Project;
+        const inTest = buildProjectCalendar({ project: seq, today: new Date(2026, 11, 9) });
+        expect(inTest.sprints[0].version).toBe(14);
+        expect(inTest.todayAt).toEqual({ index: -1, testOf: { version: 13, name: 'RC2' } });
+        // Sprintin içinde: sütunu gösterilir, test açıklaması yok
+        const inSprint = buildProjectCalendar({ project: seq, today: new Date(2026, 11, 15) });
+        expect(inSprint.todayAt).toEqual({ index: 0 });
+    });
+
     it('iş paketleri: Jira bileşenine göre (bileşeni yoksa birim), öncelik ve hedefe yetişme', () => {
         const tasks = [
             task({ days: 2, version: 2, components: ['smtp'], labels: ['smtp', 'Öncelik: 9'] }),

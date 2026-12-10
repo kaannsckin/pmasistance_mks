@@ -86,9 +86,13 @@ const BAND_RANK: Record<HealthBand, number> = { bad: 0, warn: 1, good: 2 };
  * kırmızı/sarı işaretlediği ya da geciken görevi olanlar; en kötüsü başta.
  * Tamamlanan projeler hariç.
  */
+/** Dikkat isteyen proje ölçütü: Yönetim listesi ve Portföy göstergesi aynı ölçütü kullanır (UI-AKS-01) */
+export const needsAttention = (r: Pick<ExecProjectRow, 'status' | 'band' | 'overdueTasks' | 'rag'>): boolean =>
+    r.status !== 'tamamlandi' && (r.band !== 'good' || r.overdueTasks > 0 || r.rag === 'red' || r.rag === 'amber');
+
 export const attentionProjects = (rows: ExecProjectRow[], limit = 5): ExecProjectRow[] =>
     rows
-        .filter(r => r.status !== 'tamamlandi' && (r.band !== 'good' || r.overdueTasks > 0 || r.rag === 'red' || r.rag === 'amber'))
+        .filter(needsAttention)
         .sort((a, b) => BAND_RANK[a.band] - BAND_RANK[b.band] || a.score - b.score || b.overdueTasks - a.overdueTasks || a.name.localeCompare(b.name, 'tr'))
         .slice(0, limit);
 

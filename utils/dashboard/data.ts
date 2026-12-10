@@ -264,13 +264,20 @@ export const milestonePlan = (tasks: Task[], dim: DashboardDim, c: DimContext, m
     const scope = rows.reduce((s, r) => s + r.measure, 0) || 1;
     let cumPlan = 0, cumDone = 0;
     const today = dayIso(now);
+    // Sprint boyutunda taşın tarihleri projenin sprint takviminden gelir (UI-AKS-13): zaman çizelgesi,
+    // proje takvimi ve planlama aynı pencereyi gösterir. Görev terminlerinden türetilince aynı sprint
+    // panoda "42 gün geçti · Gecikti", zaman çizelgesinde "14 Ara'da başlıyor" görünüyordu.
+    const sprintOf = (r: BreakdownRow) => (dim.kind === 'sprint' ? r.tasks[0]?.version || 0 : 0);
+    const lastSprint = Math.max(0, ...rows.map(sprintOf));
+    const windows = lastSprint > 0 && c.project.settings ? buildSprintWindows(c.project, lastSprint) : [];
     return rows.map(r => {
-        // Taşın planı proje sürümünde varsa (aktarılan MS tarihleri) o esas alınır; yoksa kayıtlardan
+        // Taşın planı proje sürümünde ya da sprint takviminde varsa o esas alınır; yoksa kayıtlardan
         const v = versionNamed(c.project, r.key);
+        const w = windows[sprintOf(r) - 1];
         const dues = r.tasks.map(t => t.dueDate?.slice(0, 10)).filter((d): d is string => !!d).sort();
         const starts = r.tasks.map(t => (t.startedAt || t.createdAt || '').slice(0, 10)).filter(Boolean).sort();
-        const end = v?.releaseDate || dues[dues.length - 1];
-        const start = v?.startDate || (starts[0] && (!dues[0] || starts[0] < dues[0]) ? starts[0] : dues[0]);
+        const end = (w && dayIso(w.end)) || v?.releaseDate || dues[dues.length - 1];
+        const start = (w && dayIso(w.start)) || v?.startDate || (starts[0] && (!dues[0] || starts[0] < dues[0]) ? starts[0] : dues[0]);
         cumPlan += r.measure;
         cumDone += r.measureDone;
         const state: MilestoneRow['state'] = r.open === 0 ? 'done' : end && end < today ? 'late' : r.inProgress > 0 || r.done > 0 || (start && start <= today) ? 'active' : 'planned';
