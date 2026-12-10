@@ -1,19 +1,18 @@
-
 {
   "name": "Proje Planlama Asistanı",
   "short_name": "PlanAsistan",
-  "description": "PERT ve Akıllı Algoritmalar ile Proje Yönetim Sistemi",
+  "description": "Proje planlama, kapasite ve raporlama çalışma alanı",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f8fafc",
-  "theme_color": "#2563eb",
+  "theme_color": "#1d1d1f",
   "orientation": "any",
   "icons": [
     {
-      "src": "https://cdn-icons-png.flaticon.com/512/2098/2098402.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
     }
   ]
 }
