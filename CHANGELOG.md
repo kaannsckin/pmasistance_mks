@@ -15,6 +15,9 @@ buradan alır (`.github/workflows/exe.yml`).
 - Excel/CSV içe aktarma projede zaten olan görevi yeniden eklemez. Okunamayan bir proje kaydı açılmaz ama silinmez, uyarıda adıyla söylenir.
 - Yerel çalışma alanında "Yerel Kayıt" kapatılınca kayıtlı projeler silinmez, yalnız yeni değişiklikler yazılmaz; kalıcı uyarı gösterilir. Bulut çalışma alanında kapalıyken projelerin tarayıcı kopyası tutulmaz (veri bulutta).
 
+**Proje kapsamı**
+- Proje yöneticisi başka bir yöneticinin projesini hiçbir yoldan (kayıtlı son proje, Yapılacaklar, asistan) açamaz; Yapılacaklar yalnız kapsamdaki projeleri listeler.
+
 **Çalışma alanı adı**
 - Sol üstteki "… çalışma alanı" yazısı Yönetici konsolu › Uygulama › Çalışma alanı adı'ndan girilir; bulutla bütün kullanıcılara gelir, yalnız yönetici değiştirir. Kurum ve ekip adı depoda tutulmaz. Supabase'de bir kez `supabase/schema.sql` yeniden çalıştırılmalıdır.
 

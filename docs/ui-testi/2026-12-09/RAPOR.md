@@ -165,6 +165,8 @@ Kasım'daki altı K1 düzeltmesi ve kurtarma ekranını tamamlayan `8a1a457` mai
 | UI-KRC-06 bozuk görev beyaz ekran | `81204cd`, `2540ccc` | Bozuk görevli proje listesi açılıyor, çökme ve konsol hatası yok. |
 | UI-KRC-12 / UI-AKS-16 haftalık rapor taslağı | `81204cd` | Yazılmış madde varken kenar çubuğuna basınca "kaydedilmemiş değişiklikler var" sorusu; vazgeçince taslak yerinde. Telefonda yerleşim (UI-AKS-16'nın ikinci yarısı) ayrıca ele alınacak. |
 
+Kasım'ın kapsam düzeltmesi `8c947fb` (UI-AKS-02, UI-AKS-03) da uyarlandı: main yazma tarafını kendisi daha sıkı çözmüştü, okuma tarafı eklendi. Kayıtlı açık proje kapsam dışıysa açılmıyor, Yapılacaklar kapsamla sınırlı. Doğrulama: Burak'ın kenar çubuğunda yalnız PUSULA ve NEHİR; kayıtlı açık proje ATLAS iken ATLAS görevleri görünmüyor; müdür ekleme düğmesi görmüyor; Burak kendi projesine görev ekliyor.
+
 Taşıma sırasında ek olarak: servis çalışanı yalnız uygulama dosyalarını önbelleğe alıyor (güncelleme denetimi önbelleği büyütmüyor, API yanıtı önbelleğe girmiyor); simge ve manifest dış siteden yüklenmiyor; yedekten ve ham veriden geri yüklemede bulut üyeliği dosyadan alınmıyor; main'de sonradan eklenen "Jira kalan süre" alanı da ondalık virgül kabul ediyor.
 
 Sol üstteki "… çalışma alanı" yazısı Yönetici konsolu › Uygulama › Çalışma alanı adı'ndan girilir (bulutta yalnız yönetici değiştirir; Supabase'de `supabase/schema.sql` bir kez yeniden çalıştırılmalı). Kurum ve ekip adı depoya yazılmaz.
