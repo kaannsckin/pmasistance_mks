@@ -2898,11 +2898,14 @@ const App: React.FC = () => {
       />
     );
     const viewTask = (t: Task) => { setViewingTask(t); setIsDetailModalOpen(true); };
-    const editTask = (t: Task) => { openTaskForm(t); };
+    // Yazamayan kullanıcıda düzenleme görevi görüntüler (UI-AKS-22): form açılıp kayıtta reddedilmez
+    const editTask = (t: Task) => { if (!canWriteActive) { viewTask(t); return; } openTaskForm(t); };
     // Görev silme: onay hangi görevin silineceğini yazar, çift tıkın ikinci tıkı yok sayılır,
     // silme geri alınabilir (UI-KRC-03)
     const deleteTask = (taskId: string) => {
       const target = tasks.find(t => t.id === taskId);
+      // Yazamayana silme sorulmaz (UI-AKS-22): onaydan sonra reddedilmek yerine hemen söylenir
+      if (target && !canWriteActive) { setFlowNotice(PROJECT_EDIT_DENIED); return; }
       if (!target || !confirmDestructive(`"${target.name}" görevi silinecek. Emin misiniz?`)) return;
       const projectId = activeProject.id;
       const index = tasks.findIndex(t => t.id === taskId);
@@ -3636,6 +3639,7 @@ const App: React.FC = () => {
               {inProjectView && activeProject && (
                 <ModernProjectHeader
                   project={activeProject}
+                  readOnly={!canWriteActive}
                   ownerName={activeOwnerName}
                   currentView={currentView}
                   onNavigate={(v: View) => setCurrentView(v)}
