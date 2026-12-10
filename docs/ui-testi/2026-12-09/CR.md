@@ -1,6 +1,6 @@
 # UI/UX iyileştirme değişiklik talepleri (CR) · 2026-12-09
 
-Çarpışma testinin üçüncü koşusundan sonra üç ajandan, Deniz (görsel), Cem (akış) ve Ece (erişilebilirlik), hata düzeltmelerinin ötesinde iyileştirme önerileri alındı. Ajanlar 24 öneri yazdı; birleştirilince **14 CR** kaldı. Her CR bu koşuda görülen ekranlara ve ölçümlere dayanır. Ajanların tam metni: `tur1/<ajan>/cr.md`; Deniz'in önce/sonra maketleri: `kanit/cr/`.
+Çarpışma testinin üçüncü koşusundan sonra üç ajandan, Deniz (görsel), Cem (akış) ve Ece (erişilebilirlik), hata düzeltmelerinin ötesinde iyileştirme önerileri alındı. Ajanlar 24 öneri yazdı; birleştirilince **14 CR** kaldı (klasik arayüz kararından sonra 14 + 1; klasik CR'ı kapatıldı). Her CR bu koşuda görülen ekranlara ve ölçümlere dayanır. Ajanların tam metni: `tur1/<ajan>/cr.md`; Deniz'in önce/sonra maketleri: `kanit/cr/`.
 
 **Ana gözlem:** Üç ajan birbirinden habersiz aynı üç konuya vardı: kayıt güveni ("kaydedildi mi?"), telefonda alt bölge ve ortak pencere/menü katmanı. 72 bulgunun yaklaşık yarısı bu üç kök nedenden çıkıyor. Bu yüzden bu üç konu, hata hata düzeltmek yerine ortak bileşen olarak ele alınmalı.
 
@@ -22,20 +22,21 @@
 | 12 | Geniş tablolar için ortak düzen | GRS-04 | Orta | M | UI-KRC-10, -11, UI-GRS-15 |
 | 13 | Haftalık ritüel tek akışta: "Haftayı bitir" görünür, Jira yokken de çalışır | AKS-05 | Yüksek | L | UI-AKS-03, -04, -05, -06, -13 |
 | 14 | Rol bazlı "Bugün" ana ekranı | AKS-02 | Yüksek | L | UI-AKS-08, -15; günlük işler 3–6 tıktan 0–1 tıka |
-| — | **Klasik arayüz kararı:** tek tema mimarisi, duyarlı gezinme, odak ve zorlu renk belirteçleri | GRS-06, ERS-07, ERS-05 | Yüksek | L | UI-GRS-01, -02, -04, -08, -09, UI-ERS-04, -13, -15, UI-AKS-10 |
+| — | ~~Klasik arayüz: tek tema mimarisi ve duyarlı gezinme~~ · kapatıldı, klasik atıl kalır | GRS-06, ERS-07 | — | — | kapsam dışı |
+| 15 | Odak ve zorlu renk belirteçleri (yalnız modern) | ERS-05 | Orta | M | UI-ERS-04, -05, -13 |
 
 ## Önerilen sıra
 
-0. **Ön koşul:** Kasım düzeltmelerinin main'e alınması (`RAPOR.md` › Kasım düzeltmeleri ve main). CR 3, 5, 7 ve klasik arayüz CR'ı o düzeltmelerin üstüne kurulur.
+0. **Ön koşul:** Kasım düzeltmelerinin main'e alınması (`RAPOR.md` › Kasım düzeltmeleri ve main). CR 3, 5 ve 7 o düzeltmelerin üstüne kurulur.
 1. **Hızlı ve güvenlik:** CR 5 ve 6 (ikisi de S). CR 5, K1 bulgusu UI-KRC-01'in arayüzdeki tetiğini görünür kılıyor.
 2. **Ortak katman:** CR 1, 2, 3. Telefondaki K1 adayı (UI-AKS-16) ve bulguların yaklaşık yarısı bu üç CR'a bağlı. Aynı haftada yapılmalı: üçü de kabuk düzenine, bildirime ve gezinme korumasına dokunuyor.
 3. **Güven ve okuma:** CR 4, 7, 8, ardından CR 9 (yapılan düzeltmeyi kalıcı kılar).
-4. **Sürtünme:** CR 10, 11, 12.
+4. **Sürtünme:** CR 10, 11, 12, 15.
 5. **Ürün işleri:** CR 13 ve 14. İkisi de L; tasarım incelemesiyle başlamalı.
 
 ## Karar gerektirenler
 
-- **Klasik arayüzün geleceği.** Deniz ve Ece klasik arayüzü modern belirteçlerle yeniden çizmeyi ve dar ekran gezinmesi eklemeyi öneriyor (L). Klasik arayüzdeki görsel ve dar ekran bulgularının çoğu bunun kökünde. Seçenekler: (a) klasiği modern belirteçlere taşımak, (b) klasiği yalnız masaüstü olarak dondurup dar ekranda moderne yönlendirmek, (c) klasiği emekliye ayırmak. Karar verilene kadar bu CR sıraya alınmadı.
+- **Klasik arayüz: karar verildi (10 Aralık), atıl kalır.** Klasik arayüze yatırım yapılmaz; tek tema mimarisi, klasik için duyarlı gezinme ve klasik tema belirteçleri CR'ı kapatıldı. Yalnız klasikte görülen 10 bulgudan 9'u kapsam dışına alındı (UI-ERS-15, UI-GRS-01, -02, -04, -07, -08, -09, UI-ERS-16, UI-AKS-10). **UI-KRC-13 kapsamda kalır:** klasik Portföy'de PY projesini onaysız devredip kaybediyor; bu bir veri bütünlüğü sorunu ve klasik açık kaldıkça yaşanabilir. Modern arayüzde açılışta klasik üst çubuğun görünmesi (UI-GRS-14) modern bulgusu olarak CR 8'de kalır.
 - **Yeni bağımlılık.** CR 9 için `@axe-core/playwright` (geliştirme bağımlılığı) ve CI'da Chromium kurulumu gerekiyor.
 - **PY'nin elle verdiği durum.** CR 4'te proje sağlığını hesaplanan skor belirler; PY'nin elle seçtiği durum ayrı bir "PY görüşü" etiketi olarak kalır. Bu, ekranlarda gösterilen ana durumun kaynağını değiştiren bir ürün kararıdır.
 

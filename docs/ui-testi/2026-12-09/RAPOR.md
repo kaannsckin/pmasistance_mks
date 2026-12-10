@@ -146,3 +146,7 @@ Bir sonraki koşu, birleştirmeden sonra yalnız bu 41 bulguyu yeniden sınamal�
 Tam ekran görüntüleri (yaklaşık 200 MB) ve betikler bulut kapsayıcısındaki `ui-testi/2026-12-09/` altında; kapsayıcı kapanınca silinir.
 
 UI/UX iyileştirme değişiklik talepleri (Deniz, Cem, Ece): [`CR.md`](./CR.md).
+
+## Karar: klasik arayüz atıl (10 Aralık)
+
+Klasik arayüze yatırım yapılmayacak. Yalnız klasikte görülen 9 bulgu kapsam dışı: UI-ERS-15, UI-GRS-01, UI-GRS-02, UI-GRS-04, UI-GRS-07, UI-GRS-08, UI-GRS-09, UI-ERS-16, UI-AKS-10. UI-KRC-13 (klasik Portföy'de onaysız proje devri) veri bütünlüğü sorunu olduğu için kapsamda kalır. Kapsamdaki bulgu sayısı: 72 − 9 = 63 (K1 7, K2 14, K3 37, K4 5).
