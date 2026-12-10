@@ -1,5 +1,5 @@
-import { PermissionKey, PlanLock, Project, UserRole, WorkspaceData } from '../types.js';
-import { getPlanLockStatus } from './allocations.js';
+import { Allocation, PermissionKey, PlanLock, PlanLockStatus, Project, UserRole, WorkspaceData } from '../types.js';
+import { canApprovePlan, getPlanLockStatus } from './allocations.js';
 import { can, canFor, PermissionHolder, permissionsFor } from './permissions.js';
 
 /**
@@ -183,6 +183,43 @@ export const canAddAllocationToProject = (ws: WsLike, id: Identity, projectId: s
     if (project && ownsProject(project, id)) return true;
     // Bölüm sorumlusu bölümündeki bir kişi için ekleyebilir → satır formunda kişi bazlı doğrulanır
     return id.role === 'bolum_sorumlu' && !!managedDepartmentCode(ws, id);
+};
+
+/**
+ * Tahsis yazma kuralları veri katmanında (ekrandaki düğmelerden bağımsız son kontrol).
+ * Ekran aynı kuralları kullanır; bir ekran düğmeyi yanlışlıkla açık bıraksa da yazılmaz.
+ */
+type WsWithLocks = WsLike & { planLocks: PlanLock[] };
+
+/** Yeni tahsis satırı: kişi × proje düzenlenebilir ve o yılın planı taslakta (UI-KRC-28) */
+export const canAddAllocationRow = (ws: WsWithLocks, id: Identity, projectId: string, personId: string, year: number): boolean =>
+    canEditAllocationCell(ws, id, projectId, personId) && getPlanLockStatus(ws.planLocks, projectId, year) === 'draft';
+
+/** Tahsis hücresi yazılabilir mi: plan kilit taslakta, gerçekleşen kilitten bağımsız */
+export const canWriteAllocationCell = (ws: WsWithLocks, id: Identity, a: Allocation, field: 'plan' | 'actual'): boolean =>
+    field === 'plan'
+        ? canEditPlanCell(ws, id, ws.planLocks, a.projectId, a.personId, a.year)
+        : canEditActualCell(ws, id, a.projectId, a.personId);
+
+/**
+ * Tahsis satırı silinebilir mi: taslak plandaki düzenlenebilir satır; projesi silinmiş satırı
+ * (eski sürümlerden kalan) tahsis giren roller temizleyebilir.
+ */
+export const canDeleteAllocationRow = (ws: WsWithLocks, id: Identity, a: Allocation): boolean => {
+    if (!ws.projects.some(p => p.id === a.projectId)) return !id.projectIds && (id.role === 'py' || id.role === 'bolum_sorumlu');
+    return canEditPlanCell(ws, id, ws.planLocks, a.projectId, a.personId, a.year);
+};
+
+/**
+ * Plan kilidi geçişi: taslağı onaya yalnız satır girebilen gönderir; onay, ret ve kilit açma
+ * "Tahsis planını onaylar" yetkisidir. Geçiş sırası korunur (taslak → onayda → kilitli).
+ */
+export const canChangePlanLock = (ws: WsWithLocks, id: Identity, projectId: string, year: number, status: PlanLockStatus): boolean => {
+    if (!ws.projects.some(p => p.id === projectId)) return false;
+    const prev = getPlanLockStatus(ws.planLocks, projectId, year);
+    if (status === 'submitted') return prev === 'draft' && canAddAllocationToProject(ws, id, projectId);
+    if (status === 'locked') return prev === 'submitted' && canApprovePlan(id);
+    return prev !== 'draft' && canApprovePlan(id);
 };
 
 const personLabel = (ws: WsLike, personId: string | undefined): string => {
