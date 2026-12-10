@@ -528,6 +528,12 @@ html.dark .ui-modern .m-dialog { box-shadow: 0 0 0 1px #545458, var(--m-pop-shad
   }
   .ui-modern :is(.m-surface, .m-pop, [role="menu"]) { border: 1px solid CanvasText; }
   [role="dialog"] { border: 1px solid CanvasText; }
+  /* Dolgulu düğmeler ve seçim hapları zemini silinince düz yazıya dönüşüyordu (UI-ERS-05): sistem
+     düğme sınırı; birincil düğme kalın. Yazı düğmeleri (.m-btn-plain, .m-btn-danger) tasarım gereği sınırsız */
+  .ui-modern :is(.m-btn-primary, .m-btn-gray, .m-pill) { border: 1px solid ButtonText; }
+  .ui-modern .m-btn-primary { border-width: 2px; }
+  /* Alan odağı yalnız kenar rengi ve gölgeyle anlatılıyordu; zorlu renkte ikisi de silinir (UI-ERS-04) */
+  .ui-modern .m-input:focus, .ui-modern .m-wb-canvas:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
   /* Veri renkleri korunur: ilerleme çubukları, risk matrisi, ısı haritası, durum noktaları ve rozetler */
   .ui-modern :is([style*="background"], .m-tone-ok, .m-tone-warn, .m-tone-bad, .m-tone-hold, .m-tone-accent) { forced-color-adjust: none; }
   /* Düğme biçimli anahtarlar (yönetici konsolu): iz ve topuz görünür, açık durum sistem vurgusuyla.

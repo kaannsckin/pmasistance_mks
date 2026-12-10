@@ -33,6 +33,7 @@ buradan alır (`.github/workflows/exe.yml`).
 - Yüksek karşıtlık kipinde seçili öğeler, kart ve pencere sınırları ve veri renkleri görünür; koyu modda "Verileri sıfırla" okunur.
 - Takvim › Ekip doluluk tablosunda kapasitesi aşılan hücre yalnız renkle değil, ▲ işareti ve kalın kenarla da gösterilir; açıklamada "▲ Aşırı (kapasite aşıldı)" yazar. Renk körlüğünde "Aşırı" ile "Uygun" artık karışmaz.
 - Gece modunda "yalnız projenin PY'si düzenleyebilir" gibi uyarı bildirimleri opak: alttaki ekran bildirimin içinden okunmaz.
+- Yüksek karşıtlık (Windows zorlu renk) kipinde metin ve seçim alanları odaklanınca sistem vurgu rengiyle çerçevelenir; "Yeni görev", "Durum raporu" gibi dolgulu düğmeler ve filtre hapları düz yazıya dönüşmez, sistem düğme sınırıyla görünür. Normal temaların görünüşü değişmedi.
 
 **Tutarlı göstergeler**
 - Proje sağlığı her yerde aynı kaynaktan: Portföy rozeti ve "Dikkat isteyen proje" göstergesi, kenar çubuğundaki proje noktaları ve Yönetim ekranı hesaplanan sağlık skorunu (Sağlıklı / İzlemede / Sorunlu) kullanır. Proje yöneticisinin elle verdiği durum (Yolunda / Riskli / Kritik) her yerde "Haftalık durum" adıyla ayrıca görünür; Yönetim özet cümlesi önce sağlık sayılarını, sonra haftalık durumu söyler.
