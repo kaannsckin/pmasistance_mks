@@ -127,7 +127,7 @@ describe('parseImportedJson', () => {
         expect(res.workspace.projects.map(p => p.name)).toEqual(ws.projects.map(p => p.name));
         expect(res.workspace.people).toHaveLength(1);
         expect(res.workspace.allocations).toEqual([]);
-        expect(res.warnings).toEqual(['"allocations" alanı okunamadı, boş alındı.']);
+        expect(res.warnings).toEqual(['"Tahsisler" kaydı okunamadı, boş alındı.']);
     });
 
     it('yedek ve ham veri dosyası bulut üyeliğini ve çalışma alanı bağını taşımaz (yetki dosyayla gelmez)', () => {
@@ -159,7 +159,7 @@ describe('parseImportedJson', () => {
         if (res.kind !== 'workspace') return;
         expect(res.workspace.projects).toHaveLength(1);
         expect(res.workspace.people).toEqual([]);
-        expect(res.warnings).toEqual(['"Adsız" projesinin kaydı okunamadı, alınmadı.', '"titles" alanı okunamadı, boş alındı.']);
+        expect(res.warnings).toEqual(['"Adsız" projesinin kaydı okunamadı, alınmadı.', '"Ünvanlar" kaydı okunamadı, boş alındı.']);
     });
 
     it('geçersiz JSON’da anlamlı hata döner', () => {

@@ -840,13 +840,14 @@ const WorkspaceNameCard: React.FC<Pick<ModernAdminProps, 'workspace' | 'onSaveWo
         <Card title="Çalışma alanı adı" subtitle={`Sol üstte görünür: "${workspaceLabel({ branding: { workspaceName: next } })}"`}>
             <form className="flex flex-wrap items-end gap-2.5" onSubmit={e => { e.preventDefault(); save(); }}>
                 <div className="flex-1 min-w-[180px]">
-                    <Field label="Ad" htmlFor="ad-ws-name" hint={`Ekip ya da birim adı; en çok ${WORKSPACE_NAME_MAX} karakter. Boş bırakılırsa "${DEFAULT_WORKSPACE_NAME}" yazar.`}>
+                    <Field label="Ad" htmlFor="ad-ws-name">
                         <input id="ad-ws-name" className="m-input" value={draft} maxLength={WORKSPACE_NAME_MAX + 16} autoComplete="off"
-                            placeholder={DEFAULT_WORKSPACE_NAME} onChange={e => setDraft(e.target.value)} />
+                            aria-describedby="ad-ws-name-hint" placeholder={DEFAULT_WORKSPACE_NAME} onChange={e => setDraft(e.target.value)} />
                     </Field>
                 </div>
                 <button type="submit" className="m-btn m-btn-primary" disabled={!changed}><Icon name="check" size={16} />Kaydet</button>
             </form>
+            <p id="ad-ws-name-hint" className="m-0 text-[13px] m-text-3">Ekip ya da birim adı; en çok {WORKSPACE_NAME_MAX} karakter. Boş bırakılırsa "{DEFAULT_WORKSPACE_NAME}" yazar.</p>
             <p className="m-0 text-[13px] m-text-3">{cloudLinked ? 'Bulut eşitlemesiyle bütün kullanıcılara uygulanır; yalnız yönetici değiştirir.' : 'Bu çalışma alanında görünür; yedekle birlikte taşınır.'} Denetim günlüğüne yazılır.</p>
         </Card>
     );

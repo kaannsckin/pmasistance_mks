@@ -9,6 +9,7 @@ import {
   createProject,
   parseImportedJson,
   normalizeWorkspace,
+  sanitizeLists,
   resolveWorkspaceFromStorage,
   serializeWorkspace,
 } from './utils/workspace';
@@ -343,6 +344,8 @@ const App: React.FC = () => {
   const [storeProblem, setStoreProblem] = useState<StoreProblem | null>(null);
   // Okunamayan, açılmayan ama depoda korunan proje kayıtları (UI-KRC-21)
   const [damagedProjects, setDamagedProjects] = useState<{ id: string; name: string }[]>([]);
+  // Okunamayıp boş alınan liste alanları (açılışta)
+  const [storeWarnings, setStoreWarnings] = useState<string[]>([]);
   const rawStore = useRef<{ kv: KvStore | null; records: Map<string, unknown> | null }>({ kv: null, records: null });
   useEffect(() => {
     let cancelled = false;
@@ -384,7 +387,11 @@ const App: React.FC = () => {
           fail({ reason: 'local' });
           return;
         }
-        const resolved = stored ? normalizeWorkspace(stored.workspace) : fromLocal;
+        // Dizi olması gereken tek bir alanın bozuk olması (ör. kişiler null) bütün çalışma alanını
+        // kilitlemesin: alan boş alınır, kullanıcıya söylenir; özgün kayıt "Ham veriyi indir"le alınabilir
+        const listWarnings: string[] = [];
+        const resolved = stored ? normalizeWorkspace(sanitizeLists(stored.workspace as unknown as Record<string, unknown>, listWarnings)) : fromLocal;
+        if (listWarnings.length) setStoreWarnings(listWarnings);
         const cloudConfig = loadCloudConfig();
         let initial: WorkspaceData;
         let clearCachedAccess = false;
@@ -3898,6 +3905,16 @@ const App: React.FC = () => {
           </span>
           <button type="button" onClick={handleDownloadRawStore} className="text-sm font-semibold underline underline-offset-2 whitespace-nowrap">Ham veriyi indir</button>
           <button type="button" onClick={() => setDamagedProjects([])} className="opacity-70 hover:opacity-100" aria-label="Uyarıyı kapat"><i aria-hidden="true" className="fa-solid fa-xmark text-sm"></i></button>
+        </div>
+      )}
+      {storeWarnings.length > 0 && damagedProjects.length === 0 && (
+        <div role="alert" className="fixed top-3 left-1/2 -translate-x-1/2 z-[260] w-[min(640px,calc(100vw-32px))] flex items-start gap-3 bg-amber-50 dark:bg-amber-950 text-amber-900 dark:text-amber-100 border border-amber-300 dark:border-amber-800 rounded-xl shadow-2xl px-4 py-3">
+          <i className="fa-solid fa-triangle-exclamation mt-0.5" aria-hidden="true"></i>
+          <span className="text-sm flex-1">
+            Çalışma alanının bir kısmı okunamadı: {storeWarnings.join(' ')} Diğer veriler açıldı. Özgün kaydı ham veri olarak indirip destek ekibine iletebilirsiniz.
+          </span>
+          <button type="button" onClick={handleDownloadRawStore} className="text-sm font-semibold underline underline-offset-2 whitespace-nowrap">Ham veriyi indir</button>
+          <button type="button" onClick={() => setStoreWarnings([])} className="opacity-70 hover:opacity-100" aria-label="Uyarıyı kapat"><i aria-hidden="true" className="fa-solid fa-xmark text-sm"></i></button>
         </div>
       )}
       {isInitialized && settings && settings.isLocalPersistenceEnabled === false && !workspace?.cloudWorkspaceId && (

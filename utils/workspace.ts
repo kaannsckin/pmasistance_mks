@@ -184,12 +184,16 @@ export const normalizeWorkspace = (raw: Partial<WorkspaceData>): WorkspaceData =
  * Yedekten ya da ham veriden gelen çalışma alanında dizi olması gereken alan dizi değilse (bozuk kayıt)
  * boş alınır ve kullanıcıya söylenir; yükleme yarıda kalıp "mesajsız" başarısız olmaz (UI-KRC-08).
  */
-const sanitizeLists = (raw: Record<string, unknown>, warnings: string[]): Partial<WorkspaceData> => {
+const LIST_LABELS: Record<string, string> = {
+    projects: 'Projeler', people: 'Kişiler', departments: 'Bölümler', roleCatalog: 'Rol kataloğu', titles: 'Ünvanlar',
+    allocations: 'Tahsisler', planLocks: 'Plan kilitleri', snapshots: 'Anlık görüntüler',
+};
+export const sanitizeLists = (raw: Record<string, unknown>, warnings: string[]): Partial<WorkspaceData> => {
     const out = { ...raw };
     const empty = createEmptyWorkspace() as unknown as Record<string, unknown>;
     Object.keys(empty).forEach(k => {
         if (Array.isArray(empty[k]) && out[k] !== undefined && out[k] !== null && !Array.isArray(out[k])) {
-            warnings.push(`"${k}" alanı okunamadı, boş alındı.`);
+            warnings.push(`"${LIST_LABELS[k] || k}" kaydı okunamadı, boş alındı.`);
             out[k] = [];
         }
     });
