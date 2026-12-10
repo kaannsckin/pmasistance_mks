@@ -215,3 +215,14 @@ Not: Pano Sprint 13'ü "Gecikti" (geliştirme 7 Ara'da bitti, 8 açık kayıt) g
 | UI-KRC-13 klasik Portföy'de onaysız devir | Onay main'de vardı (`4010061`, #112). Eksik olan geri alma eklendi; denetim kaydına yazılıyor. | Burak PUSULA'yı Elif'e devrederken "devretmek üzeresiniz" onayı; kabul edince kart gidiyor ve "Geri al" çıkıyor; geri alınca proje Burak'a ve portföye dönüyor; günlükte devir ve geri alma ayrı satır. |
 
 PY'nin kendi projesini devredebilmesi (rol tasarımı) değiştirilmedi; onay ve geri alma ile güvenceye alındı.
+
+### Doluluk ve bildirim (10 Aralık, beşinci dal)
+
+`claude/doluluk-bildirim-17969051558795` dalı (main üstünde):
+
+| Konu | Düzeltme | Tarayıcıda doğrulama |
+|---|---|---|
+| UI-ERS-03 Takvim › Ekip doluluk yalnız renkle | Kapasitesi aşılan hücrede ▲ ve 2 px kırmızı kenar (`.m-cell-over`); açıklamadaki "Aşırı" örneği aynı işareti taşıyor ve "Aşırı (kapasite aşıldı)" yazıyor. Hücrenin erişilebilir adı zaten "kapasite aşıldı" diyordu; işaret ekran okuyucudan gizli. | Müdür, Takvim › Ekip: 288 hücreden 37'si "kapasite aşıldı"; 37'sinin hepsinde ▲ ve 2 px kenar, başka hücrede ▲ yok; konsol temiz. Döteranopi süzgecinde Aşırı hücreler işaret ve kenarla Uygun'dan ayrılıyor. |
+| UI-GRS-13 Gece'de uyarı bildirimi %84 saydam | Bildirim yeni `.m-notice-bad` sınıfıyla çiziliyor: kırmızı ton opak yüzeyin ve zeminin üstüne bindiriliyor; renk, kenar ve gölge aynı. Klasik ve modern aynı bildirimi kullanıyor. | Klasik (Gece ve Gündüz), Mert: Görevler › "Sil" onay sormadan "yalnız projenin PY'si düzenleyebilir" bildirimini gösteriyor; arkaya yeşil/mor desen konunca bildirimin pikselleri değişmiyor. Modern'de salt okunur kullanıcıya yazma düğmesi gösterilmediği için bildirim bu yoldan tetiklenemiyor; aynı işaretleme `.ui-modern` köküne konup gerçek CSS ile ölçüldü (Gece, varsayılan ve cam tema): opak. Eski sınıflarla (`m-tone-bad m-pop`) aynı ölçüm saydam çıkıyor, yani ölçüm farkı yakalıyor. |
+
+Bu daldan sonra açık K2: UI-ERS-01 (görev ayrıntısı ve proje ayarları penceresinde odak içeri taşınmıyor; K3'e indirildi), UI-ERS-04 ve UI-ERS-05 (zorlu renk kipinde elle sınanmadı).

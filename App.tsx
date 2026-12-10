@@ -3956,7 +3956,7 @@ const App: React.FC = () => {
       })()}
       {flowNotice && (
         <div className={isModern ? '' : modernScope}>
-          <div role="alert" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[250] flex items-center gap-3 m-tone-bad m-pop rounded-2xl px-4 py-2.5 max-w-[92vw]" style={{ boxShadow: 'var(--m-pop-shadow, 0 10px 30px rgba(0,0,0,.2))', border: '1px solid var(--m-bad)' }}>
+          <div role="alert" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[250] flex items-center gap-3 m-notice-bad rounded-2xl px-4 py-2.5 max-w-[92vw]" style={{ boxShadow: 'var(--m-pop-shadow, 0 10px 30px rgba(0,0,0,.2))' }}>
             <i aria-hidden="true" className="fa-solid fa-route text-xs"></i>
             <span className="text-[13px] font-semibold">{flowNotice}</span>
             <button aria-label="Kapat" onClick={() => setFlowNotice(null)} className="opacity-70 hover:opacity-100 bg-transparent border-0 cursor-pointer" style={{ color: 'inherit' }} title="Kapat"><i aria-hidden="true" className="fa-solid fa-xmark text-xs"></i></button>

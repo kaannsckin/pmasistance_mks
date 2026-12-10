@@ -326,6 +326,9 @@
 .ui-modern .m-tone-ok { background-color: var(--m-ok-tint); color: var(--m-ok-ink); }
 .ui-modern .m-tone-warn { background-color: var(--m-warn-tint); color: var(--m-warn-ink); }
 .ui-modern .m-tone-bad { background-color: var(--m-bad-tint); color: var(--m-bad-ink); }
+/* Yüzen uyarı bildirimi: tint Gece'de saydam (%16); opak yüzeyin ve zeminin üstüne bindirilir,
+   alttaki içerik bildirimin içinden okunmaz (UI-GRS-13) */
+.ui-modern .m-notice-bad { color: var(--m-bad-ink); background: linear-gradient(var(--m-bad-tint), var(--m-bad-tint)), linear-gradient(var(--m-surface-pop), var(--m-surface-pop)), var(--m-bg); border: 1px solid var(--m-bad); }
 /* Kapasite aşımı yalnız renkle anlatılmaz: kalın kenar ve ▲ (UI-ERS-03) */
 .ui-modern .m-cell-over { border: 2px solid var(--m-bad); }
 .ui-modern .m-tone-hold { background-color: var(--m-hold-tint); color: var(--m-hold-ink); }
