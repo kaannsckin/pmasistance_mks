@@ -36,6 +36,11 @@ buradan alır (`.github/workflows/exe.yml`).
 - Proje sağlığı her yerde aynı kaynaktan: Portföy rozeti ve "Dikkat isteyen proje" göstergesi, kenar çubuğundaki proje noktaları ve Yönetim ekranı hesaplanan sağlık skorunu (Sağlıklı / İzlemede / Sorunlu) kullanır. Proje yöneticisinin elle verdiği durum (Yolunda / Riskli / Kritik) her yerde "Haftalık durum" adıyla ayrıca görünür; Yönetim özet cümlesi önce sağlık sayılarını, sonra haftalık durumu söyler.
 - Pano "Kilometre taşları · Sprint" tarihleri zaman çizelgesiyle aynı sprint takviminden gelir. Proje takviminde "Bugün" etiketi bugünü kapsayan sütunda; bugün bir sprintin test haftasındaysa sütunlardan önce o sprintin adıyla yazılır.
 
+**Bulunabilirlik ve geri alma**
+- Planlama'daki "RC planı" sekmesi her zaman görünür. Projede RC adlı sprint yoksa sekme nedenini söyler ve önümüzdeki sprintleri (proje takvimiyle aynı başlangıçtan) RC1, RC2 … olarak tek tıkla adlandırmayı önerir; "Haftayı bitir" böylece bulunur. Yanlış yeri gösteren ipuçları düzeltildi.
+- Zaman çizelgesinde sprint işlemleri menüsü altta yer yoksa yukarı açılır, Esc ile kapanır.
+- Proje sahipliği değiştirilince (klasik Portföy dahil) "Geri al" sunulur; geri alma denetim kaydına yazılır. Kendi projesini devreden ya da sahipsiz bırakan kullanıcıya önceden onay sorulur.
+
 **Çalışma alanı adı**
 - Sol üstteki "… çalışma alanı" yazısı Yönetici konsolu › Uygulama › Çalışma alanı adı'ndan girilir; bulutla bütün kullanıcılara gelir, yalnız yönetici değiştirir. Kurum ve ekip adı depoda tutulmaz. Supabase'de bir kez `supabase/schema.sql` yeniden çalıştırılmalıdır.
 

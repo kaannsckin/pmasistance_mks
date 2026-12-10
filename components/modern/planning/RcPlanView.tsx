@@ -7,6 +7,7 @@ import { addSnapshot, RcCellStyle, RcPlan, RcSnapshotRow } from '../../../utils/
 import { downloadPocPlanWorkbook } from '../../../utils/export/pocPlan/download';
 import { dateWeek, finishWeeks, rcPlanFromModel, reportCompletion, weekOverdue } from '../../../utils/planning/rcWeekTransition';
 import RcWeekFinishSheet from './RcWeekFinishSheet';
+import { suggestRcNames } from '../../../utils/planning/rcNaming';
 import WeekReportView from './WeekReportView';
 import TaskKeyButton from '../TaskKeyButton';
 import JiraKeyLink from '../JiraKeyLink';
@@ -28,7 +29,50 @@ interface Props {
     onSaveRcPlan?: (plan: RcPlan, label: string) => void;
     /** Proje ayarları › Jira (haftayı bitir filtresi) */
     onOpenJiraSettings?: () => void;
+    /** RC takvimi yoksa sprintleri RC1, RC2 … olarak adlandırır (UI-AKS-03) */
+    onNameSprints?: (names: Record<number, string>, label: string) => void;
 }
+
+/**
+ * RC adlı sprint yokken RC planı ve "Haftayı bitir" çalışmaz. Eskiden yalnız var olmayan bir
+ * ayarı gösteren bir cümle vardı (UI-AKS-03); şimdi nedeni, önerilen adları ve iki yolu söyler.
+ */
+const RcNamingSetup: React.FC<{ project: Project; canEdit: boolean; onNameSprints?: Props['onNameSprints'] }> = ({ project, canEdit, onNameSprints }) => {
+    const [count, setCount] = useState(3);
+    const suggestion = useMemo(() => suggestRcNames(project, new Date(), count), [project, count]);
+    const apply = () => {
+        if (!onNameSprints || !suggestion.length) return;
+        onNameSprints(Object.fromEntries(suggestion.map(x => [x.version, x.name])), `Sprintler RC olarak adlandırıldı (${suggestion.map(x => `Sprint ${x.version} → ${x.name}`).join(', ')})`);
+    };
+    return (
+        <div className="m-surface rounded-2xl p-5 flex flex-col gap-3">
+            <h3 className="m-0 text-[17px] font-semibold m-text">RC takvimi yok</h3>
+            <p className="m-0 text-[15px] m-text-2">
+                RC planı ve "Haftayı bitir" sürüm adayı (RC) takvimiyle çalışır: sprintlerin adı RC1, RC2 … olmalı. Bu projede böyle adlandırılmış sprint yok.
+            </p>
+            {canEdit && onNameSprints && suggestion.length > 0 ? (
+                <>
+                    <div className="flex flex-wrap items-center gap-2 text-[15px] m-text">
+                        <label htmlFor="rc-count">Önümüzdeki</label>
+                        <select id="rc-count" className="m-input !w-auto" value={count} onChange={e => setCount(Number(e.target.value))}>
+                            {[1, 2, 3, 4, 5, 6].map(n => <option key={n} value={n}>{n}</option>)}
+                        </select>
+                        <span>sprint RC olarak adlandırılsın:</span>
+                    </div>
+                    <ul className="m-0 pl-5 text-[14px] m-text">
+                        {suggestion.map(x => (
+                            <li key={x.version}><b>Sprint {x.version} → {x.name}</b> · {trDate(x.start)} – {trDate(x.end)}{x.previous ? ` · şimdiki adı "${x.previous}" yerine` : ''}</li>
+                        ))}
+                    </ul>
+                    <div><button type="button" className="m-btn m-btn-primary" onClick={apply}>Sprintleri RC olarak adlandır</button></div>
+                </>
+            ) : (
+                <p className="m-0 text-[14px] m-text-3">Sprintleri yalnız projenin yöneticisi adlandırabilir.</p>
+            )}
+            <p className="m-0 text-[13px] m-text-3">Elle adlandırmak için: Zaman çizelgesi › Planı düzenle › sprint başlığındaki ⋯ › Yeniden adlandır.</p>
+        </div>
+    );
+};
 
 const pct = (v: number) => `%${Math.round(v * 100)}`;
 const num = (v: number) => v.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
@@ -67,7 +111,7 @@ const CalendarGrid: React.FC<{ weeks: string[]; cur: string; teams: { team: stri
     </div>
 );
 
-const RcPlanView: React.FC<Props> = ({ project, workspace, canEdit, me, onViewTask, onApplyImport, onSaveRcPlan, onOpenJiraSettings }) => {
+const RcPlanView: React.FC<Props> = ({ project, workspace, canEdit, me, onViewTask, onApplyImport, onSaveRcPlan, onOpenJiraSettings, onNameSprints }) => {
     const [tab, setTab] = useState<Tab>('takvim');
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
@@ -114,7 +158,7 @@ const RcPlanView: React.FC<Props> = ({ project, workspace, canEdit, me, onViewTa
     };
 
     if (!model || !calendar) {
-        return <div className="m-surface rounded-2xl p-5 m-text-3">Bu projede RC adlı sprint takvimi yok (Proje ayarları › sprint adları RC1, RC2 …). RC planı RC takvimiyle çalışır.</div>;
+        return <RcNamingSetup project={project} canEdit={canEdit} onNameSprints={onNameSprints} />;
     }
     const { W, cur } = model;
     const today = new Date();

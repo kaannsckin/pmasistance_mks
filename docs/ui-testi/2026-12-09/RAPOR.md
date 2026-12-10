@@ -204,3 +204,14 @@ Doğrulama: `tsc` temiz, 210 dosyada 1661 birim testi, dört derleme ve OCR dahi
 | UI-AKS-13 pano ↔ zaman çizelgesi ↔ takvim | Pano kilometre taşları sprint takviminden (`buildSprintWindows`); takvimde "Bugün" kendi sütununda, test haftasındaysa sütunlardan önce. | PUSULA panosu: Sprint 13 "17 Kas – 7 Ara", Sprint 14 "14 Ara – 1 Oca" (önce "21 Ağu – 14 Eki"); zaman çizelgesiyle aynı. Takvim: "Bugün 10 Ara · Sprint 13 testi" sütunlardan önce, H1 (Sprint 14) sütununda "Bugün" yok. |
 
 Not: Pano Sprint 13'ü "Gecikti" (geliştirme 7 Ara'da bitti, 8 açık kayıt) gösterirken zaman çizelgesi aynı sprinti test haftası nedeniyle "Şimdi" diye işaretliyor; ikisi de doğru ama farklı soruyu yanıtlıyor; eşitlenmesi istenirse ayrı bir karar gerekir.
+
+### Bulunabilirlik ve sahiplik (10 Aralık, dördüncü dal)
+
+`claude/devir-haftayi-bitir-179689894112731` dalı (main üstünde):
+
+| Konu | Düzeltme | Tarayıcıda doğrulama |
+|---|---|---|
+| UI-AKS-03 "Haftayı bitir" bulunamıyor | "RC planı" sekmesi her zaman görünür; RC takvimi yoksa neden, önerilen adlar (proje takvimiyle aynı başlangıç) ve tek tık adlandırma. RC planı ve check-up ipuçları gerçek yolu söylüyor. Sprint işlemleri menüsü altta yer yoksa yukarı açılıyor, Esc kapatıyor. | Burak: Planlama'da "RC planı" var; öneri "Sprint 14 → RC1 · 14 Ara – 1 Oca", RC2, RC3; tek tıkla adlar kayda geçti, RC planı ve "Haftayı bitir" açıldı (eskiden 14+ tık). Müdür adlandıramıyor, nedeni yazıyor. Zaman çizelgesinde 15 sprint menüsünün hepsi, düğme pencerenin altındayken (y 826) yukarı açılıyor (684–816); Esc kapatıp odağı düğmeye döndürüyor. |
+| UI-KRC-13 klasik Portföy'de onaysız devir | Onay main'de vardı (`4010061`, #112). Eksik olan geri alma eklendi; denetim kaydına yazılıyor. | Burak PUSULA'yı Elif'e devrederken "devretmek üzeresiniz" onayı; kabul edince kart gidiyor ve "Geri al" çıkıyor; geri alınca proje Burak'a ve portföye dönüyor; günlükte devir ve geri alma ayrı satır. |
+
+PY'nin kendi projesini devredebilmesi (rol tasarımı) değiştirilmedi; onay ve geri alma ile güvenceye alındı.
