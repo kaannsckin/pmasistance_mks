@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Person, Task, TaskStatus, WorkspaceData } from '../types';
-import { attentionProjects, attentionReasons, buildExecProjectRows, ExecProjectRow, filterExecRows, healthDistribution, sortExecRows } from './execOverview';
+import { attentionProjects, attentionReasons, buildExecProjectRows, ExecProjectRow, filterExecRows, healthDistribution, needsAttention, sortExecRows } from './execOverview';
 import { createEmptyWorkspace, createProject } from './workspace';
 
 const NOW = new Date('2026-07-15T00:00:00Z');
@@ -66,6 +66,13 @@ describe('dağılım ve dikkat listesi', () => {
         expect(list).not.toContain('done');
         expect(list).not.toContain('green');
         expect(attentionProjects(rows, 1)).toHaveLength(1);
+    });
+
+    it('Portföy göstergesinin kullandığı ölçüt Yönetim listesiyle aynı sayıyı verir (UI-AKS-01)', () => {
+        expect(rows.filter(needsAttention).length).toBe(attentionProjects(rows, rows.length).length);
+        expect(needsAttention({ status: 'devam', band: 'good', overdueTasks: 0, rag: 'green' })).toBe(false);
+        expect(needsAttention({ status: 'devam', band: 'bad', overdueTasks: 0, rag: 'green' })).toBe(true);
+        expect(needsAttention({ status: 'tamamlandi', band: 'bad', overdueTasks: 3, rag: 'red' })).toBe(false);
     });
 
     it('nedenler geciken görev ve onay bekleyen planı da söyler', () => {

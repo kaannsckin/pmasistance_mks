@@ -7,7 +7,9 @@ import { projectComparator, PROJECT_SORT_LABELS } from '../../utils/viewConfig';
 import { Icon, IconName } from './icons';
 import { PROJECT_STATUS_LABEL, RAG_TONE } from './ModernProjectHeader';
 import { RAG_DOT } from './ModernSidebar';
-import { Field, Sheet } from './ui';
+import { BAND_META, Field, Sheet } from './ui';
+import { needsAttention } from '../../utils/execOverview';
+import type { HealthBand } from '../../utils/executive';
 
 interface ModernPortfolioProps {
     projects: Project[];
@@ -29,7 +31,12 @@ interface ModernPortfolioProps {
     createRequest: number;
     /** Admin görünüm ayarı: proje sırası (sağlık sırası için skorlar) */
     sortKey?: ProjectSortKey | null;
-    healthScores?: Map<string, number>;
+    /**
+     * Hesaplanan proje sağlığı (Yönetim ekranındaki "Sağlık" ile aynı skor ve bant).
+     * Rozet ve "Dikkat isteyen proje" buna dayanır; PY'nin elle verdiği durum
+     * (project.rag) "Haftalık durum" adıyla ayrıca gösterilir (UI-AKS-01).
+     */
+    health?: Map<string, { score: number; band: HealthBand }>;
 }
 
 type Filter = 'all' | 'active' | 'waiting' | 'done';
@@ -135,7 +142,7 @@ const ProjectSheet: React.FC<{
 };
 
 const ModernPortfolio: React.FC<ModernPortfolioProps> = (props) => {
-    const { projects, people, identity, needsPerson, todoItems, onTodoNavigate, onOpenProject, onCreateProject, onImportFindings, createRequest, sortKey, healthScores } = props;
+    const { projects, people, identity, needsPerson, todoItems, onTodoNavigate, onOpenProject, onCreateProject, onImportFindings, createRequest, sortKey, health } = props;
     const [filter, setFilter] = useState<Filter>('all');
     const [showAllTodos, setShowAllTodos] = useState(false);
     const [sheetId, setSheetId] = useState<string | null>(null);
@@ -169,25 +176,29 @@ const ModernPortfolio: React.FC<ModernPortfolioProps> = (props) => {
         const done = rows.reduce((a, r) => a + r.done, 0);
         const overdue = rows.reduce((a, r) => a + r.overdue, 0);
         const worst = [...rows].sort((a, b) => b.overdue - a.overdue)[0];
-        const critical = projects.filter(p => p.rag === 'red').length;
-        const atRisk = projects.filter(p => p.rag === 'red' || p.rag === 'amber').length;
+        // Yönetim'in "Dikkat isteyen projeler" ölçütü; sorunlu = hesaplanan sağlık bandı
+        const attention = rows.filter(r => {
+            const h = health?.get(r.project.id);
+            return needsAttention({ status: r.project.status, band: h?.band ?? 'good', overdueTasks: r.overdue, rag: r.project.rag });
+        }).length;
+        const troubled = rows.filter(r => health?.get(r.project.id)?.band === 'bad').length;
         return [
             { label: 'Aktif projeler', value: String(active), note: waiting ? `${waiting} proje beklemede` : 'Bekleyen proje yok', tone: 'm-text-3' },
             { label: 'Geciken görevler', value: String(overdue), note: overdue && worst ? `En çok: ${worst.project.name}` : 'Geciken görev yok', tone: overdue ? 'm-ink-bad' : 'm-text-3' },
             { label: 'Tamamlanma', value: `%${total ? Math.round((done / total) * 100) : 0}`, note: `${done}/${total} görev bitti`, tone: 'm-text-3' },
-            { label: 'Dikkat isteyen proje', value: String(atRisk), note: critical ? `${critical} proje kritik` : 'Kritik proje yok', tone: critical ? 'm-ink-bad' : atRisk ? 'm-ink-warn' : 'm-text-3' },
+            { label: 'Dikkat isteyen proje', value: String(attention), note: troubled ? `${troubled} proje sorunlu` : 'Sorunlu proje yok', tone: troubled ? 'm-ink-bad' : attention ? 'm-ink-warn' : 'm-text-3' },
         ];
-    }, [projects, rows]);
+    }, [projects, rows, health]);
 
     const filtered = useMemo(() => {
         const list = rows.filter(r => FILTERS.find(f => f.id === filter)!.match(r.project.status));
         if (!sortKey) return list;
         const cmp = projectComparator(sortKey);
         return [...list].sort((a, b) => cmp(
-            { name: a.project.name, score: healthScores?.get(a.project.id), progress: a.pct, overdue: a.overdue },
-            { name: b.project.name, score: healthScores?.get(b.project.id), progress: b.pct, overdue: b.overdue },
+            { name: a.project.name, score: health?.get(a.project.id)?.score, progress: a.pct, overdue: a.overdue },
+            { name: b.project.name, score: health?.get(b.project.id)?.score, progress: b.pct, overdue: b.overdue },
         ));
-    }, [rows, filter, sortKey, healthScores]);
+    }, [rows, filter, sortKey, health]);
     const todos = showAllTodos ? todoItems : todoItems.slice(0, 5);
 
     const now = new Date();
@@ -290,17 +301,21 @@ const ModernPortfolio: React.FC<ModernPortfolioProps> = (props) => {
                     )}
                     {filtered.map((r, i) => {
                         const p = r.project;
-                        const pill = p.rag ? RAG_TONE[p.rag] : { label: PROJECT_STATUS_LABEL[p.status], tone: p.status === 'tamamlandi' ? 'm-tone-ok' : p.status === 'devam' ? 'm-tone-accent' : 'm-tone-hold' };
+                        // Rozet: hesaplanan sağlık (Yönetim ile aynı); skorlanmayan (teklif) projede proje durumu
+                        const h = health?.get(p.id);
+                        const band = h ? BAND_META[h.band] : undefined;
+                        const pill = band ? { label: band.label, tone: band.tone } : { label: PROJECT_STATUS_LABEL[p.status], tone: p.status === 'tamamlandi' ? 'm-tone-ok' : p.status === 'devam' ? 'm-tone-accent' : 'm-tone-hold' };
                         return (
                             <div key={p.id} className={`flex items-center gap-2 pr-2 ${i > 0 ? 'border-t m-sep' : ''}`}>
                                 <button type="button" onClick={() => onOpenProject(p.id)} className="m-row-link flex-1 min-w-0 flex flex-wrap items-center gap-x-7 gap-y-3 px-5 py-3.5 min-h-[76px]">
                                     <span className="flex items-center gap-3.5 min-w-0" style={{ flex: '1 1 260px' }}>
-                                        <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full flex-none" style={{ background: RAG_DOT[p.rag || 'none'] }}></span>
+                                        <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full flex-none" style={{ background: band ? band.dot : RAG_DOT.none }}></span>
                                         <span className="min-w-0 flex flex-col gap-0.5">
                                             <span className="text-[17px] font-semibold m-text truncate">{p.name}</span>
                                             <span className="text-[14px] m-text-3">
                                                 {r.owner || 'Sahip atanmadı'} · {r.total} görev
                                                 {r.overdue > 0 && <span className="m-ink-bad font-semibold"> · {r.overdue} gecikmiş</span>}
+                                                {p.rag && <> · Haftalık durum: {RAG_TONE[p.rag].label}</>}
                                             </span>
                                         </span>
                                     </span>
@@ -309,7 +324,8 @@ const ModernPortfolio: React.FC<ModernPortfolioProps> = (props) => {
                                         <span className="w-11 text-right text-[14px] m-tabular m-text">%{r.pct}</span>
                                     </span>
                                     <span className="flex-none min-w-[124px]">
-                                        <span className={`inline-flex items-center h-7 px-3 rounded-full text-[13px] font-semibold whitespace-nowrap ${pill.tone}`}>{pill.label}</span>
+                                        <span className={`inline-flex items-center h-7 px-3 rounded-full text-[13px] font-semibold whitespace-nowrap ${pill.tone}`}
+                                            title={h ? `Sağlık ${h.score} / 100` : undefined}>{h ? <><span className="sr-only">Sağlık: </span>{pill.label} <span className="m-tabular font-medium">· {h.score}</span></> : pill.label}</span>
                                     </span>
                                 </button>
                                 <button type="button" className="m-icon-btn" aria-label={`${p.name}: proje bilgileri`} onClick={() => setSheetId(p.id)}><Icon name="more" /></button>

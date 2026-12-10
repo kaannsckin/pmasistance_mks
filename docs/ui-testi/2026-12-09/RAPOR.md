@@ -193,3 +193,14 @@ Doğrulama: `tsc` temiz, 210 dosyada 1653 birim testi, Supabase yetki testleri (
 `1268d3e` (tema ve kontrast) taşınmadı: main Gece/Gündüz'ü kendi yoluyla çözmüş; modern arayüzde Portföy, Yönetim, Tahsis, Takvim, Riskler ve Ayarlar koyu ve açık modda ölçüldü, kalan tek gerçek sorun UI-ERS-19'du. Klasik arayüz parçaları kararla kapsam dışı.
 
 Doğrulama: `tsc` temiz, 210 dosyada 1661 birim testi, dört derleme ve OCR dahil yayın taraması geçti; K1 tarayıcı doğrulamaları yeniden 6/6.
+
+### Sağlık ve sprint tarihleri (10 Aralık, üçüncü dal)
+
+`claude/saglik-sprint-tarih-179689327327196` dalı (yazma koruması dalının üstünde):
+
+| Konu | Düzeltme | Tarayıcıda doğrulama |
+|---|---|---|
+| UI-AKS-01 Portföy ↔ Yönetim sağlığı | Yönetim tablosundaki ayrım (Sağlık = hesaplanan skor, Haftalık durum = PY'nin elle verdiği) Portföy'e, kenar çubuğuna, proje başlığına ve özet cümlesine taşındı. "Dikkat isteyen" ölçütü tek işlevde (`needsAttention`). | Müdür: Portföy'de 4 "Sorunlu" rozeti (34, 36, 38, 26) ve "4 proje sorunlu"; Yönetim'de "4 sorunlu proje". Özet: "Portföy sağlığı %34 (4 sorunlu). Haftalık durum: 1 kritik, 1 riskli, 3 yolunda." Satırlarda ve PUSULA başlığında "Haftalık durum: Yolunda". |
+| UI-AKS-13 pano ↔ zaman çizelgesi ↔ takvim | Pano kilometre taşları sprint takviminden (`buildSprintWindows`); takvimde "Bugün" kendi sütununda, test haftasındaysa sütunlardan önce. | PUSULA panosu: Sprint 13 "17 Kas – 7 Ara", Sprint 14 "14 Ara – 1 Oca" (önce "21 Ağu – 14 Eki"); zaman çizelgesiyle aynı. Takvim: "Bugün 10 Ara · Sprint 13 testi" sütunlardan önce, H1 (Sprint 14) sütununda "Bugün" yok. |
+
+Not: Pano Sprint 13'ü "Gecikti" (geliştirme 7 Ara'da bitti, 8 açık kayıt) gösterirken zaman çizelgesi aynı sprinti test haftası nedeniyle "Şimdi" diye işaretliyor; ikisi de doğru ama farklı soruyu yanıtlıyor; eşitlenmesi istenirse ayrı bir karar gerekir.
