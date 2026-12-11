@@ -5,6 +5,13 @@ buradan alır (`.github/workflows/exe.yml`).
 
 ## Yayımlanmamış
 
+**Ekip ve kapasite**
+- "Takvim" ve "Ekip ve tahsis" menüleri tek çatıda birleşti: Ekip ve kapasite › Takvim, Tahsis, Gerçekleşen, Araçlar. Herkes yetkisi kadar kişi ve proje görür; yıl seçimi sekmeler arasında ortaktır.
+- Ortak süzgeç: proje çalışanları / bölüm çalışanları, proje dalı (benim projelerim, bölüm projeleri, diğer projeler), proje, bölüm, iş paketi ve kişi araması. Bölüm görünümünde "Bölümün diğer çalışanları" ayrı başlık altında listelenir.
+- Takvimde "Epic" yerine "İş paketi" yazar; iş paketi takımdır, epic değildir.
+- Kişinin yetkin olmayan projelerdeki yükü toplam olarak sayılır, kırılımda "Diğer N proje · Kırılım yetkine kapalı" diye görünür.
+- İzin artık tarihleriyle saklanır: kişi profilinde "İzin günleri" listelenir, tek tek kaldırılabilir; aynı gün iki kez eklenince iki kez sayılmaz.
+
 **Veri kaybına karşı koruma** (UI/UX çarpışma testi K1–K2 bulguları)
 - Tarayıcı deposu okunamazsa uygulama artık üzerine yazmaz; kurtarma ekranı açılır, ham veri indirilir ve "Yedekten yükle" ile geri yüklenir. Bulut üyeliği yedekten ve ham veriden alınmaz.
 - Aynı çalışma alanı iki sekmede açıkken yalnız etkin sekme yazar; "Burada kullan" önce kaydedilmemiş işi sorar.

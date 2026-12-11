@@ -116,7 +116,7 @@ import { analyzeDataHealth, applyHealthFix, HealthFix } from './utils/dataHealth
 import { revertOwnerChange } from './utils/ownerChange';
 import { appendAudit, AUDIT_ACTION_LABELS } from './utils/audit';
 import { riskScore } from './utils/risks';
-import { upsertLeave } from './utils/availability';
+import { applyLeaveRange, LeaveDayRange, removeLeaveRange, upsertLeave } from './utils/availability';
 import { AiReportAssessment, ProjectAiProfile, ReportAiLogEntry, ReportEvalRun, ReportGatePolicy, ExpectationStatus, ExpectationUrgency, HealthConfig, MeetingStatus, PestelItem, ReportFlow, ReportSettings, Risk, RoleViewConfig, SwotItem, WeeklyReport, PlanRules } from './types';
 import ModernSidebar from './components/modern/ModernSidebar';
 import MobileDock from './components/modern/MobileDock';
@@ -147,7 +147,6 @@ import ModernTaskList from './components/modern/ModernTaskList';
 import { useAppUpdate } from './utils/appUpdate';
 import { downloadPocPlanWorkbook, pocPlanTemplateApplicable } from './utils/export/pocPlan/download';
 import type { RcPlan } from './utils/planning/rcPlanStore';
-import ModernAllocation from './components/modern/ModernAllocation';
 import ModernExecutive from './components/modern/ModernExecutive';
 import ModernRisks from './components/modern/ModernRisks';
 import ModernRiskReport from './components/modern/ModernRiskReport';
@@ -173,7 +172,7 @@ import { addProfile, initialsOf, removeProfile } from './utils/profiles';
 import ModernMeetings from './components/modern/ModernMeetings';
 import ModernWrapped from './components/modern/ModernWrapped';
 import ModernNotes from './components/modern/ModernNotes';
-import ModernCalendar from './components/modern/ModernCalendar';
+import ModernTeamCapacity from './components/modern/ModernTeamCapacity';
 import ModernDataPool from './components/modern/ModernDataPool';
 import { ModernAssistantPanel, ModernChat } from './components/modern/ModernAssistant';
 import WorkPackagesSheet from './components/modern/sheets/WorkPackagesSheet';
@@ -1141,6 +1140,14 @@ const App: React.FC = () => {
 
   const handleSetLeave = useCallback((personId: string, year: number, month: number, aa: number, reason?: string) => {
     updateWorkspace(ws => ({ ...ws, leaves: upsertLeave(ws.leaves || [], personId, year, month, aa, reason) }));
+  }, [updateWorkspace]);
+
+  const handleAddLeaveRange = useCallback((personId: string, start: string, end: string) => {
+    updateWorkspace(ws => ({ ...ws, leaves: applyLeaveRange(ws.leaves || [], personId, start, end) }));
+  }, [updateWorkspace]);
+
+  const handleRemoveLeaveRange = useCallback((personId: string, year: number, month: number, range: LeaveDayRange) => {
+    updateWorkspace(ws => ({ ...ws, leaves: removeLeaveRange(ws.leaves || [], personId, year, month, range) }));
   }, [updateWorkspace]);
 
   const handleDeleteProject = useCallback((projectId: string) => {
@@ -2746,9 +2753,12 @@ const App: React.FC = () => {
         />
       );
     }
-    if (currentView === View.Allocations && isModern) {
+    if ((currentView === View.Allocations || currentView === View.Calendar) && isModern) {
       return (
-        <ModernAllocation
+        <ModernTeamCapacity
+          workspace={workspace}
+          initialTab={currentView === View.Calendar ? 'calendar' : 'allocation'}
+          onOpenProject={(projectId: string) => { handleOpenProject(projectId); setCurrentView(View.Tasks); }}
           workforce={{ projects: visibleProjects.map(project => scopedWorklogProject(project, canEditProjectContent(workspace, identity, project.id),
             workspace.people.find(person => person.id === identity.personId))), onRefresh: handleRefreshWorklogs }}
           allocations={workspace.allocations}
@@ -2791,16 +2801,6 @@ const App: React.FC = () => {
       );
     }
 
-    if (currentView === View.Calendar && isModern) {
-      return (
-        <ModernCalendar
-          workspace={workspace}
-          identity={identity}
-          onViewPerson={setViewingPersonId}
-          onOpenProject={(projectId: string) => { handleOpenProject(projectId); setCurrentView(View.Tasks); }}
-        />
-      );
-    }
     if (currentView === View.Calendar) {
       return <CalendarView workspace={workspace} identity={identity} onViewPerson={setViewingPersonId} />;
     }
@@ -3533,8 +3533,8 @@ const App: React.FC = () => {
       return items;
     }
     items.push({ id: 'v-portfolio', group: 'Ekranlar', label: 'Portföy', icon: 'fa-table-cells-large', keywords: 'portfoy proje', run: go(View.Portfolio) });
-    items.push({ id: 'v-alloc', group: 'Ekranlar', label: 'İşgücü Tahsisi', icon: 'fa-people-arrows', keywords: 'tahsis aa doluluk isi', run: go(View.Allocations) });
-    items.push({ id: 'v-calendar', group: 'Ekranlar', label: 'Takvim', icon: 'fa-calendar-days', keywords: 'takvim zaman cizelge ekip is paketi', run: go(View.Calendar) });
+    items.push({ id: 'v-alloc', group: 'Ekranlar', label: isModern ? 'Ekip ve kapasite › Tahsis' : 'İşgücü Tahsisi', icon: 'fa-people-arrows', keywords: 'tahsis aa doluluk isi ekip kapasite', run: go(View.Allocations) });
+    items.push({ id: 'v-calendar', group: 'Ekranlar', label: isModern ? 'Ekip ve kapasite › Takvim' : 'Takvim', icon: 'fa-calendar-days', keywords: 'takvim zaman cizelge ekip is paketi kapasite izin', run: go(View.Calendar) });
     items.push({ id: 'v-risks', group: 'Ekranlar', label: 'Risk raporu', icon: 'fa-shield-halved', keywords: 'risk rapor matris yuksek', run: go(View.RiskReport) });
     items.push({ id: 'v-expect', group: 'Ekranlar', label: 'Yönetimden beklentiler', icon: 'fa-flag', keywords: 'beklenti yonetim karar onay talep eskalasyon', run: go(View.Expectations) });
     items.push({ id: 'v-weekly', group: 'Ekranlar', label: 'Haftalık rapor', icon: 'fa-file-lines', keywords: 'haftalik rapor gelisme plan mudur bolum onay yayin', run: go(View.WeeklyReport) });
@@ -3810,6 +3810,8 @@ const App: React.FC = () => {
           personId={viewingPersonId}
           canEditLeave={canEditPool(identity)}
           onSetLeave={handleSetLeave}
+          onAddLeaveRange={handleAddLeaveRange}
+          onRemoveLeaveRange={handleRemoveLeaveRange}
           onOpenProject={(projectId: string) => handleOpenProject(projectId)}
           onClose={() => setViewingPersonId(null)}
         />
@@ -3820,6 +3822,7 @@ const App: React.FC = () => {
           personId={viewingPersonId}
           canEditLeave={canEditPool(identity)}
           onSetLeave={handleSetLeave}
+          onAddLeaveRange={handleAddLeaveRange}
           onClose={() => setViewingPersonId(null)}
         />
       )}

@@ -1583,6 +1583,8 @@ export interface Leave {
   month: number; // 1-12
   aa: number; // O ay düşen kapasite (AA); 1 = tam ay, 0.5 = yarım ay
   reason?: string; // İzin / Tatil / Eğitim / Yarı-zaman …
+  /** Tarihli izin günleri (ayın içine kırpılmış, YYYY-AA-GG). Yoksa izin yalnız ay düzeyinde bilinir. */
+  ranges?: { start: string; end: string }[];
 }
 
 /**

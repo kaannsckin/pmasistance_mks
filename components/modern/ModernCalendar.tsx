@@ -21,7 +21,7 @@ const SCOPES: { id: ScheduleScope; label: string }[] = [
     { id: 'me', label: 'Takvimim' },
     { id: 'team', label: 'Ekip' },
     { id: 'project', label: 'Proje' },
-    { id: 'workpackage', label: 'Epic' },
+    { id: 'workpackage', label: 'İş paketi' },
 ];
 
 type Tone = 'over' | 'full' | 'ok' | 'leave' | 'empty' | 'tasks';
@@ -55,21 +55,33 @@ export interface ModernCalendarProps {
     identity: Identity;
     onViewPerson: (personId: string) => void;
     onOpenProject: (projectId: string) => void;
+    /** Ekip ve kapasite çatısında: başlık ve yıl çatıdadır */
+    embedded?: boolean;
+    year?: number;
+    /** Ortak süzgeçteki kişiler (Ekip kapsamı) */
+    teamPeopleIds?: string[];
+    /** Ortak süzgeçte seçili proje ('all' = seçilmedi) */
+    projectId?: string;
+    /** Ortak süzgeç çubuğu: Takvimim dışındaki kapsamlarda gösterilir */
+    filterBar?: React.ReactNode;
 }
 
-const ModernCalendar: React.FC<ModernCalendarProps> = ({ workspace, identity, onViewPerson, onOpenProject }) => {
+const ModernCalendar: React.FC<ModernCalendarProps> = ({ workspace, identity, onViewPerson, onOpenProject, embedded, year: sharedYear, teamPeopleIds, projectId: sharedProjectId, filterBar }) => {
     const now = new Date();
-    const [scope, setScope] = useState<ScheduleScope>(identity.personId ? 'me' : 'team');
-    const [year, setYear] = useState(now.getFullYear());
+    const [scope, setScope] = useState<ScheduleScope>(embedded || !identity.personId ? 'team' : 'me');
+    const [ownYear, setYear] = useState(now.getFullYear());
+    const year = sharedYear ?? ownYear;
     const [projectId, setProjectId] = useState('');
 
     const visibleProjects = useMemo(() => {
         const ids = visibleProjectIds(workspace, identity);
         return workspace.projects.filter(p => ids.has(p.id)).sort((a, b) => a.name.localeCompare(b.name, 'tr'));
     }, [workspace, identity]);
-    const activeProjectId = projectId && visibleProjects.some(p => p.id === projectId) ? projectId : (visibleProjects[0]?.id || '');
+    const sharedProject = sharedProjectId && sharedProjectId !== 'all' && visibleProjects.some(p => p.id === sharedProjectId) ? sharedProjectId : '';
+    const activeProjectId = sharedProject || (projectId && visibleProjects.some(p => p.id === projectId) ? projectId : (visibleProjects[0]?.id || ''));
     const me = identity.personId ? workspace.people.find(p => p.id === identity.personId) : undefined;
-    const teamIds = useMemo(() => Array.from(visiblePersonIds(workspace, identity)), [workspace, identity]);
+    const allTeamIds = useMemo(() => Array.from(visiblePersonIds(workspace, identity)), [workspace, identity]);
+    const teamIds = teamPeopleIds ?? allTeamIds;
 
     const schedule = useMemo(() => {
         if (scope === 'me') return identity.personId ? buildMySchedule(workspace, identity.personId, year) : { metric: 'aa' as const, rows: [] };
@@ -113,14 +125,14 @@ const ModernCalendar: React.FC<ModernCalendarProps> = ({ workspace, identity, on
             stats.push({ label: 'Aşırı yük', value: over, hint: over ? 'Kapasitesini aşan kişi (bu ay)' : 'Bu ay aşım yok', tone: over ? 'm-ink-bad' : 'm-ink-ok' });
         }
     } else if (tasksMetric) {
-        stats.push({ label: `${year} terminli görev`, value: monthTotals.reduce((s, v) => s + v, 0), hint: `${schedule.rows.length} epic` });
+        stats.push({ label: `${year} terminli görev`, value: monthTotals.reduce((s, v) => s + v, 0), hint: `${schedule.rows.length} iş paketi` });
     }
     stats.push({ label: 'Geciken', value: overdue, hint: overdue ? 'Termini geçmiş açık görev' : 'Geciken görev yok', tone: overdue ? 'm-ink-bad' : undefined });
     stats.push({ label: '14 gün içinde', value: soon, hint: 'Yaklaşan termin' });
 
     return (
         <div className="flex flex-col gap-6">
-            <header className="flex flex-wrap items-end justify-between gap-4">
+            {!embedded && <header className="flex flex-wrap items-end justify-between gap-4">
                 <div className="max-w-[70ch]">
                     <h1 className="m-0 text-[34px] leading-tight font-bold tracking-[-0.02em] m-text">Takvim</h1>
                     <p className="m-0 mt-1 text-[15px] m-text-3">Aylık tahsis (AA), izinler ve görev terminleri bir arada.</p>
@@ -131,20 +143,22 @@ const ModernCalendar: React.FC<ModernCalendarProps> = ({ workspace, identity, on
                     <button type="button" className="m-icon-btn" aria-label="Sonraki yıl" onClick={() => setYear(y => y + 1)}><Icon name="chevronRight" /></button>
                     {!isThisYear && <button type="button" className="m-btn m-btn-plain !min-h-[40px]" onClick={() => setYear(now.getFullYear())}>Bu yıl</button>}
                 </div>
-            </header>
+            </header>}
 
             <div className="flex flex-wrap items-center gap-2">
                 <div className="m-segmented" role="group" aria-label="Kapsam">
                     {SCOPES.map(s => <button key={s.id} type="button" className="m-segment" aria-pressed={scope === s.id} onClick={() => setScope(s.id)}>{s.label}</button>)}
                 </div>
-                {needsProject && (
+                {needsProject && !sharedProject && (
                     <select aria-label="Proje" className="m-pill is-active" value={activeProjectId} onChange={e => setProjectId(e.target.value)}>
                         {visibleProjects.length === 0 && <option value="">Proje yok</option>}
                         {visibleProjects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                     </select>
                 )}
                 {scope === 'me' && me && <span className="text-[14px] m-text-3">{me.firstName} {me.lastName}</span>}
+                {needsProject && sharedProject && <span className="text-[14px] m-text-3">{visibleProjects.find(p => p.id === sharedProject)?.name} · süzgeçten</span>}
             </div>
+            {scope !== 'me' && filterBar}
 
             {noPerson ? (
                 <div className="m-surface rounded-2xl px-5 py-10 flex flex-col items-center gap-2 text-center">
@@ -165,7 +179,7 @@ const ModernCalendar: React.FC<ModernCalendarProps> = ({ workspace, identity, on
                                     <thead>
                                         <tr>
                                             <th scope="col" className="text-left text-[13px] font-semibold m-text-3 px-2 py-1.5 min-w-[180px]">
-                                                {scope === 'me' ? 'Proje' : scope === 'workpackage' ? 'Epic' : 'Kişi'}
+                                                {scope === 'me' ? 'Proje' : scope === 'workpackage' ? 'İş paketi' : 'Kişi'}
                                             </th>
                                             {MONTHS_TR.map((mo, i) => (
                                                 <th key={mo} scope="col" className={`text-center text-[13px] font-semibold px-0.5 py-1.5 w-[54px] ${isThisYear && i === m ? 'm-accent' : 'm-text-3'}`} aria-current={isThisYear && i === m ? 'date' : undefined}>{mo}</th>
