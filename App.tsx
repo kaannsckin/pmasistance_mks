@@ -2799,7 +2799,11 @@ const App: React.FC = () => {
           onSaveYearBaseline={(baseline: YearBaseline) => updateWorkspace(ws => appendAudit(
             { ...ws, yearBaselines: withYearBaseline(ws.yearBaselines, baseline) },
             'snapshot.create', `${baseline.year} yılı donduruldu (planlama tabanı): ${new Set(baseline.rows.map(r => r.personId)).size} kişi`))}
-          onSaveDemand={(projectId: string, year: number, demand: ProjectDemand | null) => updateProjectById(projectId, p => ({ ...p, planDemands: withDemand(p.planDemands, demand, year) }))}
+          onSaveDemand={(projectId: string, year: number, demand: ProjectDemand | null) => {
+            // Onay bekleyen ya da kilitli yıl planının talebi değişmez
+            if (getPlanLockStatus(workspaceRef.current?.planLocks || [], projectId, year) !== 'draft') return;
+            updateProjectById(projectId, p => ({ ...p, planDemands: withDemand(p.planDemands, demand, year) }));
+          }}
           onSaveExternalLoad={(personId: string, year: number, aa: number | null) => updateWorkspace(ws => ({
             ...ws,
             externalLoads: [...(ws.externalLoads || []).filter(e => !(e.personId === personId && e.year === year)), ...(aa === null ? [] : [{ personId, year, aa: Math.round(aa * 100) / 100 }])],

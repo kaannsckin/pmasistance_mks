@@ -187,6 +187,7 @@ const ModernTeamCapacity: React.FC<Props> = ({ workspace, initialTab, onTabChang
                         onApply={onApplyYearPlan}
                         onOpenSettings={() => setSettingsOpen(true)}
                         onLoadBase={people => baseWorklogs.load(people)}
+                        onLockAction={allocationProps.onLockAction}
                     />
                 </>
             ) : tab === 'calendar' ? (

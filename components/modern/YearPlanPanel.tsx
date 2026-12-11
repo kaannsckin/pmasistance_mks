@@ -1,22 +1,27 @@
-import React, { useMemo, useState } from 'react';
-import { DemandRule, Person, PlanLock, PlanningSettings, ProjectDemand, WorkspaceData } from '../../types';
+import React, { useCallback, useMemo, useState } from 'react';
+import { DemandRule, Person, PlanLock, PlanLockStatus, PlanningSettings, ProjectDemand, WorkspaceData } from '../../types';
 import { elapsedMonths } from '../../utils/actualsSummary';
-import { getPlanLockStatus, MONTHS_TR } from '../../utils/allocations';
+import { canApprovePlan, getPlanLockStatus, MONTHS_TR } from '../../utils/allocations';
 import { PersonWorkItem } from '../../utils/personWorklog';
 import { canEditProjectContent, Identity, visiblePersonIds, visibleProjectIds } from '../../utils/rbac';
 import { AllocationSuggestion, ApplyMode } from '../../utils/taskToAllocation';
 import { homeDepartment } from '../../utils/teamScope';
 import JiraUpdateButton from './JiraUpdateButton';
+import YearPlanApproval, { ApprovalRow } from './YearPlanApproval';
+import YearScenarioPanel from './YearScenarioPanel';
+import { PlanInput, scenarioStorageKey, ScenarioInput, withLeaverRows } from '../../utils/yearScenario';
 import {
     baseProfile, BaseProfile, defaultDemand, demandMonths, DemandMonths, demandOf, marginRates, MarginRates, monthRanges,
-    parsePastedMonths, personCapacity, PersonCapacity, scaleDemand, setDemandRange, SQUEEZED_CAP, suggestPlan, summarizeMoves, toAllocationSuggestions,
+    parsePastedMonths, personCapacity, PersonCapacity, PlanSuggestion, scaleDemand, setDemandRange, SQUEEZED_CAP, suggestPlan, summarizeMoves, toAllocationSuggestions,
 } from '../../utils/yearPlan';
 
 /**
  * Ekip ve kapasite › Yıl planı: proje talebi (yıllık hedef, dağıtım kuralı,
  * sıkışma payı), kişi kapasitesi (başka projeler ve dış yük düşülür), talep ile
  * kapasite arasındaki açık ve dağılım önerisi; öneri tahsis tablosuna yazılır.
- * Talebi projenin PY'si girer; diğerleri girilmiş talebi okur.
+ * Talebi projenin PY'si girer; diğerleri girilmiş talebi okur. Senaryo
+ * bölümü kayıtsız denemeler yapar; Onay ve kilit bölümü projenin yıl planını
+ * onaya gönderir ve kilitler (kilitliyken talep salt okunur).
  */
 
 const MONTH_LONG = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
@@ -57,12 +62,15 @@ interface Props {
     onOpenSettings?: () => void;
     /** Taban yılın kişi bazlı Jira worklog'larını getirir (dış yük için) */
     onLoadBase?: (people: Person[]) => Promise<string>;
+    onLockAction?: (projectId: string, year: number, status: PlanLockStatus, reason?: string) => void;
 }
 
 interface DemandRow {
     projectId: string;
     name: string;
     editable: boolean;
+    owned: boolean;
+    lock: PlanLockStatus;
     saved: boolean;
     demand: ProjectDemand;
     profile: BaseProfile;
@@ -70,7 +78,7 @@ interface DemandRow {
     computed: DemandMonths;
 }
 
-const YearPlanPanel: React.FC<Props> = ({ workspace, identity, year, people, baseItems, settings, planLocks, onSaveDemand, onSaveExternalLoad, onApply, onOpenSettings, onLoadBase }) => {
+const YearPlanPanel: React.FC<Props> = ({ workspace, identity, year, people, baseItems, settings, planLocks, onSaveDemand, onSaveExternalLoad, onApply, onOpenSettings, onLoadBase, onLockAction }) => {
     const base = year - 1;
     const through = elapsedMonths(base);
     const visible = useMemo(() => visibleProjectIds(workspace, identity), [workspace, identity]);
@@ -88,9 +96,12 @@ const YearPlanPanel: React.FC<Props> = ({ workspace, identity, year, people, bas
             const stored = demandOf(p, year);
             const demand = stored || defaultDemand(profile, year);
             const rates = marginRates(p, workspace, base, settings);
-            return { projectId: p.id, name: p.name, editable: !!onSaveDemand && owned.includes(p), saved: !!stored, demand, profile, rates, computed: demandMonths(demand, profile, rates) };
+            const lock = getPlanLockStatus(planLocks, p.id, year);
+            const isOwned = owned.includes(p);
+            // Onay bekleyen ya da kilitli planın talebi değişmez
+            return { projectId: p.id, name: p.name, owned: isOwned, lock, editable: !!onSaveDemand && isOwned && lock === 'draft', saved: !!stored, demand, profile, rates, computed: demandMonths(demand, profile, rates) };
         }).sort((a, b) => b.computed.total - a.computed.total || a.name.localeCompare(b.name, 'tr'));
-    }, [workspace, identity, visible, year, base, through, settings, onSaveDemand]);
+    }, [workspace, identity, visible, year, base, through, settings, onSaveDemand, planLocks]);
     const editableRows = rows.filter(r => r.editable);
     const sel = rows.find(r => r.projectId === selected && r.editable) || editableRows[0];
     const save = (r: DemandRow, d: ProjectDemand) => onSaveDemand?.(r.projectId, { ...d, year, updatedAt: new Date().toISOString() });
@@ -100,7 +111,11 @@ const YearPlanPanel: React.FC<Props> = ({ workspace, identity, year, people, bas
     }, [rows]);
 
     // 2. Kapasite
-    const planned = useMemo(() => new Set(rows.map(r => r.projectId)), [rows]);
+    // Onay bekleyen ya da kilitli proje öneriye girmez: tahsisteki planı kişinin "başka projeler" yükü olur
+    const openRows = useMemo(() => rows.filter(r => r.lock === 'draft'), [rows]);
+    const frozenRows = rows.filter(r => r.lock !== 'draft');
+    const planned = useMemo(() => new Set(openRows.map(r => r.projectId)), [openRows]);
+    const openDemand = openRows.reduce((s, r) => s + r.computed.total, 0);
     const visiblePeople = useMemo(() => visiblePersonIds(workspace, identity), [workspace, identity]);
     const team = useMemo(() => {
         const ids = new Set(people.map(p => p.id));
@@ -121,27 +136,54 @@ const YearPlanPanel: React.FC<Props> = ({ workspace, identity, year, people, bas
     const teamRemaining = team.reduce((s, p) => s + capacity[p.id].months.reduce((a, m) => a + m.remaining, 0), 0);
 
     // 3. Öneri
-    const suggestion = useMemo(() => suggestPlan(workspace, {
-        base, through, capacity,
-        demand: Object.fromEntries(rows.map(r => [r.projectId, r.computed.months])),
+    const planInput: PlanInput = useMemo(() => ({
+        capacity,
+        demand: Object.fromEntries(openRows.map(r => [r.projectId, r.computed.months])),
         team: team.map(p => p.id),
         candidates: useDept ? candidates.map(p => p.id) : [],
-    }), [workspace, base, through, capacity, rows, team, candidates, useDept]);
+    }), [capacity, openRows, team, candidates, useDept]);
+    const run = useCallback((i: PlanInput & { preferred?: Record<string, string[]> }) => suggestPlan(workspace, { base, through, ...i }), [workspace, base, through]);
+    const suggestion = useMemo(() => run(planInput), [run, planInput]);
     const moves = useMemo(() => summarizeMoves(suggestion.moves), [suggestion]);
     const byId = useMemo(() => new Map(workspace.people.map(p => [p.id, p])), [workspace.people]);
     const projectName = useMemo(() => new Map(workspace.projects.map(p => [p.id, p.name])), [workspace.projects]);
     const shownPeople = useMemo(() => [...team, ...candidates.filter(p => suggestion.newPeople.includes(p.id))], [team, candidates, suggestion]);
-    const locked = editableRows.filter(r => getPlanLockStatus(planLocks, r.projectId, year) !== 'draft');
-    const apply = (mode: ApplyMode) => {
+    const locked = rows.filter(r => r.owned && r.lock !== 'draft');
+    const applySuggestion = (s: PlanSuggestion, mode: ApplyMode, label?: string) => {
         if (!onApply) return;
-        const writable = editableRows.filter(r => !locked.includes(r));
-        const items = writable.map(r => ({ projectId: r.projectId, suggestions: toAllocationSuggestions(suggestion, r.projectId, workspace.people, mode) })).filter(i => i.suggestions.length);
+        const items = editableRows.map(r => ({ projectId: r.projectId, suggestions: toAllocationSuggestions(s, r.projectId, workspace.people, mode) })).filter(i => i.suggestions.length);
         if (!items.length) return;
+        const what = label ? `"${label}" senaryosunun önerisiyle` : 'öneriyle';
         const text = mode === 'fill'
-            ? `${year} tahsisinde ${items.length} projenin boş plan ayları öneriyle doldurulsun mu? Dolu aylar korunur.`
-            : `${year} tahsisinde ${items.length} projede önerideki kişilerin 12 ayı öneriyle değiştirilsin mi? Öneride olmayan kişilerin satırlarına dokunulmaz.`;
+            ? `${year} tahsisinde ${items.length} projenin boş plan ayları ${what} doldurulsun mu? Dolu aylar korunur.`
+            : `${year} tahsisinde ${items.length} projede önerideki kişilerin 12 ayı ${what} değiştirilsin mi? Öneride olmayan kişilerin satırlarına dokunulmaz.`;
         if (window.confirm(`${text}${locked.length ? ` ${locked.map(r => r.name).join(', ')} onayda ya da kilitli; yazılmaz.` : ''}`)) onApply(year, items, mode);
     };
+    const apply = (mode: ApplyMode) => applySuggestion(suggestion, mode);
+    const applyScenarioPlan = (s: PlanSuggestion, mode: ApplyMode, leavers: ScenarioInput['leavers'], label: string) => {
+        const had = (personId: string, projectId: string) => workspace.allocations.some(a => a.year === year && a.personId === personId && a.projectId === projectId);
+        applySuggestion(mode === 'overwrite' ? withLeaverRows(s, leavers, had, editableRows.map(r => r.projectId)) : s, mode, label);
+    };
+
+    // 4–5. Senaryo, onay ve kilit
+    const scenarioKey = scenarioStorageKey(workspace.cloudWorkspaceId || 'yerel', identity.personId || identity.role);
+    const approvalRows: ApprovalRow[] = useMemo(() => {
+        const approver = canApprovePlan(identity);
+        const list = workspace.projects.filter(p => p.status !== 'tamamlandi' && (canEditProjectContent(workspace, identity, p.id)
+            || (approver && visible.has(p.id) && getPlanLockStatus(planLocks, p.id, year) !== 'draft')));
+        return list.map(p => {
+            const rowsOf = workspace.allocations.filter(a => a.projectId === p.id && a.year === year);
+            const plannedAA = rowsOf.reduce((s, a) => s + (Object.values(a.plan || {}) as number[]).reduce((x, v) => x + (v || 0), 0), 0);
+            const stored = demandOf(p, year);
+            const row = rows.find(r => r.projectId === p.id);
+            return {
+                projectId: p.id, name: p.name,
+                demand: row && (stored || row.owned) ? row.computed.total : null,
+                planned: Math.round(plannedAA * 100) / 100,
+                people: new Set(rowsOf.filter(a => (Object.values(a.plan || {}) as number[]).some(v => (v || 0) > 0)).map(a => a.personId)).size,
+            };
+        }).sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+    }, [workspace, identity, visible, planLocks, year, rows]);
 
     const monthCell = (r: DemandRow, i: number) => {
         const v = r.computed.months[i];
@@ -165,7 +207,7 @@ const YearPlanPanel: React.FC<Props> = ({ workspace, identity, year, people, bas
     return (
         <div className="flex flex-col gap-5">
             <p className="m-0 text-[14.5px] m-text-2 max-w-[880px]">
-                {year} planı, {base} tabanından: önce projelerin talebi, sonra kişilerin kalan kapasitesi, ardından dağılım önerisi. Öneri onaylanırsa tahsis tablosuna yazılır; onaya gönderme Tahsis sekmesindeki plan kilidinden yapılır.
+                {year} planı, {base} tabanından: önce projelerin talebi, sonra kişilerin kalan kapasitesi, ardından dağılım önerisi. Öneri tahsis tablosuna yazılır; senaryolarla denenir, plan oturunca onaya gönderilip kilitlenir.
             </p>
 
             <section aria-label="Proje talebi" className="m-surface rounded-2xl p-4 sm:p-5 flex flex-col gap-3 min-w-0">
@@ -245,7 +287,7 @@ const YearPlanPanel: React.FC<Props> = ({ workspace, identity, year, people, bas
                                                         <span className="text-[12.5px] m-text-3">{r.profile.source === 'none' ? `${base} verisi yok` : `${base}: ${f1(r.profile.total)} AA${r.saved ? ' · talep girildi' : ''}`}</span>
                                                     </button>
                                                 ) : (
-                                                    <span className="px-1 py-1 flex flex-col"><span className="text-[14.5px] font-semibold m-text">{r.name}</span><span className="text-[12.5px] m-text-3">{base}: {f1(r.profile.total)} AA · yalnız okunur</span></span>
+                                                    <span className="px-1 py-1 flex flex-col"><span className="text-[14.5px] font-semibold m-text">{r.name}</span><span className={`text-[12.5px] ${r.lock === 'draft' ? 'm-text-3' : 'm-ink-warn font-semibold'}`}>{base}: {f1(r.profile.total)} AA · {r.lock === 'locked' ? 'plan kilitli' : r.lock === 'submitted' ? 'onay bekliyor' : 'yalnız okunur'}</span></span>
                                                 )}
                                             </th>
                                             <td className="p-0">
@@ -353,7 +395,7 @@ const YearPlanPanel: React.FC<Props> = ({ workspace, identity, year, people, bas
                 <section aria-label="Talep ve kapasite" className="m-surface rounded-2xl p-4 sm:p-5 flex flex-col gap-3">
                     <h2 className="m-0 text-[17px] font-semibold m-text">Talep ve kapasite</h2>
                     <dl className="m-0 flex flex-col gap-2 text-[14.5px]">
-                        <div className="flex justify-between"><dt className="m-text-2">Talep</dt><dd className="m-0 font-bold m-tabular m-text">{f1(totals.total)} AA</dd></div>
+                        <div className="flex justify-between"><dt className="m-text-2">Talep{frozenRows.length ? ' (taslak projeler)' : ''}</dt><dd className="m-0 font-bold m-tabular m-text">{f1(openDemand)} AA</dd></div>
                         <div className="flex justify-between"><dt className="m-text-2">Ekibin kalan kapasitesi</dt><dd className="m-0 font-bold m-tabular m-text">{f1(teamRemaining)} AA</dd></div>
                         <div className={`flex justify-between pt-2 border-t m-sep ${suggestion.totalGap > 0.05 ? 'm-ink-bad' : 'm-ink-ok'}`}>
                             <dt className="font-semibold">{suggestion.totalGap > 0.05 ? 'Açık (öneriden sonra)' : 'Talep karşılanıyor'}</dt>
@@ -394,12 +436,12 @@ const YearPlanPanel: React.FC<Props> = ({ workspace, identity, year, people, bas
                     </div>
                     {onApply && editableRows.length > 0 && (
                         <div className="flex flex-wrap gap-2">
-                            <button type="button" className="m-btn m-btn-gray" onClick={() => apply('fill')} disabled={!suggestion.rows.length}>4 · Boş ayları doldur</button>
-                            <button type="button" className="m-btn m-btn-primary" onClick={() => apply('overwrite')} disabled={!suggestion.rows.length}>4 · Tahsise yaz (üzerine)</button>
+                            <button type="button" className="m-btn m-btn-gray" onClick={() => apply('fill')} disabled={!suggestion.rows.length}>Boş ayları doldur</button>
+                            <button type="button" className="m-btn m-btn-primary" onClick={() => apply('overwrite')} disabled={!suggestion.rows.length}>Tahsise yaz (üzerine)</button>
                         </div>
                     )}
                 </div>
-                {locked.length > 0 && <p role="note" className="m-0 text-[13.5px] m-ink-warn">{locked.map(r => r.name).join(', ')}: {year} planı onayda ya da kilitli; öneri bu projelere yazılmaz.</p>}
+                {frozenRows.length > 0 && <p role="note" className="m-0 text-[13.5px] m-ink-warn">{frozenRows.map(r => r.name).join(', ')}: {year} planı onayda ya da kilitli; öneriye girmez, tahsisteki planı kişilerin başka proje yükü sayılır.</p>}
                 {moves.length > 0 && (
                     <ul aria-label="Kaydırmalar" className="list-none m-0 p-0 flex flex-wrap gap-2 text-[13px]">
                         {moves.slice(0, 8).map(m => (
@@ -466,6 +508,27 @@ const YearPlanPanel: React.FC<Props> = ({ workspace, identity, year, people, bas
                 )}
                 <p className="m-0 text-[12.5px] m-text-3">"Boş ayları doldur" yalnız planı boş ayları yazar. "Tahsise yaz (üzerine)" önerideki kişilerin 12 ayını değiştirir; öneride olmayan kişilerin satırlarına dokunmaz. İkisi de geri alınabilir.</p>
             </section>
+
+            <YearScenarioPanel
+                year={year}
+                input={planInput}
+                baseSuggestion={suggestion}
+                run={run}
+                people={byId}
+                projects={openRows.map(r => ({ id: r.projectId, name: r.name }))}
+                personOptions={team}
+                storageKey={scenarioKey}
+                onApply={onApply && editableRows.length ? applyScenarioPlan : undefined}
+            />
+
+            <YearPlanApproval
+                workspace={workspace}
+                identity={identity}
+                year={year}
+                rows={approvalRows}
+                deviationThreshold={settings.deviationThreshold}
+                onLockAction={onLockAction}
+            />
         </div>
     );
 };

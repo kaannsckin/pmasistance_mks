@@ -225,6 +225,8 @@ interface SuggestOptions {
     team: string[];
     /** Bölümden aday kişiler (ekipte olmayan) */
     candidates?: string[];
+    /** Proje → taban yılda üyesi olmasa da önce dağıtılacak kişiler (ör. senaryodaki işe alım) */
+    preferred?: Record<string, string[]>;
 }
 
 export const suggestPlan = (ws: Pick<WorkspaceData, 'allocations'>, o: SuggestOptions): PlanSuggestion => {
@@ -287,7 +289,7 @@ export const suggestPlan = (ws: Pick<WorkspaceData, 'allocations'>, o: SuggestOp
         for (const p of projects) {
             const queue = overflow[i][p];
             if (!queue?.length) continue;
-            const members = Object.keys(weights[p]);
+            const members = [...Object.keys(weights[p]), ...(o.preferred?.[p] || []).filter(id => o.capacity[id] && !weights[p][id])];
             const groups = [byRank(members), byRank(team.filter(id => !members.includes(id))), byRank(candidates)];
             for (const group of groups) {
                 for (const id of group) {
