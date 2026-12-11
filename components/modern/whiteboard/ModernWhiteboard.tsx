@@ -8,6 +8,7 @@ import { useWhiteboardCollab } from './useWhiteboardCollab';
 import { initials } from '../../../utils/whiteboard/collab';
 import { boardRole, canCreateBoard, canEditBoard, DEFAULT_ACCESS, LEVEL_LABEL, visibleBoards, WbRole, WbViewer } from '../../../utils/whiteboard/access';
 import WbAccessSheet from './WbAccessSheet';
+import { useMenuKeys } from '../useMenuKeys';
 
 /**
  * Proje whiteboard'u (FigJam tarzı): projeye ait panolar, şablondan pano,
@@ -79,6 +80,9 @@ const ModernWhiteboard: React.FC<{
     const [activeId, setActiveId] = useState<string | null>(() => { try { return localStorage.getItem(activeKey(project.id)); } catch { return null; } });
     const active = boards.find(b => b.id === activeId) || boards[0];
     const [menu, setMenu] = useState<'new' | 'board' | null>(null);
+    // Yeni pano ve pano menüsü: oklar, Esc ve Tab ortak menü kancasında (UI-ERS-17); aynı anda biri açık
+    const menuRef = useRef<HTMLDivElement>(null);
+    useMenuKeys(menuRef, menu !== null, () => setMenu(null));
     const [renaming, setRenaming] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
     const shell = useRef<HTMLDivElement>(null);
@@ -149,7 +153,7 @@ const ModernWhiteboard: React.FC<{
     );
 
     const newMenu = (
-        <div data-wb-menu role="menu" className="absolute z-50 mt-2 w-80 p-1.5 rounded-2xl m-surface m-pop shadow-xl" style={{ border: '1px solid var(--m-sep, #e5e7eb)' }}>
+        <div ref={menuRef} data-wb-menu role="menu" className="absolute z-50 mt-2 w-80 p-1.5 rounded-2xl m-surface m-pop shadow-xl" style={{ border: '1px solid var(--m-sep, #e5e7eb)' }}>
             {menuItem('plus', 'Boş pano', () => create())}
             <div className="px-3 pt-2 pb-1 text-[12px] font-semibold m-text-3">Şablondan</div>
             {WB_TEMPLATES.map(t => (
@@ -245,7 +249,7 @@ const ModernWhiteboard: React.FC<{
                     <div className="relative" data-wb-menu>
                         <button type="button" className="m-btn m-btn-gray !min-h-[36px] !px-3 text-[14px]" aria-haspopup="menu" aria-expanded={menu === 'board'} onClick={() => setMenu(m => (m === 'board' ? null : 'board'))}><Icon name="more" size={16} />Pano</button>
                         {menu === 'board' && (
-                            <div data-wb-menu role="menu" className="absolute right-0 z-50 mt-2 w-64 p-1.5 rounded-2xl m-surface m-pop shadow-xl" style={{ border: '1px solid var(--m-sep, #e5e7eb)' }}>
+                            <div ref={menuRef} data-wb-menu role="menu" className="absolute right-0 z-50 mt-2 w-64 p-1.5 rounded-2xl m-surface m-pop shadow-xl" style={{ border: '1px solid var(--m-sep, #e5e7eb)' }}>
                                 {editable && menuItem('pencil', 'Yeniden adlandır', () => { setMenu(null); setRenaming(active.id); })}
                                 {manage && menuItem('users', 'Erişim ve paylaşım', () => { setMenu(null); setSharing(true); })}
                                 {canCreate && menuItem('copy', 'Çoğalt', () => duplicate(active))}

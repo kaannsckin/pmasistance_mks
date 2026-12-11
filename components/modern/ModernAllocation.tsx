@@ -1,5 +1,5 @@
 import JiraTimesheet from './JiraTimesheet';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Allocation, Leave, Person, PlanLock, PlanLockStatus, Project, TitleDef, UserRole } from '../../types';
 import { EffortField, MONTHS_TR } from '../../utils/allocations';
 import { BilledApplyMode, BilledHoursOptions, BilledHoursRecord } from '../../utils/billedHours';
@@ -11,6 +11,7 @@ import AllocationView, { AllocationControlState, AllocationMode, AllocationTab }
 import { Icon, IconName } from './icons';
 import ModernWorkforce from './ModernWorkforce';
 import { uniq } from './taskMeta';
+import { useMenuKeys, useTablistKeys } from './useMenuKeys';
 
 /**
  * Ekip ve kapasite › Tahsis / Gerçekleşen / Araçlar (çatı: ModernTeamCapacity).
@@ -121,6 +122,13 @@ const initials = (p: Person) => `${p.firstName.charAt(0)}${p.lastName.charAt(0)}
 
 const cellText = (c: HeatCell): string => (c.level === 'empty' ? '—' : c.level === 'leave' ? 'İzin' : c.ratio === null ? '!' : `%${Math.round(c.ratio * 100)}`);
 
+/** Sekme şeridi: okla gezilir, Tab'da yalnız seçili sekme durak (UI-ERS-08). Kanca her çizilen şeritte bağlanır */
+const KeyTablist: React.FC<{ label: string; className: string; children: React.ReactNode }> = ({ label, className, children }) => {
+    const ref = useRef<HTMLDivElement>(null);
+    useTablistKeys(ref);
+    return <div ref={ref} className={className} role="tablist" aria-label={label}>{children}</div>;
+};
+
 const ModernAllocation: React.FC<ModernAllocationProps> = (props) => {
     const { allocations, people, projects, leaves, identity, onViewPerson } = props;
     const thisYear = new Date().getFullYear();
@@ -129,6 +137,8 @@ const ModernAllocation: React.FC<ModernAllocationProps> = (props) => {
     const [view, setView] = useState<ViewKey>('heat');
     const [tool, setTool] = useState<ToolKey | null>(null);
     const [toolsOpen, setToolsOpen] = useState(false);
+    const toolsMenuRef = useRef<HTMLDivElement>(null);
+    useMenuKeys(toolsMenuRef, toolsOpen, () => setToolsOpen(false));
     const [staffPreset, setStaffPreset] = useState<{ key: number; role: string; from: number; to: number; aa: number } | undefined>();
     const [billedRequest, setBilledRequest] = useState(0);
     const [picked, setPicked] = useState<{ personId: string; month: number } | null>(null);
@@ -235,19 +245,19 @@ const ModernAllocation: React.FC<ModernAllocationProps> = (props) => {
         ? (actualsPage === 'summary' && team?.summary ? 'summary' : actualsPage === 'squeeze' && team?.squeeze ? 'squeeze' : actualsPage === 'load' && team?.personLoad ? 'load' : actualsPage === 'timesheet' ? 'timesheet' : 'workforce')
         : section ? 'allocation' : page;
     const pageTabs = section === 'actuals' ? (
-        <div className="m-segmented self-start" role="tablist" aria-label="Gerçekleşen görünümü">
+        <KeyTablist className="m-segmented self-start" label="Gerçekleşen görünümü">
             {team?.summary && <button type="button" role="tab" className="m-segment" aria-selected={effectivePage === 'summary'} onClick={() => setActualsPage('summary')}>Özet</button>}
             {team?.squeeze && <button type="button" role="tab" className="m-segment" aria-selected={effectivePage === 'squeeze'} onClick={() => setActualsPage('squeeze')}>Sıkışma puanı</button>}
             {team?.personLoad && <button type="button" role="tab" className="m-segment" aria-selected={effectivePage === 'load'} onClick={() => setActualsPage('load')}>Kişi yükü</button>}
             <button type="button" role="tab" className="m-segment" aria-selected={effectivePage === 'workforce'} onClick={() => setActualsPage('workforce')}>İş güçleri</button>
             <button type="button" role="tab" className="m-segment" aria-selected={effectivePage === 'timesheet'} onClick={() => setActualsPage('timesheet')}>Zaman çizelgesi</button>
-        </div>
+        </KeyTablist>
     ) : section ? null : props.workforce ? (
-        <div className="m-segmented mt-3" role="tablist" aria-label="Ekip ve tahsis sayfası">
+        <KeyTablist className="m-segmented mt-3" label="Ekip ve tahsis sayfası">
             <button type="button" role="tab" className="m-segment" aria-selected={page === 'allocation'} onClick={() => setPage('allocation')}>Tahsis</button>
             <button type="button" role="tab" className="m-segment" aria-selected={page === 'workforce'} onClick={() => setPage('workforce')}>İş güçleri</button>
             <button type="button" role="tab" className="m-segment" aria-selected={page === 'timesheet'} onClick={() => setPage('timesheet')}>Zaman çizelgesi</button>
-        </div>
+        </KeyTablist>
     ) : null;
 
     if (effectivePage === 'load' || effectivePage === 'summary' || effectivePage === 'squeeze') return (
@@ -324,8 +334,8 @@ const ModernAllocation: React.FC<ModernAllocationProps> = (props) => {
                         </button>
                         {toolsOpen && (
                             <>
-                                <div className="fixed inset-0 z-40" onClick={() => setToolsOpen(false)} aria-hidden="true"></div>
-                                <div role="menu" className="absolute right-0 top-full mt-2 w-72 m-surface m-pop rounded-2xl py-1.5 z-50">
+                                
+                                <div ref={toolsMenuRef} role="menu" className="absolute right-0 top-full mt-2 w-72 m-surface m-pop rounded-2xl py-1.5 z-50">
                                     {TOOLS.map(t => (
                                         <button key={t.id} type="button" role="menuitem" onClick={() => openTool(t.id)} className="m-row-link w-full flex items-center gap-3 min-h-[52px] px-3.5 text-left">
                                             <span className="m-text-3"><Icon name={t.icon} size={18} /></span>

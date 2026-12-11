@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useTablistKeys } from './useMenuKeys';
 import { PlanningSettings, ProjectDemand, SqueezeEntry, WorkspaceData, YearBaseline } from '../../types';
 import { AllocationSuggestion, ApplyMode } from '../../utils/taskToAllocation';
 import { collectPersonWork } from '../../utils/personWorklog';
@@ -65,6 +66,9 @@ const ModernTeamCapacity: React.FC<Props> = ({ workspace, initialTab, onTabChang
     const identity: Identity = allocationProps.identity;
     const thisYear = new Date().getFullYear();
     const [tab, setTab] = useState<TeamTab>(initialTab);
+    // Sekmeler okla gezilir, Tab'da yalnız seçili sekme durak (UI-ERS-08)
+    const tabsRef = useRef<HTMLDivElement>(null);
+    useTablistKeys(tabsRef);
     const [year, setYear] = useState(thisYear);
     const [filter, setFilter] = useState<TeamFilter>(DEFAULT_TEAM_FILTER);
     const [actualsPage, setActualsPage] = useState<ActualsPage>('summary');
@@ -166,7 +170,7 @@ const ModernTeamCapacity: React.FC<Props> = ({ workspace, initialTab, onTabChang
                     )}
                 </div>
             </header>
-            <div className="m-segmented self-start" role="tablist" aria-label="Ekip ve kapasite sekmeleri">
+            <div ref={tabsRef} className="m-segmented self-start" role="tablist" aria-label="Ekip ve kapasite sekmeleri">
                 {TABS.map(t => (
                     <button key={t.id} type="button" role="tab" className="m-segment" aria-selected={tab === t.id} onClick={() => go(t.id)}>{t.label}</button>
                 ))}

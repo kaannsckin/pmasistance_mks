@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useRef } from 'react';
 import { BoardConfig, IssueType, NotificationEvent, NotificationRule, Person, ProjectRoleDef, ProjectScheme, SchemeRequiredField, TaskStatus, WorkflowConfig, WorkflowStatusDef, WorkspaceData } from '../../../types';
 import { boardConfigOf, statusKeyLabel } from '../../../utils/board';
 import {
@@ -13,6 +13,7 @@ import { describeNotificationRule, NOTIFICATION_EVENT_LABELS, suggestedNotificat
 import { dropRuleKeys, renameRuleKeys } from '../../../utils/transitions';
 import { Icon } from '../icons';
 import { Sheet } from '../ui';
+import { useTablistKeys } from '../useMenuKeys';
 
 /**
  * Yönetici konsolu › Proje yapılandırması. Jira'nın şema modeli: iş akışı,
@@ -120,6 +121,9 @@ const SchemeEditor: React.FC<{
     onSave: (s: ProjectScheme) => string | null;
 }> = ({ initial, workspace, isNew, onClose, onSave }) => {
     const [s, setS] = useState<ProjectScheme>(() => JSON.parse(JSON.stringify(initial)));
+    // Sekmeler okla gezilir, Tab'da yalnız seçili sekme durak (UI-ERS-08)
+    const tablistRef = useRef<HTMLDivElement>(null);
+    useTablistKeys(tablistRef);
     const [tab, setTab] = useState<Tab>('general');
     const [wfView, setWfView] = useState<'diagram' | 'table'>('diagram');
     const [boardOpen, setBoardOpen] = useState(false);
@@ -201,7 +205,7 @@ const SchemeEditor: React.FC<{
                     onClose={() => setBoardOpen(false)}
                     onSave={c => { setS(x => ({ ...x, board: c })); setBoardOpen(false); }} />
             )}
-            <div role="tablist" className="flex gap-1 p-1 rounded-xl m-fill-2 self-start flex-wrap">
+            <div ref={tablistRef} role="tablist" className="flex gap-1 p-1 rounded-xl m-fill-2 self-start flex-wrap">
                 {tabs.map(t => (
                     <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
                         className={`h-8 px-3 rounded-lg border-0 cursor-pointer text-[14px] ${tab === t.key ? 'm-surface font-semibold m-text' : 'bg-transparent m-text-2'}`}>{t.label}</button>

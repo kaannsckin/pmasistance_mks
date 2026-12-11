@@ -6,6 +6,7 @@ import { Icon } from './icons';
 import { readRows } from './readRows';
 import { initialsOf } from './taskMeta';
 import { Field, rowSep, Sheet } from './ui';
+import { useMenuKeys } from './useMenuKeys';
 
 /**
  * Modern müşteri istekleri: yeni istekler önce; göreve dönüştürülen istek
@@ -40,6 +41,8 @@ const ModernRequests: React.FC<ModernRequestsProps> = ({ requests, tasks, readOn
     const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
     const [busy, setBusy] = useState(false);
     const [menu, setMenu] = useState<string | null>(null);
+    const rowMenuRef = useRef<HTMLDivElement>(null);
+    useMenuKeys(rowMenuRef, menu !== null, () => setMenu(null));
     const fileRef = useRef<HTMLInputElement>(null);
     const counts = useMemo(() => requestCounts(requests), [requests]);
     const shown = useMemo(() => filterRequests(requests, status, query), [requests, status, query]);
@@ -137,8 +140,8 @@ const ModernRequests: React.FC<ModernRequestsProps> = ({ requests, tasks, readOn
                                         <button type="button" className="m-icon-btn" aria-label={`${r.title} işlemleri`} aria-haspopup="menu" aria-expanded={menu === r.id} onClick={() => setMenu(menu === r.id ? null : r.id)}><Icon name="more" /></button>
                                         {menu === r.id && (
                                             <>
-                                                <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} aria-hidden="true"></div>
-                                                <div role="menu" className="absolute right-0 top-full mt-1 w-52 m-surface m-pop rounded-2xl py-1.5 z-50">
+                                                
+                                                <div ref={rowMenuRef} role="menu" className="absolute right-0 top-full mt-1 w-52 m-surface m-pop rounded-2xl py-1.5 z-50">
                                                     {r.status !== 'Rejected' && r.status !== 'Converted' && <button type="button" role="menuitem" className="m-row-link w-full flex items-center min-h-[44px] px-3.5 text-[15px]" onClick={() => { setMenu(null); setReqStatus(r.id, 'Rejected'); }}>Reddet</button>}
                                                     {r.status === 'Rejected' && <button type="button" role="menuitem" className="m-row-link w-full flex items-center min-h-[44px] px-3.5 text-[15px]" onClick={() => { setMenu(null); setReqStatus(r.id, 'New'); }}>Yeniden aç</button>}
                                                     <button type="button" role="menuitem" className="m-row-link w-full flex items-center min-h-[44px] px-3.5 text-[15px] m-ink-bad" onClick={() => { setMenu(null); remove(r.id); }}>Sil</button>
