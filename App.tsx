@@ -116,8 +116,10 @@ import { analyzeDataHealth, applyHealthFix, HealthFix } from './utils/dataHealth
 import { revertOwnerChange } from './utils/ownerChange';
 import { appendAudit, AUDIT_ACTION_LABELS } from './utils/audit';
 import { riskScore } from './utils/risks';
-import { upsertLeave } from './utils/availability';
-import { AiReportAssessment, ProjectAiProfile, ReportAiLogEntry, ReportEvalRun, ReportGatePolicy, ExpectationStatus, ExpectationUrgency, HealthConfig, MeetingStatus, PestelItem, ReportFlow, ReportSettings, Risk, RoleViewConfig, SwotItem, WeeklyReport, PlanRules } from './types';
+import { applyLeaveRange, LeaveDayRange, removeLeaveRange, upsertLeave } from './utils/availability';
+import { withYearBaseline } from './utils/yearBaseline';
+import { withDemand } from './utils/yearPlan';
+import { AiReportAssessment, ProjectAiProfile, ReportAiLogEntry, ReportEvalRun, ReportGatePolicy, YearBaseline, SqueezeEntry, PlanningSettings, ProjectDemand, ExpectationStatus, ExpectationUrgency, HealthConfig, MeetingStatus, PestelItem, ReportFlow, ReportSettings, Risk, RoleViewConfig, SwotItem, WeeklyReport, PlanRules } from './types';
 import ModernSidebar from './components/modern/ModernSidebar';
 import MobileDock from './components/modern/MobileDock';
 import ModernProjectHeader from './components/modern/ModernProjectHeader';
@@ -147,7 +149,6 @@ import ModernTaskList from './components/modern/ModernTaskList';
 import { useAppUpdate } from './utils/appUpdate';
 import { downloadPocPlanWorkbook, pocPlanTemplateApplicable } from './utils/export/pocPlan/download';
 import type { RcPlan } from './utils/planning/rcPlanStore';
-import ModernAllocation from './components/modern/ModernAllocation';
 import ModernExecutive from './components/modern/ModernExecutive';
 import ModernRisks from './components/modern/ModernRisks';
 import ModernRiskReport from './components/modern/ModernRiskReport';
@@ -173,7 +174,7 @@ import { addProfile, initialsOf, removeProfile } from './utils/profiles';
 import ModernMeetings from './components/modern/ModernMeetings';
 import ModernWrapped from './components/modern/ModernWrapped';
 import ModernNotes from './components/modern/ModernNotes';
-import ModernCalendar from './components/modern/ModernCalendar';
+import ModernTeamCapacity from './components/modern/ModernTeamCapacity';
 import ModernDataPool from './components/modern/ModernDataPool';
 import { ModernAssistantPanel, ModernChat } from './components/modern/ModernAssistant';
 import WorkPackagesSheet from './components/modern/sheets/WorkPackagesSheet';
@@ -1143,6 +1144,14 @@ const App: React.FC = () => {
     updateWorkspace(ws => ({ ...ws, leaves: upsertLeave(ws.leaves || [], personId, year, month, aa, reason) }));
   }, [updateWorkspace]);
 
+  const handleAddLeaveRange = useCallback((personId: string, start: string, end: string) => {
+    updateWorkspace(ws => ({ ...ws, leaves: applyLeaveRange(ws.leaves || [], personId, start, end) }));
+  }, [updateWorkspace]);
+
+  const handleRemoveLeaveRange = useCallback((personId: string, year: number, month: number, range: LeaveDayRange) => {
+    updateWorkspace(ws => ({ ...ws, leaves: removeLeaveRange(ws.leaves || [], personId, year, month, range) }));
+  }, [updateWorkspace]);
+
   const handleDeleteProject = useCallback((projectId: string) => {
     const snapshot = workspaceRef.current;
     const removed = snapshot?.projects.find(p => p.id === projectId);
@@ -1302,6 +1311,34 @@ const App: React.FC = () => {
     });
     const parts = [`${changedCells} hücre değişti`, skippedCells ? `${skippedCells} dolu ay korundu` : '', addedRows ? `${addedRows} kişiye yeni satır açıldı` : ''].filter(Boolean).join(', ');
     showUndo(`Görev planından tahsis: ${parts}`, cur => (after && cur.allocations === after ? { ...cur, allocations: before } : null));
+  }, [updateWorkspace, showUndo, announce]);
+
+  // Yıl planı önerisi: birden çok projeye tek seferde, tek geri alma. Yalnız taslak plana ve satır girebilene.
+  const handleApplyYearPlan = useCallback((year: number, items: { projectId: string; suggestions: AllocationSuggestion[] }[], mode: ApplyMode) => {
+    const ws = workspaceRef.current;
+    if (!ws) return;
+    const allowed = (w: WorkspaceData, projectId: string) => getPlanLockStatus(w.planLocks, projectId, year) === 'draft' && canAddAllocationToProject(w, identityOf(w), projectId);
+    const run = (w: WorkspaceData) => {
+      let next = w, changed = 0, skipped = 0, added = 0, projects = 0;
+      for (const item of items) {
+        if (!allowed(next, item.projectId)) continue;
+        const r = applyAllocationSuggestions(next, item.projectId, year, item.suggestions, mode);
+        next = r.workspace; changed += r.changedCells; skipped += r.skippedCells; added += r.addedRows;
+        if (r.changedCells || r.addedRows) projects++;
+      }
+      return { next, changed, skipped, added, projects };
+    };
+    const preview = run(ws);
+    if (!preview.changed && !preview.added) { announce(`${year} planı: değişiklik yok${preview.skipped ? `, ${preview.skipped} dolu ay korundu` : ''}`); return; }
+    const before = ws.allocations;
+    let after: WorkspaceData['allocations'] | null = null;
+    updateWorkspace(cur => {
+      const { next, projects } = run(cur);
+      after = next.allocations;
+      return appendAudit(next, 'ai.apply', `${year} yıl planı önerisi tahsise yazıldı (${mode === 'fill' ? 'boş aylar' : 'üzerine'}): ${projects} proje`);
+    });
+    const parts = [`${preview.projects} projede ${preview.changed} hücre değişti`, preview.skipped ? `${preview.skipped} dolu ay korundu` : '', preview.added ? `${preview.added} yeni satır` : ''].filter(Boolean).join(', ');
+    showUndo(`${year} planı tahsise yazıldı: ${parts}`, cur => (after && cur.allocations === after ? { ...cur, allocations: before } : null));
   }, [updateWorkspace, showUndo, announce]);
 
   const handleApplyBilledHours = useCallback((records: BilledHoursRecord[], options: BilledHoursOptions, mode: BilledApplyMode, autoCreate: boolean) => {
@@ -2746,9 +2783,38 @@ const App: React.FC = () => {
         />
       );
     }
-    if (currentView === View.Allocations && isModern) {
+    if ((currentView === View.Allocations || currentView === View.Calendar) && isModern) {
       return (
-        <ModernAllocation
+        <ModernTeamCapacity
+          workspace={workspace}
+          initialTab={currentView === View.Calendar ? 'calendar' : 'allocation'}
+          onOpenProject={(projectId: string) => { handleOpenProject(projectId); setCurrentView(View.Tasks); }}
+          onOpenTask={(projectId: string, taskId: string) => {
+            const task = workspace.projects.find(p => p.id === projectId)?.tasks.find(t => t.id === taskId);
+            if (!task) return;
+            if (workspace.activeProjectId !== projectId) updateWorkspace(ws => ({ ...ws, activeProjectId: projectId }));
+            setViewingTask(task);
+            setIsDetailModalOpen(true);
+          }}
+          onSaveYearBaseline={(baseline: YearBaseline) => updateWorkspace(ws => appendAudit(
+            { ...ws, yearBaselines: withYearBaseline(ws.yearBaselines, baseline) },
+            'snapshot.create', `${baseline.year} yılı donduruldu (planlama tabanı): ${new Set(baseline.rows.map(r => r.personId)).size} kişi`))}
+          onSaveDemand={(projectId: string, year: number, demand: ProjectDemand | null) => {
+            // Onay bekleyen ya da kilitli yıl planının talebi değişmez
+            if (getPlanLockStatus(workspaceRef.current?.planLocks || [], projectId, year) !== 'draft') return;
+            updateProjectById(projectId, p => ({ ...p, planDemands: withDemand(p.planDemands, demand, year) }));
+          }}
+          onSaveExternalLoad={(personId: string, year: number, aa: number | null) => updateWorkspace(ws => ({
+            ...ws,
+            externalLoads: [...(ws.externalLoads || []).filter(e => !(e.personId === personId && e.year === year)), ...(aa === null ? [] : [{ personId, year, aa: Math.round(aa * 100) / 100 }])],
+          }))}
+          onApplyYearPlan={handleApplyYearPlan}
+          onSaveSqueeze={(projectId: string, entries: SqueezeEntry[]) => updateProjectById(projectId, p => ({ ...p, squeezeScores: entries, squeezeUpdatedAt: new Date().toISOString() }))}
+          onSavePlanningSettings={(next: PlanningSettings) => updateWorkspace(ws => {
+            const me = ws.people.find(p => p.id === identity.personId);
+            return appendAudit({ ...ws, planningSettings: { ...next, updatedAt: new Date().toISOString(), ...(me ? { updatedBy: `${me.firstName} ${me.lastName}` } : {}) } },
+              'config.update', 'Planlama ayarları değişti');
+          })}
           workforce={{ projects: visibleProjects.map(project => scopedWorklogProject(project, canEditProjectContent(workspace, identity, project.id),
             workspace.people.find(person => person.id === identity.personId))), onRefresh: handleRefreshWorklogs }}
           allocations={workspace.allocations}
@@ -2791,16 +2857,6 @@ const App: React.FC = () => {
       );
     }
 
-    if (currentView === View.Calendar && isModern) {
-      return (
-        <ModernCalendar
-          workspace={workspace}
-          identity={identity}
-          onViewPerson={setViewingPersonId}
-          onOpenProject={(projectId: string) => { handleOpenProject(projectId); setCurrentView(View.Tasks); }}
-        />
-      );
-    }
     if (currentView === View.Calendar) {
       return <CalendarView workspace={workspace} identity={identity} onViewPerson={setViewingPersonId} />;
     }
@@ -3533,8 +3589,8 @@ const App: React.FC = () => {
       return items;
     }
     items.push({ id: 'v-portfolio', group: 'Ekranlar', label: 'Portföy', icon: 'fa-table-cells-large', keywords: 'portfoy proje', run: go(View.Portfolio) });
-    items.push({ id: 'v-alloc', group: 'Ekranlar', label: 'İşgücü Tahsisi', icon: 'fa-people-arrows', keywords: 'tahsis aa doluluk isi', run: go(View.Allocations) });
-    items.push({ id: 'v-calendar', group: 'Ekranlar', label: 'Takvim', icon: 'fa-calendar-days', keywords: 'takvim zaman cizelge ekip is paketi', run: go(View.Calendar) });
+    items.push({ id: 'v-alloc', group: 'Ekranlar', label: isModern ? 'Ekip ve kapasite › Tahsis' : 'İşgücü Tahsisi', icon: 'fa-people-arrows', keywords: 'tahsis aa doluluk isi ekip kapasite', run: go(View.Allocations) });
+    items.push({ id: 'v-calendar', group: 'Ekranlar', label: isModern ? 'Ekip ve kapasite › Takvim' : 'Takvim', icon: 'fa-calendar-days', keywords: 'takvim zaman cizelge ekip is paketi kapasite izin', run: go(View.Calendar) });
     items.push({ id: 'v-risks', group: 'Ekranlar', label: 'Risk raporu', icon: 'fa-shield-halved', keywords: 'risk rapor matris yuksek', run: go(View.RiskReport) });
     items.push({ id: 'v-expect', group: 'Ekranlar', label: 'Yönetimden beklentiler', icon: 'fa-flag', keywords: 'beklenti yonetim karar onay talep eskalasyon', run: go(View.Expectations) });
     items.push({ id: 'v-weekly', group: 'Ekranlar', label: 'Haftalık rapor', icon: 'fa-file-lines', keywords: 'haftalik rapor gelisme plan mudur bolum onay yayin', run: go(View.WeeklyReport) });
@@ -3813,6 +3869,8 @@ const App: React.FC = () => {
           personId={viewingPersonId}
           canEditLeave={canEditPool(identity)}
           onSetLeave={handleSetLeave}
+          onAddLeaveRange={handleAddLeaveRange}
+          onRemoveLeaveRange={handleRemoveLeaveRange}
           onOpenProject={(projectId: string) => handleOpenProject(projectId)}
           onClose={() => setViewingPersonId(null)}
         />
@@ -3823,6 +3881,7 @@ const App: React.FC = () => {
           personId={viewingPersonId}
           canEditLeave={canEditPool(identity)}
           onSetLeave={handleSetLeave}
+          onAddLeaveRange={handleAddLeaveRange}
           onClose={() => setViewingPersonId(null)}
         />
       )}

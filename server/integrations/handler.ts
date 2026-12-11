@@ -234,6 +234,90 @@ export const fetchJiraWorklogs = async (env: Env, projectKey: string, from: stri
     return out.sort((a, b) => a.date.localeCompare(b.date) || a.issueKey.localeCompare(b.issueKey));
 };
 
+/** Kişi bazlı worklog sorgusunda en çok kaç yazar ve kaç günlük aralık */
+export const MAX_WORKLOG_AUTHORS = 20;
+export const MAX_AUTHOR_RANGE_DAYS = 366;
+/** Jira kullanıcı adı, e-posta ya da hesap kimliği (tırnak, boşluk ve JQL işleci yok) */
+export const AUTHOR_RE = /^[A-Za-z0-9._@+\-:]{1,128}$/;
+
+export const buildAuthorWorklogJql = (authors: string[], from: string, to: string): string =>
+    `worklogAuthor in (${authors.map(a => `"${a}"`).join(', ')}) AND worklogDate >= "${from}" AND worklogDate <= "${to}" ORDER BY key`;
+
+/** Yetki dışı projelerdeki worklog: proje ve kayıt bilgisi olmadan kişi × gün toplamı */
+export interface HiddenWorklogTotal {
+    /** İstekteki yazar tanımı (e-posta, kullanıcı adı ya da hesap kimliği) */
+    author: string;
+    date: string;
+    hours: number;
+}
+
+/**
+ * Kişilerin (worklog yazarı) tarih aralığındaki tüm worklog'ları, projeden
+ * bağımsız. Yalnız istenen yazarların satırları döner; yazar e-posta, kullanıcı
+ * adı (name/key) ya da hesap kimliğiyle eşleşir. Satırın `author` alanı Jira'daki
+ * ad, `requested` istekteki tanımdır.
+ */
+export const fetchJiraAuthorWorklogs = async (env: Env, authors: string[], from: string, to: string, fetchImpl?: typeof fetch, timeZone?: string): Promise<(JiraWorklog & { requested: string })[]> => {
+    const base = clean(env.JIRA_BASE_URL)!.replace(/\/+$/, '');
+    const f = jiraFetch(base, env, fetchImpl);
+    const headers = { authorization: jiraAuth(env), accept: 'application/json' };
+    const get = async (path: string) => {
+        const res = await jiraReadWithRetry(f, `${base}${path}`, { headers });
+        if (res.status === 401 || res.status === 403) throw Object.assign(new Error('Jira erişimi reddedildi (yetki ya da jeton hatalı).'), { status: 502 });
+        if (!res.ok) throw Object.assign(new Error(`Jira yanıtı başarısız (HTTP ${res.status}).`), { status: 502 });
+        return res.json();
+    };
+    const params = `jql=${encodeURIComponent(buildAuthorWorklogJql(authors, timeZone ? addDays(from, -1) : from, timeZone ? addDays(to, 1) : to))}&fields=summary,worklog&maxResults=100`;
+    const cloud = isJiraCloud(base);
+    const issues: JiraIssueRaw[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < 10; page++) { // en çok 1000 kayıt
+        const r: { issues: JiraIssueRaw[]; next: string | null } = await searchJiraPage<JiraIssueRaw>(get, cloud, params, cursor);
+        issues.push(...r.issues);
+        cursor = r.next;
+        if (!cursor) break;
+    }
+    if (cursor) throw Object.assign(new Error('Bu kişiler ve tarih aralığında 1000’den fazla Jira kaydı var. Daha kısa bir aralık seçin.'), { status: 422 });
+    const wanted = new Map(authors.map(a => [a.toLowerCase(), a]));
+    const whoOf = (w: JiraWorklogRaw): string | undefined => {
+        for (const id of [w.author?.emailAddress, w.author?.accountId, w.author?.name, w.author?.key]) {
+            const hit = id ? wanted.get(id.trim().toLowerCase()) : undefined;
+            if (hit) return hit;
+        }
+        return undefined;
+    };
+    const out: (JiraWorklog & { requested: string })[] = [];
+    for (const issue of issues) {
+        let logs = issue.fields?.worklog?.worklogs || [];
+        if ((issue.fields?.worklog?.total || 0) > logs.length) {
+            logs = await readIssueLogPages((path, init) => jiraReadWithRetry(f, base + path, { ...init, headers }), issue.key) || [];
+        }
+        logs.forEach(w => {
+            const requested = whoOf(w);
+            if (!requested) return;
+            const date = timeZone && w.started ? jiraLocalDay(w.started, timeZone) || '' : (w.started || '').slice(0, 10);
+            if (!DATE_RE.test(date) || date < from || date > to) return;
+            const hours = (w.timeSpentSeconds || 0) / 3600;
+            if (!(hours > 0)) return;
+            out.push({ ...worklogEntry(issue.key, issue.fields?.summary || '', w, date, hours), requested });
+        });
+    }
+    return out.sort((a, b) => a.date.localeCompare(b.date) || a.issueKey.localeCompare(b.issueKey));
+};
+
+/** Gün toplamları (yazar × gün), saat iki basamağa yuvarlanır */
+export const hiddenTotals = (rows: { requested: string; date: string; hours: number }[]): HiddenWorklogTotal[] => {
+    const m = new Map<string, HiddenWorklogTotal>();
+    rows.forEach(r => {
+        const k = `${r.requested}|${r.date}`;
+        const cur = m.get(k) || { author: r.requested, date: r.date, hours: 0 };
+        cur.hours += r.hours;
+        m.set(k, cur);
+    });
+    return [...m.values()].map(t => ({ ...t, hours: Math.round(t.hours * 100) / 100 }))
+        .sort((a, b) => a.author.localeCompare(b.author) || a.date.localeCompare(b.date));
+};
+
 const worklogEntry = (issueKey: string, summary: string, w: JiraWorklogRaw, date: string, hours: number): JiraWorklog => {
     const email = clean(w.author?.emailAddress);
     const started = w.started && Number.isFinite(Date.parse(w.started)) ? w.started.replace(/([+-]\d{2})(\d{2})$/, '$1:$2') : undefined;
@@ -1454,6 +1538,28 @@ export const handleIntegrationRequest = async (request: Request, rawEnv: Env, op
             const { entries, missing } = await fetchJiraIssueWorklogs(env, keys, opts.fetchImpl, timezone, body.incremental === true);
             const visible = allowedWorklogs(env, who, entries);
             return json(200, { entries: body.detail === true ? visible : visible.map(({ comment: _, ...entry }) => entry), missing });
+        } catch (e) {
+            const err = e as Error & { status?: number };
+            return json(err.status || 502, { error: err.status ? err.message : `Jira'ya ulaşılamadı: ${describeNetworkError(e)}`, code: 'upstream' });
+        }
+    }
+
+    if (opts.route === 'jira-worklogs' && Array.isArray(body.authors)) {
+        // Kişi bazlı: kişilerin bütün projelerdeki worklog'ları. Yetkili olunan projelerin satırları
+        // ayrıntılı, diğerleri yalnız kişi × gün toplamı olarak döner (proje ve kayıt bilgisi yok).
+        if (!status.jira) return json(501, { error: "Jira bağlantısı yapılandırılmadı (kurum içi izin ve sunucu ayarı gerekir).", code: 'config' });
+        const authors = [...new Set(body.authors.map(a => String(a).trim()))];
+        const from = String(body.from || ''), to = String(body.to || '');
+        const span = isIsoDay(from) && isIsoDay(to) ? (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000 : -1;
+        if (!authors.length || authors.length > MAX_WORKLOG_AUTHORS || authors.some(a => !AUTHOR_RE.test(a)) || span < 0 || span >= MAX_AUTHOR_RANGE_DAYS) {
+            return json(400, { error: `1–${MAX_WORKLOG_AUTHORS} geçerli kişi (e-posta ya da Jira kullanıcı adı) ve en çok bir yıllık tarih aralığı gerekir.`, code: 'bad_request' });
+        }
+        try {
+            const rows = await fetchJiraAuthorWorklogs(env, authors, from, to, opts.fetchImpl, timezone);
+            const allowed = new Set(allowedWorklogs(env, who, rows.filter(r => jiraProjectAllowed(env, r.issueKey.split('-')[0]))));
+            const visible = rows.filter(r => allowed.has(r));
+            const hidden = hiddenTotals(rows.filter(r => !allowed.has(r)));
+            return json(200, { entries: body.detail === true ? visible : visible.map(({ comment: _, ...entry }) => entry), hidden });
         } catch (e) {
             const err = e as Error & { status?: number };
             return json(err.status || 502, { error: err.status ? err.message : `Jira'ya ulaşılamadı: ${describeNetworkError(e)}`, code: 'upstream' });

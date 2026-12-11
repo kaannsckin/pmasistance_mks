@@ -1375,6 +1375,11 @@ export interface Project {
   customerRequests: CustomerRequest[];
   objectives: Objective[];
   workPackages: WorkPackage[]; // Proje bazlı iş paketleri (İP)
+  /** İş paketi × ay sıkışma puanları (1–5); PY girer. workPackageId yoksa projenin "Genel" satırı */
+  squeezeScores?: SqueezeEntry[];
+  squeezeUpdatedAt?: string;
+  /** Yıllık plan talebi (Ekip ve kapasite › Yıl planı); PY girer */
+  planDemands?: ProjectDemand[];
   releasePlans?: ReleasePlan[]; // Sürüm planlama sihirbazı taslakları ve aktarılan planlar
   aiProfile?: ProjectAiProfile; // Proje kartı: haftalık rapor AI'sına bağlam (PY düzenler; proje satırıyla paylaşılır)
   settings: ProjectSettings;
@@ -1518,6 +1523,90 @@ export interface Snapshot {
   byProject: SnapshotProjectEntry[];
 }
 
+/**
+ * Dondurulmuş yıl kopyası (ör. 2026 kapanışı): bir sonraki yılın planlamasına
+ * sabit taban. Kişi × ay: plan ve gerçekleşen AA, izin, Jira saatleri. Proje
+ * kırılımı yalnız uygulamadaki projelerin saatidir; diğer işler (dış projeler ve
+ * kırılımı kapalı) tek toplamdır, kayıt bilgisi taşımaz.
+ */
+export interface YearBaselineRow {
+  personId: string;
+  month: number; // 1-12
+  planAA: number;
+  actualAA: number;
+  leaveAA: number;
+  /** Jira worklog saatleri (bütün kaynaklar) */
+  jiraHours: number;
+  /** Uygulamadaki projelerin saatleri (proje kimliğine göre) */
+  hoursByProject: Record<string, number>;
+  /** Dış projeler ve kırılımı kapalı işler */
+  otherHours: number;
+}
+
+/** 1 rahat, 2 sakin, 3 olağan, 4 sıkışık, 5 çok sıkıştık (ek mesai, erteleme) */
+export type SqueezeScore = 1 | 2 | 3 | 4 | 5;
+
+export interface SqueezeEntry {
+  year: number;
+  month: number; // 1-12
+  /** Yoksa projenin "Genel" satırı (iş paketine bağlanmamış tahsisler) */
+  workPackageId?: string;
+  score: SqueezeScore;
+}
+
+/** Yıl planı: projenin yıllık AA talebi ve aylara dağıtım kuralı */
+export type DemandRule = 'profile' | 'equal' | 'manual';
+
+export interface ProjectDemand {
+  year: number;
+  /** Yıllık hedef AA (sıkışma payı hariç); manual kuralda ayların toplamıdır */
+  target: number;
+  rule: DemandRule;
+  /** Elle girilen aylar (rule = manual) */
+  months?: Record<number, number>;
+  /** Önceki yılın sıkışma puanına göre pay eklensin mi */
+  applyMargin: boolean;
+  updatedAt?: string;
+}
+
+/** Kişinin PlanAsistan dışındaki (Jira'da olup uygulamada karşılığı olmayan) projelerdeki aylık yükü */
+export interface ExternalLoad {
+  personId: string;
+  year: number;
+  /** Aylık ortalama AA */
+  aa: number;
+}
+
+/** Ekip ve kapasite › Planlama ayarları: analiz ve 2027 önerisinin kuralları */
+export interface PlanningSettings {
+  /** Birleşik yoğunluk ağırlıkları (oransal; toplamı 1'e ölçeklenir) */
+  weights: { squeeze: number; worklog: number; closed: number };
+  /** Kişinin o ayki kayıt günü oranı eşiğin altındaysa worklog payı sıkışma puanına kayar */
+  shiftLowRecord: boolean;
+  lowRecordThreshold: number;
+  /** Kapanan iş sinyali; kapalıyken payı diğer ikisine dağılır */
+  useClosed: boolean;
+  /** Kapanan işin ağırlık kaynakları (sıra sabit; kapatılan adım atlanır, düz sayım her zaman son adım) */
+  closedSources: { estimate: boolean; spent: boolean; type: boolean };
+  /** İş türü ağırlıkları (saat) */
+  typeWeights: Record<IssueType, number>;
+  /** 2026 sıkışma puanına göre 2027 talebine eklenen pay (oran, ör. 0.1 = +%10) */
+  squeezeMargin: Record<SqueezeScore, number>;
+  /** Plan sapmasının işaretlendiği eşik (oran) */
+  deviationThreshold: number;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
+export interface YearBaseline {
+  year: number;
+  frozenAt: string; // ISO
+  frozenBy?: string; // dondurana ait ad
+  /** Kişi bazlı Jira sorgusu dahil miydi (değilse yalnız uygulamadaki görev worklog'ları) */
+  personQuery: boolean;
+  rows: YearBaselineRow[];
+}
+
 export interface WorkspaceData {
   schemaVersion: number;
   projects: Project[];
@@ -1543,6 +1632,9 @@ export interface WorkspaceData {
   planLocks: PlanLock[];
   snapshots: Snapshot[];
   leaves?: Leave[]; // Kişi uygunluğu — izin/tatil/yarı-zaman (kapasiteyi aya özel düşürür)
+  yearBaselines?: YearBaseline[]; // Dondurulmuş yıl kopyaları (bir sonraki yılın planlama tabanı)
+  planningSettings?: PlanningSettings; // Ekip ve kapasite › Planlama ayarları
+  externalLoads?: ExternalLoad[]; // Yıl planı: kişinin dış projelerdeki varsayılan yükü (elle)
   expectations?: ManagementExpectation[]; // Yönetimden beklentiler (PM / bölüm sorumlusu → yönetim)
   weeklyReports?: WeeklyReport[]; // Haftalık raporlar (PY → BS → PYDS → müdür bilgisine)
   weeklyPublications?: WeeklyPublication[]; // Yayınlanan haftalar (müdürlere sunulan birleşik rapor)
@@ -1583,6 +1675,8 @@ export interface Leave {
   month: number; // 1-12
   aa: number; // O ay düşen kapasite (AA); 1 = tam ay, 0.5 = yarım ay
   reason?: string; // İzin / Tatil / Eğitim / Yarı-zaman …
+  /** Tarihli izin günleri (ayın içine kırpılmış, YYYY-AA-GG). Yoksa izin yalnız ay düzeyinde bilinir. */
+  ranges?: { start: string; end: string }[];
 }
 
 /**

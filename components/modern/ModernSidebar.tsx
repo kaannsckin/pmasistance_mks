@@ -236,8 +236,7 @@ const ModernSidebar: React.FC<ModernSidebarProps> = (props) => {
                 <div className="flex flex-col gap-0.5">
                     {exec && <NavItem compact={compact} icon="gauge" label="Yönetim" active={isActive(View.Executive)} onClick={() => go(View.Executive)} />}
                     <NavItem compact={compact} icon="grid" label="Portföy" active={isActive(View.Portfolio)} onClick={() => go(View.Portfolio)} />
-                    <NavItem compact={compact} icon="users" label="Ekip ve tahsis" active={isActive(View.Allocations)} onClick={() => go(View.Allocations)} />
-                    <NavItem compact={compact} icon="calendar" label="Takvim" active={isActive(View.Calendar)} onClick={() => go(View.Calendar)} />
+                    <NavItem compact={compact} icon="users" label="Ekip ve kapasite" active={isActive(View.Allocations) || isActive(View.Calendar)} onClick={() => go(View.Calendar)} />
                     <NavItem compact={compact} icon="shield" label="Risk raporu" active={isActive(View.RiskReport)} onClick={() => go(View.RiskReport)} />
                     <NavItem compact={compact} icon="report" label="Haftalık rapor" active={isActive(View.WeeklyReport)} onClick={() => go(View.WeeklyReport)} badge={reportBadge} />
                     <NavItem compact={compact} icon="calendarCheck" label="Görüşmeler" active={isActive(View.Meetings)} onClick={() => go(View.Meetings)} badge={meetingBadge} />

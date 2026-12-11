@@ -9,7 +9,7 @@ import { JiraOpenLink } from './JiraKeyLink';
 import { fmtCost, fmtDays, fmtHours, PersonBadge } from './WorkforceParts';
 
 /**
- * Ekip ve tahsis › İş güçleri: Jira worklog'larından (billing hours) kim, hangi
+ * Ekip ve kapasite › Gerçekleşen › İş güçleri: Jira worklog'larından (billing hours) kim, hangi
  * kayıtta, ne kadar zaman harcamış ve maliyeti. Kişi aranınca o kişinin kayıt
  * kırılımı açılır; Kayıtlar görünümünde her kaydın kaç kişiyle kaç saat sürdüğü.
  */

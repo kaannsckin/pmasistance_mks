@@ -601,7 +601,7 @@ export const SprintWidget: React.FC<{ env: WidgetEnv }> = ({ env }) => {
 // ------------------------------------------------------------------ worklog
 export const WorklogWidget: React.FC<{ w: DashboardWidget; tasks: Task[]; env: WidgetEnv }> = ({ w, tasks, env }) => {
     const r = useMemo(() => buildWorkforce(env.ws, [{ ...env.project, tasks }]), [env.ws, env.project, tasks]);
-    if (!r.totalHours) return <Empty>Jira worklog'u yok (Ekip ve tahsis › İş güçleri).</Empty>;
+    if (!r.totalHours) return <Empty>Jira worklog'u yok (Ekip ve kapasite › Gerçekleşen › İş güçleri).</Empty>;
     const shown = r.people.slice(0, w.config?.limit || 8);
     const max = Math.max(...shown.map(p => p.hours));
     const tl = (v: number) => v.toLocaleString('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 });
