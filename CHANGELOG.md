@@ -15,6 +15,8 @@ buradan alır (`.github/workflows/exe.yml`).
 - Kişi bazlı Jira sorgusu: "Bütün projeleri getir" kişinin uygulamada olmayan Jira projelerindeki işini de getirir. Yetkin olmayan projelerin saati kişinin toplamına sayılır, proje ve kayıt bilgisi gösterilmez. Sonuç yalnız oturumda tutulur, çalışma alanına yazılmaz.
 - Gerçekleşen › Kişi yükü: süzgeçteki kişilerin aylık Jira yükü (AA) ve dallara dağılımı (benim, bölüm, diğer, dış projeler, kırılımı kapalı).
 - Yıl kopyası: tahsis planını onaylayan yılı dondurur (kişi × ay plan, gerçekleşen, izin ve Jira saatleri); bir sonraki yılın planlama tabanıdır. Kopya kayıt bilgisi taşımaz.
+- Gerçekleşen › Özet (yeni ilk sayfa): proje × ay tablosunda gerçekleşen ile plan yan yana; %15'ten fazla sapan aylar işaretlenir, süren ay toplamlara girmez. Kaynak seçilir: Jira worklog ya da tahsis gerçekleşeni. Üstte plan, gerçekleşen, worklog kayıt oranı ve dış projelere giden AA; kayıt oranı düşükse uyarı çıkar.
+- Kapanan işler sayılır ve ağırlıklandırılır: tahmini efor yoksa harcanan süre, o da yoksa iş türü ağırlığı, en son düz sayım kullanılır; ağırlığın ne kadarının ölçümden geldiği güvenilirlik olarak yazar. "Kişinin zamanı nereye gitti" kişi başına benim projelerim, bölüm, dış, izin ve boş payını gösterir.
 
 **Veri kaybına karşı koruma** (UI/UX çarpışma testi K1–K2 bulguları)
 - Tarayıcı deposu okunamazsa uygulama artık üzerine yazmaz; kurtarma ekranı açılır, ham veri indirilir ve "Yedekten yükle" ile geri yüklenir. Bulut üyeliği yedekten ve ham veriden alınmaz.

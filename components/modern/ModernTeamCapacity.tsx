@@ -8,6 +8,7 @@ import { buildTeamScope, DEFAULT_TEAM_FILTER, homeDepartment, projectsByBranch, 
 import { uniq } from './taskMeta';
 import ModernAllocation, { ActualsPage, AllocationSection } from './ModernAllocation';
 import ModernCalendar from './ModernCalendar';
+import ActualsOverview from './ActualsOverview';
 import PersonLoadPanel from './PersonLoadPanel';
 import TeamFilterBar from './TeamFilterBar';
 import { loadPersonWorklogs, usePersonWorklogs } from './usePersonWorklogs';
@@ -49,7 +50,7 @@ const ModernTeamCapacity: React.FC<Props> = ({ workspace, initialTab, onTabChang
     const [tab, setTab] = useState<TeamTab>(initialTab);
     const [year, setYear] = useState(thisYear);
     const [filter, setFilter] = useState<TeamFilter>(DEFAULT_TEAM_FILTER);
-    const [actualsPage, setActualsPage] = useState<ActualsPage>('load');
+    const [actualsPage, setActualsPage] = useState<ActualsPage>('summary');
     useEffect(() => { setTab(initialTab); }, [initialTab]);
     const { remote, load } = usePersonWorklogs(year);
 
@@ -62,7 +63,8 @@ const ModernTeamCapacity: React.FC<Props> = ({ workspace, initialTab, onTabChang
     const years = [thisYear - 1, thisYear, thisYear + 1, thisYear + 2];
 
     const go = (next: TeamTab) => { setTab(next); onTabChange?.(next); };
-    const showYear = tab !== 'actuals' || actualsPage === 'load';
+    const yearPage = actualsPage === 'load' || actualsPage === 'summary';
+    const showYear = tab !== 'actuals' || yearPage;
     const canFreeze = !!onSaveYearBaseline && can(identity, 'plan.approve');
     const me = workspace.people.find(p => p.id === identity.personId);
     const freeze = () => {
@@ -72,6 +74,17 @@ const ModernTeamCapacity: React.FC<Props> = ({ workspace, initialTab, onTabChang
         const items = collectPersonWork(workspace, identity, ids, `${year}-01-01`, `${year}-12-31`, remote, projectId => canEditProjectContent(workspace, identity, projectId));
         onSaveYearBaseline!(freezeYearBaseline(workspace, year, items, { by: me ? `${me.firstName} ${me.lastName}` : undefined, personQuery: !!remote?.personIds.length }));
     };
+    const summary = (
+        <ActualsOverview
+            workspace={workspace}
+            identity={identity}
+            year={year}
+            people={scope.people}
+            remote={remote}
+            onLoad={load}
+            onOpenProject={onOpenProject}
+        />
+    );
     const personLoad = (
         <PersonLoadPanel
             workspace={workspace}
@@ -125,12 +138,12 @@ const ModernTeamCapacity: React.FC<Props> = ({ workspace, initialTab, onTabChang
                 />
             ) : (
                 <>
-                    {(tab === 'allocation' || (tab === 'actuals' && actualsPage === 'load')) && filterBar}
+                    {(tab === 'allocation' || (tab === 'actuals' && yearPage)) && filterBar}
                     <ModernAllocation
                         key={tab}
                         {...allocationProps}
                         section={tab}
-                        team={{ year, onYearChange: setYear, scope, projectId: filter.projectId, visibleProjectIds: visible, actualsPage, onActualsPage: setActualsPage, personLoad }}
+                        team={{ year, onYearChange: setYear, scope, projectId: filter.projectId, visibleProjectIds: visible, actualsPage, onActualsPage: setActualsPage, personLoad, summary }}
                     />
                 </>
             )}
