@@ -19,7 +19,7 @@ import React, { useEffect, useRef } from 'react';
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** Menü satırı için menüyü açan düğme: aria-controls ile bağlıysa o, değilse açık (aria-expanded) menü düğmesi */
-const menuTriggerOf = (el: HTMLElement): HTMLElement | null => {
+export const menuTriggerOf = (el: HTMLElement): HTMLElement | null => {
     const menu = el.closest<HTMLElement>('[role="menu"]');
     if (!menu) return null;
     if (menu.id) {

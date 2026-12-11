@@ -1,8 +1,9 @@
-import React, { useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Task, TaskStatus, WorkflowConfig } from '../../types';
 import { Icon } from './icons';
 import { COLUMN_META, columnOf } from './taskMeta';
 import { taskWorkflow, workflowOptions } from '../../utils/workflow';
+import { useMenuKeys } from './useMenuKeys';
 
 /** Görev satırı/kartı için "…" menüsü: durum değiştir, düzenle, bildir, sil */
 const TaskActionsMenu: React.FC<{
@@ -22,17 +23,25 @@ const TaskActionsMenu: React.FC<{
     const [open, setOpen] = useState(false);
     // Menü, kaydırılan tablo/sütun içinde kırpılmasın diye ekrana göre konumlanır
     const [pos, setPos] = useState<React.CSSProperties>({});
+    const menuRef = useRef<HTMLDivElement>(null);
+    useMenuKeys(menuRef, open, () => setOpen(false));
     const btnRef = useRef<HTMLButtonElement>(null);
-    const toggle = () => {
-        if (!open && btnRef.current) {
-            const r = btnRef.current.getBoundingClientRect();
-            const menuH = onWorkflowChange ? Math.min(520, window.innerHeight - 16) : onNotify ? 330 : 286;
-            const up = r.bottom + menuH > window.innerHeight && r.top > menuH;
-            const horiz = align === 'right' ? { right: Math.max(8, window.innerWidth - r.right) } : { left: Math.max(8, r.left) };
-            setPos({ position: 'fixed', ...(up ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }), ...horiz });
-        }
-        setOpen(o => !o);
-    };
+    // Konum menünün gerçek yüksekliğine göre: yer çok olan tarafa açılır, yüksekliği o boşlukla sınırlanır ve
+    // fazlası menü içinde kayar. Eskiden yükseklik tahmindi (286/330 px); 17 öğeli menü pencerenin altına
+    // taşıyor, "Düzenle" ve "Sil" fareyle erişilemiyordu (UI-ERS-17)
+    useLayoutEffect(() => {
+        const btn = btnRef.current;
+        const menu = menuRef.current;
+        if (!open || !btn || !menu) return;
+        const r = btn.getBoundingClientRect();
+        const need = menu.scrollHeight;
+        const below = window.innerHeight - r.bottom - 12;
+        const above = r.top - 12;
+        const up = need > below && above > below;
+        const horiz = align === 'right' ? { right: Math.max(8, window.innerWidth - r.right) } : { left: Math.max(8, r.left) };
+        setPos({ position: 'fixed', ...(up ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }), ...horiz, maxHeight: Math.max(120, Math.min(need, up ? above : below)) });
+    }, [open, align]);
+    const toggle = () => setOpen(o => !o);
     const current = columnOf(task.status);
     const close = () => setOpen(false);
     return (
@@ -50,8 +59,7 @@ const TaskActionsMenu: React.FC<{
             </button>
             {open && (
                 <>
-                    <div className="fixed inset-0 z-40" onClick={(e) => { e.stopPropagation(); close(); }} aria-hidden="true"></div>
-                    <div role="menu" className="w-60 m-surface m-pop rounded-2xl py-1.5 z-50 overflow-y-auto" style={{ ...pos, maxHeight: onWorkflowChange ? 'min(520px, calc(100vh - 16px))' : undefined }} onClick={e => e.stopPropagation()}>
+                    <div ref={menuRef} role="menu" className="w-60 m-surface m-pop rounded-2xl py-1.5 z-50 overflow-y-auto" style={pos} onClick={e => e.stopPropagation()}>
                         <p className="px-3.5 pt-1 pb-1 text-[13px] font-semibold m-text-3">Durum</p>
                         {onWorkflowChange && (() => {
                             const cur = taskWorkflow(task, workflow).key;

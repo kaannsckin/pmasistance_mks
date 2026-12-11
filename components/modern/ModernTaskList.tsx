@@ -17,6 +17,7 @@ import { MIN_PRIORITY_OPTIONS, taskComparator, TaskPriority, taskPassesView } fr
 import { JiraOpenLink } from './JiraKeyLink';
 import { BoardColumn, celebrationFor, COLUMN_META, columnOf, daysLate, initialsOf, missingEstimate, PRIORITY_META, shortDate, sprintLabel, uniq } from './taskMeta';
 import { importSummary } from '../../utils/importMerge';
+import { useMenuKeys } from './useMenuKeys';
 
 interface ModernTaskListProps {
     /** "Excel'e aktar (RC plan şablonu)": RC takvimli projelerde şablonlu plan dosyası */
@@ -77,6 +78,8 @@ const ModernTaskList: React.FC<ModernTaskListProps> = ({ projectId, initialQuery
     const [sprint, setSprint] = useState<string>('all');
     const [unit, setUnit] = useState<string>('all');
     const [ioOpen, setIoOpen] = useState(false);
+    const ioMenuRef = useRef<HTMLDivElement>(null);
+    useMenuKeys(ioMenuRef, ioOpen, () => setIoOpen(false));
     const [showDone, setShowDone] = useState(false);
     const [showTracking, setShowTracking] = useState(false);
     const [timeSort, setTimeSort] = useState<'' | 'remaining' | 'spent' | 'variancePct'>('');
@@ -267,8 +270,8 @@ const ModernTaskList: React.FC<ModernTaskListProps> = ({ projectId, initialQuery
                     </button>
                     {ioOpen && (
                         <>
-                            <div className="fixed inset-0 z-40" onClick={() => setIoOpen(false)} aria-hidden="true"></div>
-                            <div role="menu" className="absolute right-0 top-full mt-2 w-64 m-surface m-pop rounded-2xl py-1.5 z-50">
+                            
+                            <div ref={ioMenuRef} role="menu" className="absolute right-0 top-full mt-2 w-64 m-surface m-pop rounded-2xl py-1.5 z-50">
                                 <p className="px-3.5 pt-1 pb-1 text-[13px] font-semibold m-text-3">İçe aktar</p>
                                 {([['excel', 'Excel dosyasından'], ['jira', 'Jira CSV dosyasından'], ['csv', 'CSV şablonundan']] as [ImportKind, string][]).map(([k, label]) => (
                                     <button key={k} type="button" role="menuitem" onClick={() => startImport(k)} className="m-row-link w-full flex items-center gap-3 min-h-[44px] px-3.5 text-[15px]">

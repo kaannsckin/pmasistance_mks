@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useRef } from 'react';
 import { WorkflowConfig } from '../../types';
 import { BoardColumnConfig, BoardConfig, BoardQuickFilter, BoardStatusKey, BoardSwimlane, Task, TaskStatus } from '../../types';
 import {
@@ -6,6 +6,7 @@ import {
 } from '../../utils/board';
 import { Icon } from './icons';
 import { Sheet } from './ui';
+import { useTablistKeys } from './useMenuKeys';
 
 /**
  * Pano yapılandırması (Jira "Board settings → Columns" benzeri): kolon ekle /
@@ -42,6 +43,9 @@ const BoardSettings: React.FC<{
     onSave: (cfg: BoardConfig | undefined) => void;
 }> = ({ tasks, config, isCustom, people, workflow, resetLabel, onClose, onSave }) => {
     const [cfg, setCfg] = useState<BoardConfig>(() => JSON.parse(JSON.stringify(config)));
+    // Sekmeler okla gezilir, Tab'da yalnız seçili sekme durak (UI-ERS-08)
+    const tablistRef = useRef<HTMLDivElement>(null);
+    useTablistKeys(tablistRef);
     const [tab, setTab] = useState<Tab>('columns');
     const [hover, setHover] = useState<string | null>(null);
     const [newJira, setNewJira] = useState('');
@@ -121,7 +125,7 @@ const BoardSettings: React.FC<{
                     <button type="button" className="m-btn m-btn-primary" disabled={errors.length > 0} onClick={() => onSave(cfg)}><Icon name="check" size={16} />Kaydet</button>
                 </>
             )}>
-            <div role="tablist" className="flex gap-1 p-1 rounded-xl m-fill-2 self-start">
+            <div ref={tablistRef} role="tablist" className="flex gap-1 p-1 rounded-xl m-fill-2 self-start">
                 {tabs.map(t => (
                     <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
                         className={`h-8 px-3 rounded-lg border-0 cursor-pointer text-[14px] ${tab === t.key ? 'm-surface font-semibold m-text' : 'bg-transparent m-text-2'}`}>{t.label}</button>

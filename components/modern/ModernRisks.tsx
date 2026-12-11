@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Person, PestelItem, Project, Risk, SwotItem } from '../../types';
 import { EMBED_SYSTEM, parseRiskSuggestions, RiskSuggestion, riskSuggestionPrompt } from '../../utils/ai/embedded';
 import { riskDraftFromPestel, summarizePestel } from '../../utils/pestel';
@@ -12,6 +12,7 @@ import SwotModal from '../SwotModal';
 import { Icon } from './icons';
 import { RiskMatrix, RiskScorePill, RiskSheet, RISK_STATUS_TONE } from './RiskParts';
 import { Card, rowSep, ViewFilterNote } from './ui';
+import { useMenuKeys } from './useMenuKeys';
 
 /**
  * Modern proje Riskler sekmesi: süzülebilir risk listesi, 5×5 matris ve
@@ -45,6 +46,8 @@ const ModernRisks: React.FC<ModernRisksProps> = ({ project, people, canEdit, onU
     const [cell, setCell] = useState<string | null>(null);
     const [sheet, setSheet] = useState<{ risk?: Risk } | null>(null);
     const [toolsOpen, setToolsOpen] = useState(false);
+    const toolsMenuRef = useRef<HTMLDivElement>(null);
+    useMenuKeys(toolsMenuRef, toolsOpen, () => setToolsOpen(false));
     const [showPestel, setShowPestel] = useState(false);
     const [showSwot, setShowSwot] = useState(false);
     const ai = useAiRun();
@@ -103,8 +106,8 @@ const ModernRisks: React.FC<ModernRisksProps> = ({ project, people, canEdit, onU
                         </button>
                         {toolsOpen && (
                             <>
-                                <div className="fixed inset-0 z-40" onClick={() => setToolsOpen(false)} aria-hidden="true"></div>
-                                <div role="menu" className="absolute right-0 top-full mt-2 w-60 m-surface m-pop rounded-2xl py-1.5 z-50">
+                                
+                                <div ref={toolsMenuRef} role="menu" className="absolute right-0 top-full mt-2 w-60 m-surface m-pop rounded-2xl py-1.5 z-50">
                                     {tools.map(t => (
                                         <button key={t.key} type="button" role="menuitem" disabled={t.key === 'ai' && ai.loading} onClick={t.run} className="m-row-link w-full flex items-center gap-3 min-h-[44px] px-3.5 text-[15px] disabled:opacity-50">
                                             <span className="flex-1">{t.label}</span>

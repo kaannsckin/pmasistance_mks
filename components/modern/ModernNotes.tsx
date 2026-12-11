@@ -6,6 +6,7 @@ import {
 import { isoWeekOf, shiftWeek, weekLabel } from '../../utils/weeklyReport';
 import { Icon } from './icons';
 import { rowSep } from './ui';
+import { useMenuKeys } from './useMenuKeys';
 
 /**
  * Modern Günlük: proje notlarının haftalık akışı. Yazım alanı (#etiket,
@@ -162,6 +163,8 @@ const NoteCard: React.FC<{
     const [editing, setEditing] = useState<string | null>(null);
     const [lineEdit, setLineEdit] = useState<{ index: number; text: string; update: string } | null>(null);
     const [menu, setMenu] = useState(false);
+    const noteMenuRef = useRef<HTMLDivElement>(null);
+    useMenuKeys(noteMenuRef, menu, () => setMenu(false));
     const lines = (note.content || '').split('\n');
     const time = new Date(note.createdAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
 
@@ -224,8 +227,8 @@ const NoteCard: React.FC<{
                         <button type="button" className="m-icon-btn !w-9 !h-9" aria-label="Not işlemleri" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(m => !m)}><Icon name="more" size={18} /></button>
                         {menu && (
                             <>
-                                <div className="fixed inset-0 z-40" onClick={() => setMenu(false)} aria-hidden="true"></div>
-                                <div role="menu" className="absolute right-0 bottom-full mb-1 w-44 m-surface m-pop rounded-2xl py-1.5 z-50">
+                                
+                                <div ref={noteMenuRef} role="menu" className="absolute right-0 bottom-full mb-1 w-44 m-surface m-pop rounded-2xl py-1.5 z-50">
                                     <button type="button" role="menuitem" className="m-row-link w-full flex items-center gap-2 min-h-[44px] px-3.5 text-[15px]" onClick={() => { setMenu(false); setEditing(note.content); }}><Icon name="pencil" size={16} />Düzenle</button>
                                     <button type="button" role="menuitem" className="m-row-link w-full flex items-center gap-2 min-h-[44px] px-3.5 text-[15px] m-ink-bad" onClick={() => { setMenu(false); if (window.confirm('Bu not silinsin mi?')) onDelete(); }}><Icon name="trash" size={16} />Sil</button>
                                 </div>

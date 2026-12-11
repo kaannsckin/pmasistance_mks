@@ -13,6 +13,7 @@ import TaskKeyButton from '../TaskKeyButton';
 import JiraKeyLink from '../JiraKeyLink';
 import { Icon } from '../icons';
 import { Sheet } from '../ui';
+import { useTablistKeys } from '../useMenuKeys';
 
 type Tab = 'ozet' | 'takvim' | 'plan' | 'test' | 'yuk' | 'poc' | 'rapor' | 'goruntu';
 const TABS: [Tab, string][] = [['ozet', 'Özet'], ['takvim', 'Haftalık takvim'], ['plan', 'Plan'], ['test', 'Test'], ['yuk', 'Kişi yükü'], ['poc', 'PoC'], ['rapor', 'Hafta raporları'], ['goruntu', 'Anlık görüntüler']];
@@ -113,6 +114,9 @@ const CalendarGrid: React.FC<{ weeks: string[]; cur: string; teams: { team: stri
 
 const RcPlanView: React.FC<Props> = ({ project, workspace, canEdit, me, onViewTask, onApplyImport, onSaveRcPlan, onOpenJiraSettings, onNameSprints }) => {
     const [tab, setTab] = useState<Tab>('takvim');
+    // Sekmeler okla gezilir, Tab'da yalnız seçili sekme durak (UI-ERS-08)
+    const tablistRef = useRef<HTMLDivElement>(null);
+    useTablistKeys(tablistRef);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [preview, setPreview] = useState<{ result: PocPlanImportResult; file: string } | null>(null);
@@ -214,7 +218,7 @@ const RcPlanView: React.FC<Props> = ({ project, workspace, canEdit, me, onViewTa
             </div>
             {error && <div role="alert" className="rounded-2xl px-4 py-3 m-tone-bad text-[15px]">{error}</div>}
 
-            <div className="m-segmented self-start flex-wrap" role="tablist" aria-label="RC planı görünümü">
+            <div ref={tablistRef} className="m-segmented self-start flex-wrap" role="tablist" aria-label="RC planı görünümü">
                 {TABS.map(([k, l]) => <button key={k} type="button" role="tab" className="m-segment" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}
             </div>
 

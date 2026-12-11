@@ -27,6 +27,7 @@ import { readRows } from '../readRows';
 import ScoreScale from '../ScoreScale';
 import { Card, Field, Sheet } from '../ui';
 import { Notice, NoticeState, Pill, StagePill } from './shared';
+import { useMenuKeys } from '../useMenuKeys';
 
 /**
  * Tek bir haftalık raporun yazımı ve incelemesi. Aşamanın sahibi (PY →
@@ -301,6 +302,8 @@ const ReportEditor: React.FC<ReportEditorProps> = ({ workspace, identity, report
     useUnsavedGuard('haftalik-rapor', dirty, 'Haftalık rapor taslağında kaydedilmemiş değişiklikler var. Çıkılsın mı?');
     const [notice, setNotice] = useState<NoticeState>(null);
     const [addMenu, setAddMenu] = useState(false);
+    const addMenuRef = useRef<HTMLDivElement>(null);
+    useMenuKeys(addMenuRef, addMenu, () => setAddMenu(false));
     const [returning, setReturning] = useState(false);
     const [returnNote, setReturnNote] = useState('');
     const [showHistory, setShowHistory] = useState(false);
@@ -638,8 +641,8 @@ const ReportEditor: React.FC<ReportEditorProps> = ({ workspace, identity, report
                                 </button>
                                 {addMenu && (
                                     <>
-                                        <div className="fixed inset-0 z-40" onClick={() => setAddMenu(false)} aria-hidden="true"></div>
-                                        <div role="menu" className="absolute right-0 top-full mt-1 w-[320px] max-h-[60vh] overflow-y-auto m-surface m-pop rounded-2xl py-1.5 z-50">
+                                        
+                                        <div ref={addMenuRef} role="menu" className="absolute right-0 top-full mt-1 w-[320px] max-h-[60vh] overflow-y-auto m-surface m-pop rounded-2xl py-1.5 z-50">
                                             {THIS_WEEK_CATEGORIES.map(c => (
                                                 <button key={c} type="button" role="menuitem" className="m-row-link w-full flex flex-col items-start px-3.5 py-2 min-h-[44px]" onClick={() => addCategory(c)}>
                                                     <span className="text-[15px] m-text">{CATEGORY_META[c].label}</span>

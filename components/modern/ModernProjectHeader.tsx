@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Project, ProjectSectionKey, ProjectStatus, RagStatus, View } from '../../types';
 import { Icon, IconName } from './icons';
 import { SelectionStrip } from './ui';
+import { useMenuKeys } from './useMenuKeys';
 
 /**
  * Proje ekranlarının üst kısmı: geri (Portföy), başlık, durum, eylemler ve
@@ -71,6 +72,8 @@ const fmt = (iso?: string) => {
 
 const ModernProjectHeader: React.FC<ModernProjectHeaderProps> = ({ project, ownerName, currentView, onNavigate, readOnly = false, onBack, exec, aiEnabled, onStatusReport, onWeeklyCheckup, onNewTask, onOpenWorkPackages, onOpenAutomation, onOpenReports, onOpenSettings, sections }) => {
     const [moreOpen, setMoreOpen] = useState(false);
+    const moreMenuRef = useRef<HTMLDivElement>(null);
+    useMenuKeys(moreMenuRef, moreOpen, () => setMoreOpen(false));
     const shows = (s?: ProjectSectionKey) => !s || !sections || sections.has(s);
     // Testler sekmesi test panosu kurulu projede; kurulmamışsa "Daha fazla" menüsünden açılır
     const tabs = TABS.filter(t => shows(t.section) && (t.view !== View.Tests || !!project.testBoard || currentView === View.Tests));
@@ -133,8 +136,10 @@ const ModernProjectHeader: React.FC<ModernProjectHeaderProps> = ({ project, owne
                     {tabs.map(t => (
                         <button
                             key={t.view}
+                            id={`m-tab-${t.view}`}
                             type="button"
                             role="tab"
+                            aria-controls="m-project-panel"
                             aria-selected={currentView === t.view}
                             data-mobile-dock={t.view === View.Tasks || t.view === View.Kanban ? 'true' : undefined}
                             className="m-segment"
@@ -146,21 +151,24 @@ const ModernProjectHeader: React.FC<ModernProjectHeaderProps> = ({ project, owne
                     {more.length > 0 && <div className="relative" role="presentation">
                         {/* Sekme listesinin öğesi: menü açan sekme (ARIA: tab + aria-haspopup) */}
                         <button
+                            id={moreActive ? `m-tab-${moreActive.view}` : 'm-tab-more'}
                             type="button"
                             role="tab"
+                            aria-controls="m-project-panel"
                             className="m-segment"
                             aria-haspopup="menu"
                             aria-expanded={moreOpen}
                             aria-selected={!!moreActive}
                             onClick={() => setMoreOpen(o => !o)}
+                            onKeyDown={e => { if (e.key === 'ArrowDown' && !moreOpen) { e.preventDefault(); setMoreOpen(true); } }}
                         >
                             {moreActive ? moreActive.label : 'Diğer'}
                             <Icon name="chevronDown" size={16} strokeWidth={2} />
                         </button>
                         {moreOpen && (
                             <>
-                                <div className="fixed inset-0 z-40" onClick={() => setMoreOpen(false)} aria-hidden="true"></div>
-                                <div role="menu" className="m-project-menu absolute left-0 top-full mt-2 w-60 m-surface m-pop rounded-2xl py-1.5 z-50">
+                                
+                                <div ref={moreMenuRef} role="menu" className="m-project-menu absolute left-0 top-full mt-2 w-60 m-surface m-pop rounded-2xl py-1.5 z-50">
                                     {more.map(m => (
                                         <button
                                             key={m.key}

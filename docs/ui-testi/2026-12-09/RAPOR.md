@@ -253,3 +253,33 @@ Kök neden ve düzeltme (`components/useModalFocus.ts`): Açan öğe bir menün�
 Kapsam dışı kalan, ayrı konu: proje sekmelerindeki Diğer menüsü Enter ile açılınca odak düğmede kalıyor. Satırlara Tab ile ulaşılıyor ("Ayarlar" 10. Tab), ama aşağı ok menüye girmiyor; menü klavye gezinmesi K3 menü bulgularıyla (UI-ERS-17) birlikte ele alınmalı.
 
 Bu daldan sonra modern arayüzde açık K1 ya da K2 bulgu kalmadı; klasik arayüzdeki bulgular kapsam dışı (klasik atıl).
+
+### Menü ve sekme klavyesi (10 Aralık, sekizinci dal)
+
+`claude/menu-klavye-17969070` dalı (main üstünde). UI-ERS-17 ve UI-ERS-08 (K3).
+
+Kök neden: her menü kendi `useState`'iyle açılıyor, tıklamayı yutan bir `fixed inset-0` örtüyle kapanıyordu; Esc, ok tuşu, açılışta odak ve odağı geri verme yoktu. Sekme şeritleri `role="tablist"` taşıyor ama ok tuşu yalnız radyo grubunda işleniyordu.
+
+Düzeltme:
+- **Menüler:** Ortak `useMenuKeys` kancası (`components/modern/useMenuKeys.ts`). 13 modern menüye bağlandı: proje Diğer, Ekip ve tahsis Araçlar, Liste İçe / dışa aktar, Yönetim Raporlar, Riskler Analizler, sprint işlemleri, görev işlemleri, kenar çubuğu Diğer araçlar, not, istek, haftalık rapor "Madde ekle", beyaz tahta. Örtüler kaldırıldı.
+- **Sekmeler:** `useTablistKeys`, `SelectionStrip` (proje sekmeleri) ve altı sekme şeridine bağlandı: Ekip ve tahsis, RC planı, pano ayarları, proje şemaları, otomasyon kuralları, beyaz tahta çizim grupları. Proje sekmeleri `aria-controls` ile `m-project-panel` sekme paneline bağlı.
+- **Görev işlemleri menüsü:** Konum gerçek yüksekliğe göre hesaplanıyor. Eskiden tahmin edilen 286 px'e göre aşağı açılıp pencerenin altına taşıyordu; "Düzenle" ve "Sil" fareyle erişilemiyordu.
+
+Tarayıcıda (Burak NEHİR, Ahmet; 1440×900) yalnız klavye ve fare, main ile karşılaştırmalı:
+
+| Kontrol | Main | Dal |
+|---|---|---|
+| Proje sekmelerinde Tab durağı | 10 | 1 (seçili sekme) |
+| Sekmede → / ← / Home / End | Odak ve seçim kıpırdamıyor | Gezer ve seçer; "Diğer" yalnız odak alır |
+| Sekme paneli | Yok | `tabpanel`, seçili sekmeye bağlı |
+| Menü açılınca odak (Diğer, İçe / dışa aktar, Diğer araçlar, Sprint işlemleri, Araçlar) | Düğmede kalıyor | İlk öğede |
+| ↓ / ↑ / Home / End | Etkisiz | Öğeler arasında dönüyor |
+| Esc | Menü açık kalıyor (sprint menüsü hariç) | Kapanıyor, odak düğmede |
+| Tab | Menünün içinden ya da arkasından devam ediyor | Menü kapanıyor, odak düğmeden sonrakine |
+| Diğer › Hedefler seçilince odak | `body` | "Diğer" sekmesi |
+| Araçlar açıkken "Gerçekleşen"e tek tık | Yalnız menü kapanıyor, seçim değişmiyor | Menü kapanıyor ve "Gerçekleşen" seçiliyor |
+| Görev işlemleri menüsü (17 öğe) | Pencerenin altına taşıyor | 8–498 px, "Düzenle" fareyle seçiliyor |
+
+Betikler: 41/41 (menü ve sekme), 17/17 (Raporlar, Analizler, görev işlemleri ve Ekip ve tahsis sekmeleri fare ve klavyeyle); main'de aynı ilk betikte 25 kontrol kaldı. Pencere odağı gerilemesi (önceki dal) yeniden geçti. Konsol hatası yok.
+
+Tarayıcıda açılmayanlar: beyaz tahta menüleri (pilot veride pano yok), not ve istek menüleri, haftalık rapor "Madde ekle", ve RC planı, pano ayarları, proje şemaları, otomasyon kuralları, çizim grupları sekmeleri. Aynı kancaları kullanıyorlar; tür denetimiyle doğrulandı.
