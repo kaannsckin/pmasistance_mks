@@ -118,7 +118,7 @@ import { appendAudit, AUDIT_ACTION_LABELS } from './utils/audit';
 import { riskScore } from './utils/risks';
 import { applyLeaveRange, LeaveDayRange, removeLeaveRange, upsertLeave } from './utils/availability';
 import { withYearBaseline } from './utils/yearBaseline';
-import { AiReportAssessment, ProjectAiProfile, ReportAiLogEntry, ReportEvalRun, ReportGatePolicy, YearBaseline, ExpectationStatus, ExpectationUrgency, HealthConfig, MeetingStatus, PestelItem, ReportFlow, ReportSettings, Risk, RoleViewConfig, SwotItem, WeeklyReport, PlanRules } from './types';
+import { AiReportAssessment, ProjectAiProfile, ReportAiLogEntry, ReportEvalRun, ReportGatePolicy, YearBaseline, SqueezeEntry, PlanningSettings, ExpectationStatus, ExpectationUrgency, HealthConfig, MeetingStatus, PestelItem, ReportFlow, ReportSettings, Risk, RoleViewConfig, SwotItem, WeeklyReport, PlanRules } from './types';
 import ModernSidebar from './components/modern/ModernSidebar';
 import MobileDock from './components/modern/MobileDock';
 import ModernProjectHeader from './components/modern/ModernProjectHeader';
@@ -2770,6 +2770,12 @@ const App: React.FC = () => {
           onSaveYearBaseline={(baseline: YearBaseline) => updateWorkspace(ws => appendAudit(
             { ...ws, yearBaselines: withYearBaseline(ws.yearBaselines, baseline) },
             'snapshot.create', `${baseline.year} yılı donduruldu (planlama tabanı): ${new Set(baseline.rows.map(r => r.personId)).size} kişi`))}
+          onSaveSqueeze={(projectId: string, entries: SqueezeEntry[]) => updateProjectById(projectId, p => ({ ...p, squeezeScores: entries, squeezeUpdatedAt: new Date().toISOString() }))}
+          onSavePlanningSettings={(next: PlanningSettings) => updateWorkspace(ws => {
+            const me = ws.people.find(p => p.id === identity.personId);
+            return appendAudit({ ...ws, planningSettings: { ...next, updatedAt: new Date().toISOString(), ...(me ? { updatedBy: `${me.firstName} ${me.lastName}` } : {}) } },
+              'config.update', 'Planlama ayarları değişti');
+          })}
           workforce={{ projects: visibleProjects.map(project => scopedWorklogProject(project, canEditProjectContent(workspace, identity, project.id),
             workspace.people.find(person => person.id === identity.personId))), onRefresh: handleRefreshWorklogs }}
           allocations={workspace.allocations}

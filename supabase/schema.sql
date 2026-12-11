@@ -282,6 +282,7 @@ end $$;
 --   yönetici ayarları (rol yetkileri, AI, profiller, görünümler, şemalar, çalışma alanı adı…): yalnız yönetici
 --   bölüm, rol kataloğu, ünvan                 : veri havuzu yetkisi
 --   dondurulmuş yıl kopyası                    : tahsis planını onaylama yetkisi
+--   planlama ayarları                          : PY, bölüm sorumlusu ve plan onaylama yetkisi
 --   personel, tahsis, izin                     : veri havuzu yetkisi; PY ve bölüm sorumlusu
 --                                                personel ekler/günceller, tahsiste yalnız
 --                                                kendi projesi ya da bölümünün satırları
@@ -338,6 +339,8 @@ begin
             when k = 'leaves' then m.role in ('py', 'bolum_sorumlu')
             -- Yıl kopyasını (planlama tabanı) yalnız tahsis planını onaylayan dondurur
             when k = 'yearBaselines' then public.planasistan_role_has(old.core, m.role, 'plan.approve')
+            -- Planlama ayarlarını PY, bölüm sorumlusu ve tahsis planını onaylayan değiştirir
+            when k = 'planningSettings' then m.role in ('py', 'bolum_sorumlu') or public.planasistan_role_has(old.core, m.role, 'plan.approve')
             when k in ('reportSettings', 'weeklyPublications') then public.planasistan_role_has(old.core, m.role, 'report.review')
             when k = 'pmoRatings' then public.planasistan_role_has(old.core, m.role, 'health.rate')
             else m.role is not null

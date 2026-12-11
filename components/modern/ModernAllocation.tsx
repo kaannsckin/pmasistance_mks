@@ -65,9 +65,11 @@ export interface TeamContext {
     personLoad?: React.ReactNode;
     /** Gerçekleşen › Özet içeriği */
     summary?: React.ReactNode;
+    /** Gerçekleşen › Sıkışma puanı içeriği */
+    squeeze?: React.ReactNode;
 }
 
-export type ActualsPage = 'summary' | 'load' | 'workforce' | 'timesheet';
+export type ActualsPage = 'summary' | 'squeeze' | 'load' | 'workforce' | 'timesheet';
 
 type ViewKey = 'heat' | 'grid' | 'person' | 'department' | 'project';
 type ToolKey = 'staffing' | 'roles' | 'forecast' | 'scenario';
@@ -230,11 +232,12 @@ const ModernAllocation: React.FC<ModernAllocationProps> = (props) => {
     const actualsPage: ActualsPage = team?.actualsPage ?? (page === 'timesheet' ? 'timesheet' : 'workforce');
     const setActualsPage = (p: ActualsPage) => { if (team?.onActualsPage) team.onActualsPage(p); else if (p === 'workforce' || p === 'timesheet') setPage(p); };
     const effectivePage = section === 'actuals'
-        ? (actualsPage === 'summary' && team?.summary ? 'summary' : actualsPage === 'load' && team?.personLoad ? 'load' : actualsPage === 'timesheet' ? 'timesheet' : 'workforce')
+        ? (actualsPage === 'summary' && team?.summary ? 'summary' : actualsPage === 'squeeze' && team?.squeeze ? 'squeeze' : actualsPage === 'load' && team?.personLoad ? 'load' : actualsPage === 'timesheet' ? 'timesheet' : 'workforce')
         : section ? 'allocation' : page;
     const pageTabs = section === 'actuals' ? (
         <div className="m-segmented self-start" role="tablist" aria-label="Gerçekleşen görünümü">
             {team?.summary && <button type="button" role="tab" className="m-segment" aria-selected={effectivePage === 'summary'} onClick={() => setActualsPage('summary')}>Özet</button>}
+            {team?.squeeze && <button type="button" role="tab" className="m-segment" aria-selected={effectivePage === 'squeeze'} onClick={() => setActualsPage('squeeze')}>Sıkışma puanı</button>}
             {team?.personLoad && <button type="button" role="tab" className="m-segment" aria-selected={effectivePage === 'load'} onClick={() => setActualsPage('load')}>Kişi yükü</button>}
             <button type="button" role="tab" className="m-segment" aria-selected={effectivePage === 'workforce'} onClick={() => setActualsPage('workforce')}>İş güçleri</button>
             <button type="button" role="tab" className="m-segment" aria-selected={effectivePage === 'timesheet'} onClick={() => setActualsPage('timesheet')}>Zaman çizelgesi</button>
@@ -247,10 +250,10 @@ const ModernAllocation: React.FC<ModernAllocationProps> = (props) => {
         </div>
     ) : null;
 
-    if (effectivePage === 'load' || effectivePage === 'summary') return (
+    if (effectivePage === 'load' || effectivePage === 'summary' || effectivePage === 'squeeze') return (
         <div className="flex flex-col gap-5 min-w-0">
             {pageTabs}
-            {effectivePage === 'load' ? team?.personLoad : team?.summary}
+            {effectivePage === 'load' ? team?.personLoad : effectivePage === 'squeeze' ? team?.squeeze : team?.summary}
         </div>
     );
 

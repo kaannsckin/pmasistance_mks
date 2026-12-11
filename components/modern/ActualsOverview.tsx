@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Person, WorkspaceData } from '../../types';
+import { Person, PlanningSettings, WorkspaceData } from '../../types';
 import { MONTHS_TR } from '../../utils/allocations';
-import { ActualSource, ActualsRow, buildActualsSummary, deviatingMonths, WEIGHT_SOURCE_LABEL, WeightSource } from '../../utils/actualsSummary';
+import { ActualSource, ActualsRow, buildActualsSummary, WEIGHT_SOURCE_LABEL, WeightSource } from '../../utils/actualsSummary';
 import { collectPersonWork, RemotePersonWorklogs } from '../../utils/personWorklog';
 import { canEditProjectContent, Identity } from '../../utils/rbac';
+import { deviationMatrix, HIGH_SQUEEZE, MatrixItem, Quadrant, QUADRANT_META } from '../../utils/squeeze';
 import JiraUpdateButton from './JiraUpdateButton';
 
 /**
@@ -12,7 +13,6 @@ import JiraUpdateButton from './JiraUpdateButton';
  * dağılımı. Gerçekleşen Jira worklog'larından ya da tahsis tablosundan okunur.
  */
 
-const THRESHOLD = 0.15;
 const f2 = (v: number): string => (Math.abs(v) < 0.005 ? '0' : (Math.round(v * 100) / 100).toString().replace('.', ','));
 const f1 = (v: number): string => (Math.round(v * 10) / 10).toString().replace('.', ',');
 const pct = (v: number | null): string => (v === null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}%${Math.round(Math.abs(v) * 100)}`);
@@ -33,6 +33,27 @@ const Kpi: React.FC<{ label: string; value: React.ReactNode; hint?: React.ReactN
     </div>
 );
 
+const QuadrantCell: React.FC<{ q: Quadrant; items: MatrixItem[] }> = ({ q, items }) => (
+    <div className={`rounded-xl px-3 py-2.5 h-full min-h-[118px] flex flex-col gap-1 min-w-0 ${items.length ? QUADRANT_TONE[q] : 'm-fill-2'}`}>
+        <span className="flex items-baseline justify-between gap-2">
+            <span className="text-[14px] font-semibold">{QUADRANT_META[q].title}</span>
+            <span className="text-[18px] font-bold m-tabular">{items.length}</span>
+        </span>
+        <span className="text-[12.5px] opacity-80">{QUADRANT_META[q].advice}</span>
+        {items.length > 0 && (
+            <ul className="list-none m-0 mt-1 p-0 flex flex-col gap-0.5 text-[13px]">
+                {items.slice(0, 3).map(it => (
+                    <li key={`${it.row.key}-${it.month}`} className="flex justify-between gap-2 min-w-0">
+                        <span className="truncate min-w-0"><span className="font-semibold">{MONTHS_TR[it.month - 1]}</span> · {it.row.label}</span>
+                        <span className="m-tabular whitespace-nowrap">{pct(it.deviation)} · {String(it.squeeze).replace('.', ',')}</span>
+                    </li>
+                ))}
+                {items.length > 3 && <li className="opacity-80">+{items.length - 3} ay daha</li>}
+            </ul>
+        )}
+    </div>
+);
+
 interface Props {
     workspace: WorkspaceData;
     identity: Identity;
@@ -41,17 +62,25 @@ interface Props {
     remote?: RemotePersonWorklogs;
     onLoad: (people: Person[]) => Promise<string>;
     onOpenProject?: (projectId: string) => void;
+    settings: PlanningSettings;
+    /** Gerçekleşen › Sıkışma puanı sayfasını açar */
+    onOpenSqueeze?: () => void;
+    onOpenSettings?: () => void;
 }
 
-const ActualsOverview: React.FC<Props> = ({ workspace, identity, year, people, remote, onLoad, onOpenProject }) => {
+const QUADRANT_TONE: Record<Quadrant, string> = { overHigh: 'm-tone-bad', overLow: 'm-tone-warn', underHigh: 'm-tone-hold', underLow: 'm-tone-accent' };
+
+const ActualsOverview: React.FC<Props> = ({ workspace, identity, year, people, remote, onLoad, onOpenProject, settings, onOpenSqueeze, onOpenSettings }) => {
+    const THRESHOLD = settings.deviationThreshold;
     const [source, setSource] = useState<ActualSource>('worklog');
     const ids = useMemo(() => people.map(p => p.id), [people]);
     const items = useMemo(
         () => collectPersonWork(workspace, identity, ids, `${year}-01-01`, `${year}-12-31`, remote, projectId => canEditProjectContent(workspace, identity, projectId)),
         [workspace, identity, ids, year, remote],
     );
-    const s = useMemo(() => buildActualsSummary(workspace, identity, { year, people, items, source }), [workspace, identity, year, people, items, source]);
-    const deviations = useMemo(() => deviatingMonths(s, THRESHOLD).slice(0, 6), [s]);
+    const s = useMemo(() => buildActualsSummary(workspace, identity, { year, people, items, source, settings }), [workspace, identity, year, people, items, source, settings]);
+    const matrix = useMemo(() => deviationMatrix(s, workspace, people, THRESHOLD), [s, workspace, people, THRESHOLD]);
+    const matrixCount = matrix.cells.overHigh.length + matrix.cells.overLow.length + matrix.cells.underHigh.length + matrix.cells.underLow.length;
     const range = s.through === 0 ? '' : s.through === 1 ? MONTHS_TR[0] : `${MONTHS_TR[0]}–${MONTHS_TR[s.through - 1]}`;
     const loaded = people.filter(p => remote?.personIds.includes(p.id)).length;
 
@@ -167,19 +196,40 @@ const ActualsOverview: React.FC<Props> = ({ workspace, identity, year, people, r
             </section>
 
             <div className="grid gap-5 xl:grid-cols-2 items-start">
-                <section aria-label="Plandan sapan aylar" className="m-surface rounded-2xl p-5 flex flex-col gap-2">
-                    <h2 className="m-0 text-[17px] font-semibold m-text">Plandan sapan aylar</h2>
-                    <p className="m-0 text-[13px] m-text-3">Eşik %{Math.round(THRESHOLD * 100)}. Sıkışma puanıyla birlikte okunması 3. adımda gelecek (plan sapması × sıkışma).</p>
-                    {deviations.length === 0 ? <p className="m-0 py-4 text-[14px] m-text-3">Eşiği aşan ay yok.</p> : (
-                        <ul className="list-none m-0 p-0 flex flex-col gap-1.5">
-                            {deviations.map(d => (
-                                <li key={`${d.row.key}-${d.month}`} className="flex items-center gap-3 min-h-[40px] text-[14px]">
-                                    <span className={`inline-flex items-center justify-center w-14 h-7 rounded-full text-[12.5px] font-semibold m-tabular ${d.deviation > 0 ? 'm-tone-warn' : 'm-tone-accent'}`}>{d.deviation > 0 ? '▲' : '▼'} {pct(d.deviation).replace(/^[+−]/, '')}</span>
-                                    <span className="flex-1 min-w-0 truncate m-text">{d.row.label} · {MONTHS_TR[d.month - 1]}</span>
-                                    <span className="m-text-3 m-tabular whitespace-nowrap">{f2(d.actual)} / {f2(d.plan)} AA</span>
-                                </li>
-                            ))}
-                        </ul>
+                <section aria-label="Plan sapması ve sıkışma" className="m-surface rounded-2xl p-5 flex flex-col gap-3 min-w-0">
+                    <div>
+                        <h2 className="m-0 text-[17px] font-semibold m-text">Plan sapması × sıkışma</h2>
+                        <p className="m-0 mt-0.5 text-[13px] m-text-3">
+                            Plandan %{Math.round(THRESHOLD * 100)}'ten fazla sapan proje × ay, o ayın sıkışma puanıyla (≥ {String(HIGH_SQUEEZE).replace('.', ',')} yüksek) birlikte.
+                            {matrix.onPlan > 0 && ` Plana uygun puanlı ay: ${matrix.onPlan}.`}
+                        </p>
+                    </div>
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[420px] border-separate" style={{ borderSpacing: '6px', tableLayout: 'fixed' }}>
+                            <colgroup><col style={{ width: 76 }} /><col /><col /></colgroup>
+                            <thead>
+                                <tr>
+                                    <td></td>
+                                    <th scope="col" className="text-left text-[13px] font-semibold m-text-3 px-1">Sıkışma düşük</th>
+                                    <th scope="col" className="text-left text-[13px] font-semibold m-text-3 px-1">Sıkışma yüksek</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {([['over', 'Planın üstünde', 'overLow', 'overHigh'], ['under', 'Planın altında', 'underLow', 'underHigh']] as const).map(([k, label, low, high]) => (
+                                    <tr key={k}>
+                                        <th scope="row" className="text-left align-top text-[13px] font-semibold m-text-3 px-1 pt-3">{label}</th>
+                                        {[low, high].map(q => <td key={q} className="align-top p-0 min-w-0"><QuadrantCell q={q} items={matrix.cells[q]} /></td>)}
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                    {matrixCount === 0 && matrix.unscored === 0 && <p className="m-0 text-[14px] m-text-3">Eşiği aşan puanlı ay yok.</p>}
+                    {matrix.unscored > 0 && (
+                        <p role="note" className="m-0 flex flex-wrap items-center gap-2 text-[13.5px] m-text-2">
+                            {matrix.unscored} sapan ayın sıkışma puanı girilmemiş; tabloya girmedi.
+                            {onOpenSqueeze && <button type="button" className="m-btn m-btn-gray !min-h-[32px] text-[13px]" onClick={onOpenSqueeze}>Puan gir</button>}
+                        </p>
                     )}
                 </section>
 
@@ -208,8 +258,10 @@ const ActualsOverview: React.FC<Props> = ({ workspace, identity, year, people, r
                     <p className="m-0 text-[13px] m-text-3">
                         Güvenilirlik <span className="font-semibold m-text">{s.closed.reliability}</span>
                         {s.closed.count > 0 && ` (ağırlığın %${Math.round(s.closed.measuredShare * 100)}'i ölçümden: tahmin ya da harcanan süre)`}.
-                        Sıra: tahmini efor → harcanan süre → iş türü ağırlığı → düz sayım; 1 birim = 8 saat. Atananı süzgeçteki kişiler olan, görebildiğin projelerdeki kayıtlar.
+                        {' '}Sıra: {[settings.closedSources.estimate && 'tahmini efor', settings.closedSources.spent && 'harcanan süre', settings.closedSources.type && 'iş türü ağırlığı', 'düz sayım'].filter(Boolean).join(' → ')}; 1 birim = 8 saat. Atananı süzgeçteki kişiler olan, görebildiğin projelerdeki kayıtlar.
+                        {!settings.useClosed && ' Kapanan iş sinyali birleşik yoğunlukta kullanılmıyor.'}
                     </p>
+                    {onOpenSettings && <button type="button" className="m-btn m-btn-gray self-start !min-h-[32px] text-[13px]" onClick={onOpenSettings}>Ağırlıkları değiştir</button>}
                 </section>
             </div>
 

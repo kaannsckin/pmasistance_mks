@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { WorkspaceData, YearBaseline } from '../../types';
+import { PlanningSettings, SqueezeEntry, WorkspaceData, YearBaseline } from '../../types';
 import { collectPersonWork } from '../../utils/personWorklog';
 import { can } from '../../utils/permissions';
+import { canEditPlanningSettings, planningSettingsOf } from '../../utils/planning/planningSettings';
 import { canEditProjectContent, Identity, visiblePersonIds, visibleProjectIds } from '../../utils/rbac';
 import { freezeYearBaseline, yearBaselineOf } from '../../utils/yearBaseline';
 import { buildTeamScope, DEFAULT_TEAM_FILTER, homeDepartment, projectsByBranch, teamGroupCounts, TeamFilter } from '../../utils/teamScope';
@@ -9,7 +10,10 @@ import { uniq } from './taskMeta';
 import ModernAllocation, { ActualsPage, AllocationSection } from './ModernAllocation';
 import ModernCalendar from './ModernCalendar';
 import ActualsOverview from './ActualsOverview';
+import { Icon } from './icons';
 import PersonLoadPanel from './PersonLoadPanel';
+import PlanningSettingsSheet from './PlanningSettingsSheet';
+import SqueezePanel from './SqueezePanel';
 import TeamFilterBar from './TeamFilterBar';
 import { loadPersonWorklogs, usePersonWorklogs } from './usePersonWorklogs';
 
@@ -42,15 +46,22 @@ interface Props extends AllocationProps {
     onOpenTask?: (projectId: string, taskId: string) => void;
     /** Yıl kopyasını yazar (yalnız tahsis planını onaylayan) */
     onSaveYearBaseline?: (baseline: YearBaseline) => void;
+    /** Projenin sıkışma puanlarını yazar (projenin PY'si) */
+    onSaveSqueeze?: (projectId: string, entries: SqueezeEntry[]) => void;
+    /** Planlama ayarlarını yazar */
+    onSavePlanningSettings?: (settings: PlanningSettings) => void;
 }
 
-const ModernTeamCapacity: React.FC<Props> = ({ workspace, initialTab, onTabChange, onOpenProject, onOpenTask, onSaveYearBaseline, ...allocationProps }) => {
+const ModernTeamCapacity: React.FC<Props> = ({ workspace, initialTab, onTabChange, onOpenProject, onOpenTask, onSaveYearBaseline, onSaveSqueeze, onSavePlanningSettings, ...allocationProps }) => {
     const identity: Identity = allocationProps.identity;
     const thisYear = new Date().getFullYear();
     const [tab, setTab] = useState<TeamTab>(initialTab);
     const [year, setYear] = useState(thisYear);
     const [filter, setFilter] = useState<TeamFilter>(DEFAULT_TEAM_FILTER);
     const [actualsPage, setActualsPage] = useState<ActualsPage>('summary');
+    const [settingsOpen, setSettingsOpen] = useState(false);
+    const settings = useMemo(() => planningSettingsOf(workspace.planningSettings), [workspace.planningSettings]);
+    const canEditSettings = !!onSavePlanningSettings && canEditPlanningSettings(identity);
     useEffect(() => { setTab(initialTab); }, [initialTab]);
     const { remote, load } = usePersonWorklogs(year);
 
@@ -63,7 +74,7 @@ const ModernTeamCapacity: React.FC<Props> = ({ workspace, initialTab, onTabChang
     const years = [thisYear - 1, thisYear, thisYear + 1, thisYear + 2];
 
     const go = (next: TeamTab) => { setTab(next); onTabChange?.(next); };
-    const yearPage = actualsPage === 'load' || actualsPage === 'summary';
+    const yearPage = actualsPage === 'load' || actualsPage === 'summary' || actualsPage === 'squeeze';
     const showYear = tab !== 'actuals' || yearPage;
     const canFreeze = !!onSaveYearBaseline && can(identity, 'plan.approve');
     const me = workspace.people.find(p => p.id === identity.personId);
@@ -83,6 +94,21 @@ const ModernTeamCapacity: React.FC<Props> = ({ workspace, initialTab, onTabChang
             remote={remote}
             onLoad={load}
             onOpenProject={onOpenProject}
+            settings={settings}
+            onOpenSqueeze={() => setActualsPage('squeeze')}
+            onOpenSettings={() => setSettingsOpen(true)}
+        />
+    );
+    const squeeze = (
+        <SqueezePanel
+            workspace={workspace}
+            identity={identity}
+            year={year}
+            people={scope.people}
+            remote={remote}
+            settings={settings}
+            onSave={onSaveSqueeze}
+            onOpenSettings={() => setSettingsOpen(true)}
         />
     );
     const personLoad = (
@@ -107,11 +133,18 @@ const ModernTeamCapacity: React.FC<Props> = ({ workspace, initialTab, onTabChang
                     <p className="m-0 text-[15px] m-text-3">Tahsis, takvim ve Jira'daki gerçekleşen bir arada</p>
                     <h1 className="m-0 mt-0.5 text-[34px] leading-tight font-bold tracking-[-0.02em] m-text">Ekip ve kapasite</h1>
                 </div>
-                {showYear && (
-                    <div className="m-segmented" role="group" aria-label="Yıl">
-                        {years.map(y => <button key={y} type="button" className="m-segment" aria-pressed={year === y} onClick={() => setYear(y)}>{y}</button>)}
-                    </div>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                    {tab === 'actuals' && (
+                        <button type="button" className="m-btn m-btn-gray" onClick={() => setSettingsOpen(true)}>
+                            <Icon name="sliders" size={16} />Planlama ayarları
+                        </button>
+                    )}
+                    {showYear && (
+                        <div className="m-segmented" role="group" aria-label="Yıl">
+                            {years.map(y => <button key={y} type="button" className="m-segment" aria-pressed={year === y} onClick={() => setYear(y)}>{y}</button>)}
+                        </div>
+                    )}
+                </div>
             </header>
             <div className="m-segmented self-start" role="tablist" aria-label="Ekip ve kapasite sekmeleri">
                 {TABS.map(t => (
@@ -143,9 +176,17 @@ const ModernTeamCapacity: React.FC<Props> = ({ workspace, initialTab, onTabChang
                         key={tab}
                         {...allocationProps}
                         section={tab}
-                        team={{ year, onYearChange: setYear, scope, projectId: filter.projectId, visibleProjectIds: visible, actualsPage, onActualsPage: setActualsPage, personLoad, summary }}
+                        team={{ year, onYearChange: setYear, scope, projectId: filter.projectId, visibleProjectIds: visible, actualsPage, onActualsPage: setActualsPage, personLoad, summary, squeeze }}
                     />
                 </>
+            )}
+            {settingsOpen && (
+                <PlanningSettingsSheet
+                    settings={settings}
+                    canEdit={canEditSettings}
+                    onSave={next => onSavePlanningSettings?.(next)}
+                    onClose={() => setSettingsOpen(false)}
+                />
             )}
         </div>
     );

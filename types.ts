@@ -1375,6 +1375,9 @@ export interface Project {
   customerRequests: CustomerRequest[];
   objectives: Objective[];
   workPackages: WorkPackage[]; // Proje bazlı iş paketleri (İP)
+  /** İş paketi × ay sıkışma puanları (1–5); PY girer. workPackageId yoksa projenin "Genel" satırı */
+  squeezeScores?: SqueezeEntry[];
+  squeezeUpdatedAt?: string;
   releasePlans?: ReleasePlan[]; // Sürüm planlama sihirbazı taslakları ve aktarılan planlar
   aiProfile?: ProjectAiProfile; // Proje kartı: haftalık rapor AI'sına bağlam (PY düzenler; proje satırıyla paylaşılır)
   settings: ProjectSettings;
@@ -1538,6 +1541,38 @@ export interface YearBaselineRow {
   otherHours: number;
 }
 
+/** 1 rahat, 2 sakin, 3 olağan, 4 sıkışık, 5 çok sıkıştık (ek mesai, erteleme) */
+export type SqueezeScore = 1 | 2 | 3 | 4 | 5;
+
+export interface SqueezeEntry {
+  year: number;
+  month: number; // 1-12
+  /** Yoksa projenin "Genel" satırı (iş paketine bağlanmamış tahsisler) */
+  workPackageId?: string;
+  score: SqueezeScore;
+}
+
+/** Ekip ve kapasite › Planlama ayarları: analiz ve 2027 önerisinin kuralları */
+export interface PlanningSettings {
+  /** Birleşik yoğunluk ağırlıkları (oransal; toplamı 1'e ölçeklenir) */
+  weights: { squeeze: number; worklog: number; closed: number };
+  /** Kişinin o ayki kayıt günü oranı eşiğin altındaysa worklog payı sıkışma puanına kayar */
+  shiftLowRecord: boolean;
+  lowRecordThreshold: number;
+  /** Kapanan iş sinyali; kapalıyken payı diğer ikisine dağılır */
+  useClosed: boolean;
+  /** Kapanan işin ağırlık kaynakları (sıra sabit; kapatılan adım atlanır, düz sayım her zaman son adım) */
+  closedSources: { estimate: boolean; spent: boolean; type: boolean };
+  /** İş türü ağırlıkları (saat) */
+  typeWeights: Record<IssueType, number>;
+  /** 2026 sıkışma puanına göre 2027 talebine eklenen pay (oran, ör. 0.1 = +%10) */
+  squeezeMargin: Record<SqueezeScore, number>;
+  /** Plan sapmasının işaretlendiği eşik (oran) */
+  deviationThreshold: number;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
 export interface YearBaseline {
   year: number;
   frozenAt: string; // ISO
@@ -1573,6 +1608,7 @@ export interface WorkspaceData {
   snapshots: Snapshot[];
   leaves?: Leave[]; // Kişi uygunluğu — izin/tatil/yarı-zaman (kapasiteyi aya özel düşürür)
   yearBaselines?: YearBaseline[]; // Dondurulmuş yıl kopyaları (bir sonraki yılın planlama tabanı)
+  planningSettings?: PlanningSettings; // Ekip ve kapasite › Planlama ayarları
   expectations?: ManagementExpectation[]; // Yönetimden beklentiler (PM / bölüm sorumlusu → yönetim)
   weeklyReports?: WeeklyReport[]; // Haftalık raporlar (PY → BS → PYDS → müdür bilgisine)
   weeklyPublications?: WeeklyPublication[]; // Yayınlanan haftalar (müdürlere sunulan birleşik rapor)

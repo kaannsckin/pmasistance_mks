@@ -119,6 +119,8 @@ export const splitWorkspaceDoc = (ws: WorkspaceData): { core: Record<string, unk
         leaves: ws.leaves || [],
         // Dondurulmuş yıl kopyaları: plan, gerçekleşen, izin ve Jira saatleri (kayıt bilgisi yok)
         yearBaselines: ws.yearBaselines || [],
+        // Planlama ayarları (ağırlıklar, iş türü ağırlıkları, sıkışma payı); PY ve bölüm sorumlusu değiştirir
+        planningSettings: ws.planningSettings,
         planLocks: ws.planLocks,
         snapshots: ws.snapshots,
         // Yönetimden beklentiler PM ile yönetim arasında paylaşılır

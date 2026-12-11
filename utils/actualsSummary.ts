@@ -1,4 +1,4 @@
-import { IssueType, Person, Task, TaskStatus, WorkspaceData } from '../types';
+import { IssueType, Person, PlanningSettings, Task, TaskStatus, WorkspaceData } from '../types';
 import { effectiveCapacity, monthLeaveAA } from './availability';
 import { effectiveWorkdays } from './planning/workdays';
 import { PersonWorkItem, personYearLoad, WorkBranch } from './personWorklog';
@@ -90,7 +90,13 @@ export interface ClosedWork {
     /** Ağırlığı ölçümden (tahmin ya da harcanan süre) gelen kayıtların payı */
     measuredShare: number;
     reliability: 'yüksek' | 'orta' | 'düşük' | 'veri yok';
+    /** Kişi başına aylık ağırlıklı birim (birleşik yoğunluk için) */
+    personUnits: Record<string, number[]>;
 }
+
+/** Kapanan işin ağırlık kaynakları: kapatılan adım atlanır, düz sayım her zaman son adım */
+export type ClosedSources = PlanningSettings['closedSources'];
+const ALL_SOURCES: ClosedSources = { estimate: true, spent: true, type: true };
 
 export interface ActualsSummary {
     year: number;
@@ -117,12 +123,16 @@ export interface ActualsSummary {
 const deviationOf = (plan: number, actual: number): number | null => (plan > 0.004 ? (actual - plan) / plan : null);
 
 /** Kapanan kaydın ağırlığı (saat) ve kaynağı */
-export const closedWeight = (t: Pick<Task, 'originalEstimateHours' | 'time' | 'estimateSource' | 'actualHours' | 'jiraWorklog' | 'issueType'>, typeWeights = DEFAULT_TYPE_WEIGHTS): { hours: number; source: WeightSource } => {
-    if ((t.originalEstimateHours || 0) > 0) return { hours: t.originalEstimateHours!, source: 'estimate' };
-    if ((t.estimateSource === 'user' || t.estimateSource === 'jira' || t.estimateSource === 'import') && (t.time?.avg || 0) > 0) return { hours: t.time.avg * HOURS_PER_DAY, source: 'estimate' };
-    const spent = (t.actualHours || 0) > 0 ? t.actualHours! : (t.jiraWorklog?.entries || []).reduce((s, e) => s + e.hours, 0);
-    if (spent > 0) return { hours: spent, source: 'spent' };
-    if (t.issueType) return { hours: typeWeights[t.issueType] ?? COUNT_WEIGHT_HOURS, source: 'type' };
+export const closedWeight = (t: Pick<Task, 'originalEstimateHours' | 'time' | 'estimateSource' | 'actualHours' | 'jiraWorklog' | 'issueType'>, typeWeights = DEFAULT_TYPE_WEIGHTS, sources: ClosedSources = ALL_SOURCES): { hours: number; source: WeightSource } => {
+    if (sources.estimate) {
+        if ((t.originalEstimateHours || 0) > 0) return { hours: t.originalEstimateHours!, source: 'estimate' };
+        if ((t.estimateSource === 'user' || t.estimateSource === 'jira' || t.estimateSource === 'import') && (t.time?.avg || 0) > 0) return { hours: t.time.avg * HOURS_PER_DAY, source: 'estimate' };
+    }
+    if (sources.spent) {
+        const spent = (t.actualHours || 0) > 0 ? t.actualHours! : (t.jiraWorklog?.entries || []).reduce((s, e) => s + e.hours, 0);
+        if (spent > 0) return { hours: spent, source: 'spent' };
+    }
+    if (sources.type && t.issueType) return { hours: typeWeights[t.issueType] ?? COUNT_WEIGHT_HOURS, source: 'type' };
     return { hours: COUNT_WEIGHT_HOURS, source: 'count' };
 };
 
@@ -138,8 +148,8 @@ interface Options {
     items: PersonWorkItem[];
     source: ActualSource;
     now?: Date;
-    /** Ay sapmasının renklendiği eşik (oran) */
-    threshold?: number;
+    /** İş türü ağırlıkları ve kapanan iş kaynakları buradan okunur */
+    settings?: Pick<PlanningSettings, 'typeWeights' | 'closedSources'>;
 }
 
 export const buildActualsSummary = (ws: Ws, id: Identity, o: Options): ActualsSummary => {
@@ -256,16 +266,17 @@ export const buildActualsSummary = (ws: Ws, id: Identity, o: Options): ActualsSu
         outsideAA, outsideShare: capacityAA > 0 ? r2(outsideAA / capacityAA) : 0,
         groups,
         people: split.sort((a, b) => a.name.localeCompare(b.name, 'tr')),
-        closed: closedWorkOf(ws, id, people, year, through),
+        closed: closedWorkOf(ws, id, people, year, through, o.settings?.typeWeights, o.settings?.closedSources),
     };
 };
 
 /** Kapsamdaki kişilerin (atanan) görünür projelerde yıl içinde kapattığı kayıtlar */
-export const closedWorkOf = (ws: Pick<WorkspaceData, 'people' | 'projects' | 'allocations'>, id: Identity, people: Person[], year: number, through = 12, typeWeights = DEFAULT_TYPE_WEIGHTS): ClosedWork => {
+export const closedWorkOf = (ws: Pick<WorkspaceData, 'people' | 'projects' | 'allocations'>, id: Identity, people: Person[], year: number, through = 12, typeWeights = DEFAULT_TYPE_WEIGHTS, sources: ClosedSources = ALL_SOURCES): ClosedWork => {
     const ids = new Set(people.map(p => p.id));
     const visible = visibleProjectIds(ws, id);
     const bySource: Record<WeightSource, number> = { estimate: 0, spent: 0, type: 0, count: 0 };
     const monthlyCount = zeros(), monthlyUnits = zeros();
+    const personUnits: Record<string, number[]> = {};
     const match = new Map<string, Person | undefined>();
     for (const p of ws.projects) {
         if (!visible.has(p.id)) continue;
@@ -278,10 +289,11 @@ export const closedWorkOf = (ws: Pick<WorkspaceData, 'people' | 'projects' | 'al
             if (!match.has(name)) match.set(name, matchWorklogPerson(ws.people, name));
             const person = match.get(name);
             if (!person || !ids.has(person.id)) continue;
-            const w = closedWeight(t, typeWeights);
+            const w = closedWeight(t, typeWeights, sources);
             bySource[w.source]++;
             monthlyCount[m - 1]++;
             monthlyUnits[m - 1] += w.hours / HOURS_PER_DAY;
+            (personUnits[person.id] ||= zeros())[m - 1] += w.hours / HOURS_PER_DAY;
         }
     }
     const count = sum(monthlyCount);
@@ -294,6 +306,7 @@ export const closedWorkOf = (ws: Pick<WorkspaceData, 'people' | 'projects' | 'al
         bySource,
         measuredShare: r2(measuredShare),
         reliability: reliabilityOf(measuredShare, count),
+        personUnits: Object.fromEntries(Object.entries(personUnits).map(([k, v]) => [k, v.map(r2)])),
     };
 };
 
