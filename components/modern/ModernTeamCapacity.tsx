@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { PlanningSettings, SqueezeEntry, WorkspaceData, YearBaseline } from '../../types';
+import { PlanningSettings, ProjectDemand, SqueezeEntry, WorkspaceData, YearBaseline } from '../../types';
+import { AllocationSuggestion, ApplyMode } from '../../utils/taskToAllocation';
 import { collectPersonWork } from '../../utils/personWorklog';
 import { can } from '../../utils/permissions';
 import { canEditPlanningSettings, planningSettingsOf } from '../../utils/planning/planningSettings';
@@ -14,6 +15,7 @@ import { Icon } from './icons';
 import PersonLoadPanel from './PersonLoadPanel';
 import PlanningSettingsSheet from './PlanningSettingsSheet';
 import SqueezePanel from './SqueezePanel';
+import YearPlanPanel from './YearPlanPanel';
 import TeamFilterBar from './TeamFilterBar';
 import { loadPersonWorklogs, usePersonWorklogs } from './usePersonWorklogs';
 
@@ -26,12 +28,13 @@ import { loadPersonWorklogs, usePersonWorklogs } from './usePersonWorklogs';
  * worklog'larını (oturumda, bellekte) paylaşır; yıl kopyası buradan dondurulur.
  */
 
-export type TeamTab = 'calendar' | AllocationSection;
+export type TeamTab = 'calendar' | AllocationSection | 'plan';
 
 const TABS: { id: TeamTab; label: string }[] = [
     { id: 'calendar', label: 'Takvim' },
     { id: 'allocation', label: 'Tahsis' },
     { id: 'actuals', label: 'Gerçekleşen' },
+    { id: 'plan', label: 'Yıl planı' },
     { id: 'tools', label: 'Araçlar' },
 ];
 
@@ -50,9 +53,15 @@ interface Props extends AllocationProps {
     onSaveSqueeze?: (projectId: string, entries: SqueezeEntry[]) => void;
     /** Planlama ayarlarını yazar */
     onSavePlanningSettings?: (settings: PlanningSettings) => void;
+    /** Projenin yıl talebini yazar (projenin PY'si); null tabana döndürür */
+    onSaveDemand?: (projectId: string, year: number, demand: ProjectDemand | null) => void;
+    /** Kişinin yıl planındaki dış yükünü yazar; null worklog ortalamasına döndürür */
+    onSaveExternalLoad?: (personId: string, year: number, aa: number | null) => void;
+    /** Yıl planı önerisini tahsise yazar */
+    onApplyYearPlan?: (year: number, items: { projectId: string; suggestions: AllocationSuggestion[] }[], mode: ApplyMode) => void;
 }
 
-const ModernTeamCapacity: React.FC<Props> = ({ workspace, initialTab, onTabChange, onOpenProject, onOpenTask, onSaveYearBaseline, onSaveSqueeze, onSavePlanningSettings, ...allocationProps }) => {
+const ModernTeamCapacity: React.FC<Props> = ({ workspace, initialTab, onTabChange, onOpenProject, onOpenTask, onSaveYearBaseline, onSaveSqueeze, onSavePlanningSettings, onSaveDemand, onSaveExternalLoad, onApplyYearPlan, ...allocationProps }) => {
     const identity: Identity = allocationProps.identity;
     const thisYear = new Date().getFullYear();
     const [tab, setTab] = useState<TeamTab>(initialTab);
@@ -64,6 +73,7 @@ const ModernTeamCapacity: React.FC<Props> = ({ workspace, initialTab, onTabChang
     const canEditSettings = !!onSavePlanningSettings && canEditPlanningSettings(identity);
     useEffect(() => { setTab(initialTab); }, [initialTab]);
     const { remote, load } = usePersonWorklogs(year);
+    const baseWorklogs = usePersonWorklogs(year - 1);
 
     const branches = useMemo(() => projectsByBranch(workspace, identity), [workspace, identity]);
     const homeDept = useMemo(() => homeDepartment(workspace, identity), [workspace, identity]);
@@ -73,9 +83,19 @@ const ModernTeamCapacity: React.FC<Props> = ({ workspace, initialTab, onTabChang
     const visible = useMemo(() => visibleProjectIds(workspace, identity), [workspace, identity]);
     const years = [thisYear - 1, thisYear, thisYear + 1, thisYear + 2];
 
-    const go = (next: TeamTab) => { setTab(next); onTabChange?.(next); };
+    const go = (next: TeamTab) => {
+        // Yıl planı varsayılan olarak gelecek yılı açar
+        if (next === 'plan' && year <= thisYear) setYear(thisYear + 1);
+        setTab(next); onTabChange?.(next);
+    };
+    const baseItems = useMemo(() => {
+        if (tab !== 'plan') return [];
+        const ids = [...visiblePersonIds(workspace, identity)];
+        return collectPersonWork(workspace, identity, ids, `${year - 1}-01-01`, `${year - 1}-12-31`, baseWorklogs.remote, projectId => canEditProjectContent(workspace, identity, projectId));
+    }, [tab, workspace, identity, year, baseWorklogs.remote]);
     const yearPage = actualsPage === 'load' || actualsPage === 'summary' || actualsPage === 'squeeze';
     const showYear = tab !== 'actuals' || yearPage;
+    const canEditExternal = !!onSaveExternalLoad && (identity.role === 'py' || identity.role === 'bolum_sorumlu' || can(identity, 'datapool.edit'));
     const canFreeze = !!onSaveYearBaseline && can(identity, 'plan.approve');
     const me = workspace.people.find(p => p.id === identity.personId);
     const freeze = () => {
@@ -134,7 +154,7 @@ const ModernTeamCapacity: React.FC<Props> = ({ workspace, initialTab, onTabChang
                     <h1 className="m-0 mt-0.5 text-[34px] leading-tight font-bold tracking-[-0.02em] m-text">Ekip ve kapasite</h1>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                    {tab === 'actuals' && (
+                    {(tab === 'actuals' || tab === 'plan') && (
                         <button type="button" className="m-btn m-btn-gray" onClick={() => setSettingsOpen(true)}>
                             <Icon name="sliders" size={16} />Planlama ayarları
                         </button>
@@ -151,7 +171,25 @@ const ModernTeamCapacity: React.FC<Props> = ({ workspace, initialTab, onTabChang
                     <button key={t.id} type="button" role="tab" className="m-segment" aria-selected={tab === t.id} onClick={() => go(t.id)}>{t.label}</button>
                 ))}
             </div>
-            {tab === 'calendar' ? (
+            {tab === 'plan' ? (
+                <>
+                    {filterBar}
+                    <YearPlanPanel
+                        workspace={workspace}
+                        identity={identity}
+                        year={year}
+                        people={scope.people}
+                        baseItems={baseItems}
+                        settings={settings}
+                        planLocks={workspace.planLocks}
+                        onSaveDemand={onSaveDemand ? (projectId, demand) => onSaveDemand(projectId, year, demand) : undefined}
+                        onSaveExternalLoad={canEditExternal ? onSaveExternalLoad : undefined}
+                        onApply={onApplyYearPlan}
+                        onOpenSettings={() => setSettingsOpen(true)}
+                        onLoadBase={people => baseWorklogs.load(people)}
+                    />
+                </>
+            ) : tab === 'calendar' ? (
                 <ModernCalendar
                     embedded
                     workspace={workspace}

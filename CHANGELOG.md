@@ -21,6 +21,11 @@ buradan alır (`.github/workflows/exe.yml`).
 - Birleşik yoğunluk (kişi × ay): sıkışma puanı, worklog doluluğu ve kapanan iş ağırlıklı birleşir; hücre seçilince "neden 4,2?" dökümü açılır. Verisi olmayan sinyalin payı diğerlerine dağılır; kayıt az girildiyse worklog payı sıkışma puanına kayar.
 - Özet'te plan sapması × sıkışma dörtlü tablosu: gerçek ihtiyaç az planlanmış, plan eksik ama ekip yetişmiş, kayıt eksik ya da dış iş yükü, fazla planlanmış.
 - Planlama ayarları (Gerçekleşen sekmesinde düğme): birleşik yoğunluk ağırlıkları (varsayılan %50 / %35 / %15), kapanan iş sinyali ve kaynakları, iş türü ağırlıkları, 2027 için sıkışma payı (4 → +%10, 5 → +%20) ve plan sapması eşiği. PY, bölüm sorumlusu ve plan onaylayan değiştirir.
+- Yeni "Yıl planı" sekmesi, gelecek yılı taban yılın oranlarından planlar. Üç adımı var:
+  - **Proje talebi:** PY yıllık hedefi yazar; aylara taban oranı, eşit ya da elle dağıtılır. Hızlı ayarlar: %±10, ay aralığına değer, Excel'den 12 ay yapıştırma, sıkışma payı.
+  - **Kişi kapasitesi:** kullanılabilir − izin − başka projeler − dış yük. Yeni yıl izni girilmemişse taban yıl ortalaması alınır. Başka projenin yeni yıl planı yoksa taban yıl planı sürer. Dış yük, taban yılın proje dışı worklog'undan gelir; PY ve bölüm sorumlusu elle değiştirebilir.
+  - **Dağılım önerisi:** sıkışık kişilerin tavanı %90; kapasiteyi aşan fazla, boşluğu olana kaydırılır. İstenirse bölümden kişi önerilir, karşılanamayan talep açık olarak gösterilir.
+- Öneri "Boş ayları doldur" ya da "Tahsise yaz (üzerine)" ile tahsise yazılır ve geri alınabilir. Onaya gönderilmiş ya da kilitli projeye yazılmaz.
 
 **Veri kaybına karşı koruma** (UI/UX çarpışma testi K1–K2 bulguları)
 - Tarayıcı deposu okunamazsa uygulama artık üzerine yazmaz; kurtarma ekranı açılır, ham veri indirilir ve "Yedekten yükle" ile geri yüklenir. Bulut üyeliği yedekten ve ham veriden alınmaz.

@@ -1378,6 +1378,8 @@ export interface Project {
   /** İş paketi × ay sıkışma puanları (1–5); PY girer. workPackageId yoksa projenin "Genel" satırı */
   squeezeScores?: SqueezeEntry[];
   squeezeUpdatedAt?: string;
+  /** Yıllık plan talebi (Ekip ve kapasite › Yıl planı); PY girer */
+  planDemands?: ProjectDemand[];
   releasePlans?: ReleasePlan[]; // Sürüm planlama sihirbazı taslakları ve aktarılan planlar
   aiProfile?: ProjectAiProfile; // Proje kartı: haftalık rapor AI'sına bağlam (PY düzenler; proje satırıyla paylaşılır)
   settings: ProjectSettings;
@@ -1552,6 +1554,29 @@ export interface SqueezeEntry {
   score: SqueezeScore;
 }
 
+/** Yıl planı: projenin yıllık AA talebi ve aylara dağıtım kuralı */
+export type DemandRule = 'profile' | 'equal' | 'manual';
+
+export interface ProjectDemand {
+  year: number;
+  /** Yıllık hedef AA (sıkışma payı hariç); manual kuralda ayların toplamıdır */
+  target: number;
+  rule: DemandRule;
+  /** Elle girilen aylar (rule = manual) */
+  months?: Record<number, number>;
+  /** Önceki yılın sıkışma puanına göre pay eklensin mi */
+  applyMargin: boolean;
+  updatedAt?: string;
+}
+
+/** Kişinin PlanAsistan dışındaki (Jira'da olup uygulamada karşılığı olmayan) projelerdeki aylık yükü */
+export interface ExternalLoad {
+  personId: string;
+  year: number;
+  /** Aylık ortalama AA */
+  aa: number;
+}
+
 /** Ekip ve kapasite › Planlama ayarları: analiz ve 2027 önerisinin kuralları */
 export interface PlanningSettings {
   /** Birleşik yoğunluk ağırlıkları (oransal; toplamı 1'e ölçeklenir) */
@@ -1609,6 +1634,7 @@ export interface WorkspaceData {
   leaves?: Leave[]; // Kişi uygunluğu — izin/tatil/yarı-zaman (kapasiteyi aya özel düşürür)
   yearBaselines?: YearBaseline[]; // Dondurulmuş yıl kopyaları (bir sonraki yılın planlama tabanı)
   planningSettings?: PlanningSettings; // Ekip ve kapasite › Planlama ayarları
+  externalLoads?: ExternalLoad[]; // Yıl planı: kişinin dış projelerdeki varsayılan yükü (elle)
   expectations?: ManagementExpectation[]; // Yönetimden beklentiler (PM / bölüm sorumlusu → yönetim)
   weeklyReports?: WeeklyReport[]; // Haftalık raporlar (PY → BS → PYDS → müdür bilgisine)
   weeklyPublications?: WeeklyPublication[]; // Yayınlanan haftalar (müdürlere sunulan birleşik rapor)

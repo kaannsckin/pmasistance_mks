@@ -118,7 +118,8 @@ import { appendAudit, AUDIT_ACTION_LABELS } from './utils/audit';
 import { riskScore } from './utils/risks';
 import { applyLeaveRange, LeaveDayRange, removeLeaveRange, upsertLeave } from './utils/availability';
 import { withYearBaseline } from './utils/yearBaseline';
-import { AiReportAssessment, ProjectAiProfile, ReportAiLogEntry, ReportEvalRun, ReportGatePolicy, YearBaseline, SqueezeEntry, PlanningSettings, ExpectationStatus, ExpectationUrgency, HealthConfig, MeetingStatus, PestelItem, ReportFlow, ReportSettings, Risk, RoleViewConfig, SwotItem, WeeklyReport, PlanRules } from './types';
+import { withDemand } from './utils/yearPlan';
+import { AiReportAssessment, ProjectAiProfile, ReportAiLogEntry, ReportEvalRun, ReportGatePolicy, YearBaseline, SqueezeEntry, PlanningSettings, ProjectDemand, ExpectationStatus, ExpectationUrgency, HealthConfig, MeetingStatus, PestelItem, ReportFlow, ReportSettings, Risk, RoleViewConfig, SwotItem, WeeklyReport, PlanRules } from './types';
 import ModernSidebar from './components/modern/ModernSidebar';
 import MobileDock from './components/modern/MobileDock';
 import ModernProjectHeader from './components/modern/ModernProjectHeader';
@@ -1310,6 +1311,34 @@ const App: React.FC = () => {
     });
     const parts = [`${changedCells} hücre değişti`, skippedCells ? `${skippedCells} dolu ay korundu` : '', addedRows ? `${addedRows} kişiye yeni satır açıldı` : ''].filter(Boolean).join(', ');
     showUndo(`Görev planından tahsis: ${parts}`, cur => (after && cur.allocations === after ? { ...cur, allocations: before } : null));
+  }, [updateWorkspace, showUndo, announce]);
+
+  // Yıl planı önerisi: birden çok projeye tek seferde, tek geri alma. Yalnız taslak plana ve satır girebilene.
+  const handleApplyYearPlan = useCallback((year: number, items: { projectId: string; suggestions: AllocationSuggestion[] }[], mode: ApplyMode) => {
+    const ws = workspaceRef.current;
+    if (!ws) return;
+    const allowed = (w: WorkspaceData, projectId: string) => getPlanLockStatus(w.planLocks, projectId, year) === 'draft' && canAddAllocationToProject(w, identityOf(w), projectId);
+    const run = (w: WorkspaceData) => {
+      let next = w, changed = 0, skipped = 0, added = 0, projects = 0;
+      for (const item of items) {
+        if (!allowed(next, item.projectId)) continue;
+        const r = applyAllocationSuggestions(next, item.projectId, year, item.suggestions, mode);
+        next = r.workspace; changed += r.changedCells; skipped += r.skippedCells; added += r.addedRows;
+        if (r.changedCells || r.addedRows) projects++;
+      }
+      return { next, changed, skipped, added, projects };
+    };
+    const preview = run(ws);
+    if (!preview.changed && !preview.added) { announce(`${year} planı: değişiklik yok${preview.skipped ? `, ${preview.skipped} dolu ay korundu` : ''}`); return; }
+    const before = ws.allocations;
+    let after: WorkspaceData['allocations'] | null = null;
+    updateWorkspace(cur => {
+      const { next, projects } = run(cur);
+      after = next.allocations;
+      return appendAudit(next, 'ai.apply', `${year} yıl planı önerisi tahsise yazıldı (${mode === 'fill' ? 'boş aylar' : 'üzerine'}): ${projects} proje`);
+    });
+    const parts = [`${preview.projects} projede ${preview.changed} hücre değişti`, preview.skipped ? `${preview.skipped} dolu ay korundu` : '', preview.added ? `${preview.added} yeni satır` : ''].filter(Boolean).join(', ');
+    showUndo(`${year} planı tahsise yazıldı: ${parts}`, cur => (after && cur.allocations === after ? { ...cur, allocations: before } : null));
   }, [updateWorkspace, showUndo, announce]);
 
   const handleApplyBilledHours = useCallback((records: BilledHoursRecord[], options: BilledHoursOptions, mode: BilledApplyMode, autoCreate: boolean) => {
@@ -2770,6 +2799,12 @@ const App: React.FC = () => {
           onSaveYearBaseline={(baseline: YearBaseline) => updateWorkspace(ws => appendAudit(
             { ...ws, yearBaselines: withYearBaseline(ws.yearBaselines, baseline) },
             'snapshot.create', `${baseline.year} yılı donduruldu (planlama tabanı): ${new Set(baseline.rows.map(r => r.personId)).size} kişi`))}
+          onSaveDemand={(projectId: string, year: number, demand: ProjectDemand | null) => updateProjectById(projectId, p => ({ ...p, planDemands: withDemand(p.planDemands, demand, year) }))}
+          onSaveExternalLoad={(personId: string, year: number, aa: number | null) => updateWorkspace(ws => ({
+            ...ws,
+            externalLoads: [...(ws.externalLoads || []).filter(e => !(e.personId === personId && e.year === year)), ...(aa === null ? [] : [{ personId, year, aa: Math.round(aa * 100) / 100 }])],
+          }))}
+          onApplyYearPlan={handleApplyYearPlan}
           onSaveSqueeze={(projectId: string, entries: SqueezeEntry[]) => updateProjectById(projectId, p => ({ ...p, squeezeScores: entries, squeezeUpdatedAt: new Date().toISOString() }))}
           onSavePlanningSettings={(next: PlanningSettings) => updateWorkspace(ws => {
             const me = ws.people.find(p => p.id === identity.personId);

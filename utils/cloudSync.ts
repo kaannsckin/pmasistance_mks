@@ -121,6 +121,8 @@ export const splitWorkspaceDoc = (ws: WorkspaceData): { core: Record<string, unk
         yearBaselines: ws.yearBaselines || [],
         // Planlama ayarları (ağırlıklar, iş türü ağırlıkları, sıkışma payı); PY ve bölüm sorumlusu değiştirir
         planningSettings: ws.planningSettings,
+        // Yıl planı: kişinin dış projelerdeki yükü (elle düzeltilmiş); izinle aynı kural
+        externalLoads: ws.externalLoads || [],
         planLocks: ws.planLocks,
         snapshots: ws.snapshots,
         // Yönetimden beklentiler PM ile yönetim arasında paylaşılır

@@ -283,7 +283,7 @@ end $$;
 --   bölüm, rol kataloğu, ünvan                 : veri havuzu yetkisi
 --   dondurulmuş yıl kopyası                    : tahsis planını onaylama yetkisi
 --   planlama ayarları                          : PY, bölüm sorumlusu ve plan onaylama yetkisi
---   personel, tahsis, izin                     : veri havuzu yetkisi; PY ve bölüm sorumlusu
+--   personel, tahsis, izin, dış yük            : veri havuzu yetkisi; PY ve bölüm sorumlusu
 --                                                personel ekler/günceller, tahsiste yalnız
 --                                                kendi projesi ya da bölümünün satırları
 --   rapor ayarları ve yayınlar                 : rapor denetimi yetkisi
@@ -313,7 +313,7 @@ begin
             when k in ('aiPolicy', 'rolePermissions', 'rolePermissionsRev', 'profiles', 'viewConfig', 'healthConfig',
                 'projectSchemes', 'projectRoles', 'wrappedSongs', 'wrappedSlides', 'branding') then false
             when k in ('departments', 'roleCatalog', 'titles') then public.planasistan_role_has(old.core, m.role, 'datapool.edit')
-            when public.planasistan_role_has(old.core, m.role, 'datapool.edit') and k in ('people', 'allocations', 'leaves') then true
+            when public.planasistan_role_has(old.core, m.role, 'datapool.edit') and k in ('people', 'allocations', 'leaves', 'externalLoads') then true
             -- PY ve bölüm sorumlusu personel ekler ve günceller (Jira eşitlemesi), kimseyi silmez
             when k = 'people' then m.role in ('py', 'bolum_sorumlu') and not exists (
                 select 1 from jsonb_array_elements(coalesce(old.core->'people', '[]')) before
@@ -337,6 +337,8 @@ begin
                             where me->>'id' = m.person_id limit 1))
                 end)
             when k = 'leaves' then m.role in ('py', 'bolum_sorumlu')
+            -- Yıl planındaki dış yük varsayımı: izinle aynı kural
+            when k = 'externalLoads' then m.role in ('py', 'bolum_sorumlu')
             -- Yıl kopyasını (planlama tabanı) yalnız tahsis planını onaylayan dondurur
             when k = 'yearBaselines' then public.planasistan_role_has(old.core, m.role, 'plan.approve')
             -- Planlama ayarlarını PY, bölüm sorumlusu ve tahsis planını onaylayan değiştirir
