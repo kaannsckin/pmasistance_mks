@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { WorkspaceData } from '../../types';
+import { RemotePersonWorklogs } from '../../utils/personWorklog';
 import { MONTHS_TR } from '../../utils/allocations';
 import { Identity, visiblePersonIds, visibleProjectIds } from '../../utils/rbac';
 import {
@@ -7,12 +8,14 @@ import {
 } from '../../utils/schedule';
 import { deadlineLabel } from '../../utils/projectOverview';
 import { Icon } from './icons';
+import PersonWeekPanel from './PersonWeekPanel';
 import { rowSep } from './ui';
 
 /**
  * Modern Takvim: aylık tahsis (AA), izin ve görev terminleri tek ısı
- * haritasında. Kapsam: Takvimim / Ekip / Proje / Epic. Yanında
- * yaklaşan ve geciken terminler.
+ * haritasında. Kapsam: Takvimim / Ekip / Proje / İş paketi. Yanında
+ * yaklaşan ve geciken terminler. Kişi hücresine tıklanınca kişinin o aydaki
+ * haftalık işi (Jira worklog) açılır; izin kullanılan ayda hücrede işaret çıkar.
  */
 
 const fmt = (v: number): string => (Math.abs(v) < 0.005 ? '0' : (Math.round(v * 100) / 100).toString().replace('.', ','));
@@ -64,14 +67,21 @@ export interface ModernCalendarProps {
     projectId?: string;
     /** Ortak süzgeç çubuğu: Takvimim dışındaki kapsamlarda gösterilir */
     filterBar?: React.ReactNode;
+    /** Oturumda çekilmiş kişi bazlı Jira worklog'ları (bütün projeler) */
+    personWorklogs?: RemotePersonWorklogs;
+    /** Kişinin yılını Jira'dan çeker */
+    onLoadPersonWorklogs?: (personId: string) => Promise<string>;
+    onOpenTask?: (projectId: string, taskId: string) => void;
 }
 
-const ModernCalendar: React.FC<ModernCalendarProps> = ({ workspace, identity, onViewPerson, onOpenProject, embedded, year: sharedYear, teamPeopleIds, projectId: sharedProjectId, filterBar }) => {
+const ModernCalendar: React.FC<ModernCalendarProps> = ({ workspace, identity, onViewPerson, onOpenProject, embedded, year: sharedYear, teamPeopleIds, projectId: sharedProjectId, filterBar, personWorklogs, onLoadPersonWorklogs, onOpenTask }) => {
     const now = new Date();
     const [scope, setScope] = useState<ScheduleScope>(embedded || !identity.personId ? 'team' : 'me');
     const [ownYear, setYear] = useState(now.getFullYear());
     const year = sharedYear ?? ownYear;
     const [projectId, setProjectId] = useState('');
+    /** Haftalık iş paneli: kişi × ay */
+    const [picked, setPicked] = useState<{ personId: string; month: number } | null>(null);
 
     const visibleProjects = useMemo(() => {
         const ids = visibleProjectIds(workspace, identity);
@@ -104,6 +114,9 @@ const ModernCalendar: React.FC<ModernCalendarProps> = ({ workspace, identity, on
     const isThisYear = year === now.getFullYear();
     const m = now.getMonth();
     const clickablePeople = scope === 'team' || scope === 'project';
+    /** Satırın kişisi: Ekip ve Proje kapsamında satır kişidir, Takvimim'de oturumdaki kişi */
+    const rowPerson = (rowId: string): string | undefined => (clickablePeople ? rowId : scope === 'me' ? identity.personId : undefined);
+    const pickedPerson = picked && workspace.people.some(p => p.id === picked.personId) ? picked : null;
     const needsProject = scope === 'project' || scope === 'workpackage';
     const noPerson = scope === 'me' && !identity.personId;
     const monthTotals = MONTHS_TR.map((_, i) => schedule.rows.reduce((s, r) => s + (tasksMetric ? r.cells[i].tasks : r.cells[i].aa), 0));
@@ -173,6 +186,7 @@ const ModernCalendar: React.FC<ModernCalendarProps> = ({ workspace, identity, on
                     </section>
 
                     <div className="grid gap-5 2xl:grid-cols-[minmax(0,1fr)_340px] items-start">
+                        <div className="flex flex-col gap-5 min-w-0">
                         <section aria-label="Aylık çizelge" className="m-surface rounded-2xl p-3 sm:p-4 flex flex-col gap-3 min-w-0">
                             <div className="overflow-x-auto">
                                 <table className="w-full min-w-[820px] border-separate" style={{ borderSpacing: '3px' }}>
@@ -206,17 +220,30 @@ const ModernCalendar: React.FC<ModernCalendarProps> = ({ workspace, identity, on
                                                     const tone = toneOf(c, tasksMetric, schedule.monthlyCapacity?.[i]);
                                                     const label = tasksMetric ? (c.tasks > 0 ? String(c.tasks) : '') : c.aa > 0.049 ? fmt(c.aa) : c.leave > 0.049 ? 'izin' : '';
                                                     const title = `${MONTHS_TR[i]} · ${tasksMetric ? `${c.tasks} görev` : `${fmt(c.aa)} AA${c.leave > 0.049 ? ` · izin ${fmt(c.leave)}` : ''}${c.over ? ' · kapasite aşıldı' : ''}${c.tasks ? ` · ${c.tasks} görev termini` : ''}`}`;
+                                                    const who = tasksMetric ? undefined : rowPerson(row.id);
+                                                    const selected = !!who && pickedPerson?.personId === who && pickedPerson.month === i + 1;
+                                                    const leaveMark = !tasksMetric && c.leave > 0.049 && c.aa > 0.049;
+                                                    const cellClass = `relative w-full h-10 rounded-lg flex items-center justify-center text-[13px] font-semibold m-tabular border-0 ${TONE_CLASS[tone]} ${tone === 'over' ? 'm-cell-over' : ''}`;
+                                                    const cellStyle = selected ? { boxShadow: 'inset 0 0 0 2px var(--m-label)', outline: '2px solid var(--m-accent)', outlineOffset: 1 } : isThisYear && i === m ? { boxShadow: 'inset 0 0 0 2px var(--m-accent)' } : undefined;
+                                                    const inner = (
+                                                        <>
+                                                            {tone === 'over' && <span aria-hidden="true" className="mr-0.5">▲</span>}
+                                                            {label}
+                                                            {leaveMark && <span aria-hidden="true" title="Bu ay izin var" className="absolute top-1 left-1 w-2 h-2 rounded-full" style={{ background: 'var(--m-hold-ink)' }}></span>}
+                                                            {!tasksMetric && c.tasks > 0 && (
+                                                                <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full m-accent-bg text-[11px] font-bold flex items-center justify-center">{c.tasks}</span>
+                                                            )}
+                                                        </>
+                                                    );
                                                     return (
                                                         <td key={i} className="p-0">
-                                                            <div title={title} aria-label={`${row.label}, ${title}`}
-                                                                className={`relative h-10 rounded-lg flex items-center justify-center text-[13px] font-semibold m-tabular ${TONE_CLASS[tone]} ${tone === 'over' ? 'm-cell-over' : ''}`}
-                                                                style={isThisYear && i === m ? { boxShadow: 'inset 0 0 0 2px var(--m-accent)' } : undefined}>
-                                                                {tone === 'over' && <span aria-hidden="true" className="mr-0.5">▲</span>}
-                                                                {label}
-                                                                {!tasksMetric && c.tasks > 0 && (
-                                                                    <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full m-accent-bg text-[11px] font-bold flex items-center justify-center">{c.tasks}</span>
-                                                                )}
-                                                            </div>
+                                                            {who ? (
+                                                                <button type="button" title={`${title} · haftalık iş`} aria-label={`${row.label}, ${title}. Haftalık işi göster`} aria-pressed={selected}
+                                                                    className={`${cellClass} cursor-pointer`} style={{ font: 'inherit', ...cellStyle }}
+                                                                    onClick={() => setPicked(selected ? null : { personId: who, month: i + 1 })}>{inner}</button>
+                                                            ) : (
+                                                                <div title={title} aria-label={`${row.label}, ${title}`} className={cellClass} style={cellStyle}>{inner}</div>
+                                                            )}
                                                         </td>
                                                     );
                                                 })}
@@ -262,11 +289,29 @@ const ModernCalendar: React.FC<ModernCalendarProps> = ({ workspace, identity, on
                                         <span className="inline-flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded m-tone-warn"></span>Dolu (%85+)</span>
                                         <span className="inline-flex items-center gap-1.5"><span className="h-3.5 px-0.5 rounded m-tone-bad m-cell-over inline-flex items-center text-[10px] leading-none" aria-hidden="true">▲</span>Aşırı (kapasite aşıldı)</span>
                                         <span className="inline-flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded m-tone-hold"></span>İzin</span>
+                                        <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: 'var(--m-hold-ink)' }}></span>O ay izin var</span>
                                         <span className="inline-flex items-center gap-1.5"><span className="w-[18px] h-[18px] rounded-full m-accent-bg text-[11px] font-bold inline-flex items-center justify-center">2</span>Görev termini</span>
+                                        {(clickablePeople || scope === 'me') && <span className="m-text-3">Hücreye tıklayın: haftalık iş</span>}
                                     </>
                                 )}
                             </div>
                         </section>
+
+                        {pickedPerson && !tasksMetric && (
+                            <PersonWeekPanel
+                                workspace={workspace}
+                                identity={identity}
+                                personId={pickedPerson.personId}
+                                year={year}
+                                month={pickedPerson.month}
+                                remote={personWorklogs}
+                                onLoad={onLoadPersonWorklogs ? () => onLoadPersonWorklogs(pickedPerson.personId) : undefined}
+                                onOpenTask={onOpenTask}
+                                onMonthChange={month => setPicked({ personId: pickedPerson.personId, month })}
+                                onClose={() => setPicked(null)}
+                            />
+                        )}
+                        </div>
 
                         <section aria-label="Terminler" className="m-surface rounded-2xl p-5 flex flex-col gap-2">
                             <div>

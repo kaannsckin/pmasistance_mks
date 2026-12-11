@@ -11,6 +11,10 @@ buradan alır (`.github/workflows/exe.yml`).
 - Takvimde "Epic" yerine "İş paketi" yazar; iş paketi takımdır, epic değildir.
 - Kişinin yetkin olmayan projelerdeki yükü toplam olarak sayılır, kırılımda "Diğer N proje · Kırılım yetkine kapalı" diye görünür.
 - İzin artık tarihleriyle saklanır: kişi profilinde "İzin günleri" listelenir, tek tek kaldırılabilir; aynı gün iki kez eklenince iki kez sayılmaz.
+- Takvimde kişi hücresine tıklanınca o ayın haftalık işi açılır: hafta başına Jira worklog saatleri kayıt bazında, kapasite ve izin günleri. İzin kullanılan ayda hücrede küçük işaret çıkar.
+- Kişi bazlı Jira sorgusu: "Bütün projeleri getir" kişinin uygulamada olmayan Jira projelerindeki işini de getirir. Yetkin olmayan projelerin saati kişinin toplamına sayılır, proje ve kayıt bilgisi gösterilmez. Sonuç yalnız oturumda tutulur, çalışma alanına yazılmaz.
+- Gerçekleşen › Kişi yükü: süzgeçteki kişilerin aylık Jira yükü (AA) ve dallara dağılımı (benim, bölüm, diğer, dış projeler, kırılımı kapalı).
+- Yıl kopyası: tahsis planını onaylayan yılı dondurur (kişi × ay plan, gerçekleşen, izin ve Jira saatleri); bir sonraki yılın planlama tabanıdır. Kopya kayıt bilgisi taşımaz.
 
 **Veri kaybına karşı koruma** (UI/UX çarpışma testi K1–K2 bulguları)
 - Tarayıcı deposu okunamazsa uygulama artık üzerine yazmaz; kurtarma ekranı açılır, ham veri indirilir ve "Yedekten yükle" ile geri yüklenir. Bulut üyeliği yedekten ve ham veriden alınmaz.

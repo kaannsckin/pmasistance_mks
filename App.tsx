@@ -117,7 +117,8 @@ import { revertOwnerChange } from './utils/ownerChange';
 import { appendAudit, AUDIT_ACTION_LABELS } from './utils/audit';
 import { riskScore } from './utils/risks';
 import { applyLeaveRange, LeaveDayRange, removeLeaveRange, upsertLeave } from './utils/availability';
-import { AiReportAssessment, ProjectAiProfile, ReportAiLogEntry, ReportEvalRun, ReportGatePolicy, ExpectationStatus, ExpectationUrgency, HealthConfig, MeetingStatus, PestelItem, ReportFlow, ReportSettings, Risk, RoleViewConfig, SwotItem, WeeklyReport, PlanRules } from './types';
+import { withYearBaseline } from './utils/yearBaseline';
+import { AiReportAssessment, ProjectAiProfile, ReportAiLogEntry, ReportEvalRun, ReportGatePolicy, YearBaseline, ExpectationStatus, ExpectationUrgency, HealthConfig, MeetingStatus, PestelItem, ReportFlow, ReportSettings, Risk, RoleViewConfig, SwotItem, WeeklyReport, PlanRules } from './types';
 import ModernSidebar from './components/modern/ModernSidebar';
 import MobileDock from './components/modern/MobileDock';
 import ModernProjectHeader from './components/modern/ModernProjectHeader';
@@ -2759,6 +2760,16 @@ const App: React.FC = () => {
           workspace={workspace}
           initialTab={currentView === View.Calendar ? 'calendar' : 'allocation'}
           onOpenProject={(projectId: string) => { handleOpenProject(projectId); setCurrentView(View.Tasks); }}
+          onOpenTask={(projectId: string, taskId: string) => {
+            const task = workspace.projects.find(p => p.id === projectId)?.tasks.find(t => t.id === taskId);
+            if (!task) return;
+            if (workspace.activeProjectId !== projectId) updateWorkspace(ws => ({ ...ws, activeProjectId: projectId }));
+            setViewingTask(task);
+            setIsDetailModalOpen(true);
+          }}
+          onSaveYearBaseline={(baseline: YearBaseline) => updateWorkspace(ws => appendAudit(
+            { ...ws, yearBaselines: withYearBaseline(ws.yearBaselines, baseline) },
+            'snapshot.create', `${baseline.year} yılı donduruldu (planlama tabanı): ${new Set(baseline.rows.map(r => r.personId)).size} kişi`))}
           workforce={{ projects: visibleProjects.map(project => scopedWorklogProject(project, canEditProjectContent(workspace, identity, project.id),
             workspace.people.find(person => person.id === identity.personId))), onRefresh: handleRefreshWorklogs }}
           allocations={workspace.allocations}

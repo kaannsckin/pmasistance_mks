@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildIssueJql, buildKeysJql, buildSyncJql, buildWorklogJql, checkRecipients, checkSyncSource, handleIntegrationRequest, integrationStatus, JiraIssueRecord, Mailer, pickIssueType, pickPriority, plainDescription, reminderMessage, teamsCard } from './handler';
+import { buildAuthorWorklogJql, buildIssueJql, buildKeysJql, buildSyncJql, buildWorklogJql, checkRecipients, checkSyncSource, handleIntegrationRequest, integrationStatus, JiraIssueRecord, Mailer, pickIssueType, pickPriority, plainDescription, reminderMessage, teamsCard } from './handler';
 
 const TOKEN = 'erisim-kodu-12345678901234567890';
 const BASE_ENV = { AI_ACCESS_TOKEN: TOKEN, JIRA_WORKLOG_SINGLE_USER: '1' };
@@ -189,6 +189,69 @@ describe('Jira worklog', () => {
         const res = await handleIntegrationRequest(post('jira-worklogs', { projectKey: 'ORNEK', from: '2026-10-05', to: '2026-10-11' }), env, { route: 'jira-worklogs', fetchImpl });
         expect(res.status).toBe(502);
         expect((await res.json()).error).toContain('Jira erişimi reddedildi');
+    });
+});
+
+describe('Jira worklog: kişi bazlı', () => {
+    const env = { ...BASE_ENV, JIRA_BASE_URL: 'https://jira.kurum.gov.tr', JIRA_TOKEN: 'pat' };
+    const log = (day: string, secs: number, author: Record<string, string>, comment?: string) =>
+        ({ started: `2026-03-${day}T09:00:00.000+0300`, timeSpentSeconds: secs, author, ...(comment ? { comment } : {}) });
+    const fetchFor = (calls: string[]) => (async (url: string) => {
+        calls.push(url);
+        return jsonRes(200, {
+            total: 3,
+            issues: [
+                { key: 'ORNEK-1', fields: { summary: 'Rapor', worklog: { total: 2, worklogs: [
+                    log('02', 7200, { displayName: 'Ayşe Kaya', emailAddress: 'Ayse@Kurum.gov.tr' }, 'not'),
+                    log('02', 3600, { displayName: 'Başkası', emailAddress: 'baska@kurum.gov.tr' }),
+                ] } } },
+                { key: 'DIS-7', fields: { summary: 'Gizli iş', worklog: { total: 2, worklogs: [
+                    log('02', 1800, { displayName: 'Ayşe Kaya', emailAddress: 'ayse@kurum.gov.tr' }),
+                    log('03', 5400, { displayName: 'Ali', name: 'ali' }),
+                ] } } },
+                { key: 'DIS-8', fields: { summary: 'Gizli iş 2', worklog: { total: 1, worklogs: [log('02', 1800, { displayName: 'Ayşe Kaya', emailAddress: 'ayse@kurum.gov.tr' })] } } },
+            ],
+        });
+    }) as unknown as typeof fetch;
+
+    it('JQL yazarları tırnaklı listeler', () => {
+        expect(buildAuthorWorklogJql(['ayse@kurum.gov.tr', 'ali'], '2026-03-01', '2026-03-31'))
+            .toBe('worklogAuthor in ("ayse@kurum.gov.tr", "ali") AND worklogDate >= "2026-03-01" AND worklogDate <= "2026-03-31" ORDER BY key');
+    });
+
+    it('yetkili projeler ayrıntılı, diğerleri kişi × gün toplamı; istenmeyen yazar atılır', async () => {
+        const calls: string[] = [];
+        const res = await handleIntegrationRequest(post('jira-worklogs', { authors: ['ayse@kurum.gov.tr', 'ali'], from: '2026-03-01', to: '2026-03-31' }),
+            { ...env, JIRA_ALLOWED_PROJECTS: 'ORNEK' }, { route: 'jira-worklogs', fetchImpl: fetchFor(calls) });
+        expect(res.status).toBe(200);
+        const body = await res.json();
+        expect(decodeURIComponent(calls[0])).toContain('worklogAuthor in ("ayse@kurum.gov.tr", "ali")');
+        expect(body.entries).toHaveLength(1);
+        expect(body.entries[0]).toMatchObject({ issueKey: 'ORNEK-1', requested: 'ayse@kurum.gov.tr', hours: 2, date: '2026-03-02' });
+        expect(body.entries[0].comment).toBeUndefined();
+        expect(body.hidden).toEqual([
+            { author: 'ali', date: '2026-03-03', hours: 1.5 },
+            { author: 'ayse@kurum.gov.tr', date: '2026-03-02', hours: 1 },
+        ]);
+        expect(JSON.stringify(body.hidden)).not.toContain('DIS');
+    });
+
+    it('izin listesi yoksa hepsi ayrıntılı döner', async () => {
+        const res = await handleIntegrationRequest(post('jira-worklogs', { authors: ['ali'], from: '2026-03-01', to: '2026-03-31', detail: true }), env, { route: 'jira-worklogs', fetchImpl: fetchFor([]) });
+        const body = await res.json();
+        expect(body.entries.map((e: { issueKey: string }) => e.issueKey)).toEqual(['DIS-7']);
+        expect(body.hidden).toEqual([]);
+    });
+
+    it('geçersiz yazar, çok yazar ve bir yıldan uzun aralık reddedilir', async () => {
+        const fetchImpl = fetchFor([]);
+        const call = (body: unknown) => handleIntegrationRequest(post('jira-worklogs', body), env, { route: 'jira-worklogs', fetchImpl });
+        expect((await call({ authors: ['ali") OR project = X'], from: '2026-03-01', to: '2026-03-31' })).status).toBe(400);
+        expect((await call({ authors: [], from: '2026-03-01', to: '2026-03-31' })).status).toBe(400);
+        expect((await call({ authors: Array.from({ length: 21 }, (_, i) => `k${i}`), from: '2026-03-01', to: '2026-03-31' })).status).toBe(400);
+        expect((await call({ authors: ['ali'], from: '2026-01-01', to: '2027-01-02' })).status).toBe(400);
+        expect((await call({ authors: ['ali'], from: '2026-03-31', to: '2026-03-01' })).status).toBe(400);
+        expect((await call({ authors: ['ali'], from: '2026-01-01', to: '2026-12-31' })).status).toBe(200);
     });
 });
 

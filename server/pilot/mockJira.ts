@@ -31,7 +31,7 @@ const PRIORITIES = ['Highest', 'High', 'Medium', 'Low', 'Lowest'].map((name, i) 
 const ISSUE_TYPES = ['Hata', 'Hikaye', 'İyileştirme', 'Görev'].map((name, i) => ({ id: String(10000 + i), name, subtask: false }));
 const WORKLOG_PAGE = 20; // gerçek Jira'da aramadaki worklog alanı 20 kayıtla kısaltılır
 
-export interface RawWorklog { id: string; issueId?: string; updated?: string; author: { displayName: string; name: string }; started: string; timeSpentSeconds: number; comment?: string }
+export interface RawWorklog { id: string; issueId?: string; updated?: string; author: { displayName: string; name: string; emailAddress?: string }; started: string; timeSpentSeconds: number; comment?: string }
 export interface RawIssue {
     id: string;
     key: string;
@@ -58,7 +58,8 @@ export const toRawIssue = (
         id: `${o.id}${String(i + 1).padStart(3, '0')}`,
         issueId: String(o.id),
         updated: `${w.day}T10:00:00.000+0300`,
-        author: { displayName: w.author, name: loginOf(w.author) },
+        // Pilot havuzundaki e-postayla aynı biçim (sim.ts): kişi bazlı worklog sorgusu e-postayla eşleşir
+        author: { displayName: w.author, name: loginOf(w.author), emailAddress: `${loginOf(w.author)}@pilot.local` },
         started: `${w.day}T09:00:00.000+0300`,
         timeSpentSeconds: Math.round(w.hours * 3600),
     }));
@@ -110,7 +111,7 @@ export const searchExport = (issues: RawIssue[]): SearchResponse => ({ expand: '
 // JQL — uygulamanın ürettiği sorgular (buildIssueJql, buildWorklogJql)
 // ---------------------------------------------------------------------------
 
-interface Query { project: string; doneOnly?: boolean; openOrResolvedSince?: string; resolvedSince?: string; worklogFrom?: string; worklogTo?: string }
+interface Query { project?: string; worklogAuthors?: string[]; doneOnly?: boolean; openOrResolvedSince?: string; resolvedSince?: string; worklogFrom?: string; worklogTo?: string }
 
 export const parseJql = (jql: string): Query | null => {
     let rest = ` ${jql} `;
@@ -120,8 +121,11 @@ export const parseJql = (jql: string): Query | null => {
         return m;
     };
     const project = take(/\bproject\s*=\s*"?([A-Za-z][A-Za-z0-9_]*)"?/i);
-    if (!project) return null;
-    const q: Query = { project: project[1].toUpperCase() };
+    // Kişi bazlı worklog sorgusu (buildAuthorWorklogJql): proje yerine yazar listesi
+    const authors = take(/\bworklogAuthor\s+in\s*\(([^)]*)\)/i);
+    if (!project && !authors) return null;
+    const q: Query = project ? { project: project[1].toUpperCase() } : {};
+    if (authors) q.worklogAuthors = authors[1].split(',').map(a => a.trim().replace(/^"|"$/g, '').toLowerCase()).filter(Boolean);
     const or = take(/\(\s*statusCategory\s*!=\s*Done\s+OR\s+resolved\s*>=\s*"(\d{4}-\d{2}-\d{2})"\s*\)/i);
     if (or) q.openOrResolvedSince = or[1];
     if (take(/\bstatusCategory\s*=\s*Done\b/i)) q.doneOnly = true;
@@ -139,7 +143,7 @@ export const parseJql = (jql: string): Query | null => {
 const dayOfJira = (v: unknown): string | null => (typeof v === 'string' && v.length >= 10 ? v.slice(0, 10) : null);
 
 const matches = (issue: RawIssue, q: Query): boolean => {
-    if (!issue.key.toUpperCase().startsWith(`${q.project}-`)) return false;
+    if (q.project && !issue.key.toUpperCase().startsWith(`${q.project}-`)) return false;
     const done = (issue.fields.status as { statusCategory?: { key?: string } })?.statusCategory?.key === 'done';
     const resolved = dayOfJira(issue.fields.resolutiondate);
     if (q.doneOnly && !done) return false;
@@ -147,7 +151,8 @@ const matches = (issue: RawIssue, q: Query): boolean => {
     if (q.openOrResolvedSince && done && (!resolved || resolved < q.openOrResolvedSince)) return false;
     if (q.worklogFrom || q.worklogTo) {
         const logs = issue.fields.worklog?.worklogs || [];
-        if (!logs.some(w => (!q.worklogFrom || w.started.slice(0, 10) >= q.worklogFrom) && (!q.worklogTo || w.started.slice(0, 10) <= q.worklogTo))) return false;
+        const byAuthor = (w: RawWorklog) => !q.worklogAuthors || [w.author.name, w.author.displayName, w.author.emailAddress].some(a => !!a && q.worklogAuthors!.includes(a.toLowerCase()));
+        if (!logs.some(w => byAuthor(w) && (!q.worklogFrom || w.started.slice(0, 10) >= q.worklogFrom) && (!q.worklogTo || w.started.slice(0, 10) <= q.worklogTo))) return false;
     }
     return true;
 };

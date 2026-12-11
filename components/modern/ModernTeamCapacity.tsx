@@ -1,17 +1,24 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { WorkspaceData } from '../../types';
-import { Identity, visibleProjectIds } from '../../utils/rbac';
+import { WorkspaceData, YearBaseline } from '../../types';
+import { collectPersonWork } from '../../utils/personWorklog';
+import { can } from '../../utils/permissions';
+import { canEditProjectContent, Identity, visiblePersonIds, visibleProjectIds } from '../../utils/rbac';
+import { freezeYearBaseline, yearBaselineOf } from '../../utils/yearBaseline';
 import { buildTeamScope, DEFAULT_TEAM_FILTER, homeDepartment, projectsByBranch, teamGroupCounts, TeamFilter } from '../../utils/teamScope';
 import { uniq } from './taskMeta';
-import ModernAllocation, { AllocationSection } from './ModernAllocation';
+import ModernAllocation, { ActualsPage, AllocationSection } from './ModernAllocation';
 import ModernCalendar from './ModernCalendar';
+import PersonLoadPanel from './PersonLoadPanel';
 import TeamFilterBar from './TeamFilterBar';
+import { loadPersonWorklogs, usePersonWorklogs } from './usePersonWorklogs';
 
 /**
  * Ekip ve kapasite: eski "Ekip ve tahsis" ile "Takvim" tek çatıda. Sekmeler
  * Takvim, Tahsis, Gerçekleşen ve Araçlar; yıl ve ortak süzgeç (kişi grubu,
  * proje dalı, proje, bölüm, iş paketi, arama) Takvim ile Tahsis'te aynıdır.
  * Kişi ve proje kapsamı rol görünürlüğüyle sınırlıdır (utils/teamScope.ts).
+ * Gerçekleşen › Kişi yükü ve Takvim'in haftalık iş paneli kişi bazlı Jira
+ * worklog'larını (oturumda, bellekte) paylaşır; yıl kopyası buradan dondurulur.
  */
 
 export type TeamTab = 'calendar' | AllocationSection;
@@ -31,15 +38,20 @@ interface Props extends AllocationProps {
     initialTab: TeamTab;
     onTabChange?: (tab: TeamTab) => void;
     onOpenProject: (projectId: string) => void;
+    onOpenTask?: (projectId: string, taskId: string) => void;
+    /** Yıl kopyasını yazar (yalnız tahsis planını onaylayan) */
+    onSaveYearBaseline?: (baseline: YearBaseline) => void;
 }
 
-const ModernTeamCapacity: React.FC<Props> = ({ workspace, initialTab, onTabChange, onOpenProject, ...allocationProps }) => {
+const ModernTeamCapacity: React.FC<Props> = ({ workspace, initialTab, onTabChange, onOpenProject, onOpenTask, onSaveYearBaseline, ...allocationProps }) => {
     const identity: Identity = allocationProps.identity;
     const thisYear = new Date().getFullYear();
     const [tab, setTab] = useState<TeamTab>(initialTab);
     const [year, setYear] = useState(thisYear);
     const [filter, setFilter] = useState<TeamFilter>(DEFAULT_TEAM_FILTER);
+    const [actualsPage, setActualsPage] = useState<ActualsPage>('load');
     useEffect(() => { setTab(initialTab); }, [initialTab]);
+    const { remote, load } = usePersonWorklogs(year);
 
     const branches = useMemo(() => projectsByBranch(workspace, identity), [workspace, identity]);
     const homeDept = useMemo(() => homeDepartment(workspace, identity), [workspace, identity]);
@@ -50,6 +62,29 @@ const ModernTeamCapacity: React.FC<Props> = ({ workspace, initialTab, onTabChang
     const years = [thisYear - 1, thisYear, thisYear + 1, thisYear + 2];
 
     const go = (next: TeamTab) => { setTab(next); onTabChange?.(next); };
+    const showYear = tab !== 'actuals' || actualsPage === 'load';
+    const canFreeze = !!onSaveYearBaseline && can(identity, 'plan.approve');
+    const me = workspace.people.find(p => p.id === identity.personId);
+    const freeze = () => {
+        const existing = yearBaselineOf(workspace.yearBaselines, year);
+        if (!window.confirm(`${year} yılı dondurulsun mu? Görebildiğin bütün kişilerin plan, gerçekleşen, izin ve Jira saatleri ${year + 1} planlamasının tabanı olarak saklanır.${existing ? ' Önceki kopyanın yerini alır.' : ''}`)) return;
+        const ids = [...visiblePersonIds(workspace, identity)];
+        const items = collectPersonWork(workspace, identity, ids, `${year}-01-01`, `${year}-12-31`, remote, projectId => canEditProjectContent(workspace, identity, projectId));
+        onSaveYearBaseline!(freezeYearBaseline(workspace, year, items, { by: me ? `${me.firstName} ${me.lastName}` : undefined, personQuery: !!remote?.personIds.length }));
+    };
+    const personLoad = (
+        <PersonLoadPanel
+            workspace={workspace}
+            identity={identity}
+            year={year}
+            people={scope.people}
+            remote={remote}
+            onLoad={load}
+            baseline={yearBaselineOf(workspace.yearBaselines, year)}
+            onFreeze={canFreeze ? freeze : undefined}
+            onViewPerson={allocationProps.onViewPerson}
+        />
+    );
     const filterBar = <TeamFilterBar filter={filter} onChange={setFilter} branches={branches} departments={departments} homeDept={homeDept} counts={counts} />;
 
     return (
@@ -59,7 +94,7 @@ const ModernTeamCapacity: React.FC<Props> = ({ workspace, initialTab, onTabChang
                     <p className="m-0 text-[15px] m-text-3">Tahsis, takvim ve Jira'daki gerçekleşen bir arada</p>
                     <h1 className="m-0 mt-0.5 text-[34px] leading-tight font-bold tracking-[-0.02em] m-text">Ekip ve kapasite</h1>
                 </div>
-                {tab !== 'actuals' && (
+                {showYear && (
                     <div className="m-segmented" role="group" aria-label="Yıl">
                         {years.map(y => <button key={y} type="button" className="m-segment" aria-pressed={year === y} onClick={() => setYear(y)}>{y}</button>)}
                     </div>
@@ -81,15 +116,21 @@ const ModernTeamCapacity: React.FC<Props> = ({ workspace, initialTab, onTabChang
                     filterBar={filterBar}
                     onViewPerson={id => allocationProps.onViewPerson?.(id)}
                     onOpenProject={onOpenProject}
+                    onOpenTask={onOpenTask}
+                    personWorklogs={remote}
+                    onLoadPersonWorklogs={personId => {
+                        const p = workspace.people.find(x => x.id === personId);
+                        return p ? loadPersonWorklogs([p], year) : Promise.reject(new Error('Kişi bulunamadı.'));
+                    }}
                 />
             ) : (
                 <>
-                    {tab === 'allocation' && filterBar}
+                    {(tab === 'allocation' || (tab === 'actuals' && actualsPage === 'load')) && filterBar}
                     <ModernAllocation
                         key={tab}
                         {...allocationProps}
                         section={tab}
-                        team={{ year, onYearChange: setYear, scope, projectId: filter.projectId, visibleProjectIds: visible }}
+                        team={{ year, onYearChange: setYear, scope, projectId: filter.projectId, visibleProjectIds: visible, actualsPage, onActualsPage: setActualsPage, personLoad }}
                     />
                 </>
             )}

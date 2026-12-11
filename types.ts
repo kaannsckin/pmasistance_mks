@@ -1518,6 +1518,35 @@ export interface Snapshot {
   byProject: SnapshotProjectEntry[];
 }
 
+/**
+ * Dondurulmuş yıl kopyası (ör. 2026 kapanışı): bir sonraki yılın planlamasına
+ * sabit taban. Kişi × ay: plan ve gerçekleşen AA, izin, Jira saatleri. Proje
+ * kırılımı yalnız uygulamadaki projelerin saatidir; diğer işler (dış projeler ve
+ * kırılımı kapalı) tek toplamdır, kayıt bilgisi taşımaz.
+ */
+export interface YearBaselineRow {
+  personId: string;
+  month: number; // 1-12
+  planAA: number;
+  actualAA: number;
+  leaveAA: number;
+  /** Jira worklog saatleri (bütün kaynaklar) */
+  jiraHours: number;
+  /** Uygulamadaki projelerin saatleri (proje kimliğine göre) */
+  hoursByProject: Record<string, number>;
+  /** Dış projeler ve kırılımı kapalı işler */
+  otherHours: number;
+}
+
+export interface YearBaseline {
+  year: number;
+  frozenAt: string; // ISO
+  frozenBy?: string; // dondurana ait ad
+  /** Kişi bazlı Jira sorgusu dahil miydi (değilse yalnız uygulamadaki görev worklog'ları) */
+  personQuery: boolean;
+  rows: YearBaselineRow[];
+}
+
 export interface WorkspaceData {
   schemaVersion: number;
   projects: Project[];
@@ -1543,6 +1572,7 @@ export interface WorkspaceData {
   planLocks: PlanLock[];
   snapshots: Snapshot[];
   leaves?: Leave[]; // Kişi uygunluğu — izin/tatil/yarı-zaman (kapasiteyi aya özel düşürür)
+  yearBaselines?: YearBaseline[]; // Dondurulmuş yıl kopyaları (bir sonraki yılın planlama tabanı)
   expectations?: ManagementExpectation[]; // Yönetimden beklentiler (PM / bölüm sorumlusu → yönetim)
   weeklyReports?: WeeklyReport[]; // Haftalık raporlar (PY → BS → PYDS → müdür bilgisine)
   weeklyPublications?: WeeklyPublication[]; // Yayınlanan haftalar (müdürlere sunulan birleşik rapor)

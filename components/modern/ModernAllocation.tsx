@@ -58,7 +58,14 @@ export interface TeamContext {
     projectId: string;
     /** Kişinin görme yetkisi olan projeler; diğerlerinin kırılımı gizlenir */
     visibleProjectIds: Set<string>;
+    /** Gerçekleşen sayfası çatıda tutulur (yıl seçimi yalnız Kişi yükü'nde görünür) */
+    actualsPage?: ActualsPage;
+    onActualsPage?: (page: ActualsPage) => void;
+    /** Gerçekleşen › Kişi yükü içeriği */
+    personLoad?: React.ReactNode;
 }
+
+export type ActualsPage = 'load' | 'workforce' | 'timesheet';
 
 type ViewKey = 'heat' | 'grid' | 'person' | 'department' | 'project';
 type ToolKey = 'staffing' | 'roles' | 'forecast' | 'scenario';
@@ -218,11 +225,14 @@ const ModernAllocation: React.FC<ModernAllocationProps> = (props) => {
     const openBilled = () => { setToolsOpen(false); setTool(null); setView('grid'); change({ tab: 'grid' }); setBilledRequest(n => n + 1); };
     const toolMeta = tool ? TOOLS.find(t => t.id === tool) : undefined;
 
-    const effectivePage = section === 'actuals' ? (page === 'timesheet' ? 'timesheet' : 'workforce') : section ? 'allocation' : page;
+    const actualsPage: ActualsPage = team?.actualsPage ?? (page === 'timesheet' ? 'timesheet' : 'workforce');
+    const setActualsPage = (p: ActualsPage) => { if (team?.onActualsPage) team.onActualsPage(p); else if (p !== 'load') setPage(p); };
+    const effectivePage = section === 'actuals' ? (actualsPage === 'load' && team?.personLoad ? 'load' : actualsPage === 'timesheet' ? 'timesheet' : 'workforce') : section ? 'allocation' : page;
     const pageTabs = section === 'actuals' ? (
         <div className="m-segmented self-start" role="tablist" aria-label="Gerçekleşen görünümü">
-            <button type="button" role="tab" className="m-segment" aria-selected={effectivePage === 'workforce'} onClick={() => setPage('workforce')}>İş güçleri</button>
-            <button type="button" role="tab" className="m-segment" aria-selected={effectivePage === 'timesheet'} onClick={() => setPage('timesheet')}>Zaman çizelgesi</button>
+            {team?.personLoad && <button type="button" role="tab" className="m-segment" aria-selected={effectivePage === 'load'} onClick={() => setActualsPage('load')}>Kişi yükü</button>}
+            <button type="button" role="tab" className="m-segment" aria-selected={effectivePage === 'workforce'} onClick={() => setActualsPage('workforce')}>İş güçleri</button>
+            <button type="button" role="tab" className="m-segment" aria-selected={effectivePage === 'timesheet'} onClick={() => setActualsPage('timesheet')}>Zaman çizelgesi</button>
         </div>
     ) : section ? null : props.workforce ? (
         <div className="m-segmented mt-3" role="tablist" aria-label="Ekip ve tahsis sayfası">
@@ -231,6 +241,13 @@ const ModernAllocation: React.FC<ModernAllocationProps> = (props) => {
             <button type="button" role="tab" className="m-segment" aria-selected={page === 'timesheet'} onClick={() => setPage('timesheet')}>Zaman çizelgesi</button>
         </div>
     ) : null;
+
+    if (effectivePage === 'load') return (
+        <div className="flex flex-col gap-5 min-w-0">
+            {pageTabs}
+            {team?.personLoad}
+        </div>
+    );
 
     if (effectivePage === 'timesheet' && props.workforce) return (
         <div className="flex flex-col gap-5 min-w-0">
