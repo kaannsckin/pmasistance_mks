@@ -17,7 +17,7 @@ tutar. Görev bitince onay kutusu işaretlenir ve kilometre taşı tablosu günc
 
 | | Kilometre taşı | Modül sürümü | Hedef | Durum |
 |---|---|---|---|---|
-| M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Sürüyor (4/10) |
+| M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Sürüyor (5/10) |
 | M1 | GitHub gözlemi | 0.2.0 | İşler, PR'lar, CI ve review'lar panelde; izlenebilirlik ölçülüyor | Plan |
 | M2 | Telemetri | 0.3.0 | Koşular, token ve maliyet panelde | Plan |
 | M3 | Sinyaller ve özet | 0.4.0 | Erken uyarılar, günlük özet, saklama; **pilot sürümü** | Plan |
@@ -102,13 +102,20 @@ Hedef: girişle açılan, verisi kurallarla korunan, boş ama gezilebilir bir al
     Docker'sız yerel çalışma: `calistir.sh <db> --taklit` (boş PostgreSQL + `tests/supabase_stub.sql`).
   - Bitti: CI yeşil. Yerelde dört bilinçli bozma testleri kırdı: kısıtlayıcı politikanın izin verici yapılması,
     üyeye yazma izni, `anon` yetkisinin geri alınmaması, `aal1` oturumun kabul edilmesi.
-- [ ] **AP-0.5 · Cihaz başına bağlantı ayarı** · S · bağımlı: AP-0.1
-  - Nasıl: Adres ve publishable anahtar `normalizeCloudConnection` ile doğrulanır, yerel depoda iş bulutundan ayrı
-    bir anahtarla saklanır; Vercel ortamından ve `/api/cloud/config`ten okunmaz. Ayrı bir Supabase istemci örneği.
-  - Bitti: Bağlantı yokken alan hiçbir yerde görünmüyor; geçersiz ya da gizli anahtar reddediliyor (testli).
+- [x] **AP-0.5 · Cihaz başına bağlantı ayarı** · S · bağımlı: AP-0.1
+  - Nasıl: `utils/agentPanel/connection.ts` (ana pakette, Supabase istemcisini içe almaz): adres ve publishable
+    anahtar `normalizeCloudConnection` ile doğrulanır; gizli anahtar (`sb_secret_`, `service_role`) ve iş bulutunun
+    adresi ayrı iletiyle reddedilir. Yerel depoda `PLANASISTAN_AJAN_PANELI_BAGLANTI` anahtarıyla saklanır, okunurken
+    yeniden doğrulanır; Vercel ortamından ve `/api/cloud/config`ten okunmaz. Bağlantı kaldırılır ya da adres
+    değişirse bu cihazdaki panel oturumu silinir. `utils/agentPanel/client.ts`: ayrı Supabase istemci örneği, kendi
+    oturum anahtarıyla (`planasistan-ajan-paneli-auth`); yalnız Ajan Paneli alanı içe alabilir.
+  - Bitti: Alanın görünürlüğü `hasAgentPanelConnection()`a bağlanır (arayüz AP-0.6'da). Geçersiz, gizli ya da iş
+    bulutuna ait bağlantı reddediliyor; kaynakta ortam ve iş bulutu ayarı okunmuyor (testli). Dört bilinçli bozma
+    testleri kırdı: gizli anahtar denetimi, iş bulutu denetimi, oturum silme ve kayıt yeniden doğrulamasının kaldırılması.
 - [ ] **AP-0.6 · Görünüm, menü ve ayrı yükleme** · M · bağımlı: AP-0.5
   - Nasıl: `View.AgentPanel`; React.lazy + Suspense (uygulamadaki ilk ayrı yüklenen ekran); modern kenar çubuğu, klasik
-    başlık ve komut paleti girişleri yalnız bağlantı varken. Kurumsal asistanın ekran listelerine
+    başlık ve komut paleti girişleri yalnız bağlantı varken (`hasAgentPanelConnection()`). Bağlantı yokken tek giriş
+    `#ajan-paneli` adresidir: bağlantı formunu açar (`checkAgentPanelConnection`). Kurumsal asistanın ekran listelerine
     (`utils/ai/uiActions.ts`, `utils/ai/systemPrompt.ts`) eklenmez. `VITE_AJAN_PANELI=0` modülü derlemeden çıkarır.
   - Bitti: Ana pakete yalnız menü girişleri ve yükleyici eklenmiş (boyut farkı PR'da); bayrak kapalıyken modül kodu
     çıktıda yok.

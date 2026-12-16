@@ -69,6 +69,10 @@ utils/agentPanel/                 web tarafı: bağlantı ve istemci (AP-0.5)
   dışlanır; CI'daki `edge-fonksiyonlari` işi girişleri ve bütün çekirdeği `deno check` ile denetler. Deno katı
   (`strict`) denetler, kök `tsconfig` denetlemez: çekirdek ikisinden de geçmelidir. `_shared` doğrudan dosya içermez
   (dışlama kalıbı onu da kapsardı).
+- **Web tarafı.** `utils/agentPanel/connection.ts` ana pakettedir ve Supabase istemcisini içe almaz: bağlantıyı
+  doğrular, saklar ve alanın görünüp görünmeyeceğini söyler. `client.ts` ayrı Supabase istemcisini kurar; yalnız
+  Ajan Paneli alanından (`agentPanel/` klasörleri) içe alınır. İkisi de dağıtım ortamını ve iş bulutunun ayarını
+  okumaz (`connection.test.ts` denetler).
 - **Testler** vitest ile, test ettikleri dosyanın yanında (`*.test.ts`).
 
 ## Güvenlik
