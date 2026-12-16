@@ -51,5 +51,14 @@ Hesap izinleri örneği sentetik bir kullanıcı UUID’si kullanır. Kurulumda 
 1. Yetkili depoya bir çalışma alanı yedeği alın. Deneme ortamında [Supabase şemasını](../supabase/schema.sql) uygulayın. Şema mevcut kayıtları koruyarak tekrar uygulanabilir. Yeni AI sunucusu şemadaki politika sorgusuna ihtiyaç duyduğu için canlı geçişte önce şemayı, sonra uygulamayı güncelleyin.
 2. Çalışma alanı UUID’sini ve sağlayıcı kökenlerini sunucuda yapılandırın. Jira proje listesini ve hesap izinlerini yönetici konsolunda doğrulayın. Yetkili deneme hesaplarıyla tam kapsamlı yönetici, tam kapsamlı üye, sınırlı üye ve başka çalışma alanı üyesi için AI/Jira okuma, yazma ve yönetim erişimlerini sınayın. Jira eşitlemesi ve RC Excel aktarımı için iş akışı denemesi yapın.
 3. CI, kaynak ve paket girdilerini belge ve arşiv biçimleri, bilinen kurumsal tanımlayıcılar, anahtar kalıpları ve görsellerde OCR ile tarar. Depodaki [Excel şablonu](../tests/fixtures/rc-plan/template.xlsx) gözden geçirilmiş boş sürüme sabitlenmiştir. Şablon yapısı değişirse çalışma kitabını ve iç meta verisini doğrulayıp taramadaki özetini güncelleyin.
+   Depoda yazılı olmaması gereken sözcükler (ör. Ajan Paneli'nin izlediği projelerin adları) yalnız SHA-256 özetleriyle, `PLANASISTAN_PRIVATE_TERMS_SHA256` depo gizli değişkeninden verilir. Terimleri depo dışında bir dosyada tutun (her satırda bir sözcük, en az 3 karakter) ve listeyi şöyle kurun:
+
+   ```bash
+   node scripts/private-terms.mjs < ~/ozel-terimler.txt | gh secret set PLANASISTAN_PRIVATE_TERMS_SHA256
+   ```
+
+   PowerShell'de girdi `Get-Content ~\ozel-terimler.txt | node scripts/private-terms.mjs | …` ile verilir. `gh` yoksa çıktıyı GitHub'da depo ayarları › Secrets and variables › Actions altında aynı adla kaydedin.
+
+   Tarama terimi yazmaz, listedeki sırasını yazar (`Özel terim #2: yol:satır`). Üç karakterlik terimler yalnız depoda aranır, derleme çıktısında aranmaz. Özetler de gizlidir: kısa bir sözcüğün özeti kaba kuvvetle çözülür; listeyi depoya ya da kayıtlara yazmayın (tarama depoda bir özet görürse bildirir). Yerelde denemek için değişkeni aynı komutun çıktısıyla verin.
 4. Doğrulanan web ve masaüstü sürümünü dağıtın. Masaüstü için yeni bir sürüm etiketi kullanın ve temiz indirme bağlantısını sınayın.
 5. Depo sahibinin bakım penceresinde eski dal ve etiket geçmişini, PR farklarını, yayın varlıklarını, GitHub Actions artefaktlarını ve eski dağıtımları temizleyin. Gerekirse GitHub’dan erişilebilir eski nesne ve önbelleklerin kaldırılmasını isteyin. Temiz geçmiş yayımlandığında ana dalda birleşme öncesi CI ve dal korumasını etkinleştirin. Eski bağlantıların erişimini dışarıdan doğrulayın.

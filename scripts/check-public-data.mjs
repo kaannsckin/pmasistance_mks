@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, extname, join, relative } from 'node:path';
+import { createPrivateTermMatcher, isTextContent, parseDigests, PRIVATE_TERMS_ENV } from './private-terms.mjs';
 
 const workbookTemplate = 'tests/fixtures/rc-plan/template.xlsx';
 // Yalnız boş, gözden geçirilmiş çalışma kitabı bu denetimden geçer.
@@ -22,9 +23,22 @@ const roots = args.filter(arg => arg !== '--ocr');
 const languages = process.env.PLANASISTAN_OCR_LANGUAGES || 'tur+eng';
 const issues = [];
 const reviewedImages = new Map();
+// Özel terimler (izlenen proje adları gibi) yalnız özetleriyle, gizli değişkenden gelir: scripts/private-terms.mjs
+let privateTerms = null;
+try {
+    const digests = parseDigests(process.env[PRIVATE_TERMS_ENV]);
+    if (digests) privateTerms = createPrivateTermMatcher(digests);
+} catch (error) {
+    issues.push(error.message);
+}
+// Derleme çıktısında kısa terim aranmaz: küçültülmüş kod üç harfli adları rastgele üretir
+const reportPrivateTerms = (text, output, describe) => {
+    for (const [n, line] of privateTerms?.find(text, { withShort: !output }) ?? []) issues.push(describe(n, line));
+};
 const tracked = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8' });
 
-const inspect = (name, path = name) => {
+const inspect = (name, path = name, output = false) => {
+    reportPrivateTerms(name, output, n => `Dosya adında özel terim #${n}: ${path}`);
     if (name === workbookTemplate) {
         if (createHash('sha256').update(readFileSync(path)).digest('hex') !== workbookDigest) {
             issues.push('Boş Excel şablonu değişti. Arşiv içeriğini ve şablon verilerini doğrulayın.');
@@ -35,13 +49,17 @@ const inspect = (name, path = name) => {
         issues.push('Yayın kapsamı dışındaki dosya: ' + path);
         return;
     }
-    if (name === 'scripts/check-public-data.mjs') return;
     const content = readFileSync(path);
     if (binaryContainer.test(content.subarray(0, 16).toString('latin1'))) {
         issues.push('Yayın kapsamı dışındaki belge veya arşiv: ' + path);
         return;
     }
     const source = content.toString('utf8');
+    if (privateTerms && isTextContent(content)) {
+        reportPrivateTerms(source, output, (n, line) => `Özel terim #${n}: ${path}:${line}`);
+        if (privateTerms.leaksDigest(source)) issues.push('Özel terim özeti: ' + path);
+    }
+    if (name === 'scripts/check-public-data.mjs') return;
     if (isProtected(name) || isProtected(source)) issues.push('Kurumsal tanımlayıcı: ' + path);
     if (secret.test(source)) issues.push('Olası gizli anahtar: ' + path);
     if (ocr && image.test(path)) {
@@ -52,9 +70,11 @@ const inspect = (name, path = name) => {
                     encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 60_000,
                     env: { ...process.env, OMP_THREAD_LIMIT: process.env.OMP_THREAD_LIMIT || '1' },
                 });
-                reviewedImages.set(digest, isProtected(recognized) || secret.test(recognized));
+                reviewedImages.set(digest, recognized);
             }
-            if (reviewedImages.get(digest)) issues.push('Görselde korumalı içerik: ' + path);
+            const recognized = reviewedImages.get(digest);
+            if (isProtected(recognized) || secret.test(recognized)) issues.push('Görselde korumalı içerik: ' + path);
+            reportPrivateTerms(recognized, output, n => `Görselde özel terim #${n}: ${path}`);
         } catch {
             issues.push('Görsel taranamadı: ' + path);
         }
@@ -70,7 +90,7 @@ if (!existsSync(workbookTemplate)) issues.push('Boş Excel şablonu eksik.');
 for (const root of roots) {
     for (const file of readdirSync(root, { recursive: true, withFileTypes: true })) {
         const path = join(file.parentPath, file.name);
-        if (file.isFile()) inspect(relative(root, path), path);
+        if (file.isFile()) inspect(relative(root, path), path, true);
     }
 }
 
@@ -78,5 +98,6 @@ if (issues.length) {
     console.error(issues.join('\n'));
     process.exitCode = 1;
 } else {
-    console.log('Kaynak, Excel şablonu ve verilen derleme çıktıları yayın taramasından geçti.' + (ocr ? ' Görseller OCR ile denetlendi.' : ''));
+    console.log('Kaynak, Excel şablonu ve verilen derleme çıktıları yayın taramasından geçti.' + (ocr ? ' Görseller OCR ile denetlendi.' : '')
+        + (privateTerms ? ` ${privateTerms.size} özel terimle de tarandı${privateTerms.shortCount ? ` (${privateTerms.shortCount} kısa terim yalnız depoda)` : ''}.` : ` Özel terim listesi verilmedi (${PRIVATE_TERMS_ENV}); o tarama atlandı.`));
 }

@@ -101,6 +101,9 @@ utils/agentPanel/                 web tarafı: bağlantı ve istemci (AP-0.5)
 - **Saklama süresi.** `inbox`: 30 gün (telemetri 7 gün). `telemetry_events`: 30 gün. Koşu, tüketim, sinyal ve günlük
   özetler kalıcıdır.
 - **Yedek.** Ücretsiz planda indirilebilir yedek yoktur; panelden haftalık JSON dışa aktarma yapılır.
+- **Açık depo.** İzlenen projelerin adları gibi sözcükler yayın taramasında yalnız SHA-256 özetleriyle aranır
+  (`PLANASISTAN_PRIVATE_TERMS_SHA256`, `scripts/private-terms.mjs`; kurulum: `docs/GUVENLIK_VE_KURUM_KURULUMU.md`).
+  Liste depo gizli değişkenindedir; depoda ne terim ne özet bulunur.
 
 ## Veri modeli
 

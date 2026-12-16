@@ -83,6 +83,10 @@ jobs:
           sudo apt-get install -y tesseract-ocr tesseract-ocr-tur
       - name: Paketlere giren içeriği denetle
         run: node scripts/check-public-data.mjs --ocr dist dist-local
+        env:
+          # Özel terimlerin (izlenen proje adları gibi) yalnız SHA-256 özetleri; değişken yoksa o tarama atlanır
+          # (scripts/private-terms.mjs). Özetler de gizlidir: kısa sözcüklerinki kaba kuvvetle çözülür.
+          PLANASISTAN_PRIVATE_TERMS_SHA256: ${{ secrets.PLANASISTAN_PRIVATE_TERMS_SHA256 }}
       - uses: actions/upload-artifact@v4
         with:
           name: PlanAsistan

@@ -17,7 +17,7 @@ tutar. Görev bitince onay kutusu işaretlenir ve kilometre taşı tablosu günc
 
 | | Kilometre taşı | Modül sürümü | Hedef | Durum |
 |---|---|---|---|---|
-| M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Sürüyor (8/10) |
+| M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Sürüyor (9/10) |
 | M1 | GitHub gözlemi | 0.2.0 | İşler, PR'lar, CI ve review'lar panelde; izlenebilirlik ölçülüyor | Plan |
 | M2 | Telemetri | 0.3.0 | Koşular, token ve maliyet panelde | Plan |
 | M3 | Sinyaller ve özet | 0.4.0 | Erken uyarılar, günlük özet, saklama; **pilot sürümü** | Plan |
@@ -153,11 +153,23 @@ Hedef: girişle açılan, verisi kurallarla korunan, boş ama gezilebilir bir al
     sekme sırası, klavyeyle gezinme, sürüm ve şema satırı, 390 px'te taşma yok, şema uyumsuzken uyarı ve çalışma alanı
     isteği yok, uyum gelince "Yeniden dene" ile kabuk. Migration'daki denetim kısıtı kaldırılınca veritabanı testi
     kırıldı.
-- [ ] **AP-0.9 · Açık veri koruması** · S · bağımlı: —
-  - Nasıl: `check-public-data.mjs`e `PLANASISTAN_PRIVATE_TERMS_SHA256` (virgüllü SHA-256 listesi): metin sözcüklere
-    ayrılır, küçük harfe çevrilir, özetleri karşılaştırılır. CI'da GitHub gizli değişkeninden verilir; değişken yoksa
-    adım atlanır.
-  - Bitti: Sentetik bir terimle hem yakalama hem geçme testi var; liste depoda düz metin olarak yok.
+- [x] **AP-0.9 · Açık veri koruması** · S · bağımlı: —
+  - Nasıl: `scripts/private-terms.mjs`; `check-public-data.mjs` onu kullanır. `PLANASISTAN_PRIVATE_TERMS_SHA256`
+    virgüllü SHA-256 listesidir. Metin sözcüklere ayrılır (camelCase, kısaltma ve harf-rakam parçaları ve parça
+    birleşimleri de), katlanır (küçük harf; Türkçe harfler ve aksanlar ASCII'ye), özetleri karşılaştırılır. Dosya
+    adları, metin içerikleri ve OCR metni taranır; ikili içerik (NUL baytı) taranmaz. Bulgu terimle değil sırasıyla
+    (`Özel terim #2: yol:satır`) yazılır. Listedeki bir özet depoda ya da çıktıda yazılıysa o da bulgudur. Üç
+    karakterlik ya da daha kısa terimler yalnız depoda aranır: küçültülmüş paket derleyicinin ürettiği üç harfli
+    değişken adlarının hemen hepsini, pdf.js de karışık bir dizgi tablosu içerir. Hangi özetin kısa olduğu
+    bütün kısa sözcükler denenerek bulunur (bu yüzden özetler de gizlidir). CI'da ve exe iş akışında GitHub gizli
+    değişkeninden verilir; değişken yoksa ya da boşsa tarama atlanır ve bunu söyler. Özet listesi
+    `node scripts/private-terms.mjs < terimler.txt` ile üretilir: terim başına bir satır, tek sözcük, en az 3
+    karakter; terim dosyası depo dışında durur.
+  - Bitti: `private-terms.test.ts` (katlama, parçalar, kısa terim, liste ve özet üretimi) ve
+    `check-public-data.test.ts` (gerçek depo ve geçici çıktı klasörü, her çalışmada rastgele terim: geçme, yakalama,
+    dosya adı, ikili içerik, kısa terim, özet sızıntısı, liste yok, geçersiz liste; çıktıda terim ve özet yazılmaz).
+    Kısa terim kısıtı, ikili içerik denetimi, camelCase bölmesi ve özet sızıntısı denetimi tek tek kaldırılınca testler
+    kırıldı. Dört derlemeyle tam tarama ~5 sn.
 - [ ] **AP-0.10 · Kurulum belgesi ve AGENTS.md kuralı** · S · bağımlı: AP-0.7
   - Nasıl: `docs/AJAN_PANELI_KURULUM.md`: AI projesinin açılması, Auth ayarları (kayıt kapalı, TOTP açık, site
     adresleri: Vercel ve masaüstü yerel adresi), kullanıcının panodan oluşturulması, migration ve dağıtım komutları.

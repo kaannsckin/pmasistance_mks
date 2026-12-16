@@ -44,6 +44,10 @@ jobs:
           npm run build:local
       - name: Kurumsal verinin dağıtıma girmediğini doğrula
         run: node scripts/check-public-data.mjs --ocr dist dist-mcp dist-pilot dist-local
+        env:
+          # Özel terimlerin (izlenen proje adları gibi) yalnız SHA-256 özetleri; değişken yoksa o tarama atlanır
+          # (scripts/private-terms.mjs). Özetler de gizlidir: kısa sözcüklerinki kaba kuvvetle çözülür.
+          PLANASISTAN_PRIVATE_TERMS_SHA256: ${{ secrets.PLANASISTAN_PRIVATE_TERMS_SHA256 }}
       - name: Ajan Paneli ayrı yükleniyor ve bayrakla çıkarılabiliyor
         run: |
           VITE_AJAN_PANELI=0 npx vite build --outDir "$RUNNER_TEMP/dist-ajan-kapali" --emptyOutDir --logLevel warn
