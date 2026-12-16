@@ -17,7 +17,7 @@ tutar. Görev bitince onay kutusu işaretlenir ve kilometre taşı tablosu günc
 
 | | Kilometre taşı | Modül sürümü | Hedef | Durum |
 |---|---|---|---|---|
-| M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Sürüyor (2/10) |
+| M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Sürüyor (3/10) |
 | M1 | GitHub gözlemi | 0.2.0 | İşler, PR'lar, CI ve review'lar panelde; izlenebilirlik ölçülüyor | Plan |
 | M2 | Telemetri | 0.3.0 | Koşular, token ve maliyet panelde | Plan |
 | M3 | Sinyaller ve özet | 0.4.0 | Erken uyarılar, günlük özet, saklama; **pilot sürümü** | Plan |
@@ -84,10 +84,15 @@ Hedef: girişle açılan, verisi kurallarla korunan, boş ama gezilebilir bir al
     (panelin kendi yazacağı geçişler için katı denetim).
   - Bitti: Geçersiz geçiş reddediliyor, biten koşu yeniden açılamıyor, çıkmaz durum yok (testli); çekirdek Deno'nun
     katı denetiminden de geçiyor (CI).
-- [ ] **AP-0.3 · Şema 0001: meta ve ayar tabloları** · M · bağımlı: AP-0.1
-  - Nasıl: `meta`, `workspaces`, `members`, `projects` (`profile`, `notes` dahil), `sources`, `agents`; `is_member(ws)`
-    yardımcısı; her tabloda kısıtlayıcı `aal2` politikası + üyelik politikası; `anon`dan bütün yetkiler alınır.
-    `bootstrap_workspace()` RPC'si ilk girişte çalışma alanını ve sahipliği oluşturur (ikinci çağrıda bir şey yapmaz).
+- [x] **AP-0.3 · Şema 0001: meta ve ayar tabloları** · M · bağımlı: AP-0.1
+  - Nasıl: `migrations/20261216090000_temel.sql`: `meta`, `workspaces`, `members`, `projects` (`profile`, `notes`
+    dahil), `sources`, `agents`. Politika yardımcıları (`aal2()`, `is_member`, `is_owner`) API'ye kapalı `private`
+    şemasında. Her tabloda kısıtlayıcı `aal2` politikası; okuma üyelik, yazma sahiplik ister; `anon`dan bütün
+    yetkiler alınır. Alan yalnız ilk girişle açılır ve yalnız adı değişir; üyelik ve şema sürümü istemciden yazılmaz.
+    Kaynak ve ajan, projeyle aynı alanda olmak zorunda (bileşik dış anahtar). Kaynak ve ajan türü sabit liste değil
+    biçimle denetlenir (yeni tür şema değişikliği istemez). Profil sürümü tetikleyiciyle artar. `bootstrap_workspace()`
+    ilk girişte alanı ve sahipliği açar; kullanıcı zaten bir alanın üyesiyse onu döner. Migration sıra numarası,
+    `meta.schema_version` ve `AJAN_PANELI_SEMA_SURUMU` birlikte artar (`yapi.test.ts`).
   - Bitti: Migration iki kez çalışıyor; AP-0.4 testleri geçiyor.
 - [ ] **AP-0.4 · CI'da veritabanı ve RLS testleri** · M · bağımlı: AP-0.3
   - Nasıl: `ci.yml`e yeni iş: Supabase CLI ile veritabanını başlat, migration'ları iki kez uygula,

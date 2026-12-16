@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { AJAN_PANELI_SEMA_SURUMU } from './supabase/functions/_shared/core/surum.ts';
 
 // Ajan Paneli dizin kuralları: docs/AJAN_PANELI.md › Depo düzeni.
 const FONKSIYONLAR = 'agent-panel/supabase/functions';
@@ -80,6 +81,19 @@ describe('Ajan Paneli dizin kuralları', () => {
             const bolum = ayar.match(new RegExp(`^\\[functions\\.${ad}\\]\\s*\\n((?:(?!^\\[)[\\s\\S])*)`, 'm'));
             expect(bolum?.[1], `${ad}: [functions.${ad}] verify_jwt`).toMatch(/^verify_jwt\s*=\s*(?:true|false)\s*$/m);
         }
+    });
+
+    it('migration’lar sıralı; her biri sıra numarasıyla şema sürümünü yazar ve kod son sürümü bilir', () => {
+        const dizin = 'agent-panel/supabase/migrations';
+        const dosyalar = readdirSync(dizin).filter(ad => ad.endsWith('.sql')).sort();
+        expect(dosyalar.length).toBeGreaterThan(0);
+        dosyalar.forEach((ad, i) => {
+            expect(ad, 'ad biçimi: <14 haneli zaman>_<ad>.sql').toMatch(/^\d{14}_[a-z0-9_]+\.sql$/);
+            const surumler = [...readFileSync(join(dizin, ad), 'utf8').matchAll(/private\.set_schema_version\((\d+)\)/g)]
+                .map(m => Number(m[1]));
+            expect(surumler, `${ad}: yalnız kendi sıra numarası`).toEqual([i + 1]);
+        });
+        expect(AJAN_PANELI_SEMA_SURUMU).toBe(dosyalar.length);
     });
 
     it('Deno dosyaları kök tür denetiminin dışında, çekirdek içinde', () => {

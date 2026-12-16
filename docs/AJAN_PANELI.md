@@ -75,9 +75,11 @@ utils/agentPanel/                 web tarafı: bağlantı ve istemci (AP-0.5)
 
 - **Giriş.** Supabase Auth, e-posta + parola. Yeni kayıt kapalıdır; kullanıcı Supabase panosundan oluşturulur. İlk
   girişte TOTP kaydı zorunludur; veri yalnız iki aşamalı doğrulanmış oturumla (`aal2`) okunur.
-- **Veritabanı kuralları.** Her tabloda iki politika: `aal2` isteyen kısıtlayıcı (restrictive) politika ve çalışma
-  alanı üyeliği isteyen politika. `anon` rolüne hiçbir tabloda yetki yoktur. Edge Function'lar servis anahtarını
-  yalnız kendi ortamında kullanır; tarayıcıya hiçbir gizli değer gitmez.
+- **Veritabanı kuralları.** Her tabloda `aal2` isteyen kısıtlayıcı (restrictive) bir politika ve izin veren
+  politikalar vardır: okuma çalışma alanı üyeliği, yazma sahiplik ister; izleyici (`viewer`) yalnız okur. `anon`
+  rolüne hiçbir tabloda ve fonksiyonda yetki yoktur. Politika yardımcıları API'ye açık olmayan `private`
+  şemasındadır. Çalışma alanı yalnız ilk girişte açılır; üyelik ve şema sürümü istemciden yazılmaz. Edge Function'lar
+  servis anahtarını yalnız kendi ortamında kullanır; tarayıcıya hiçbir gizli değer gitmez.
 - **Webhook.** GitHub olayları `X-Hub-Signature-256` ile sabit zamanlı karşılaştırmayla doğrulanır; `X-GitHub-Delivery`
   ile tekilleştirilir.
 - **Alma anahtarı.** Telemetri ve hook kaynakları kaynak başına bir anahtar kullanır. Anahtar yalnız kendi kaynağına
