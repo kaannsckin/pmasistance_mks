@@ -1,5 +1,6 @@
 # Ajan Paneli'nin Supabase projesi (PlanAsistan'ın iş bulutundan ayrı).
-# Komutlar depo kökünden çalışır: npx supabase --workdir agent-panel <komut>
+# Komutlar depo kökünden, CI'daki CLI sürümüyle çalışır: npx supabase@<sürüm> --workdir agent-panel <komut>
+# Uzak projenin kurulumu ve güncellenmesi: docs/AJAN_PANELI_KURULUM.md
 # Düzen ve kurallar: docs/AJAN_PANELI.md › Depo düzeni
 project_id = "ajan-paneli"
 

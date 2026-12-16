@@ -1,0 +1,160 @@
+# Ajan Paneli kurulumu
+
+Ajan Paneli, PlanAsistan'ın iş bulutundan ayrı bir Supabase projesinde çalışır (tasarım: [AJAN_PANELI.md](AJAN_PANELI.md),
+yol haritası: [AJAN_PANELI_PLANI.md](AJAN_PANELI_PLANI.md)). Bu belge projeyi sıfırdan açar, şemayı ve fonksiyonları
+kurar, uygulamayı bağlar. Her adımın sonunda neyin doğrulanacağı yazılıdır.
+
+Bu belgede ve depoda proje adresi, ref, anahtar, parola ya da izlenen projelere ait bilgi bulunmaz; örneklerde
+`<proje-ref>`, `<yayımlanabilir-anahtar>` ve `<vercel-adresi>` yer tutucuları kullanılır.
+
+## Ön koşullar
+
+- İş bulutundan ayrı bir Supabase organizasyonu.
+- Depo kopyası ve Node 22. Supabase CLI depo kökünden `npx supabase@3.6.0` ile çalışır: CI ile aynı sürümdür
+  (`agent-panel/yapi.test.ts` denetler). Docker gerekmez.
+- Telefonda bir doğrulama uygulaması (Google Authenticator, Microsoft Authenticator, 1Password…).
+
+## 1. Projeyi açın
+
+1. Ayrı organizasyonda yeni proje açın.
+   - **Ad:** genel bir ad (ör. `ajan-paneli`); izlenen projelerin adını vermeyin.
+   - **Bölge:** iş bulutuna yakın bir bölge (ör. Frankfurt).
+   - **Veritabanı parolası:** parola yöneticisine kaydedin; depoya, sohbete ya da kayıtlara yazmayın.
+   - **Data API:** açık kalsın. Tarayıcı tablolara PostgREST ile erişir; satır kuralları (RLS) korur.
+2. Project Settings › General'daki **Reference ID** proje ref'idir; proje adresi `https://<proje-ref>.supabase.co`'dur.
+
+Ücretsiz planda 7 gün az kullanılan proje duraklatılabilir; panodan yeniden başlatılır. İndirilebilir yedek yoktur:
+yedek, panelin dışa aktarmasıyla alınır.
+
+## 2. Giriş ayarları (Authentication)
+
+- **Yeni kayıt kapalı:** Sign In / Providers sayfasında "Allow new users to sign up" kapatılır. Hesap yalnız panodan
+  açılır.
+- **Sağlayıcılar:** yalnız e-posta (Email) açık; anonim giriş ve öteki sağlayıcılar kapalı.
+- **Parola:** en az 12 karakter önerilir (aynı sayfadaki parola ayarı).
+- **Çok aşamalı doğrulama:** Multi-Factor sayfasında TOTP (App Authenticator) etkin olmalıdır; yeni projelerde
+  varsayılan olarak açıktır. Telefon ile doğrulama kapalı kalır.
+- **Adresler (URL Configuration):** Site URL olarak Vercel adresi; Redirect URLs'e Vercel adresi ve masaüstünün yerel
+  adresi `http://127.0.0.1:5180` (masaüstü `PORT` ile başka porta alındıysa o port). Panel e-posta bağlantısı
+  kullanmaz; ayar, olası bir yönlendirmenin yabancı adrese gitmesini önler.
+
+## 3. Kullanıcı
+
+Authentication › Users › **Add user** › Create new user: e-posta, güçlü parola, **Auto Confirm User** işaretli.
+Çok aşamalı doğrulamayı panodan kurmayın: ilk girişte uygulama TOTP kaydını kendisi ister.
+
+## 4. Şema
+
+Komutlar depo kökünden çalışır. `link` ve `db push` veritabanı parolasını sorabilir (1. adımdaki parola).
+
+```bash
+npx supabase@3.6.0 --workdir agent-panel login
+```
+
+```bash
+npx supabase@3.6.0 --workdir agent-panel link --project-ref <proje-ref>
+```
+
+```bash
+npx supabase@3.6.0 --workdir agent-panel db push --remote --dry-run
+```
+
+```bash
+npx supabase@3.6.0 --workdir agent-panel db push --remote
+```
+
+```bash
+npx supabase@3.6.0 --workdir agent-panel migration list --remote
+```
+
+- `--dry-run` uygulanacak migration'ları listeler; ilk kurulumda hepsi listelenir.
+- `migration list` çıktısında her satırın yerel ve uzak sütunu dolu olmalıdır. Aynı `db push` yeniden çalıştırılınca
+  "up to date" der.
+- `link`, bağlantı bilgisini `agent-panel/supabase/.temp` altına yazar; bu klasör git'e girmez.
+
+## 5. Edge Function'lar
+
+```bash
+npx supabase@3.6.0 --workdir agent-panel functions deploy --use-api
+```
+
+```bash
+curl -s https://<proje-ref>.supabase.co/functions/v1/health
+```
+
+- `--use-api` paketlemeyi Supabase sunucusunda yapar (Docker gerekmez). Ortak çekirdek (`functions/_shared/core`)
+  fonksiyonla birlikte paketlenir.
+- Her fonksiyonun JWT kararı `agent-panel/supabase/config.toml`'dadır. `health` herkese açıktır ve veri okumaz.
+- Beklenen yanıt `{"durum":"ok","modul":"ajan-paneli","surum":"…"}`. `surum`,
+  `agent-panel/supabase/functions/_shared/core/surum.ts`'deki `AJAN_PANELI_SURUMU` ile aynı olmalıdır; uygulamada
+  Kaynaklar ve ayarlar › Sürüm satırında da görünür.
+
+## 6. Sunucu denetimleri
+
+Yayımlanabilir anahtar Project Settings › API Keys › **Publishable key**'dir (`sb_publishable_…`).
+
+```bash
+curl -s https://<proje-ref>.supabase.co/auth/v1/settings -H "apikey: <yayımlanabilir-anahtar>"
+```
+
+Yanıtta `"disable_signup":true` görünmelidir (yeni kayıt kapalı).
+
+```bash
+curl -s https://<proje-ref>.supabase.co/rest/v1/meta -H "apikey: <yayımlanabilir-anahtar>"
+```
+
+Yanıt `"code":"42501"` (permission denied) olmalıdır: oturumsuz istek hiçbir tabloyu okuyamaz. Satır dönerse durun;
+şema eksik ya da yanlış uygulanmıştır.
+
+## 7. Uygulamayı bağlayın (her cihazda bir kez)
+
+1. PlanAsistan'ı modern arayüzde açın ve adresin sonuna `#ajan-paneli` ekleyin: web için
+   `https://<vercel-adresi>/#ajan-paneli`, masaüstü için `http://127.0.0.1:5180/#ajan-paneli`.
+2. **Bu cihazı bağla** formuna proje adresini ve yayımlanabilir anahtarı girin. Gizli (secret, service_role) anahtar
+   hiçbir zaman girilmez; form reddeder. Bağlantı yalnız bu cihazda saklanır, iş bulutu ayarına karışmaz. Bağlanınca
+   kenar çubuğunda ve komut paletinde **Ajan Paneli** görünür.
+3. **Giriş** › e-posta ve parola › ilk girişte TOTP kaydı (QR kodu ya da elle anahtar) › 6 haneli kod.
+4. **Genel bakış** açılır. Kaynaklar ve ayarlar › Sürüm satırı `sunucu N · bu uygulama N` gösterir.
+
+Web ve masaüstü ayrı cihaz sayılır: her biri bir kez bağlanır. TOTP kaydı hesap başına bir kez yapılır; sonraki
+cihazlarda yalnız kod sorulur. Vercel'de ortam değişkeni gerekmez; `VITE_AJAN_PANELI=0` ile derlenen sürümde alan hiç
+bulunmaz.
+
+## 8. Depo ve entegrasyonlar
+
+- Ajan Paneli projesini Supabase'in GitHub ya da Vercel entegrasyonuna bağlamayın: şema ve fonksiyonlar bu belgedeki
+  komutlarla, sürüm adımlarında dağıtılır.
+- İş bulutunun Supabase GitHub entegrasyonu kök `supabase/` klasörünü izler; `agent-panel/` değişiklikleri onu
+  tetiklemez (PR'da "Supabase Preview" denetimi atlandı görünür). Entegrasyonun klasör ayarını değiştirmeyin.
+- İzlenen projelerin adlarını yayın taramasına tanıtmak için özel terim listesi:
+  [GUVENLIK_VE_KURUM_KURULUMU.md](GUVENLIK_VE_KURUM_KURULUMU.md) › Yayın sırası, 3. adım.
+
+## 9. Güncelleme (her sürüm)
+
+[Yayın adımları](AJAN_PANELI_PLANI.md#yayın-adımları-her-sürüm) sırasıyla: önce şema (`db push --remote`, önce
+`--dry-run`), sonra fonksiyonlar (`functions deploy --use-api`; `health` yeni sürümü dönmeli), en son uygulama.
+Migration'lar yalnız eklediği için eski uygulama sürümleri yeni şemayla çalışmayı sürdürür; eski uygulamayı bozacak
+bir değişiklikte sunucu `meta.min_client_schema` ile uygulamanın güncellenmesini ister.
+
+## 10. Sorun giderme
+
+| Uygulamadaki ileti | Yapılacak |
+|---|---|
+| Bu adres iş bulutunun adresi. Ajan Paneli ayrı bir Supabase projesi ister. | Ajan Paneli projesinin adresini girin (1. adım). |
+| Gizli (secret ya da service_role) anahtar tarayıcıda kullanılmaz. … | Publishable anahtarı girin (6. adım). |
+| E-posta ya da parola yanlış. | Kullanıcı panoda var mı, parola doğru mu (3. adım). |
+| E-posta adresi doğrulanmamış. … | Kullanıcıyı "Auto Confirm User" ile açın ya da panoda doğrulayın. |
+| Supabase projesinde TOTP kapalı: … | Multi-Factor sayfasında TOTP'yi açın (2. adım). |
+| Bu Supabase projesinde Ajan Paneli şeması kurulu değil. … | Şemayı kurun (4. adım). |
+| Ajan Paneli sunucusu bu uygulamadan eski … | `db push --remote` ile migration'ları uygulayın (4. adım). |
+| Bu PlanAsistan sürümü Ajan Paneli sunucusuyla çalışamıyor … | PlanAsistan'ı güncelleyin: masaüstünde yeni sürüm, webde Vercel dağıtımı. |
+| Sunucuya ulaşılamadı. … | Proje adresini denetleyin; proje duraklatıldıysa panodan yeniden başlatın. |
+| Çok fazla deneme yapıldı. … | Bir dakika bekleyin; kod denemeleri IP başına sınırlıdır. |
+
+**Doğrulama uygulaması kayboldu:** SQL Editor'da kullanıcının TOTP kaydını ve açık oturumlarını silin. Oturumlar en
+geç bir saat içinde (erişim belirtecinin süresi) kapanır; sonraki girişte uygulama yeni TOTP kaydı ister.
+
+```sql
+delete from auth.mfa_factors where user_id = (select id from auth.users where email = '<e-posta>');
+delete from auth.sessions where user_id = (select id from auth.users where email = '<e-posta>');
+```

@@ -177,6 +177,13 @@ Hedef: girişle açılan, verisi kurallarla korunan, boş ama gezilebilir bir al
     düğmesi.
   - Bitti: Belgeyle sıfırdan kurulum bir kez baştan sona yapılmış; uzak projede `health` doğru sürümü dönüyor
     (Supabase CLI paketlemesinin doğrulaması).
+  - Durum: Belge (`docs/AJAN_PANELI_KURULUM.md`) ve AGENTS.md › Ajan Paneli kuralları yazıldı. Belgedeki şema
+    komutları CLI 3.6.0 ile boş bir PostgreSQL'de (Supabase taklidi) denendi: `db push --remote --dry-run` iki
+    migration'ı listeledi, `db push --remote` uyguladı, ikinci çalıştırma "up to date" dedi, `migration list --remote`
+    iki tarafı eşit gösterdi; RLS testleri bu veritabanında geçti. `health` Deno ile yerelde belgedeki yanıtı döndü,
+    POST'u 405 ile reddetti. Belgedeki CLI sürümü CI'dakine bağlı (`agent-panel/yapi.test.ts`).
+  - Kalan: Ajan Paneli projesi ayrı organizasyonda açılınca belgeyle uzak kurulum, sunucu denetimleri (6. adım) ve
+    iki cihazdan giriş; `health`'in uzak projede doğru sürümü dönmesiyle görev kapanır.
 
 **Çıkış ölçütü:** Web ve masaüstünde giriş + TOTP çalışıyor; `anon` ve `aal1` hiçbir tabloyu okuyamıyor (CI); modül
 ana pakete girmiyor; açık veri denetimi temiz.

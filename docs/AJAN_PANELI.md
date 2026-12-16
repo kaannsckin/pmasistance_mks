@@ -34,7 +34,7 @@ Hook / notify (isteğe bağlı) ────────▶ ingest-hook   ┘   
   girilir ve yalnız o cihazda saklanır. Derleme bayrağıyla (`VITE_AJAN_PANELI=0`) modül derlemeden tamamen
   çıkarılabilir.
 - **Ayrı Supabase projesi.** Postgres, Auth, Edge Function'lar ve zamanlanmış işler (pg_cron + pg_net). Vercel'deki
-  sunucu fonksiyonu sayısı değişmez.
+  sunucu fonksiyonu sayısı değişmez. Kurulum ve güncelleme: `docs/AJAN_PANELI_KURULUM.md`.
 - **İki adımlı alış.** Gelen ham olay kırpılarak `inbox`a yazılır (tekilleştirme anahtarıyla). Bağdaştırıcılar
   ardından ortak tabloları üretir. Proje profili değişirse olaylar inbox'tan yeniden işlenir.
 - **Ortak çekirdek.** Bağdaştırıcılar, durum makinesi, kayıt bağlama, sinyal kuralları ve profil doğrulayıcı saf

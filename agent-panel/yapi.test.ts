@@ -104,4 +104,14 @@ describe('Ajan Paneli dizin kuralları', () => {
         ]));
         expect(existsSync(CEKIRDEK)).toBe(true);
     });
+
+    it('kurulum belgesi CI ile aynı Supabase CLI sürümünü kullanır', () => {
+        const ci = readFileSync('.github/workflows/ci.yml', 'utf8').match(/uses: supabase\/setup-cli@\S+\s+with:\s+version: (\S+)/);
+        expect(ci?.[1], 'ci.yml › supabase/setup-cli sürümü').toMatch(/^\d+\.\d+\.\d+$/);
+        const belge = readFileSync('docs/AJAN_PANELI_KURULUM.md', 'utf8');
+        const surumler = [...belge.matchAll(/npx supabase@([\w.-]+)/g)].map(m => m[1]);
+        expect(surumler.length).toBeGreaterThan(0);
+        expect(new Set(surumler)).toEqual(new Set([ci![1]]));
+        expect(belge).not.toMatch(/npx supabase(?!@)/); // sürümsüz çağrı yok
+    });
 });
