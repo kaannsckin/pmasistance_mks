@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AJAN_PANELI_SEMA_SURUMU } from './supabase/functions/_shared/core/surum.ts';
+import { RUN_BLOCK_REASONS, RUN_FLAGS, RUN_STATES, WORK_ITEM_STATES } from './supabase/functions/_shared/core/states.ts';
 
 // Ajan Paneli dizin kuralları: docs/AJAN_PANELI.md › Depo düzeni.
 const FONKSIYONLAR = 'agent-panel/supabase/functions';
@@ -94,6 +95,21 @@ describe('Ajan Paneli dizin kuralları', () => {
             expect(surumler, `${ad}: yalnız kendi sıra numarası`).toEqual([i + 1]);
         });
         expect(AJAN_PANELI_SEMA_SURUMU).toBe(dosyalar.length);
+    });
+
+    it('veritabanındaki durum listeleri çekirdekteki durum makineleriyle aynı', () => {
+        const sema = readdirSync('agent-panel/supabase/migrations').filter(ad => ad.endsWith('.sql')).sort()
+            .map(ad => readFileSync(join('agent-panel/supabase/migrations', ad), 'utf8')).join('\n');
+        // Kısıt son tanımıyla geçerlidir; değer listesi ilk "(...)" içindeki tırnaklı metinlerdir.
+        const liste = (kisit: string): string[] => {
+            const tanimlar = [...sema.matchAll(new RegExp(`constraint ${kisit} check \\((?:\\w+ <@ array\\[|\\w+ in \\()([^\\])]*)`, 'g'))];
+            expect(tanimlar.length, `${kisit} tanımı`).toBeGreaterThan(0);
+            return [...tanimlar.at(-1)![1].matchAll(/'([^']+)'/g)].map(m => m[1]);
+        };
+        expect(liste('work_items_state_check')).toEqual([...WORK_ITEM_STATES]);
+        expect(liste('runs_state_check')).toEqual([...RUN_STATES]);
+        expect(liste('runs_block_reason_check')).toEqual([...RUN_BLOCK_REASONS]);
+        expect(liste('runs_flags_check')).toEqual([...RUN_FLAGS]);
     });
 
     it('Deno dosyaları kök tür denetiminin dışında, çekirdek içinde', () => {

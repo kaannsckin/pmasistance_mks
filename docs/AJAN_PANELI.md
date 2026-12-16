@@ -108,7 +108,13 @@ utils/agentPanel/                 web tarafı: bağlantı ve istemci (AP-0.5)
 ## Veri modeli
 
 Bütün tablolarda `workspace_id` ve yukarıdaki RLS politikaları bulunur. Pilotta tek kullanıcı vardır; model çok
-kullanıcıya açılabilir.
+kullanıcıya açılabilir. Kayıtlar birbirine aynı alan içinden bağlanır (`workspace_id`'li bileşik dış anahtar).
+
+Alış ve ortak tabloları (`inbox`'tan `decisions`'a) yalnız sunucu yazar (Edge Function'lar, `service_role`); istemci
+okur ve yazma yetkisi taşımaz. Ham olayları (`inbox`) yalnız sahip görür. İş ve koşu silinmez: kaynaktan kalkan iş
+arşivlenir (`archived_at`), ajan silinince iş ve koşuda yalnız ajan bağı boşalır. Bir çıktı birden fazla işe
+bağlanabilir (iki işi kapatan PR): her bağ ayrı satırdır, bağsız çıktı da tek satır olarak kaydedilir. Review'lar PR'a
+dış kimliğiyle (`sahip/ad#12`) bağlanır.
 
 | Katman | Tablo | Ana alanlar |
 |---|---|---|
@@ -117,7 +123,7 @@ kullanıcıya açılabilir.
 | | `projects` | `slug`, ad, `profile` (jsonb), `profile_version`, `notes` (projeye özel kabul değerleri burada durur) |
 | | `sources` | tür (`github`, `otlp`, `hook`), ayar, `key_hash`, `revoked_at`, son olay, son hata |
 | | `agents` | ad, çalışma ortamı, model, rol, eşleme kuralları, bütçe |
-| Alış | `inbox` | kaynak, tür, `dedupe_key` (tekil), kırpılmış yük, işlenme zamanı, hata |
+| Alış | `inbox` | kaynak, tür, `dedupe_key` (kaynakta tekil), kırpılmış yük, işlenme zamanı, deneme sayısı, hata |
 | Ortak | `work_items` | `key`, başlık, `state`, `source_state`, öncelik, kilometre taşı, sahip ajan, etiketler, üst iş, adres |
 | | `work_item_events` | durum değişimi, etiket, atama; önceki ve yeni değer, yapan, yapan türü |
 | | `runs` | ajan, çalışma ortamı, `session_ref`, tetikleyici, `state`, bayraklar, iş, başlangıç, bitiş, son sinyal, model |

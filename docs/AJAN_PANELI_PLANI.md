@@ -18,7 +18,7 @@ tutar. Görev bitince onay kutusu işaretlenir ve kilometre taşı tablosu günc
 | | Kilometre taşı | Modül sürümü | Hedef | Durum |
 |---|---|---|---|---|
 | M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Sürüyor (10/10; masaüstü girişi bekliyor) |
-| M1 | GitHub gözlemi | 0.2.0 | İşler, PR'lar, CI ve review'lar panelde; izlenebilirlik ölçülüyor | Sürüyor (1/11) |
+| M1 | GitHub gözlemi | 0.2.0 | İşler, PR'lar, CI ve review'lar panelde; izlenebilirlik ölçülüyor | Sürüyor (2/11) |
 | M2 | Telemetri | 0.3.0 | Koşular, token ve maliyet panelde | Plan |
 | M3 | Sinyaller ve özet | 0.4.0 | Erken uyarılar, günlük özet, saklama; **pilot sürümü** | Plan |
 | P | Pilot (gözlem) | 0.4.x | 4 hafta yalnız gözlem; başlangıç değerleri | Plan |
@@ -202,10 +202,19 @@ Hedef: İzlenen projelerin işleri, PR'ları, CI'ı ve review'ları panelde; izl
     `profil.test.ts` 23 test (geçerli: örnek, en küçük, bütün alanlar; geçersiz: her alan ve sınır). Bilinmeyen alan,
     boş eşleşme, grup, derleme, uzantı, göreli yol, depo seçimi, durum değeri, tekrar ve eşik denetimleri tek tek
     kaldırılınca testler kırıldı. Deno katı denetiminden geçiyor.
-- [ ] **AP-1.2 · Şema 0002: alış ve ortak tablolar** · M · bağımlı: AP-0.3
+- [x] **AP-1.2 · Şema 0002: alış ve ortak tablolar** · M · bağımlı: AP-0.3
   - Nasıl: `inbox` (`dedupe_key` tekil), `work_items`, `work_item_events`, `runs`, `attempts`, `artifacts`,
     `reviews`, `decisions`; indeksler; RLS; RLS testlerine yeni tablolar.
-  - Bitti: Migration iki kez çalışıyor; RLS testleri geçiyor.
+  - Bitti: `migrations/20261216150000_alis_ve_ortak.sql` (şema 3; `AJAN_PANELI_SEMA_MIN` 1 kalır: uygulama yeni
+    tabloları henüz kullanmıyor). Tabloları yalnız sunucu yazar; istemcide yalnız okuma yetkisi, `inbox` yalnız sahibe.
+    Kısıtlar: durum ve engel nedeni listeleri (`states.ts` ile aynı; `yapi.test.ts`), engelli koşuda neden zorunlu,
+    bayraklar bilinen listeden, bağ güveni yalnız bağlı çıktıda, verilen kararın zamanı. Oturum kimliği çalışma
+    ortamında, iş kimliği projede, teslim kimliği kaynakta tekil. Migration iki kez çalışıyor; CLI 3.6.0
+    `db push` üçünü uyguladı, ikinci çalıştırma "up to date". RLS testleri: rol döngüleri bütün `public` tablolarını
+    dolaşıyor (tablo listesi denetimli); sunucu yazar, sahip ve izleyici okur, izleyici ham olayı, üye olmayan hiçbirini
+    görmez, istemcinin yazma yetkisi yok; anon hiçbir diziyi kullanamaz; ajan silinince bağ boşalır, proje silinince
+    kayıtlar silinir. İstemci yazma yetkisi, `inbox` okuma kuralı, engel nedeni, ajan bağı, dizi ve tablo yetkisi,
+    tekilleştirme, bağ güveni ve durum listesi tek tek bozulunca testler kırıldı. Uzak projeye yayın adımında uygulanır.
 - [ ] **AP-1.3 · GitHub App manifesti ve kurulum adımları** · S · bağımlı: —
   - Nasıl: Salt okunur izinler: Metadata, Contents, Issues, Pull requests, Checks, Actions, Commit statuses. Olaylar:
     issues, issue_comment, label, pull_request, pull_request_review, push, check_suite, check_run, workflow_run,
