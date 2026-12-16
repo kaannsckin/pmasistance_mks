@@ -18,7 +18,7 @@ tutar. Görev bitince onay kutusu işaretlenir ve kilometre taşı tablosu günc
 | | Kilometre taşı | Modül sürümü | Hedef | Durum |
 |---|---|---|---|---|
 | M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Sürüyor (10/10; masaüstü girişi bekliyor) |
-| M1 | GitHub gözlemi | 0.2.0 | İşler, PR'lar, CI ve review'lar panelde; izlenebilirlik ölçülüyor | Plan |
+| M1 | GitHub gözlemi | 0.2.0 | İşler, PR'lar, CI ve review'lar panelde; izlenebilirlik ölçülüyor | Sürüyor (1/11) |
 | M2 | Telemetri | 0.3.0 | Koşular, token ve maliyet panelde | Plan |
 | M3 | Sinyaller ve özet | 0.4.0 | Erken uyarılar, günlük özet, saklama; **pilot sürümü** | Plan |
 | P | Pilot (gözlem) | 0.4.x | 4 hafta yalnız gözlem; başlangıç değerleri | Plan |
@@ -192,10 +192,16 @@ ana pakete girmiyor; açık veri denetimi temiz.
 
 Hedef: İzlenen projelerin işleri, PR'ları, CI'ı ve review'ları panelde; izlenebilirlik zinciri ölçülüyor.
 
-- [ ] **AP-1.1 · Proje profili şeması ve doğrulayıcı** · M · bağımlı: AP-0.2
+- [x] **AP-1.1 · Proje profili şeması ve doğrulayıcı** · M · bağımlı: AP-0.2
   - Nasıl: Tasarımdaki alanlar; bağımlılık eklemeden saf doğrulayıcı; Türkçe, alan yolunu gösteren hata mesajları;
     desenler derlenerek denetlenir. Sentetik örnek profil fikstürü.
-  - Bitti: Geçerli ve geçersiz profil testleri; örnek profil belgedeki örnekle aynı.
+  - Bitti: `_shared/core/profil.ts` (`profilDogrula`, `profilDeseni`, `yolYaz`); alan kuralları tasarım belgesinde.
+    Bütün hatalar birlikte, alan yoluyla döner; bilinmeyen alan hatadır. Desenler Unicode kipinde derlenir; derlenmeyen,
+    boş metinle eşleşen ya da yakalama grubu olmayan desen reddedilir. Sentetik örnek
+    `_shared/core/fixtures/ornek-profil.json`; tasarım belgesindeki örnekle aynı olduğunu test denetler.
+    `profil.test.ts` 23 test (geçerli: örnek, en küçük, bütün alanlar; geçersiz: her alan ve sınır). Bilinmeyen alan,
+    boş eşleşme, grup, derleme, uzantı, göreli yol, depo seçimi, durum değeri, tekrar ve eşik denetimleri tek tek
+    kaldırılınca testler kırıldı. Deno katı denetiminden geçiyor.
 - [ ] **AP-1.2 · Şema 0002: alış ve ortak tablolar** · M · bağımlı: AP-0.3
   - Nasıl: `inbox` (`dedupe_key` tekil), `work_items`, `work_item_events`, `runs`, `attempts`, `artifacts`,
     `reviews`, `decisions`; indeksler; RLS; RLS testlerine yeni tablolar.

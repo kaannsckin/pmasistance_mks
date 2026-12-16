@@ -1,0 +1,10 @@
+{
+  "repos": ["ornek-kurum/ornek-uygulama"],
+  "workItemKey": { "patterns": ["#(\\d+)", "\\b(GRV-\\d+)\\b"], "in": ["branch", "pr_title", "commit"] },
+  "states": { "labelPrefix": "durum:", "map": { "hazir": "ready", "yapiliyor": "in_progress", "incelemede": "in_review" } },
+  "boards": [{ "path": "docs/PANO.md", "format": "table", "columns": { "key": "Kimlik", "title": "İş", "state": "Durum" },
+               "stateMap": { "Yapılacak": "ready", "Sürüyor": "in_progress", "Bitti": "done" } }],
+  "agentRules": [{ "branchPrefix": "claude/", "runtime": "claude_code" }, { "branchPrefix": "codex/", "runtime": "codex" }],
+  "sessionLinks": { "trailers": ["Claude-Session"] },
+  "doneRule": "merged_and_ci_green"
+}

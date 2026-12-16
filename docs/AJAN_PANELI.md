@@ -149,21 +149,27 @@ bitmiş koşuda düşer.
 
 ## Proje profili
 
-Profil, `projects.profile` alanında JSON olarak durur ve çekirdekteki doğrulayıcıyla denetlenir. Depoda yalnız
-şeması ve sentetik bir örneği bulunur.
+Profil, `projects.profile` alanında JSON olarak durur ve çekirdekteki doğrulayıcıyla denetlenir
+(`_shared/core/profil.ts`, `profilDogrula`). Depoda yalnız şeması ve sentetik bir örneği bulunur
+(`_shared/core/fixtures/ornek-profil.json`; aşağıdaki örnekle aynı olduğunu test denetler).
 
-| Alan | Ne tanımlar |
-|---|---|
-| `repos` | İzlenen depolar |
-| `workItemKey` | İş kimliği desenleri ve aranacağı yerler (dal adı, PR başlığı, commit mesajı) |
-| `states` | Etiket öneki → ortak durum eşlemesi |
-| `boards` | Markdown pano dosyaları: yol, biçim (tablo ya da onay kutulu liste), sütunlar, durum eşlemesi |
-| `catalogs` | JSON kataloglar: yol, öğe yolu, alan eşlemesi |
-| `decisions` | Kararların okunacağı etiket ya da dosyalar |
-| `agentRules` | Dal öneki, trailer, bot hesabı → ajan |
-| `sessionLinks` | Commit trailer adları ve PR gövdesindeki oturum bağlantısı desenleri |
-| `doneRule` | "Bitti" kuralı |
-| `signals` | Sinyal eşiklerinin projeye özel değerleri |
+| Alan | Ne tanımlar | Kural |
+|---|---|---|
+| `repos` | İzlenen depolar | Zorunlu; `sahip/ad`, en çok 20, tekrarsız |
+| `workItemKey` | İş kimliği desenleri (`patterns`) ve aranacağı yerler (`in`: `branch`, `pr_title`, `pr_body`, `commit`) | Desen kimliği yakalayan bir grup içerir |
+| `states` | Etiket öneki (`labelPrefix`) → ortak durum eşlemesi (`map`) | Eşleme değerleri ortak iş durumlarıdır |
+| `boards` | Markdown pano dosyaları: `path`, `format` (`table` ya da `checklist`), `columns` (`key`, `title`, `state`), `stateMap` | `columns` yalnız tabloda; `columns.state` ile `stateMap` birlikte. Onay kutulu listede işaretli satır `done`, işaretsiz `ready` |
+| `catalogs` | JSON kataloglar: `path`, öğe yolu (`items`), alan eşlemesi (`fields`: `key`, `title`, `state`), `stateMap` | Yollar nokta ile, dizi öğeleri `[*]` ile (yalnız `items`) |
+| `decisions` | Kararların okunacağı etiketler (`labels`) ya da dosyalar (`paths`) | En az biri |
+| `agentRules` | Dal öneki, trailer adı ya da bot hesabı → çalışma ortamı (`runtime`) | En az bir eşleyici; `runtime` katalogdan |
+| `sessionLinks` | Commit trailer adları (`trailers`) ve PR gövdesindeki oturum bağlantısı desenleri (`prBodyPatterns`) | Desen bağlantıyı yakalayan bir grup içerir |
+| `doneRule` | "Bitti" kuralı: `merged` ya da `merged_and_ci_green` | |
+| `signals` | Sinyallerin projeye özel ayarı: `enabled`, eşikli sinyallerde `threshold` | Eşik sıfırdan büyük |
+
+Bütün alanlar `repos` dışında isteğe bağlıdır. Bilinmeyen alan hatadır (yazım yanlışı sessizce yok sayılmaz). Dosya
+yolları depo köküne göre görelidir (`.md`, katalogda `.json`); birden fazla depo izlenirken her dosyanın `repo`'su
+yazılır. Desenler Unicode kipinde derlenerek denetlenir, en çok 200 karakterdir ve boş metinle eşleşemez. Hatalar
+alan yoluyla döner (`boards[0].stateMap.Bitti`); profil düzenleyici onları satırında gösterir.
 
 Sentetik örnek:
 
