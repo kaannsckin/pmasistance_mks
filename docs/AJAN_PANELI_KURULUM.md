@@ -133,7 +133,49 @@ Web ve masaüstü ayrı cihaz sayılır: her biri bir kez bağlanır. TOTP kayd�
 cihazlarda yalnız kod sorulur. Vercel'de ortam değişkeni gerekmez; `VITE_AJAN_PANELI=0` ile derlenen sürümde alan hiç
 bulunmaz.
 
-## 8. Depo ve entegrasyonlar
+## 8. GitHub uygulaması
+
+Ajan Paneli GitHub'ı kendi GitHub uygulamasıyla izler. Uygulama yalnız okur. Kayıt, GitHub'ın önceden doldurulmuş
+"New GitHub App" sayfasında yapılır. Webhook gizli değeri ve özel anahtar yalnız sizin elinizden geçer: GitHub
+ekranına ve Supabase'in Edge Function gizli değerlerine. Bunları depoya, sohbete ya da bir kayda yazmayın.
+
+1. Kayıt bağlantısını üretin (depo kökünden). Uygulama adı GitHub'da benzersiz olmalıdır ve en çok 34 karakter
+   olabilir; izlenen projelerin adını vermeyin. Uygulamayı bir kuruluşa kaydedecekseniz kuruluşun adını sona ekleyin.
+
+   ```bash
+   node scripts/ajan-paneli-github-kayit.mjs <uygulama-adı> https://<proje-ref>.supabase.co https://<vercel-adresi>
+   ```
+
+2. Bağlantıyı açın ve sayfayı denetleyin:
+   - **Webhook:** Active işaretli, adres `https://<proje-ref>.supabase.co/functions/v1/ingest-github`.
+   - **Webhook secret:** parola yöneticisinde en az 32 karakterlik rastgele bir değer üretip buraya yapıştırın. Bu alan
+     bağlantıyla doldurulamaz.
+   - **Repository permissions:** yalnız şunlar, hepsi Read-only: Actions, Checks, Commit statuses, Contents, Issues,
+     Metadata, Pull requests. Organization ve Account izinleri boş kalır.
+   - **Subscribe to events:** yalnız şunlar: Check run, Check suite, Create, Delete, Issue comment, Issues, Label,
+     Pull request, Pull request review, Push, Workflow run.
+   - **Where can this GitHub App be installed?** Only on this account.
+3. **Create GitHub App**'e basın. Açılan sayfadaki **App ID** gizli değildir; bir sonraki adımda kullanılır.
+4. Aynı sayfada **Private keys › Generate a private key**: bir `.pem` dosyası iner.
+5. Supabase panosunda Edge Functions › **Secrets** sayfasında üç gizli değer ekleyin:
+
+   | Ad | Değer |
+   |---|---|
+   | `GITHUB_APP_ID` | App ID |
+   | `GITHUB_APP_PRIVATE_KEY` | `.pem` dosyasının bütün içeriği (BEGIN ve END satırları dahil) |
+   | `GITHUB_WEBHOOK_SECRET` | 2. adımdaki webhook gizli değeri |
+
+   Ardından `.pem` dosyasını silin. Anahtar kaybolursa GitHub'da yenisi üretilir, eskisi silinir.
+6. Uygulama sayfasında **Install App** › hesabınız › **Only select repositories** › izlenecek depolar.
+7. Doğrulama: uygulama ayarlarında **Advanced › Recent Deliveries** altında kurulum teslimi (`installation`)
+   görünür. `ingest-github` dağıtılana dek teslimler 404 alır; bu beklenir. Dağıtımdan sonra GitHub'daki
+   **Redeliver** düğmesiyle yeniden gönderilebilirler.
+
+İzinler ve olaylar `agent-panel/supabase/functions/_shared/core/githubUygulamasi.ts` dosyasında tanımlıdır.
+Bu listenin onunla aynı olduğunu `githubUygulamasi.test.ts` denetler. İzin ya da olay değişirse uygulama
+ayarlarından (Permissions & events) aynı değişiklik yapılır; kurulu hesaplar yeni izni onaylar.
+
+## 9. Depo ve entegrasyonlar
 
 - Ajan Paneli projesini Supabase'in GitHub ya da Vercel entegrasyonuna bağlamayın: şema ve fonksiyonlar bu belgedeki
   komutlarla, sürüm adımlarında dağıtılır.
@@ -142,14 +184,14 @@ bulunmaz.
 - İzlenen projelerin adlarını yayın taramasına tanıtmak için özel terim listesi:
   [GUVENLIK_VE_KURUM_KURULUMU.md](GUVENLIK_VE_KURUM_KURULUMU.md) › Yayın sırası, 3. adım.
 
-## 9. Güncelleme (her sürüm)
+## 10. Güncelleme (her sürüm)
 
 [Yayın adımları](AJAN_PANELI_PLANI.md#yayın-adımları-her-sürüm) sırasıyla: önce şema (`db push --remote`, önce
 `--dry-run`), sonra fonksiyonlar (`functions deploy --use-api`; `health` yeni sürümü dönmeli), en son uygulama.
 Migration'lar yalnız eklediği için eski uygulama sürümleri yeni şemayla çalışmayı sürdürür; eski uygulamayı bozacak
 bir değişiklikte sunucu `meta.min_client_schema` ile uygulamanın güncellenmesini ister.
 
-## 10. Sorun giderme
+## 11. Sorun giderme
 
 | Uygulamadaki ileti | Yapılacak |
 |---|---|

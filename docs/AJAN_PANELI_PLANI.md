@@ -220,6 +220,12 @@ Hedef: İzlenen projelerin işleri, PR'ları, CI'ı ve review'ları panelde; izl
     issues, issue_comment, label, pull_request, pull_request_review, push, check_suite, check_run, workflow_run,
     create, delete. Webhook gizli değeri ve uygulama özel anahtarı yalnız Edge Function gizli değerlerinde.
   - Bitti: Manifestle uygulama oluşturulup bir depoya kurulmuş; kurulum belgesine işlenmiş.
+  - Durum: Manifest akışı yerine GitHub'ın URL parametreli kayıt sayfası seçildi: manifest dönüşümü özel anahtarı ve
+    webhook gizli değerini bir API yanıtıyla döner (bir aracın ya da betiğin eline geçerdi); kayıt sayfasında ikisini
+    yalnız kaydı yapan kişi girer. İzinler, olaylar (gerektirdikleri izinle) ve kayıt bağlantısı
+    `_shared/core/githubUygulamasi.ts`'te; bağlantıyı `scripts/ajan-paneli-github-kayit.mjs` yazar (adresler
+    depoya girmez). Kurulum belgesine 8. bölüm eklendi; belgedeki izin ve olay listeleri testle tanıma bağlı.
+  - Kalan: Uygulamanın bağlantıyla oluşturulması, gizli değerlerin Supabase'e girilmesi ve bir depoya kurulması.
 - [ ] **AP-1.4 · `ingest-github` Edge Function** · M · bağımlı: AP-1.2, AP-1.3
   - Nasıl: İmza doğrulama (sabit zamanlı), `X-GitHub-Delivery` ile tekilleştirme, izinli alan listesiyle kırpma,
     inbox'a yazma, normalleştirme. CPU sınırına (2 sn) yaklaşan yükler inbox'ta bırakılır, zamanlanmış iş işler.
