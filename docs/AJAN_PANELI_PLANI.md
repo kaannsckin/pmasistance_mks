@@ -1,0 +1,337 @@
+# Ajan Paneli — yol haritası ve görevler
+
+Tasarım: [`AJAN_PANELI.md`](AJAN_PANELI.md). Bu dosya kilometre taşlarını, sürümleri, test düzenini ve görevleri
+tutar. Görev bitince onay kutusu işaretlenir ve kilometre taşı tablosu güncellenir.
+
+**Kurallar**
+
+- Depoya izlenen projelere ait bilgi girmez: ad, depo, yol, etiket, kişi, ölçüm değeri. Projeye özel kabul
+  değerleri panelde, ilgili projenin `notes` alanında tutulur. Fikstürler sentetiktir (`ornek-kurum/ornek-uygulama`).
+- Commit mesajı görev kimliğiyle biter: `… (AP-1.4)`. Bir PR bir görev ya da sıkı bağlı birkaç görevdir; ~400
+  satırı geçmez.
+- Bir görev "bitti" sayılmadan önce `npx tsc --noEmit`, `npx vitest run` ve açık veri denetimi
+  (`node scripts/check-public-data.mjs`) temiz olmalıdır.
+- Boyut: **S** küçük tek PR · **M** tek PR (~400 satır) · **L** birden fazla PR.
+
+## Kilometre taşları
+
+| | Kilometre taşı | Modül sürümü | Hedef | Durum |
+|---|---|---|---|---|
+| M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Plan |
+| M1 | GitHub gözlemi | 0.2.0 | İşler, PR'lar, CI ve review'lar panelde; izlenebilirlik ölçülüyor | Plan |
+| M2 | Telemetri | 0.3.0 | Koşular, token ve maliyet panelde | Plan |
+| M3 | Sinyaller ve özet | 0.4.0 | Erken uyarılar, günlük özet, saklama; **pilot sürümü** | Plan |
+| P | Pilot (gözlem) | 0.4.x | 4 hafta yalnız gözlem; başlangıç değerleri | Plan |
+| M4 | Okuma kanalı ve bağlam derleyici | 0.5.0 | Ajan görev paketini panelden okur; A/B ölçümü | Plan |
+| M5 | Onaylı yazma ve iş verme | 0.6.0 | Ajan durum yazar, panel iş verir | Plan |
+| M6 | İlk göç | 1.0.0 | Bir projenin işleri panelden yürür | Plan |
+| M7 | Yeni araçlar | 1.x | Copilot, Cursor, Gemini, Jules, Managed Agents | Plan |
+
+Sıra katıdır: bir kilometre taşı çıkış ölçütleri karşılanınca bir sonrakine geçilir. M0–M3 pilottan önce biter
+(GitHub ve telemetri pilotun ilk gününden birlikte açıktır).
+
+## Sürümleme
+
+- **Modül sürümü.** `AJAN_PANELI_SURUMU` sabiti (semver). Her kilometre taşı bir ara sürüm (0.1, 0.2 …), pilot
+  düzeltmeleri yama sürümüdür (0.4.1 …). 1.0.0, panelin bir projede iş kaynağı olduğu sürümdür. Sürüm panelin
+  "Kaynaklar ve ayarlar" ekranında ve Edge Function'ların `health` yanıtında görünür.
+- **Uygulama sürümü.** PlanAsistan'ın kendi kuralı sürer: `package.json` + `CHANGELOG.md` (`## vX.Y.Z`) + etiket →
+  masaüstü sürümü. Kilometre taşı yayımlandığında uygulama ara sürümü artar ve CHANGELOG'da
+  "**Ajan Paneli 0.x**" başlıklı bir bölüm yazılır.
+- **Şema sürümü.** `meta.schema_version` tam sayıdır; her migration bir artırır. Uygulama desteklediği aralığı
+  (`AJAN_PANELI_SEMA_MIN`–`MAX`) bilir; aralık dışında veri istemez, "uygulamayı güncelleyin" ya da "sunucu güncel
+  değil" der. Bu, eski masaüstü sürümleriyle yeni sunucunun birlikte çalışmasını güvenceye alır.
+- **Migration kuralı.** 0.x boyunca migration'lar yalnız ekler (tablo, sütun, indeks, politika). Bir şeyi kaldırmak ya
+  da yeniden adlandırmak iki adımdır: önce yeni yapı eklenir ve kod ikisini de okur, bir sonraki ara sürümde eski yapı
+  kaldırılır.
+
+## Test düzeni
+
+| Katman | Ne | Nerede |
+|---|---|---|
+| Birim | Çekirdek: durum makinesi, profil doğrulayıcı, bağdaştırıcılar, kayıt bağlama, sinyal kuralları, görev paketi | vitest, sentetik fikstürler (`tests/fixtures/ajan-paneli/`) |
+| Sözleşme | Gerçek biçimli, sentetik içerikli olay örnekleri (GitHub webhook, Claude Code ve Codex OTLP/JSON, hook) → altın çıktı | vitest |
+| Veritabanı | Migration'lar iki kez (yükseltme) uygulanır; RLS: `anon`, `aal1` oturum, üye olmayan `aal2`, sahip `aal2` | CI, Supabase veritabanı imajı |
+| Edge Function | İşleyici mantığı (imza, anahtar, kırpma, yönlendirme) saf fonksiyonda; giriş dosyası ince | vitest + CI'da Deno tip denetimi |
+| Arayüz duman | Menü görünürlüğü, giriş ve TOTP, boş durumlar, ana ekranlar; sahte Supabase uçlarıyla | Playwright (`scripts/ui-test` düzeni) |
+| Canlı kabul | Sürüm AI projesine kurulduktan sonra kontrol listesi; projeye özel beklenen değerler panelde | Elle, depo dışında |
+
+## Yayın adımları (her sürüm)
+
+1. Kilometre taşının görevleri kapalı; CI yeşil.
+2. Panelden dışa aktarma alınır (M3'ten önce veri GitHub'dan yeniden içe aktarılabilir olduğu için atlanabilir).
+3. Migration'lar AI projesine uygulanır; Edge Function'lar dağıtılır; `health` yeni sürümü döner.
+4. Uygulama sürümü ve CHANGELOG yazılır; etiketle masaüstü sürümü çıkar.
+5. Web (Vercel) ve masaüstünde duman kontrol listesi.
+6. Geri dönüş: şema yalnız eklediği için önceki uygulama sürümü çalışmaya devam eder; Edge Function önceki sürümle
+   yeniden dağıtılır.
+
+---
+
+## M0 — Temel · 0.1.0
+
+Hedef: girişle açılan, verisi kurallarla korunan, boş ama gezilebilir bir alan.
+
+- [ ] **AP-0.1 · Modül iskeleti ve dizin kararı** · S · bağımlı: —
+  - Nasıl: Önerilen düzen: çekirdek `utils/agentPanel/`, arayüz `components/agentPanel/`, Supabase projesi
+    `agentPanel/supabase/` (`supabase --workdir agentPanel`). Küçük bir deneme fonksiyonuyla Edge Function paketinin
+    çekirdeği dizin dışından içe alıp alamadığı denenir; alamıyorsa çekirdeği `functions/_shared/core/`a kopyalayan
+    bir betik ve iki kopyanın aynı olduğunu denetleyen test eklenir.
+  - Bitti: Düzen bu belgeye işlenmiş; `tsc` ve vitest yeni dizinleri kapsıyor.
+- [ ] **AP-0.2 · Çekirdek tipler ve durum makineleri** · S · bağımlı: AP-0.1
+  - Nasıl: `WorkItemState`, `RunState`, bayraklar, geçiş tabloları ve `canTransition` saf fonksiyonları.
+  - Bitti: Geçersiz geçiş reddediliyor, biten koşu yeniden açılamıyor (testli).
+- [ ] **AP-0.3 · Şema 0001: meta ve ayar tabloları** · M · bağımlı: AP-0.1
+  - Nasıl: `meta`, `workspaces`, `members`, `projects` (`profile`, `notes` dahil), `sources`, `agents`; `is_member(ws)`
+    yardımcısı; her tabloda kısıtlayıcı `aal2` politikası + üyelik politikası; `anon`dan bütün yetkiler alınır.
+    `bootstrap_workspace()` RPC'si ilk girişte çalışma alanını ve sahipliği oluşturur (ikinci çağrıda bir şey yapmaz).
+  - Bitti: Migration iki kez çalışıyor; AP-0.4 testleri geçiyor.
+- [ ] **AP-0.4 · CI'da veritabanı ve RLS testleri** · M · bağımlı: AP-0.3
+  - Nasıl: `ci.yml`e yeni iş: Supabase CLI ile veritabanını başlat, migration'ları iki kez uygula,
+    `agentPanel/supabase/tests/rls_test.sql` çalıştır. Senaryolar: `anon`, `aal1` oturum, üye olmayan `aal2`, sahip
+    `aal2`; okuma ve yazma.
+  - Bitti: CI yeşil; bir politika bilerek bozulunca kırmızıya dönüyor (bir kez denenip PR'da not edilir).
+- [ ] **AP-0.5 · Cihaz başına bağlantı ayarı** · S · bağımlı: AP-0.1
+  - Nasıl: Adres ve publishable anahtar `normalizeCloudConnection` ile doğrulanır, yerel depoda iş bulutundan ayrı
+    bir anahtarla saklanır; Vercel ortamından ve `/api/cloud/config`ten okunmaz. Ayrı bir Supabase istemci örneği.
+  - Bitti: Bağlantı yokken alan hiçbir yerde görünmüyor; geçersiz ya da gizli anahtar reddediliyor (testli).
+- [ ] **AP-0.6 · Görünüm, menü ve ayrı yükleme** · M · bağımlı: AP-0.5
+  - Nasıl: `View.AgentPanel`; React.lazy + Suspense (uygulamadaki ilk ayrı yüklenen ekran); modern kenar çubuğu, klasik
+    başlık ve komut paleti girişleri yalnız bağlantı varken. Kurumsal asistanın ekran listelerine
+    (`utils/ai/uiActions.ts`, `utils/ai/systemPrompt.ts`) eklenmez. `VITE_AJAN_PANELI=0` modülü derlemeden çıkarır.
+  - Bitti: Ana pakete yalnız menü girişleri ve yükleyici eklenmiş (boyut farkı PR'da); bayrak kapalıyken modül kodu
+    çıktıda yok.
+- [ ] **AP-0.7 · Giriş ve TOTP** · M · bağımlı: AP-0.6
+  - Nasıl: E-posta + parola; ilk girişte TOTP kaydı (QR + elle kod); sonraki girişlerde doğrulama; oturum `aal1` ise
+    yalnız doğrulama ekranı; çıkış. İlk girişte `bootstrap_workspace()`.
+  - Bitti: Playwright duman testi (sahte uçlar); `aal1` oturumla hiçbir veri isteği gönderilmiyor.
+- [ ] **AP-0.8 · Ekran kabuğu ve sürüm bilgisi** · S · bağımlı: AP-0.7
+  - Nasıl: Alt gezinme (Genel bakış, Pano, Koşular, Ajanlar, Sinyaller, Kararlar, İzlenebilirlik, Kaynaklar ve
+    ayarlar) ve boş durum metinleri; `AJAN_PANELI_SURUMU`, şema aralığı ve uyumsuzluk uyarısı.
+  - Bitti: Klavyeyle gezilebiliyor; şema aralık dışındayken veri istenmiyor (testli).
+- [ ] **AP-0.9 · Açık veri koruması** · S · bağımlı: —
+  - Nasıl: `check-public-data.mjs`e `PLANASISTAN_PRIVATE_TERMS_SHA256` (virgüllü SHA-256 listesi): metin sözcüklere
+    ayrılır, küçük harfe çevrilir, özetleri karşılaştırılır. CI'da GitHub gizli değişkeninden verilir; değişken yoksa
+    adım atlanır.
+  - Bitti: Sentetik bir terimle hem yakalama hem geçme testi var; liste depoda düz metin olarak yok.
+- [ ] **AP-0.10 · Kurulum belgesi ve AGENTS.md kuralı** · S · bağımlı: AP-0.7
+  - Nasıl: `docs/AJAN_PANELI_KURULUM.md`: AI projesinin açılması, Auth ayarları (kayıt kapalı, TOTP açık, site
+    adresleri: Vercel ve masaüstü yerel adresi), kullanıcının panodan oluşturulması, migration ve dağıtım komutları.
+    AGENTS.md'ye "Ajan Paneli" kuralları: depoda proje bilgisi yok, fikstürler sentetik, ayarlar tek yerde, iş kimliği
+    düğmesi.
+  - Bitti: Belgeyle sıfırdan kurulum bir kez baştan sona yapılmış.
+
+**Çıkış ölçütü:** Web ve masaüstünde giriş + TOTP çalışıyor; `anon` ve `aal1` hiçbir tabloyu okuyamıyor (CI); modül
+ana pakete girmiyor; açık veri denetimi temiz.
+
+## M1 — GitHub gözlemi · 0.2.0
+
+Hedef: İzlenen projelerin işleri, PR'ları, CI'ı ve review'ları panelde; izlenebilirlik zinciri ölçülüyor.
+
+- [ ] **AP-1.1 · Proje profili şeması ve doğrulayıcı** · M · bağımlı: AP-0.2
+  - Nasıl: Tasarımdaki alanlar; bağımlılık eklemeden saf doğrulayıcı; Türkçe, alan yolunu gösteren hata mesajları;
+    desenler derlenerek denetlenir. Sentetik örnek profil fikstürü.
+  - Bitti: Geçerli ve geçersiz profil testleri; örnek profil belgedeki örnekle aynı.
+- [ ] **AP-1.2 · Şema 0002: alış ve ortak tablolar** · M · bağımlı: AP-0.3
+  - Nasıl: `inbox` (`dedupe_key` tekil), `work_items`, `work_item_events`, `runs`, `attempts`, `artifacts`,
+    `reviews`, `decisions`; indeksler; RLS; RLS testlerine yeni tablolar.
+  - Bitti: Migration iki kez çalışıyor; RLS testleri geçiyor.
+- [ ] **AP-1.3 · GitHub App manifesti ve kurulum adımları** · S · bağımlı: —
+  - Nasıl: Salt okunur izinler: Metadata, Contents, Issues, Pull requests, Checks, Actions, Commit statuses. Olaylar:
+    issues, issue_comment, label, pull_request, pull_request_review, push, check_suite, check_run, workflow_run,
+    create, delete. Webhook gizli değeri ve uygulama özel anahtarı yalnız Edge Function gizli değerlerinde.
+  - Bitti: Manifestle uygulama oluşturulup bir depoya kurulmuş; kurulum belgesine işlenmiş.
+- [ ] **AP-1.4 · `ingest-github` Edge Function** · M · bağımlı: AP-1.2, AP-1.3
+  - Nasıl: İmza doğrulama (sabit zamanlı), `X-GitHub-Delivery` ile tekilleştirme, izinli alan listesiyle kırpma,
+    inbox'a yazma, normalleştirme. CPU sınırına (2 sn) yaklaşan yükler inbox'ta bırakılır, zamanlanmış iş işler.
+  - Bitti: Yanlış imza 401, tekrar teslim tek kayıt, kırpılmış yükte izin dışı alan yok (testli).
+- [ ] **AP-1.5 · `github` bağdaştırıcısı** · L · bağımlı: AP-1.1, AP-1.2
+  - Nasıl: issue, etiket, PR, review, push, check ve workflow olayları → ortak kayıtlar. Commit trailer ayrıştırma
+    (`Co-Authored-By`, oturum trailer'ları), PR gövdesinden oturum bağlantısı, yazar türü (insan, ajan, bot).
+  - Bitti: Her olay türü için sentetik fikstür + altın çıktı.
+- [ ] **AP-1.6 · `markdown` bağdaştırıcısı** · M · bağımlı: AP-1.1
+  - Nasıl: Profildeki dosya değişen push'ta Contents API ile okunur. Biçimler: tablo ve onay kutulu liste. Sütun ve
+    durum eşlemesi; satır kimliği; dosyadan kalkan satır işi silmez, arşivler.
+  - Bitti: Birden fazla tablo, eksik sütun, birleşik hücre ve Türkçe karakter fikstürleri.
+- [ ] **AP-1.7 · `json-catalog` bağdaştırıcısı** · S · bağımlı: AP-1.1
+  - Nasıl: Profildeki yol ve basit alan yolları (nokta ve `[*]` alt kümesi).
+  - Bitti: İç içe ve eksik alan fikstürleri.
+- [ ] **AP-1.8 · Kayıtları bağlama** · M · bağımlı: AP-1.5
+  - Nasıl: İş kimliği desenleri (dal, PR başlığı, commit), oturum bağı, ajan eşleme kuralları; bağ güveni `kesin`,
+    `desen`, `tahmin`.
+  - Bitti: Çakışan desen, eşleşmeyen PR ve birden fazla işe bağlanan PR testleri.
+- [ ] **AP-1.9 · Geçmiş içe aktarma, gece eşitlemesi, yeniden işleme** · M · bağımlı: AP-1.4, AP-1.8
+  - Nasıl: `github-sync` fonksiyonu (kurulum tokeniyle; son N gün ya da son N PR; `per_page=100&page=N` ile
+    sayfalama). Gece pg_cron ile çalışıp kaçan webhook'ları tamamlar. Profil değişince inbox'tan yeniden işleme.
+  - Bitti: Webhook fonksiyonu kapalıyken açılan bir PR gece eşitlemesiyle panele geliyor (canlı kabulde denenir).
+- [ ] **AP-1.10 · Kaynaklar ve ayarlar ekranı** · M · bağımlı: AP-1.1, AP-0.8
+  - Nasıl: Proje ekleme, profil düzenleyici (doğrulayıcıyla, hatalar satırında), GitHub kaynağını bağlama, ajan
+    tanımları, kaynak sağlığı (son olay, son hata), `notes` alanı.
+  - Bitti: Geçersiz profil kaydedilmiyor; sağlık bilgisi canlı veriyle doğru.
+- [ ] **AP-1.11 · Genel bakış, Pano, İş ayrıntısı, İzlenebilirlik** · L · bağımlı: AP-1.8
+  - Nasıl: Tasarımdaki ekranlar. İş kimliği düğmesi için `TaskKeyButton` kardeşi bir bileşen; GitHub bağlantısı
+    ayrıntıda. İzlenebilirlik: zincirin her halkası için kapsam ve boşluk listesi.
+  - Bitti: Duman testi; boş, tek iş ve çok iş durumları.
+
+**Çıkış ölçütü:** İzlenen projeler bağlı ve geçmiş içe aktarılmış; izlenebilirlik değerleri, elle ölçülmüş değerlerle
+(projenin `notes` alanında) aynı pencerede uyuşuyor; gece eşitlemesi kaçan olayı tamamlıyor.
+
+## M2 — Telemetri · 0.3.0
+
+Hedef: Ajan koşuları, token ve maliyet panelde; oturum → commit → PR zinciri kapanıyor.
+
+- [ ] **AP-2.1 · Şema 0003: tüketim ve telemetri** · M · bağımlı: AP-1.2
+  - Nasıl: `usage`, güne göre bölümlü `telemetry_events`; `runs`a `session_ref`, model, son sinyal; `sources`a anahtar
+    özeti, kapsam, iptal zamanı.
+  - Bitti: Migration iki kez çalışıyor; RLS testleri geçiyor.
+- [ ] **AP-2.2 · Alma anahtarları** · S · bağımlı: AP-2.1
+  - Nasıl: Üretim (yalnız bir kez gösterilir), SHA-256 özetle saklama, iptal, kaynak başına dakikalık hız sınırı.
+  - Bitti: İptal edilen anahtar 401; sınır aşımı 429 (testli).
+- [ ] **AP-2.3 · `ingest-otlp` Edge Function** · M · bağımlı: AP-2.2
+  - Nasıl: OTLP/HTTP JSON `/v1/logs` ve `/v1/metrics`; protobuf için açıklayıcı 415. İzinli öznitelik listesi;
+    telemetri yükleri inbox'ta 7 gün.
+  - Bitti: Prompt ya da araç içeriği taşıyan öznitelik kaydedilmiyor (testli).
+- [ ] **AP-2.4 · `otel-claude-code` bağdaştırıcısı** · M · bağımlı: AP-2.3
+  - Nasıl: Token, maliyet ve aktif süre metrikleri; API isteği, araç sonucu (yalnız ad, süre, başarı) ve bağlam
+    sıkıştırma olayları; `session.id` → koşu.
+  - Bitti: Sentetik fikstür + altın çıktı.
+- [ ] **AP-2.5 · `otel-codex` ve `otel-genai` bağdaştırıcıları** · M · bağımlı: AP-2.3
+  - Nasıl: Codex olayları; bilinmeyen araçlar için OpenTelemetry GenAI kurallarıyla genel eşleme.
+  - Bitti: Sentetik fikstür + altın çıktı.
+- [ ] **AP-2.6 · Hook ve bildirim alışı (isteğe bağlı kaynak)** · S · bağımlı: AP-2.2
+  - Nasıl: `ingest-hook`; Claude Code hook yükleri (oturum başı ve sonu, alt ajan sonu, sıkıştırma öncesi, bildirim)
+    ve Codex `notify` yükü; yalnız üst veri.
+  - Bitti: Sentetik fikstür + altın çıktı.
+- [ ] **AP-2.7 · Koşu birleştirme ve durum türetme** · M · bağımlı: AP-2.4, AP-2.5, AP-1.8
+  - Nasıl: Aynı oturumun telemetri, hook ve GitHub izleri tek koşuda; durum ve `stale` bayrağı türetilir.
+  - Bitti: Sırasız gelen olaylarla aynı sonuç (testli).
+- [ ] **AP-2.8 · Telemetri kurulum belgesi** · S · bağımlı: AP-2.3
+  - Nasıl: Claude Code (kullanıcı ayarı ve bulut ortam değişkenleri), Codex (`~/.codex/config.toml` `[otel]`);
+    prompt kaydı kapalı; dışa aktarma aralığı 30–60 sn; bulut ortamının ağ izin listesi. Depoya ayar dosyası eklenmez.
+  - Bitti: Belgeyle bir yerel ve bir bulut oturumu bağlanmış.
+- [ ] **AP-2.9 · Koşular, Ajanlar, Maliyet ekranları** · L · bağımlı: AP-2.7
+  - Nasıl: Tasarımdaki ekranlar; önbellek isabet oranı; tamamlanan iş başına maliyet.
+  - Bitti: Duman testi; canlı ve biten koşu görünümleri.
+
+**Çıkış ölçütü:** Bir Claude ve bir Codex oturumu baştan sona görünüyor (oturum → commit → PR); token toplamı aracın
+kendi sayacından en fazla %5 sapıyor; günlük Edge Function çağrı sayısı ölçülmüş ve aylık kotanın yarısının altında
+kalıyor.
+
+## M3 — Sinyaller ve özet · 0.4.0 (pilot sürümü)
+
+Hedef: Erken uyarılar, günlük özet, saklama ve yedek; pilota hazır.
+
+- [ ] **AP-3.1 · Şema 0004: sinyaller ve günlük özet** · S · bağımlı: AP-2.1
+  - Nasıl: `signals`, `daily_rollups`; pg_cron ve pg_net etkin.
+  - Bitti: Migration iki kez çalışıyor; RLS testleri geçiyor.
+- [ ] **AP-3.2 · Sinyal kuralları** · L · bağımlı: AP-3.1
+  - Nasıl: Tasarımdaki 12 kural çekirdekte saf fonksiyon; her biri kanıt döner; eşikler varsayılan + profilden.
+  - Bitti: Her kural için tetikleyen ve tetiklemeyen fikstür.
+- [ ] **AP-3.3 · Sinyal taraması** · S · bağımlı: AP-3.2
+  - Nasıl: `signals-scan` fonksiyonu 5 dakikada bir (pg_cron + pg_net); açar, günceller, kapatır; aynı sinyali
+    çoğaltmaz.
+  - Bitti: Art arda iki taramada aynı sinyal tek kayıt.
+- [ ] **AP-3.4 · Günlük özet** · M · bağımlı: AP-3.1
+  - Nasıl: SQL fonksiyonu: biten iş, maliyet, token, önbellek isabeti, yeniden çalışma, review reddi, çevrim süresi,
+    izlenebilirlik kapsamı.
+  - Bitti: Sentetik veriyle elle hesaplanan değerlerle aynı.
+- [ ] **AP-3.5 · Saklama ve bölüm bakımı** · S · bağımlı: AP-3.1
+  - Nasıl: Süresi dolan inbox ve telemetri kayıtlarını silme; ileri tarihli bölümleri önceden açma.
+  - Bitti: Bölümsüz güne kayıt düşmüyor (testli).
+- [ ] **AP-3.6 · Dışa aktarma** · S · bağımlı: AP-1.10
+  - Nasıl: Panelden bütün tabloların sayfalı JSON indirmesi; son dışa aktarma 7 günü geçince hatırlatma.
+  - Bitti: Dışa aktarılan dosya sentetik bir projeye geri yüklenebiliyor.
+- [ ] **AP-3.7 · Sinyaller ve Kararlar ekranları** · M · bağımlı: AP-3.3
+  - Nasıl: Önem, kanıt, "gördüm" işareti (yalnız panel veritabanına yazar); karar kuyruğu yaşa göre.
+  - Bitti: Duman testi.
+- [ ] **AP-3.8 · Geçmiş veride kural doğrulaması** · S · bağımlı: AP-3.3, AP-1.9
+  - Nasıl: Kurallar içe aktarılmış geçmişte çalıştırılır; çıkan her sinyal elle "gerçek / yanlış alarm" diye
+    işaretlenir. Sonuç panelde, depoda değil.
+  - Bitti: Kural başına yanlış alarm oranı biliniyor; gürültülü kuralların eşiği ayarlanmış.
+- [ ] **AP-3.9 · Pilot kontrol listesi ve haftalık özet** · S · bağımlı: AP-3.4
+  - Nasıl: Panelde LLM'siz haftalık özet; pilot ölçütlerinin listesi ve ölçüm yeri.
+  - Bitti: Bir haftalık özet sentetik veride üretilmiş.
+
+**Çıkış ölçütü:** Kurallar geçmiş veride doğrulanmış; Supabase kotalarının (veritabanı, Edge Function, çıkış trafiği)
+yarısının altındayız; dışa aktarma çalışıyor.
+
+## Pilot · 0.4.x (4 hafta)
+
+Yalnız gözlem: izlenen depolar, md dosyaları, rutinler ve ajan davranışı değişmez; panel hiçbir yere yazmaz.
+Düzeltmeler 0.4.x yamalarıyla gelir; yeni özellik eklenmez.
+
+- [ ] **AP-P.1 · Pilot başlangıcı** · S
+  - Nasıl: Projeler, kaynaklar ve ajanlar tanımlı; telemetri açık; başlangıç değerleri ve beklenen değerler projenin
+    `notes` alanında.
+- [ ] **AP-P.2 · Haftalık gözden geçirme (×4)** · S
+  - Nasıl: Kaynak uyuşmazlıkları, sinyal isabeti, izlenebilirlik boşlukları, kota kullanımı; çıkan düzeltmeler
+    görev olarak eklenir.
+- [ ] **AP-P.3 · Pilot raporu ve karar** · S
+  - Nasıl: Aşağıdaki ölçütler tek tek; görev başına token ve maliyetin başlangıç değeri.
+
+**Çıkış ölçütü (M4'e geçiş):** İzlenebilirlik kapsamı ölçülüyor ve boşluklar adlandırılmış; panel md dosyaları ve
+mevcut raporlarla tutarlı, uyuşmazlıkların her biri açıklanmış; erken uyarıların çoğu gerçek bir soruna karşılık
+geliyor; panelin bakımı zaman almıyor.
+
+## M4 — Okuma kanalı ve bağlam derleyici · 0.5.0
+
+Hedef: Ajan görev paketini panelden okur; token tasarrufu A/B ile ölçülür.
+
+- [ ] **AP-4.1 · Görev paketi biçimi** · M · bağımlı: P
+  - Nasıl: Hedef, kabul ölçütü, ilgili kararlar, son durum, kurallar, dönüş biçimi; token bütçesi ~1K; çekirdekte
+    tahmini sayım.
+  - Bitti: Bütçeyi aşan paket kırpılıp işaretleniyor (testli).
+- [ ] **AP-4.2 · Bağlam derleyici** · M · bağımlı: AP-4.1
+  - Nasıl: İş + kararlar + profilde tanımlı ders ve kural kaynaklarından ilgili parçalar → paket. Belirlenimci; LLM yok.
+  - Bitti: Aynı girdiden aynı paket.
+- [ ] **AP-4.3 · Uzak MCP sunucusu (salt okunur)** · L · bağımlı: AP-4.2
+  - Nasıl: Edge Function, Streamable HTTP, durumsuz. En fazla 6 araç: görev paketi, karar kuyruğu, proje özeti,
+    sinyaller, iş arama, koşu özeti. Ajan başına statik anahtar.
+  - Bitti: Claude Code ve Codex'ten bağlanıp araçlar çağrılmış.
+- [ ] **AP-4.4 · Araç tanımı bütçesi denetimi** · S · bağımlı: AP-4.3
+  - Nasıl: Bütün araç tanımlarının token tahmini CI'da ölçülür; ~2K'yı geçerse test kırılır.
+  - Bitti: CI adımı var.
+- [ ] **AP-4.5 · A/B deney düzeni** · M · bağımlı: AP-4.3
+  - Nasıl: Aynı tür işlerde paketle ve paketsiz koşular etiketlenir; panelde karşılaştırma: görev başına token,
+    maliyet, yeniden çalışma, review reddi.
+  - Bitti: Karşılaştırma ekranı; en az bir projede yeterli örnek.
+- [ ] **AP-4.6 · Ajan bağlantıları ekranı** · S · bağımlı: AP-4.3
+  - Nasıl: MCP adresi, ajan anahtarı üretimi, istemci başına kurulum parçacıkları.
+  - Bitti: Parçacıkla kurulum çalışıyor.
+- [ ] **AP-4.7 · PlanAsistan bağları** · M · bağımlı: AP-3.4
+  - Nasıl: Takvimde rutin zamanları ve karar tarihleri; asistana salt okunur araçlar (yalnız alan açıkken ve kişisel
+    sağlayıcıyla); ayrı haftalık özet. Kurumsal proxy'ye bu veri gitmez.
+  - Bitti: Alan kapalıyken hiçbir yerde Ajan Paneli verisi görünmüyor (testli).
+
+**Çıkış ölçütü:** A/B'de görev paketiyle görev başına token belirgin düşük; yeniden çalışma ve review reddi artmamış.
+
+## M5 — Onaylı yazma ve iş verme · 0.6.0
+
+- [ ] **AP-5.1 · MCP yazma araçları ve onay kuyruğu** · L — durum bildir, karar iste, tek satır ilerleme notu;
+  panelde onay.
+- [ ] **AP-5.2 · OAuth** · L — MCP yetkilendirme belirtimine uygun; OAuth isteyen istemciler için.
+- [ ] **AP-5.3 · İş verme bağdaştırıcıları** · L — GitHub (issue, etiket, atama, yorumla çağırma), rutin başlatma,
+  Managed Agents; masaüstünden yerel CLI (`claude -p`, `codex exec`).
+- [ ] **AP-5.4 · Bütçe sınırları** · M — koşu, gün ve proje; yaklaşınca sinyal, aşınca iş verme durur.
+- [ ] **AP-5.5 · Denetim günlüğü** · S — paneldeki her yazma ve iş verme kaydı.
+- [ ] **AP-5.6 · Md üretimi** · M — panel durumundan profildeki şablonla pano ve durum dosyaları; göçün ön koşulu.
+
+**Çıkış ölçütü:** Bir projede bir hafta boyunca iş verme ve durum yazma panelden; md dosyaları panelle tutarlı.
+
+## M6 — İlk göç · 1.0.0
+
+- [ ] **AP-6.1 · Göç planı** · S — proje başına sıra ve geri dönüş yolu.
+- [ ] **AP-6.2 · Göç aracı** · M — md ve GitHub'dan panele tam içe aktarma; panelden md'ye geri yazma.
+- [ ] **AP-6.3 · Ajan talimatlarının geçişi** · S — izlenen projenin kendi deposunda yapılır, bu depoda değil.
+- [ ] **AP-6.4 · Kararlılık dönemi** · S — iki hafta; token ve maliyet başlangıç değerleriyle karşılaştırılır.
+
+**Çıkış ölçütü:** Bir projenin işleri panelden yürüyor; geri dönüş bir kez denenmiş.
+
+## M7 — Yeni araçlar · 1.x
+
+Her biri: katalog kaydı + bağdaştırıcı + sentetik fikstür; şema değişmez.
+
+- [ ] **AP-7.1 · Copilot** — GitHub bot olayları, görev API'si, MCP için statik başlık.
+- [ ] **AP-7.2 · Cursor** — webhook ve bulut ajan API'si.
+- [ ] **AP-7.3 · Gemini CLI, Antigravity, Jules** — OTel, hook, MCP; Jules API.
+- [ ] **AP-7.4 · Managed Agents gözlemi** — imzalı webhook'lar.

@@ -1,0 +1,214 @@
+# Ajan Paneli — tasarım
+
+Yapay zekâ ajanlarıyla geliştirilen projeleri tek yerden izlemek için PlanAsistan içinde ayrı, girişle açılan bir
+alan. Yol haritası, kilometre taşları ve görevler: [`AJAN_PANELI_PLANI.md`](AJAN_PANELI_PLANI.md).
+
+## İlkeler
+
+- **Önce gözlem.** İlk sürümler yalnız okur; izlenen depolara, dosyalara ve ajanlara hiçbir şey yazmaz. Yazma ve iş
+  verme, gözlem dönemi (pilot) ölçütleri karşılandıktan sonra gelir.
+- **Önce belirlenimci veri.** GitHub olayları, git trailer'ları ve araçların kendi telemetrisi kodla toplanır; LLM
+  tokeni harcanmaz. LLM yalnız istenen özetlerde ve ham veriden değil hazır özetlerden çalışır.
+- **Projeden bağımsız.** Depoda izlenen projelere ait hiçbir bilgi bulunmaz: depo adı, etiket öneki, dosya yolu, kişi,
+  ölçüm değeri. Projeye özgü her şey veritabanındaki **proje profilinde** durur. Testler yalnız sentetik veriyle
+  yazılır.
+- **Araçtan bağımsız.** Claude Code, Codex ve ileride eklenecek araçlar bir **çalışma ortamı kataloğunda** tanımlanır.
+  Yeni araç eklemek = katalog kaydı + bağdaştırıcı; şema değişmez.
+- **Ayrı veri.** Alanın verisi iş çalışma alanından ayrı bir Supabase projesindedir. Haftalık rapor, kurumsal
+  asistan ve kurumsal AI proxy'si bu veriyi görmez (bağlar için bkz. "PlanAsistan ile bağlar").
+- **Ana ölçüt token.** Panelin amacı, ajanın görev başına okuduğu bağlamı ve araç tanımlarını küçültmek, kayıt tutma
+  işini koda almaktır. Her aşama önce ölçer; ölçülmeden hiçbir proje panele taşınmaz.
+
+## Mimari
+
+```
+GitHub App (salt okunur) ──webhook──▶ ingest-github ┐
+Claude Code / Codex OTel ──OTLP/JSON─▶ ingest-otlp   ├─▶ inbox ─▶ bağdaştırıcılar ─▶ ortak tablolar ─▶ zamanlanmış işler
+Hook / notify (isteğe bağlı) ────────▶ ingest-hook   ┘                                                (sinyal, özet, saklama)
+                                                                                    │
+                                           PlanAsistan › Ajan Paneli (web + masaüstü) ◀── RLS (aal2)
+```
+
+- **Uygulama.** Ajan Paneli ayrı yüklenen bir parçadır (React.lazy); bağlantı tanımlı değilse indirilmez ve menüde
+  görünmez. Bağlantı bilgisi (Supabase adresi + publishable anahtar) Vercel ortamına konmaz; her cihazda ayrıca
+  girilir ve yalnız o cihazda saklanır. Derleme bayrağıyla (`VITE_AJAN_PANELI=0`) modül derlemeden tamamen
+  çıkarılabilir.
+- **Ayrı Supabase projesi.** Postgres, Auth, Edge Function'lar ve zamanlanmış işler (pg_cron + pg_net). Vercel'deki
+  sunucu fonksiyonu sayısı değişmez.
+- **İki adımlı alış.** Gelen ham olay kırpılarak `inbox`a yazılır (tekilleştirme anahtarıyla). Bağdaştırıcılar
+  ardından ortak tabloları üretir. Proje profili değişirse olaylar inbox'tan yeniden işlenir.
+- **Ortak çekirdek.** Bağdaştırıcılar, durum makinesi, kayıt bağlama, sinyal kuralları ve profil doğrulayıcı saf
+  TypeScript'tir (Node ve Deno API'si kullanmaz). Edge Function'lar ve web aynı kodu kullanır; testler vitest ile
+  çalışır.
+
+## Güvenlik
+
+- **Giriş.** Supabase Auth, e-posta + parola. Yeni kayıt kapalıdır; kullanıcı Supabase panosundan oluşturulur. İlk
+  girişte TOTP kaydı zorunludur; veri yalnız iki aşamalı doğrulanmış oturumla (`aal2`) okunur.
+- **Veritabanı kuralları.** Her tabloda iki politika: `aal2` isteyen kısıtlayıcı (restrictive) politika ve çalışma
+  alanı üyeliği isteyen politika. `anon` rolüne hiçbir tabloda yetki yoktur. Edge Function'lar servis anahtarını
+  yalnız kendi ortamında kullanır; tarayıcıya hiçbir gizli değer gitmez.
+- **Webhook.** GitHub olayları `X-Hub-Signature-256` ile sabit zamanlı karşılaştırmayla doğrulanır; `X-GitHub-Delivery`
+  ile tekilleştirilir.
+- **Alma anahtarı.** Telemetri ve hook kaynakları kaynak başına bir anahtar kullanır. Anahtar yalnız kendi kaynağına
+  kayıt ekler, hiçbir şey okuyamaz; veritabanında SHA-256 özeti tutulur, bir kez gösterilir, iptal edilebilir ve hız
+  sınırına tabidir. Bu sayede bulut ortam değişkeninde durması kabul edilebilir bir risktir.
+- **Saklanmayanlar.** Prompt, kod, diff, yorum metni, araç girdisi ve çıktısı saklanmaz. Her bağdaştırıcı bir izinli
+  alan listesiyle çalışır; listede olmayan alan inbox'a bile yazılmaz. Yorumlardan yalnız yazar, yazar türü (insan,
+  ajan, bot) ve zaman alınır.
+- **Saklama süresi.** `inbox`: 30 gün (telemetri 7 gün). `telemetry_events`: 30 gün. Koşu, tüketim, sinyal ve günlük
+  özetler kalıcıdır.
+- **Yedek.** Ücretsiz planda indirilebilir yedek yoktur; panelden haftalık JSON dışa aktarma yapılır.
+
+## Veri modeli
+
+Bütün tablolarda `workspace_id` ve yukarıdaki RLS politikaları bulunur. Pilotta tek kullanıcı vardır; model çok
+kullanıcıya açılabilir.
+
+| Katman | Tablo | Ana alanlar |
+|---|---|---|
+| Meta | `meta` | `schema_version` |
+| Ayar | `workspaces`, `members` | ad; üye, rol (`owner`, `viewer`) |
+| | `projects` | `slug`, ad, `profile` (jsonb), `profile_version`, `notes` (projeye özel kabul değerleri burada durur) |
+| | `sources` | tür (`github`, `otlp`, `hook`), ayar, `key_hash`, `revoked_at`, son olay, son hata |
+| | `agents` | ad, çalışma ortamı, model, rol, eşleme kuralları, bütçe |
+| Alış | `inbox` | kaynak, tür, `dedupe_key` (tekil), kırpılmış yük, işlenme zamanı, hata |
+| Ortak | `work_items` | `key`, başlık, `state`, `source_state`, öncelik, kilometre taşı, sahip ajan, etiketler, üst iş, adres |
+| | `work_item_events` | durum değişimi, etiket, atama; önceki ve yeni değer, yapan, yapan türü |
+| | `runs` | ajan, çalışma ortamı, `session_ref`, tetikleyici, `state`, bayraklar, iş, başlangıç, bitiş, son sinyal, model |
+| | `attempts` | iş, koşu, sıra, tür (`implement`, `ci_fix`, `review_fix`, `retry`), sonuç |
+| | `artifacts` | tür (dal, commit, PR, kontrol, oturum bağlantısı, belge), dış kimlik, adres, sha, durum, bağ güveni |
+| | `reviews` | PR, inceleyen, inceleyen türü, yazardan bağımsız mı, karar, zaman |
+| | `decisions` | `key`, başlık, durum, isteyen, istenme zamanı, son tarih, karar veren, karar zamanı |
+| Tüketim | `usage` | koşu × model: girdi, çıktı, önbellek okuma ve yazma tokeni, tutar, aktif süre |
+| | `telemetry_events` | koşu, zaman, ad, izinli öznitelikler (güne göre bölümlü) |
+| Türetilen | `signals` | tür, önem, konu, açılış, son görülme, kapanış, kanıt, "gördüm" zamanı |
+| | `daily_rollups` | proje × ajan × gün metrikleri |
+
+**İş öğesi durumları:** `backlog → ready → claimed → in_progress → in_review ⇄ changes_requested → accepted → done`;
+her noktadan `blocked` ve `canceled`. `accepted` = profildeki "bitti" kuralı karşılandı (ör. merge + CI yeşil).
+Kaynağın kendi durumu `source_state`te ayrıca tutulur.
+
+**Koşu durumları:** `queued → working ⇄ blocked{approval | input | auth | plan | budget} → awaiting_followup`;
+bitiş durumları `succeeded`, `failed`, `canceled`, `expired`, `rejected`. Biten koşu yeniden açılmaz; yeniden
+deneme, CI düzeltmesi ve review dönüşü yeni bir `attempt`tır. `stale` ve `retrying` durum değil, bayraktır.
+
+## Proje profili
+
+Profil, `projects.profile` alanında JSON olarak durur ve çekirdekteki doğrulayıcıyla denetlenir. Depoda yalnız
+şeması ve sentetik bir örneği bulunur.
+
+| Alan | Ne tanımlar |
+|---|---|
+| `repos` | İzlenen depolar |
+| `workItemKey` | İş kimliği desenleri ve aranacağı yerler (dal adı, PR başlığı, commit mesajı) |
+| `states` | Etiket öneki → ortak durum eşlemesi |
+| `boards` | Markdown pano dosyaları: yol, biçim (tablo ya da onay kutulu liste), sütunlar, durum eşlemesi |
+| `catalogs` | JSON kataloglar: yol, öğe yolu, alan eşlemesi |
+| `decisions` | Kararların okunacağı etiket ya da dosyalar |
+| `agentRules` | Dal öneki, trailer, bot hesabı → ajan |
+| `sessionLinks` | Commit trailer adları ve PR gövdesindeki oturum bağlantısı desenleri |
+| `doneRule` | "Bitti" kuralı |
+| `signals` | Sinyal eşiklerinin projeye özel değerleri |
+
+Sentetik örnek:
+
+```json
+{
+  "repos": ["ornek-kurum/ornek-uygulama"],
+  "workItemKey": { "patterns": ["#(\\d+)", "\\b(GRV-\\d+)\\b"], "in": ["branch", "pr_title", "commit"] },
+  "states": { "labelPrefix": "durum:", "map": { "hazir": "ready", "yapiliyor": "in_progress", "incelemede": "in_review" } },
+  "boards": [{ "path": "docs/PANO.md", "format": "table", "columns": { "key": "Kimlik", "title": "İş", "state": "Durum" },
+               "stateMap": { "Yapılacak": "ready", "Sürüyor": "in_progress", "Bitti": "done" } }],
+  "agentRules": [{ "branchPrefix": "claude/", "runtime": "claude_code" }, { "branchPrefix": "codex/", "runtime": "codex" }],
+  "sessionLinks": { "trailers": ["Claude-Session"] },
+  "doneRule": "merged_and_ci_green"
+}
+```
+
+## Bağdaştırıcılar
+
+Her bağdaştırıcı saf bir fonksiyondur: `normalize(ham olay, profil, bağlam) → ortak kayıtlar`. Aynı girdi her zaman
+aynı çıktıyı verir; bu yüzden altın çıktılarla test edilir ve inbox'tan yeniden işlenebilir.
+
+| Bağdaştırıcı | Kaynak | Ürettiği |
+|---|---|---|
+| `github` | issue, etiket, PR, review, push (trailer'lar dahil), check, workflow | iş, olay, çıktı, review, karar |
+| `markdown` | Profilde tanımlı pano dosyası (değiştiği push'ta okunur) | iş, durum |
+| `json-catalog` | Profilde tanımlı JSON katalog | iş |
+| `otel-claude-code`, `otel-codex`, `otel-genai` | OTLP/HTTP JSON log ve metrikleri | koşu, tüketim, telemetri olayı |
+| `hook-claude-code`, `notify-codex` | Hook ve bildirim yükleri (isteğe bağlı) | koşu durumu |
+
+**Kayıtları bağlama.** İş kimliği dal adından, PR başlığından ya da commit mesajından; oturum commit trailer'ından,
+PR gövdesindeki bağlantıdan ya da telemetrideki oturum kimliğinden bulunur. Her bağın güveni saklanır: `kesin`
+(kimlik birebir), `desen` (profildeki desenle), `tahmin` (zaman ve dal yakınlığıyla). Tahmin bağları ekranda
+işaretlenir.
+
+## Çalışma ortamı kataloğu
+
+| Çalışma ortamı | Gözlem kanalları | Oturum kimliği | İş verme (M5) |
+|---|---|---|---|
+| `claude_code` (yerel, bulut, rutin) | GitHub, OTel, hook | `Claude-Session` trailer'ı, PR bağlantısı, OTel `session.id` | rutin başlatma, `claude -p`, Managed Agents |
+| `codex` (CLI) | GitHub, OTel, notify | OTel oturum kimliği | `codex exec`, app-server |
+| `codex_cloud` | GitHub | PR gövdesindeki görev bağlantısı | `@codex` |
+| `copilot`, `cursor`, `gemini`, `jules`, `antigravity`, `managed_agents` | Katalogda tanımlı, bağdaştırıcısı M7'de | | |
+| `unknown` | GitHub | — | — |
+
+Katalog kaydı şunları tutar: görünen ad, bot hesapları, dal önekleri, oturum bağlantısı desenleri, desteklenen gözlem
+ve iş verme kanalları.
+
+## Sinyaller
+
+Sinyaller LLM'siz kurallardır ve zamanlanmış olarak çalışır. Her kural kanıt kaydıyla döner. Eşikler varsayılan
+değerlidir; profilde değiştirilebilir.
+
+| Sinyal | Kural |
+|---|---|
+| `duplicate_run` | Aynı işte birden fazla canlı koşu ya da açık PR |
+| `done_without_evidence` | Merge ve yeşil CI yokken kapanış ya da panoda bitti |
+| `self_review` | Onay veren, yazarla aynı ajan ya da aynı çalışma ortamı |
+| `ci_repeat_fail` | Aynı kontrol aynı PR'da 2+ kez kırıldı |
+| `stale_run` | `working` koşuda N dakikadır sinyal yok |
+| `idle_routine` | Zamanlanmış koşu çıktı üretmeden bitti |
+| `decision_age` | Bekleyen karar N günden eski |
+| `trace_gap` | PR'da iş kimliği ya da oturum bağlantısı yok |
+| `compaction_storm` | Bir koşuda N'den fazla bağlam sıkıştırma |
+| `budget` | Koşu ya da gün maliyeti eşiği aştı |
+| `file_conflict` | İki açık PR aynı dosyaya dokunuyor |
+| `source_mismatch` | Pano dosyası ile GitHub farklı durum gösteriyor |
+
+## Ekranlar
+
+1. **Giriş:** e-posta + parola; ilk girişte TOTP kaydı.
+2. **Genel bakış:** proje kartları — canlı koşular, bekleyen kararlar, açık sinyaller, bugünkü maliyet, izlenebilirlik
+   kapsamı.
+3. **Pano:** ortak durum sütunları; kaynağın kendi durumu küçük etiketle.
+4. **İş ayrıntısı:** zincir zaman çizelgesi (durum değişimleri, koşular, commit'ler, PR, CI, review, merge), maliyet,
+   sinyaller.
+5. **Koşular:** canlı ve geçmiş koşular; durum, son sinyalden beri süre, token, önbellek isabeti, sıkıştırma sayısı.
+6. **Ajanlar:** tamamlanan iş başına maliyet, yeniden çalışma oranı, review reddi, çevrim süresi.
+7. **Sinyaller:** önem, kanıt, "gördüm" işareti.
+8. **Kararlar:** yaşına göre sıralı bekleyen kararlar.
+9. **İzlenebilirlik:** zincirin her halkası için kapsam ve boşluk listesi.
+10. **Kaynaklar ve ayarlar:** bütün ayarlar burada — projeler ve profil düzenleyici, kaynaklar ve sağlıkları, alma
+    anahtarları, ajanlar, saklama süreleri, dışa aktarma. Başka ekran ayar alanı taşımaz.
+
+İş kimliği bir düğmedir ve iş ayrıntısını açar; GitHub'a giden bağlantı ayrıntı ekranındadır.
+
+## PlanAsistan ile bağlar (M4)
+
+- **Takvim:** rutin zamanları ve karar son tarihleri, yalnız alan açıkken.
+- **Asistan:** Ajan Paneli verisine salt okunur araçlar, yalnız alan açıkken ve kişisel bir sağlayıcı seçiliyken;
+  kurumsal AI proxy'si üzerinden bu veri gönderilmez.
+- **Haftalık:** iş raporuna karışmayan ayrı bir haftalık özet.
+
+## Token hedefleri
+
+Pilot dönemi başlangıç değerlerini ölçer: oturum başına başlangıç bağlamı, görev başına token ve maliyet, önbellek
+isabet oranı. M4 hedefleri:
+
+| Kalem | Hedef |
+|---|---|
+| Görev başına bağlam | Görev paketi en fazla ~1K token |
+| Ajanın gördüğü araç tanımları | Toplam en fazla ~2K token (karşılaştırma: yaygın proje yönetimi MCP sunucuları 17K–30K) |
+| Kayıt tutma (pano, durum, rapor) | Kod üretir; ajan yalnız tek satır durum yazar |
