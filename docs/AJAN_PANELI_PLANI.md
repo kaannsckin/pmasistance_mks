@@ -17,7 +17,7 @@ tutar. Görev bitince onay kutusu işaretlenir ve kilometre taşı tablosu günc
 
 | | Kilometre taşı | Modül sürümü | Hedef | Durum |
 |---|---|---|---|---|
-| M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Sürüyor (1/10) |
+| M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Sürüyor (2/10) |
 | M1 | GitHub gözlemi | 0.2.0 | İşler, PR'lar, CI ve review'lar panelde; izlenebilirlik ölçülüyor | Plan |
 | M2 | Telemetri | 0.3.0 | Koşular, token ve maliyet panelde | Plan |
 | M3 | Sinyaller ve özet | 0.4.0 | Erken uyarılar, günlük özet, saklama; **pilot sürümü** | Plan |
@@ -78,9 +78,12 @@ Hedef: girişle açılan, verisi kurallarla korunan, boş ama gezilebilir bir al
     (modül sürümünü döner). Kurallar `agent-panel/yapi.test.ts`te.
   - Bitti: Düzen tasarım belgesinde ("Depo düzeni"); `tsc` ve vitest çekirdeği kapsıyor; Deno 2 ile `deno check` ve
     yerel çalıştırma geçti; Supabase CLI ayarı okudu. Uzak projede paketleme AP-0.10'da doğrulanır.
-- [ ] **AP-0.2 · Çekirdek tipler ve durum makineleri** · S · bağımlı: AP-0.1
-  - Nasıl: `WorkItemState`, `RunState`, bayraklar, geçiş tabloları ve `canTransition` saf fonksiyonları.
-  - Bitti: Geçersiz geçiş reddediliyor, biten koşu yeniden açılamıyor (testli).
+- [x] **AP-0.2 · Çekirdek tipler ve durum makineleri** · S · bağımlı: AP-0.1
+  - Nasıl: `_shared/core/states.ts`: `WorkItemState`, `RunState`, engel nedenleri, bayraklar; tanımı kurulurken
+    doğrulanan `defineMachine` ile iki makine; `classify` (gözlem: `same`, `flow`, `reopen`, `invalid`) ve `can`
+    (panelin kendi yazacağı geçişler için katı denetim).
+  - Bitti: Geçersiz geçiş reddediliyor, biten koşu yeniden açılamıyor, çıkmaz durum yok (testli); çekirdek Deno'nun
+    katı denetiminden de geçiyor (CI).
 - [ ] **AP-0.3 · Şema 0001: meta ve ayar tabloları** · M · bağımlı: AP-0.1
   - Nasıl: `meta`, `workspaces`, `members`, `projects` (`profile`, `notes` dahil), `sources`, `agents`; `is_member(ws)`
     yardımcısı; her tabloda kısıtlayıcı `aal2` politikası + üyelik politikası; `anon`dan bütün yetkiler alınır.

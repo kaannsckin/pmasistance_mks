@@ -66,7 +66,8 @@ utils/agentPanel/                 web tarafı: bağlantı ve istemci (AP-0.5)
 - **İnce giriş.** Fonksiyon klasöründe yalnız `index.ts` (gerekirse `deno.json`) bulunur; giriş yalnız `../_shared/`,
   `jsr:` ve `npm:` içe alır. Mantık ve testi `_shared/core`tadır.
 - **Tür denetimi.** Deno'ya özgü dosyalar (`functions/*/index.ts`, `_shared/deno/`) kök `tsconfig.json`'dan
-  dışlanır; CI'daki `edge-fonksiyonlari` işi girişleri `deno check` ile denetler. `_shared` doğrudan dosya içermez
+  dışlanır; CI'daki `edge-fonksiyonlari` işi girişleri ve bütün çekirdeği `deno check` ile denetler. Deno katı
+  (`strict`) denetler, kök `tsconfig` denetlemez: çekirdek ikisinden de geçmelidir. `_shared` doğrudan dosya içermez
   (dışlama kalıbı onu da kapsardı).
 - **Testler** vitest ile, test ettikleri dosyanın yanında (`*.test.ts`).
 
@@ -114,13 +115,22 @@ kullanıcıya açılabilir.
 | Türetilen | `signals` | tür, önem, konu, açılış, son görülme, kapanış, kanıt, "gördüm" zamanı |
 | | `daily_rollups` | proje × ajan × gün metrikleri |
 
+Geçiş tabloları `_shared/core/states.ts`tedir; aşağısı özetidir.
+
 **İş öğesi durumları:** `backlog → ready → claimed → in_progress → in_review ⇄ changes_requested → accepted → done`;
-her noktadan `blocked` ve `canceled`. `accepted` = profildeki "bitti" kuralı karşılandı (ör. merge + CI yeşil).
-Kaynağın kendi durumu `source_state`te ayrıca tutulur.
+her etkin durumdan `blocked` ve `canceled`. `accepted` = profildeki "bitti" kuralı karşılandı (ör. merge + CI yeşil).
+Engel kalkınca iş kaldığı yere döner, `accepted` ya da `done`a atlayamaz. `done` ve `canceled` yeniden açılabilir
+(`backlog`, `ready`, `in_progress`). Kaynağın kendi durumu `source_state`te ayrıca tutulur.
+
+**Gözlemde geçiş sınıfları:** `same`, `flow` (izinli), `reopen` (yeniden açılış), `invalid`. Kaynağın söylediği durum
+her zaman kaydedilir; `invalid` geçiş reddedilmez, sinyal adayıdır (ör. `ready → done` kanıtsız bitti). Katı denetim
+(`can`) yalnız panelin kendi yazacağı geçişler içindir (M5).
 
 **Koşu durumları:** `queued → working ⇄ blocked{approval | input | auth | plan | budget} → awaiting_followup`;
-bitiş durumları `succeeded`, `failed`, `canceled`, `expired`, `rejected`. Biten koşu yeniden açılmaz; yeniden
-deneme, CI düzeltmesi ve review dönüşü yeni bir `attempt`tır. `stale` ve `retrying` durum değil, bayraktır.
+bitiş durumları `succeeded`, `failed`, `canceled`, `expired`, `rejected`. `blocked` koşunun nedeni zorunludur, başka
+durumda neden olmaz. Biten koşu yeniden açılmaz: bitmiş koşudan sonra gelen olay yeni bir koşu ya da deneme başlatır;
+yeniden deneme, CI düzeltmesi ve review dönüşü yeni bir `attempt`tır. `stale` ve `retrying` durum değil, bayraktır ve
+bitmiş koşuda düşer.
 
 ## Proje profili
 
