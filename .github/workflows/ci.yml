@@ -45,6 +45,21 @@ jobs:
       - name: Kurumsal verinin dağıtıma girmediğini doğrula
         run: node scripts/check-public-data.mjs --ocr dist dist-mcp dist-pilot dist-local
 
+  edge-fonksiyonlari:
+    # Ajan Paneli Edge Function girişleri Deno ile tür denetiminden geçer; ortak çekirdek
+    # kök tür denetiminde ve vitest'te de çalışır (docs/AJAN_PANELI.md › Depo düzeni)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DENO_NO_UPDATE_CHECK: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Tür denetimi
+        run: deno check agent-panel/supabase/functions/*/index.ts
+
   veritabani:
     # supabase/schema.sql gerçek PostgreSQL'de iki kez (yükseltme) çalışır; rol ve kapsam kuralları denetlenir
     runs-on: ubuntu-latest

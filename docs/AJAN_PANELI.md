@@ -38,8 +38,37 @@ Hook / notify (isteğe bağlı) ────────▶ ingest-hook   ┘   
 - **İki adımlı alış.** Gelen ham olay kırpılarak `inbox`a yazılır (tekilleştirme anahtarıyla). Bağdaştırıcılar
   ardından ortak tabloları üretir. Proje profili değişirse olaylar inbox'tan yeniden işlenir.
 - **Ortak çekirdek.** Bağdaştırıcılar, durum makinesi, kayıt bağlama, sinyal kuralları ve profil doğrulayıcı saf
-  TypeScript'tir (Node ve Deno API'si kullanmaz). Edge Function'lar ve web aynı kodu kullanır; testler vitest ile
-  çalışır.
+  TypeScript'tir (Node ve Deno API'si kullanmaz). Edge Function'lar ve web aynı dosyaları kullanır; testler vitest ile
+  çalışır. Yeri ve kuralları: "Depo düzeni".
+
+## Depo düzeni
+
+```
+agent-panel/
+├── yapi.test.ts                  bu bölümdeki kuralları denetler
+└── supabase/                     Ajan Paneli'nin Supabase projesi: npx supabase --workdir agent-panel <komut>
+    ├── config.toml               her fonksiyonun verify_jwt kararı açıkça burada
+    ├── migrations/               şema (AP-0.3)
+    ├── tests/                    RLS testleri (AP-0.4)
+    └── functions/
+        ├── _shared/core/         saf çekirdek; web (Vite) ve Deno aynı dosyaları kullanır
+        ├── _shared/deno/         yalnız Edge Function'a özgü yardımcılar (ortam değişkeni, supabase-js istemcisi)
+        └── <fonksiyon>/index.ts  ince Deno girişi
+components/agentPanel/            arayüz (AP-0.6)
+utils/agentPanel/                 web tarafı: bağlantı ve istemci (AP-0.5)
+```
+
+- **Tek kopya.** Çekirdek, Supabase'in paylaşılan kod için belgelediği `functions/_shared/` altındadır; web onu
+  `@/agent-panel/supabase/functions/_shared/core/…` yoluyla içe alır. Kopyalama ya da eşitleme adımı yoktur.
+  Fonksiyon klasörü dışından içe alma Supabase'de belgelenmediği için çekirdek `utils/` altına konmadı.
+- **Saflık.** Çekirdek yalnız kendi içinden ve `.ts` uzantılı göreli yolla içe alır (Deno uzantı ister); paket içe
+  almaz; `Deno`, `process`, `window`, `document`, `localStorage` kullanmaz. Fetch API (`Request`, `Response`) serbesttir.
+- **İnce giriş.** Fonksiyon klasöründe yalnız `index.ts` (gerekirse `deno.json`) bulunur; giriş yalnız `../_shared/`,
+  `jsr:` ve `npm:` içe alır. Mantık ve testi `_shared/core`tadır.
+- **Tür denetimi.** Deno'ya özgü dosyalar (`functions/*/index.ts`, `_shared/deno/`) kök `tsconfig.json`'dan
+  dışlanır; CI'daki `edge-fonksiyonlari` işi girişleri `deno check` ile denetler. `_shared` doğrudan dosya içermez
+  (dışlama kalıbı onu da kapsardı).
+- **Testler** vitest ile, test ettikleri dosyanın yanında (`*.test.ts`).
 
 ## Güvenlik
 

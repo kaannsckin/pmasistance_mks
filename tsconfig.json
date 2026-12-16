@@ -33,6 +33,8 @@
     "dist-pilot",
     "dist-local",
     "release",
-    ".cache"
+    ".cache",
+    "agent-panel/supabase/functions/*/index.ts",
+    "agent-panel/supabase/functions/_shared/deno"
   ]
 }

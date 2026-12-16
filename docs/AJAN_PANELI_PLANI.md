@@ -17,7 +17,7 @@ tutar. Görev bitince onay kutusu işaretlenir ve kilometre taşı tablosu günc
 
 | | Kilometre taşı | Modül sürümü | Hedef | Durum |
 |---|---|---|---|---|
-| M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Plan |
+| M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Sürüyor (1/10) |
 | M1 | GitHub gözlemi | 0.2.0 | İşler, PR'lar, CI ve review'lar panelde; izlenebilirlik ölçülüyor | Plan |
 | M2 | Telemetri | 0.3.0 | Koşular, token ve maliyet panelde | Plan |
 | M3 | Sinyaller ve özet | 0.4.0 | Erken uyarılar, günlük özet, saklama; **pilot sürümü** | Plan |
@@ -72,12 +72,12 @@ Sıra katıdır: bir kilometre taşı çıkış ölçütleri karşılanınca bir
 
 Hedef: girişle açılan, verisi kurallarla korunan, boş ama gezilebilir bir alan.
 
-- [ ] **AP-0.1 · Modül iskeleti ve dizin kararı** · S · bağımlı: —
-  - Nasıl: Önerilen düzen: çekirdek `utils/agentPanel/`, arayüz `components/agentPanel/`, Supabase projesi
-    `agentPanel/supabase/` (`supabase --workdir agentPanel`). Küçük bir deneme fonksiyonuyla Edge Function paketinin
-    çekirdeği dizin dışından içe alıp alamadığı denenir; alamıyorsa çekirdeği `functions/_shared/core/`a kopyalayan
-    bir betik ve iki kopyanın aynı olduğunu denetleyen test eklenir.
-  - Bitti: Düzen bu belgeye işlenmiş; `tsc` ve vitest yeni dizinleri kapsıyor.
+- [x] **AP-0.1 · Modül iskeleti ve dizin kararı** · S · bağımlı: —
+  - Nasıl: Çekirdek tek kopya olarak `agent-panel/supabase/functions/_shared/core/`da; web aynı dosyaları içe alır,
+    kopyalama yok. Deno girişleri kök `tsc`ten dışlanır, CI'da `deno check` ile denetlenir. İlk fonksiyon `health`
+    (modül sürümünü döner). Kurallar `agent-panel/yapi.test.ts`te.
+  - Bitti: Düzen tasarım belgesinde ("Depo düzeni"); `tsc` ve vitest çekirdeği kapsıyor; Deno 2 ile `deno check` ve
+    yerel çalıştırma geçti; Supabase CLI ayarı okudu. Uzak projede paketleme AP-0.10'da doğrulanır.
 - [ ] **AP-0.2 · Çekirdek tipler ve durum makineleri** · S · bağımlı: AP-0.1
   - Nasıl: `WorkItemState`, `RunState`, bayraklar, geçiş tabloları ve `canTransition` saf fonksiyonları.
   - Bitti: Geçersiz geçiş reddediliyor, biten koşu yeniden açılamıyor (testli).
@@ -88,7 +88,7 @@ Hedef: girişle açılan, verisi kurallarla korunan, boş ama gezilebilir bir al
   - Bitti: Migration iki kez çalışıyor; AP-0.4 testleri geçiyor.
 - [ ] **AP-0.4 · CI'da veritabanı ve RLS testleri** · M · bağımlı: AP-0.3
   - Nasıl: `ci.yml`e yeni iş: Supabase CLI ile veritabanını başlat, migration'ları iki kez uygula,
-    `agentPanel/supabase/tests/rls_test.sql` çalıştır. Senaryolar: `anon`, `aal1` oturum, üye olmayan `aal2`, sahip
+    `agent-panel/supabase/tests/rls_test.sql` çalıştır. Senaryolar: `anon`, `aal1` oturum, üye olmayan `aal2`, sahip
     `aal2`; okuma ve yazma.
   - Bitti: CI yeşil; bir politika bilerek bozulunca kırmızıya dönüyor (bir kez denenip PR'da not edilir).
 - [ ] **AP-0.5 · Cihaz başına bağlantı ayarı** · S · bağımlı: AP-0.1
@@ -119,7 +119,8 @@ Hedef: girişle açılan, verisi kurallarla korunan, boş ama gezilebilir bir al
     adresleri: Vercel ve masaüstü yerel adresi), kullanıcının panodan oluşturulması, migration ve dağıtım komutları.
     AGENTS.md'ye "Ajan Paneli" kuralları: depoda proje bilgisi yok, fikstürler sentetik, ayarlar tek yerde, iş kimliği
     düğmesi.
-  - Bitti: Belgeyle sıfırdan kurulum bir kez baştan sona yapılmış.
+  - Bitti: Belgeyle sıfırdan kurulum bir kez baştan sona yapılmış; uzak projede `health` doğru sürümü dönüyor
+    (Supabase CLI paketlemesinin doğrulaması).
 
 **Çıkış ölçütü:** Web ve masaüstünde giriş + TOTP çalışıyor; `anon` ve `aal1` hiçbir tabloyu okuyamıyor (CI); modül
 ana pakete girmiyor; açık veri denetimi temiz.

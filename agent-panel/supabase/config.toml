@@ -1,0 +1,10 @@
+# Ajan Paneli'nin Supabase projesi (PlanAsistan'ın iş bulutundan ayrı).
+# Komutlar depo kökünden çalışır: npx supabase --workdir agent-panel <komut>
+# Düzen ve kurallar: docs/AJAN_PANELI.md › Depo düzeni
+project_id = "ajan-paneli"
+
+# Her fonksiyonun JWT kararı burada açıkça yazılır (agent-panel/yapi.test.ts denetler).
+
+[functions.health]
+# Herkese açık: yalnız modül sürümünü döner, veri okumaz.
+verify_jwt = false
