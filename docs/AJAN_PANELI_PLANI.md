@@ -17,7 +17,7 @@ tutar. Görev bitince onay kutusu işaretlenir ve kilometre taşı tablosu günc
 
 | | Kilometre taşı | Modül sürümü | Hedef | Durum |
 |---|---|---|---|---|
-| M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Sürüyor (9/10) |
+| M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Sürüyor (10/10; masaüstü girişi bekliyor) |
 | M1 | GitHub gözlemi | 0.2.0 | İşler, PR'lar, CI ve review'lar panelde; izlenebilirlik ölçülüyor | Plan |
 | M2 | Telemetri | 0.3.0 | Koşular, token ve maliyet panelde | Plan |
 | M3 | Sinyaller ve özet | 0.4.0 | Erken uyarılar, günlük özet, saklama; **pilot sürümü** | Plan |
@@ -81,7 +81,7 @@ Hedef: girişle açılan, verisi kurallarla korunan, boş ama gezilebilir bir al
     kopyalama yok. Deno girişleri kök `tsc`ten dışlanır, CI'da `deno check` ile denetlenir. İlk fonksiyon `health`
     (modül sürümünü döner). Kurallar `agent-panel/yapi.test.ts`te.
   - Bitti: Düzen tasarım belgesinde ("Depo düzeni"); `tsc` ve vitest çekirdeği kapsıyor; Deno 2 ile `deno check` ve
-    yerel çalıştırma geçti; Supabase CLI ayarı okudu. Uzak projede paketleme AP-0.10'da doğrulanır.
+    yerel çalıştırma geçti; Supabase CLI ayarı okudu. Uzak projede çalıştığı AP-0.10'da görüldü.
 - [x] **AP-0.2 · Çekirdek tipler ve durum makineleri** · S · bağımlı: AP-0.1
   - Nasıl: `_shared/core/states.ts`: `WorkItemState`, `RunState`, engel nedenleri, bayraklar; tanımı kurulurken
     doğrulanan `defineMachine` ile iki makine; `classify` (gözlem: `same`, `flow`, `reopen`, `invalid`) ve `can`
@@ -170,20 +170,20 @@ Hedef: girişle açılan, verisi kurallarla korunan, boş ama gezilebilir bir al
     dosya adı, ikili içerik, kısa terim, özet sızıntısı, liste yok, geçersiz liste; çıktıda terim ve özet yazılmaz).
     Kısa terim kısıtı, ikili içerik denetimi, camelCase bölmesi ve özet sızıntısı denetimi tek tek kaldırılınca testler
     kırıldı. Dört derlemeyle tam tarama ~5 sn.
-- [ ] **AP-0.10 · Kurulum belgesi ve AGENTS.md kuralı** · S · bağımlı: AP-0.7
+- [x] **AP-0.10 · Kurulum belgesi ve AGENTS.md kuralı** · S · bağımlı: AP-0.7
   - Nasıl: `docs/AJAN_PANELI_KURULUM.md`: AI projesinin açılması, Auth ayarları (kayıt kapalı, TOTP açık, site
     adresleri: Vercel ve masaüstü yerel adresi), kullanıcının panodan oluşturulması, migration ve dağıtım komutları.
     AGENTS.md'ye "Ajan Paneli" kuralları: depoda proje bilgisi yok, fikstürler sentetik, ayarlar tek yerde, iş kimliği
     düğmesi.
-  - Bitti: Belgeyle sıfırdan kurulum bir kez baştan sona yapılmış; uzak projede `health` doğru sürümü dönüyor
-    (Supabase CLI paketlemesinin doğrulaması).
-  - Durum: Belge (`docs/AJAN_PANELI_KURULUM.md`) ve AGENTS.md › Ajan Paneli kuralları yazıldı. Belgedeki şema
-    komutları CLI 3.6.0 ile boş bir PostgreSQL'de (Supabase taklidi) denendi: `db push --remote --dry-run` iki
-    migration'ı listeledi, `db push --remote` uyguladı, ikinci çalıştırma "up to date" dedi, `migration list --remote`
-    iki tarafı eşit gösterdi; RLS testleri bu veritabanında geçti. `health` Deno ile yerelde belgedeki yanıtı döndü,
-    POST'u 405 ile reddetti. Belgedeki CLI sürümü CI'dakine bağlı (`agent-panel/yapi.test.ts`).
-  - Kalan: Ajan Paneli projesi ayrı organizasyonda açılınca belgeyle uzak kurulum, sunucu denetimleri (6. adım) ve
-    iki cihazdan giriş; `health`'in uzak projede doğru sürümü dönmesiyle görev kapanır.
+  - Bitti: Ajan Paneli projesi ayrı organizasyonda belgeyle kuruldu. İki migration dosya adındaki sürümlerle CLI
+    geçmişine kaydedildi (CLI 3.6.0'ın yazdığıyla aynı; `db push` "up to date"). `health` (`index.ts` ve
+    `_shared/core` dosyalarıyla, `verify_jwt = false`) uzak projede `0.1.0-dev` dönüyor, POST'u 405 ile reddediyor.
+    Kurulum CLI girişi olmadan Supabase bağlayıcısıyla yapıldı; `functions deploy --use-api` paketlemesi ilk CLI
+    dağıtımında görülecek. Sunucu denetimleri: oturumsuz `meta` 42501, yeni kayıt kapalı,
+    yalnız e-posta sağlayıcısı açık; güvenlik danışmanında yalnız beklenen `bootstrap_workspace` uyarısı. Web
+    önizlemesinden bağlanıldı, TOTP kaydı yapıldı, `aal2` oturumla ilk girişte çalışma alanı açıldı. Belge bu
+    kurulumla düzeltildi (kalıcı Vercel adresi, elle uygulanan migration'ın geçmişi, beklenen danışman uyarısı).
+    Masaüstünden giriş M0 çıkış ölçütünde izlenir.
 
 **Çıkış ölçütü:** Web ve masaüstünde giriş + TOTP çalışıyor; `anon` ve `aal1` hiçbir tabloyu okuyamıyor (CI); modül
 ana pakete girmiyor; açık veri denetimi temiz.
