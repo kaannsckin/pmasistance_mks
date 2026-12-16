@@ -699,6 +699,7 @@ export enum View {
   Whiteboard, // Proje whiteboard'u: FigJam tarzı serbest çalışma alanı (modern arayüz)
   Tests, // Testler: kayıtlı Jira filtresinden kural tabanlı test panosu, haftalık görüntü ve rapor (modern arayüz)
   Wrapped, // Wrapped: kişinin Jira worklog'larından yıl özeti (Spotify Wrapped tarzı hikâye)
+  AgentPanel, // Ajan Paneli: bağlantısı olan cihazda kişisel AI proje alanı, ayrı yüklenir (docs/AJAN_PANELI.md)
 }
 
 export interface UnitLoad {

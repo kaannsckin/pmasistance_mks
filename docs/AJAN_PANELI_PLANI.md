@@ -17,7 +17,7 @@ tutar. Görev bitince onay kutusu işaretlenir ve kilometre taşı tablosu günc
 
 | | Kilometre taşı | Modül sürümü | Hedef | Durum |
 |---|---|---|---|---|
-| M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Sürüyor (5/10) |
+| M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Sürüyor (6/10) |
 | M1 | GitHub gözlemi | 0.2.0 | İşler, PR'lar, CI ve review'lar panelde; izlenebilirlik ölçülüyor | Plan |
 | M2 | Telemetri | 0.3.0 | Koşular, token ve maliyet panelde | Plan |
 | M3 | Sinyaller ve özet | 0.4.0 | Erken uyarılar, günlük özet, saklama; **pilot sürümü** | Plan |
@@ -112,13 +112,20 @@ Hedef: girişle açılan, verisi kurallarla korunan, boş ama gezilebilir bir al
   - Bitti: Alanın görünürlüğü `hasAgentPanelConnection()`a bağlanır (arayüz AP-0.6'da). Geçersiz, gizli ya da iş
     bulutuna ait bağlantı reddediliyor; kaynakta ortam ve iş bulutu ayarı okunmuyor (testli). Dört bilinçli bozma
     testleri kırdı: gizli anahtar denetimi, iş bulutu denetimi, oturum silme ve kayıt yeniden doğrulamasının kaldırılması.
-- [ ] **AP-0.6 · Görünüm, menü ve ayrı yükleme** · M · bağımlı: AP-0.5
-  - Nasıl: `View.AgentPanel`; React.lazy + Suspense (uygulamadaki ilk ayrı yüklenen ekran); modern kenar çubuğu, klasik
-    başlık ve komut paleti girişleri yalnız bağlantı varken (`hasAgentPanelConnection()`). Bağlantı yokken tek giriş
-    `#ajan-paneli` adresidir: bağlantı formunu açar (`checkAgentPanelConnection`). Kurumsal asistanın ekran listelerine
-    (`utils/ai/uiActions.ts`, `utils/ai/systemPrompt.ts`) eklenmez. `VITE_AJAN_PANELI=0` modülü derlemeden çıkarır.
-  - Bitti: Ana pakete yalnız menü girişleri ve yükleyici eklenmiş (boyut farkı PR'da); bayrak kapalıyken modül kodu
-    çıktıda yok.
+- [x] **AP-0.6 · Görünüm, menü ve ayrı yükleme** · M · bağımlı: AP-0.5
+  - Nasıl: `View.AgentPanel`; React.lazy + Suspense (uygulamadaki ilk ayrı yüklenen ekran). Ana pakette yalnız
+    `components/agentPanel/AgentPanelEntry.tsx`: bayrak, menü görünürlüğü (`hasAgentPanelConnection()`, aynı sekmede
+    olay, başka sekmede `storage`), `#ajan-paneli` girişi ve yükleyici; parça indirilemezse yalnız alan hata gösterir.
+    Ekran `AgentPanelScreen.tsx`: bağlantı yokken bağlantı formu (`checkAgentPanelConnection`), varken bağlantı ve
+    kaldırma. Modern kenar çubuğu ve komut paleti girişi yalnız bağlantı varken; klasik arayüz kaldırılacağı için ona
+    giriş eklenmez. Bağlantı yokken tek giriş `#ajan-paneli` adresidir (adres açıldıktan sonra temizlenir). Kurumsal
+    asistanın ekran listelerine (`utils/ai/uiActions.ts`, `utils/ai/systemPrompt.ts`) eklenmez; Ajan Paneli
+    açıkken asistana ekran bilgisi gitmez. `VITE_AJAN_PANELI=0` modülü derlemeden çıkarır.
+  - Bitti: Giriş paketi +3,9 KB (gzip +1,5 KB), ekran ayrı parçada (3,1 KB); bayrak kapalıyken giriş paketi
+    +1,1 KB (menü satırı ve görünüm sabiti) ve Ajan Paneli kodu çıktıda yok. CI'daki "Ajan Paneli ayrı yükleniyor"
+    adımı ikisini denetler (`scripts/check-agent-panel-build.mjs`). Tarayıcıda (derlenmiş uygulama, modern arayüz):
+    bağlantı yokken menüde ve komut paletinde giriş yok, parça indirilmiyor; `#ajan-paneli` formu açıyor; form boş,
+    gizli, http ve iş bulutu adresini reddediyor; bağlanınca giriş aynı sekmede beliriyor, kaldırınca kalkıyor.
 - [ ] **AP-0.7 · Giriş ve TOTP** · M · bağımlı: AP-0.6
   - Nasıl: E-posta + parola; ilk girişte TOTP kaydı (QR + elle kod); sonraki girişlerde doğrulama; oturum `aal1` ise
     yalnız doğrulama ekranı; çıkış. İlk girişte `bootstrap_workspace()`.

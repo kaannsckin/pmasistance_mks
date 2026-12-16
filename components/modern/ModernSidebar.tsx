@@ -40,6 +40,8 @@ interface ModernSidebarProps {
     onNavigate: (view: View) => void;
     exec: boolean; // Yönetim ekranı yetkisi
     canAdmin: boolean; // Yönetici (admin) ekranı yetkisi
+    /** Ajan Paneli girişi: yalnız bu cihazda bağlantı varken */
+    agentPanel?: boolean;
     /** Admin rolü: yalnız yönetici konsolu (proje yönetimi ekranları yok) */
     consoleMode?: boolean;
     adminSection?: AdminSection;
@@ -244,6 +246,7 @@ const ModernSidebar: React.FC<ModernSidebarProps> = (props) => {
                     <NavItem compact={compact} icon="flag" label="Beklentiler" active={isActive(View.Expectations)} onClick={() => go(View.Expectations)} badge={expectationBadge} />
                     <NavItem compact={compact} icon="database" label="Veri havuzu" active={isActive(View.DataPool)} onClick={() => go(View.DataPool)} />
                     <NavItem compact={compact} icon="gift" label="Wrapped" active={isActive(View.Wrapped)} onClick={() => go(View.Wrapped)} />
+                    {props.agentPanel && <NavItem compact={compact} icon="activity" label="Ajan Paneli" active={isActive(View.AgentPanel)} onClick={() => go(View.AgentPanel)} />}
                     {canAdmin && <NavItem compact={compact} icon="key" label="Yönetici" active={isActive(View.Admin)} onClick={() => go(View.Admin)} />}
                 </div>
 

@@ -172,6 +172,7 @@ import ProfileSwitcherSheet from './components/modern/ProfileSwitcherSheet';
 import { addProfile, initialsOf, removeProfile } from './utils/profiles';
 import ModernMeetings from './components/modern/ModernMeetings';
 import ModernWrapped from './components/modern/ModernWrapped';
+import { AgentPanelArea, useAgentPanelConnected, useAgentPanelHashEntry } from './components/agentPanel/AgentPanelEntry';
 import ModernNotes from './components/modern/ModernNotes';
 import ModernCalendar from './components/modern/ModernCalendar';
 import ModernDataPool from './components/modern/ModernDataPool';
@@ -227,6 +228,9 @@ const App: React.FC = () => {
     if (!confirmLeave()) return;
     setCurrentViewState(v);
   }, []);
+  // Ajan Paneli: menüde yalnız bu cihazda bağlantı varken; bağlantı yokken tek giriş #ajan-paneli adresi
+  const agentPanelConnected = useAgentPanelConnected();
+  useAgentPanelHashEntry(useCallback(() => setCurrentView(View.AgentPanel), [setCurrentView]));
   const [projectPeriods, setProjectPeriods] = useState(() => new Map<string, DayRange>());
   const [planningEntry, setPlanningEntry] = useState<{ projectId: string; query?: string; jiraPeriod?: DayRange; releaseTasks?: string[]; sprintTasks?: string[]; sprint?: number; planningMode?: 'plan' | 'record' | 'release' | 'simulate' | 'jira-sprints' } | null>(null);
   useEffect(() => { if (planningEntry) setPlanningEntry(null); }, [planningEntry]);
@@ -2685,6 +2689,12 @@ const App: React.FC = () => {
       return isModern ? page : <div className={`${modernScope} rounded-3xl p-4 sm:p-6`}>{page}</div>;
     }
 
+    // Ajan Paneli: çalışma alanından bağımsız kişisel alan, ayrı yüklenir (docs/AJAN_PANELI.md)
+    if (currentView === View.AgentPanel) {
+      const page = <AgentPanelArea workCloudUrls={[loadCloudConfig()?.url]} />;
+      return isModern ? page : <div className={`${modernScope} rounded-3xl p-4 sm:p-6`}>{page}</div>;
+    }
+
     // Wrapped: Jira worklog'larından kişinin yıl özeti (aktif proje gerektirmez)
     if (currentView === View.Wrapped) {
       const page = (
@@ -3519,7 +3529,7 @@ const App: React.FC = () => {
   const showsExecutive = currentView === View.Executive || currentView === View.Admin || notesBlocked;
   const usesModernScreen = inProjectView
     ? MODERN_PROJECT_VIEWS.includes(currentView)
-    : showsExecutive || currentView === View.Allocations || currentView === View.RiskReport || currentView === View.Expectations || currentView === View.WeeklyReport || currentView === View.Meetings || currentView === View.Wrapped || currentView === View.Calendar || currentView === View.DataPool || ((currentView === View.Portfolio || !activeProject) && ![View.DataPool, View.Calendar].includes(currentView));
+    : showsExecutive || currentView === View.Allocations || currentView === View.RiskReport || currentView === View.Expectations || currentView === View.WeeklyReport || currentView === View.Meetings || currentView === View.Wrapped || currentView === View.AgentPanel || currentView === View.Calendar || currentView === View.DataPool || ((currentView === View.Portfolio || !activeProject) && ![View.DataPool, View.Calendar].includes(currentView));
 
   // Komut paleti öğeleri (ekranlar + aksiyonlar + kapsamdaki projeler + kişiler)
   const commandItems = useMemo<CommandItem[]>(() => {
@@ -3540,6 +3550,7 @@ const App: React.FC = () => {
     items.push({ id: 'v-weekly', group: 'Ekranlar', label: 'Haftalık rapor', icon: 'fa-file-lines', keywords: 'haftalik rapor gelisme plan mudur bolum onay yayin', run: go(View.WeeklyReport) });
     items.push({ id: 'v-meetings', group: 'Ekranlar', label: 'Müşteri görüşmeleri', icon: 'fa-handshake', keywords: 'musteri gorusme toplanti demo onay plan', run: go(View.Meetings) });
     items.push({ id: 'v-wrapped', group: 'Ekranlar', label: 'Wrapped (yıl özeti)', icon: 'fa-gift', keywords: 'wrapped yil ozeti worklog jira en cok calistigim gorev persona', run: go(View.Wrapped) });
+    if (agentPanelConnected) items.push({ id: 'v-agent-panel', group: 'Ekranlar', label: 'Ajan Paneli', icon: 'fa-robot', keywords: 'ajan paneli yapay zeka ai agent', run: go(View.AgentPanel) });
     items.push({ id: 'v-pool', group: 'Ekranlar', label: 'Veri Havuzu', icon: 'fa-database', keywords: 'personel bolum rol unvan havuz', run: go(View.DataPool) });
     if (canExecutive) items.push({ id: 'v-exec', group: 'Ekranlar', label: 'Yönetim (EVM · riskler · baseline)', icon: 'fa-gauge-high', keywords: 'yonetim evm butce risk', run: go(View.Executive) });
     if (canAdmin) items.push({ id: 'v-admin', group: 'Ekranlar', label: 'Yönetici konsolu: yetkiler, görünüm, rapor akışı, puanlama', icon: 'fa-user-lock', keywords: 'admin yetki rol izin profil kullanici gorunum filtre siralama akis puan', run: go(View.Admin) });
@@ -3553,7 +3564,7 @@ const App: React.FC = () => {
     visibleProjects.forEach(p => items.push({ id: `p-${p.id}`, group: 'Projeler', label: p.name, sublabel: 'Projeyi aç', icon: 'fa-folder-open', keywords: p.code || '', run: () => handleOpenProject(p.id) }));
     workspace.people.forEach(p => items.push({ id: `k-${p.id}`, group: 'Kişiler', label: `${p.firstName} ${p.lastName}`.trim(), sublabel: `${p.departmentCode || ''} · kişi profili`, icon: 'fa-user', keywords: p.sicil || '', run: () => setViewingPersonId(p.id) }));
     return items;
-  }, [workspace, visibleProjects, identity, handleOpenProject, activeCloudId, activeProject, consoleMode, canAudit, canDataHealth, isModern, openProfile, roleView]);
+  }, [workspace, visibleProjects, identity, handleOpenProject, activeCloudId, activeProject, consoleMode, canAudit, canDataHealth, isModern, openProfile, roleView, agentPanelConnected]);
 
   const updateAvailable = useAppUpdate();
 
@@ -3603,6 +3614,7 @@ const App: React.FC = () => {
             onNavigate={(v: View) => setCurrentView(v)}
             exec={canExecutive}
             canAdmin={canAdmin}
+            agentPanel={agentPanelConnected}
             consoleMode={consoleMode}
             adminSection={adminSection}
             onAdminSection={setAdminSection}

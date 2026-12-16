@@ -54,7 +54,7 @@ agent-panel/
         ├── _shared/core/         saf çekirdek; web (Vite) ve Deno aynı dosyaları kullanır
         ├── _shared/deno/         yalnız Edge Function'a özgü yardımcılar (ortam değişkeni, supabase-js istemcisi)
         └── <fonksiyon>/index.ts  ince Deno girişi
-components/agentPanel/            arayüz (AP-0.6)
+components/agentPanel/            arayüz: AgentPanelEntry.tsx ana pakette, AgentPanelScreen.tsx ayrı parça (AP-0.6)
 utils/agentPanel/                 web tarafı: bağlantı ve istemci (AP-0.5)
 ```
 
@@ -72,7 +72,9 @@ utils/agentPanel/                 web tarafı: bağlantı ve istemci (AP-0.5)
 - **Web tarafı.** `utils/agentPanel/connection.ts` ana pakettedir ve Supabase istemcisini içe almaz: bağlantıyı
   doğrular, saklar ve alanın görünüp görünmeyeceğini söyler. `client.ts` ayrı Supabase istemcisini kurar; yalnız
   Ajan Paneli alanından (`agentPanel/` klasörleri) içe alınır. İkisi de dağıtım ortamını ve iş bulutunun ayarını
-  okumaz (`connection.test.ts` denetler).
+  okumaz (`connection.test.ts` denetler). Ana paketten Ajan Paneli'ne tek kapı
+  `components/agentPanel/AgentPanelEntry.tsx`tir; ekran ve ondan içe alınan her şey ayrı parçada kalır
+  (`scripts/check-agent-panel-build.mjs` derlemede denetler). Arayüz yalnız modern arayüz içindir.
 - **Testler** vitest ile, test ettikleri dosyanın yanında (`*.test.ts`).
 
 ## Güvenlik

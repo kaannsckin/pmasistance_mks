@@ -9,4 +9,6 @@ interface ImportMetaEnv {
   readonly VITE_ENABLE_PUBLIC_WRAPPED_SHARING?: string;
   /** Wrapped paylaşım sayfasının HTTPS kökü (masaüstünde zorunlu). */
   readonly VITE_SHARE_BASE_URL?: string;
+  /** `0`: Ajan Paneli derlemeden çıkarılır (menü girişi, adres girişi ve ekran yok). */
+  readonly VITE_AJAN_PANELI?: string;
 }

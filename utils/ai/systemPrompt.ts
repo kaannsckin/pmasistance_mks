@@ -14,7 +14,11 @@ import { tablesPromptSection } from './tools';
  * araçlarla, kapsam içinde ve ihtiyaç oldukça çekilir.
  */
 
-export const VIEW_LABELS: Record<View, string> = {
+/** Kurumsal asistanın tanıdığı ekranlar. Ajan Paneli kişisel alandır, asistana tanıtılmaz (docs/AJAN_PANELI.md). */
+export type AssistantView = Exclude<View, View.AgentPanel>;
+const isAssistantView = (view: View): view is AssistantView => view !== View.AgentPanel;
+
+export const VIEW_LABELS: Record<AssistantView, string> = {
     [View.Tasks]: 'Görevler',
     [View.Resources]: 'Ekip',
     [View.Kanban]: 'Pano',
@@ -172,7 +176,7 @@ export const buildSystemPrompt = (ctx: ToolContext, opts: SystemPromptOptions = 
         'Bağlam:',
         `- Bugün: ${dateTr} (yıl ${ctx.year}, ay ${ctx.now.getMonth() + 1})`,
         `- Kullanıcı: ${ROLE_LABELS[ctx.identity.role]}${me ? ` — ${personName(me)}${me.departmentCode ? ` (${me.departmentCode})` : ''}` : ''}`,
-        ...(opts.view !== undefined ? [`- Şu anki ekran: ${VIEW_LABELS[opts.view]}`] : []),
+        ...(opts.view !== undefined && isAssistantView(opts.view) ? [`- Şu anki ekran: ${VIEW_LABELS[opts.view]}`] : []),
         `- Açık proje: ${active ? (active.code ? `${active.name} (${active.code})` : active.name) : 'yok'}`,
         ...focusLines(ctx, opts.focus),
         `- Görebildiği projeler (${projects.length}): ${projectList || 'yok'}${projects.length > 40 ? ' …' : ''}`,

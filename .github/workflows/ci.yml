@@ -44,6 +44,10 @@ jobs:
           npm run build:local
       - name: Kurumsal verinin dağıtıma girmediğini doğrula
         run: node scripts/check-public-data.mjs --ocr dist dist-mcp dist-pilot dist-local
+      - name: Ajan Paneli ayrı yükleniyor ve bayrakla çıkarılabiliyor
+        run: |
+          VITE_AJAN_PANELI=0 npx vite build --outDir "$RUNNER_TEMP/dist-ajan-kapali" --emptyOutDir --logLevel warn
+          node scripts/check-agent-panel-build.mjs dist "$RUNNER_TEMP/dist-ajan-kapali"
 
   edge-fonksiyonlari:
     # Ajan Paneli Edge Function girişleri Deno ile tür denetiminden geçer; ortak çekirdek
