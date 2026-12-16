@@ -36,7 +36,10 @@ yedek, panelin dışa aktarmasıyla alınır.
   varsayılan olarak açıktır. Telefon ile doğrulama kapalı kalır.
 - **Adresler (URL Configuration):** Site URL olarak Vercel adresi; Redirect URLs'e Vercel adresi ve masaüstünün yerel
   adresi `http://127.0.0.1:5180` (masaüstü `PORT` ile başka porta alındıysa o port). Panel e-posta bağlantısı
-  kullanmaz; ayar, olası bir yönlendirmenin yabancı adrese gitmesini önler.
+  kullanmaz; ayar, olası bir yönlendirmenin yabancı adrese gitmesini önler. Vercel'in commit'e özgü önizleme adresi
+  her commit'te değişir; kalıcı adresi (üretim ya da dal adresi) yazın.
+
+Kayıt ayarı 6. adımda sunucudan denetlenir; kullanıcıyı açmadan önce kapatın.
 
 ## 3. Kullanıcı
 
@@ -71,6 +74,10 @@ npx supabase@3.6.0 --workdir agent-panel migration list --remote
 - `migration list` çıktısında her satırın yerel ve uzak sütunu dolu olmalıdır. Aynı `db push` yeniden çalıştırılınca
   "up to date" der.
 - `link`, bağlantı bilgisini `agent-panel/supabase/.temp` altına yazar; bu klasör git'e girmez.
+- Migration panodaki SQL Editor'da ya da başka bir araçla elle uygulandıysa CLI geçmişi
+  (`supabase_migrations.schema_migrations`) boş kalır ve `db push` onu yeniden uygulamak ister. Geçmişi dosya
+  adındaki sürümle kaydedin: `npx supabase@3.6.0 --workdir agent-panel migration repair --remote --status applied
+  <sürüm>`. Migration'lar yeniden çalıştırılabildiği için yeniden uygulamak da zarar vermez.
 
 ## 5. Edge Function'lar
 
@@ -106,6 +113,11 @@ curl -s https://<proje-ref>.supabase.co/rest/v1/meta -H "apikey: <yayımlanabili
 Yanıt `"code":"42501"` (permission denied) olmalıdır: oturumsuz istek hiçbir tabloyu okuyamaz. Satır dönerse durun;
 şema eksik ya da yanlış uygulanmıştır.
 
+Panoda Advisors › Security Advisor tek uyarı göstermelidir: `public.bootstrap_workspace` SECURITY DEFINER olup oturum
+açmış kullanıcıca çağrılabilir (`0029_authenticated_security_definer_function_executable`). Bu beklenir: fonksiyon
+ilk girişte çalışma alanını açar ve iki aşamalı doğrulanmış oturum ister; `anon` çağıramaz. Başka bulgu çıkarsa
+durun.
+
 ## 7. Uygulamayı bağlayın (her cihazda bir kez)
 
 1. PlanAsistan'ı modern arayüzde açın ve adresin sonuna `#ajan-paneli` ekleyin: web için
@@ -114,7 +126,8 @@ Yanıt `"code":"42501"` (permission denied) olmalıdır: oturumsuz istek hiçbir
    hiçbir zaman girilmez; form reddeder. Bağlantı yalnız bu cihazda saklanır, iş bulutu ayarına karışmaz. Bağlanınca
    kenar çubuğunda ve komut paletinde **Ajan Paneli** görünür.
 3. **Giriş** › e-posta ve parola › ilk girişte TOTP kaydı (QR kodu ya da elle anahtar) › 6 haneli kod.
-4. **Genel bakış** açılır. Kaynaklar ve ayarlar › Sürüm satırı `sunucu N · bu uygulama N` gösterir.
+4. **Genel bakış** açılır. İlk girişte çalışma alanı açılır ve kullanıcı sahibi (`owner`) olur. Kaynaklar ve ayarlar
+   › Sürüm satırı `sunucu N · bu uygulama N` gösterir.
 
 Web ve masaüstü ayrı cihaz sayılır: her biri bir kez bağlanır. TOTP kaydı hesap başına bir kez yapılır; sonraki
 cihazlarda yalnız kod sorulur. Vercel'de ortam değişkeni gerekmez; `VITE_AJAN_PANELI=0` ile derlenen sürümde alan hiç
