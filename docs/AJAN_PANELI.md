@@ -49,7 +49,7 @@ agent-panel/
 └── supabase/                     Ajan Paneli'nin Supabase projesi: npx supabase --workdir agent-panel <komut>
     ├── config.toml               her fonksiyonun verify_jwt kararı açıkça burada
     ├── migrations/               şema (AP-0.3)
-    ├── tests/                    RLS testleri (AP-0.4)
+    ├── tests/                    RLS ve yetki testleri: tests/calistir.sh <db> [--taklit] (Docker'sız yerel çalışma)
     └── functions/
         ├── _shared/core/         saf çekirdek; web (Vite) ve Deno aynı dosyaları kullanır
         ├── _shared/deno/         yalnız Edge Function'a özgü yardımcılar (ortam değişkeni, supabase-js istemcisi)

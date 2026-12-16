@@ -3,6 +3,11 @@
 # Düzen ve kurallar: docs/AJAN_PANELI.md › Depo düzeni
 project_id = "ajan-paneli"
 
+[db]
+# Yerel ve CI veritabanı; barındırılan projeyle aynı ana sürüm
+port = 54322
+major_version = 17
+
 # Her fonksiyonun JWT kararı burada açıkça yazılır (agent-panel/yapi.test.ts denetler).
 
 [functions.health]

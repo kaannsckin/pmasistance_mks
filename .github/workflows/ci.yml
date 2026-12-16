@@ -85,3 +85,32 @@ jobs:
           psql -v ON_ERROR_STOP=1 -q -f supabase/schema.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/schema.sql
           psql -v ON_ERROR_STOP=1 -f supabase/test/rls_test.sql
+
+  ajan-paneli-veritabani:
+    # Ajan Paneli şeması gerçek Supabase veritabanı imajında: migration'lar CLI ile ve iki kez daha
+    # (yeniden çalıştırılabilirlik), ardından satır kuralı ve yetki testleri (agent-panel/supabase/tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+    steps:
+      - name: Supabase portlarını geçici bağlantı aralığından ayır
+        run: |
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+          for _ in $(seq 1 60); do
+            [ -z "$(ss -Htan '( sport >= :54320 and sport <= :54329 )')" ] && exit 0
+            sleep 1
+          done
+          echo "::error::54320-54329 aralığındaki portlar boşalmadı"; exit 1
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 3.6.0
+      - run: supabase telemetry disable
+      - name: Veritabanını başlat
+        run: supabase --workdir agent-panel db start
+      - name: Migration'lar ve RLS testleri
+        run: agent-panel/supabase/tests/calistir.sh "$DB_URL"
+      - name: Durdur
+        if: always()
+        run: supabase --workdir agent-panel stop --no-backup

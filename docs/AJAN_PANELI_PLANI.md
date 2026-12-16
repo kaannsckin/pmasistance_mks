@@ -17,7 +17,7 @@ tutar. Görev bitince onay kutusu işaretlenir ve kilometre taşı tablosu günc
 
 | | Kilometre taşı | Modül sürümü | Hedef | Durum |
 |---|---|---|---|---|
-| M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Sürüyor (3/10) |
+| M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Sürüyor (4/10) |
 | M1 | GitHub gözlemi | 0.2.0 | İşler, PR'lar, CI ve review'lar panelde; izlenebilirlik ölçülüyor | Plan |
 | M2 | Telemetri | 0.3.0 | Koşular, token ve maliyet panelde | Plan |
 | M3 | Sinyaller ve özet | 0.4.0 | Erken uyarılar, günlük özet, saklama; **pilot sürümü** | Plan |
@@ -94,11 +94,14 @@ Hedef: girişle açılan, verisi kurallarla korunan, boş ama gezilebilir bir al
     ilk girişte alanı ve sahipliği açar; kullanıcı zaten bir alanın üyesiyse onu döner. Migration sıra numarası,
     `meta.schema_version` ve `AJAN_PANELI_SEMA_SURUMU` birlikte artar (`yapi.test.ts`).
   - Bitti: Migration iki kez çalışıyor; AP-0.4 testleri geçiyor.
-- [ ] **AP-0.4 · CI'da veritabanı ve RLS testleri** · M · bağımlı: AP-0.3
-  - Nasıl: `ci.yml`e yeni iş: Supabase CLI ile veritabanını başlat, migration'ları iki kez uygula,
-    `agent-panel/supabase/tests/rls_test.sql` çalıştır. Senaryolar: `anon`, `aal1` oturum, üye olmayan `aal2`, sahip
-    `aal2`; okuma ve yazma.
-  - Bitti: CI yeşil; bir politika bilerek bozulunca kırmızıya dönüyor (bir kez denenip PR'da not edilir).
+- [x] **AP-0.4 · CI'da veritabanı ve RLS testleri** · M · bağımlı: AP-0.3
+  - Nasıl: `ci.yml`deki `ajan-paneli-veritabani` işi Supabase CLI ile gerçek veritabanı imajını açar (`db start`),
+    `tests/calistir.sh` migration'ları iki kez daha uygular ve `tests/rls_test.sql`i çalıştırır. Senaryolar: yapı
+    (her tabloda RLS ve kısıtlayıcı `aal2` politikası, `anon`un hiçbir tablo ve fonksiyon yetkisi olmaması), `anon`,
+    `aal1` ve `aal` bilgisi olmayan oturum, sahip, izleyici ve üye olmayan `aal2`; okuma, yazma, bütünlük.
+    Docker'sız yerel çalışma: `calistir.sh <db> --taklit` (boş PostgreSQL + `tests/supabase_stub.sql`).
+  - Bitti: CI yeşil. Yerelde dört bilinçli bozma testleri kırdı: kısıtlayıcı politikanın izin verici yapılması,
+    üyeye yazma izni, `anon` yetkisinin geri alınmaması, `aal1` oturumun kabul edilmesi.
 - [ ] **AP-0.5 · Cihaz başına bağlantı ayarı** · S · bağımlı: AP-0.1
   - Nasıl: Adres ve publishable anahtar `normalizeCloudConnection` ile doğrulanır, yerel depoda iş bulutundan ayrı
     bir anahtarla saklanır; Vercel ortamından ve `/api/cloud/config`ten okunmaz. Ayrı bir Supabase istemci örneği.
