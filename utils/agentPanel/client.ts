@@ -18,11 +18,21 @@ export const agentPanelClientOptions = (): SupabaseClientOptions<'public'> => ({
 
 let cached: { connection: CloudConnection; client: SupabaseClient } | null = null;
 
+/**
+ * Önbellekteki istemciyi bırakır ve oturum yenilemesini durdurur: bağlantı kaldırılınca silinen oturumu eski
+ * istemci yeniden yazmasın.
+ */
+export const resetAgentPanelClient = (): void => {
+    if (cached) void cached.client.auth.stopAutoRefresh();
+    cached = null;
+};
+
 /** Bağlantı yoksa `null`; bağlantı değişmedikçe aynı istemciyi döner. */
 export const getAgentPanelClient = (load: () => CloudConnection | null = loadAgentPanelConnection): SupabaseClient | null => {
     const connection = load();
+    if (cached && connection && cached.connection.url === connection.url && cached.connection.anonKey === connection.anonKey) return cached.client;
+    resetAgentPanelClient();
     if (!connection) return null;
-    if (cached && cached.connection.url === connection.url && cached.connection.anonKey === connection.anonKey) return cached.client;
     cached = { connection, client: createClient(connection.url, connection.anonKey, agentPanelClientOptions()) };
     return cached.client;
 };

@@ -48,6 +48,12 @@ jobs:
         run: |
           VITE_AJAN_PANELI=0 npx vite build --outDir "$RUNNER_TEMP/dist-ajan-kapali" --emptyOutDir --logLevel warn
           node scripts/check-agent-panel-build.mjs dist "$RUNNER_TEMP/dist-ajan-kapali"
+      - name: Ajan Paneli arayüz duman testi (sahte Supabase uçları)
+        run: |
+          # Çalıştırıcıdaki Chrome kullanılır; yoksa Playwright'ın Chromium'u indirilir
+          PW_CHROMIUM="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || true)"
+          if [ -z "$PW_CHROMIUM" ]; then npx playwright-core install chromium; fi
+          PW_CHROMIUM="$PW_CHROMIUM" node scripts/ui-test/ajan-paneli.mjs
 
   edge-fonksiyonlari:
     # Ajan Paneli Edge Function girişleri Deno ile tür denetiminden geçer; ortak çekirdek

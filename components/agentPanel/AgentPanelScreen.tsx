@@ -3,12 +3,12 @@ import { AJAN_PANELI_SURUMU } from '@/agent-panel/supabase/functions/_shared/cor
 import {
     AGENT_PANEL_CONNECTION_EVENT, checkAgentPanelConnection, loadAgentPanelConnection, saveAgentPanelConnection,
 } from '../../utils/agentPanel/connection';
-import type { CloudConnection } from '../../utils/cloudConnection';
 import { Card, Field } from '../modern/ui';
+import AgentPanelAuth from './AgentPanelAuth';
 
 /**
  * Ajan Paneli ekranı: ayrı yüklenen parça (AgentPanelEntry.tsx). Bağlantı yoksa bu cihaz için bağlantı formu,
- * varsa alan. Giriş ve iki aşamalı doğrulama AP-0.7, ekran kabuğu AP-0.8 (docs/AJAN_PANELI_PLANI.md).
+ * varsa giriş ve iki aşamalı doğrulama (AgentPanelAuth.tsx); ekran kabuğu AP-0.8 (docs/AJAN_PANELI_PLANI.md).
  */
 export interface AgentPanelScreenProps {
     /** Bu cihazda bilinen iş bulutu adresleri: Ajan Paneli bunlardan ayrı bir Supabase projesi ister. */
@@ -47,27 +47,6 @@ const ConnectionForm: React.FC<AgentPanelScreenProps> = ({ workCloudUrls }) => {
     );
 };
 
-const Connected: React.FC<{ connection: CloudConnection }> = ({ connection }) => {
-    const id = useId();
-    const [confirming, setConfirming] = useState(false);
-    return (
-        <Card title="Bu cihaz bağlı" labelledBy={`${id}-baslik`} subtitle={new URL(connection.url).host}>
-            <p className="m-0 text-[15px] m-text-2">Giriş ekranı henüz yok: bu sürüm yalnız bağlantıyı kurar.</p>
-            <div className="flex flex-wrap items-center gap-2">
-                {confirming ? (
-                    <>
-                        <span className="text-[14px] m-text-2">Bağlantı ve bu cihazdaki oturum silinsin mi?</span>
-                        <button type="button" className="m-btn m-btn-danger" onClick={() => saveAgentPanelConnection(null)}>Kaldır</button>
-                        <button type="button" className="m-btn m-btn-plain" onClick={() => setConfirming(false)}>Vazgeç</button>
-                    </>
-                ) : (
-                    <button type="button" className="m-btn m-btn-gray" onClick={() => setConfirming(true)}>Bağlantıyı kaldır</button>
-                )}
-            </div>
-        </Card>
-    );
-};
-
 const AgentPanelScreen: React.FC<AgentPanelScreenProps> = ({ workCloudUrls }) => {
     const [connection, setConnection] = useState(() => loadAgentPanelConnection());
     useEffect(() => {
@@ -85,7 +64,7 @@ const AgentPanelScreen: React.FC<AgentPanelScreenProps> = ({ workCloudUrls }) =>
                 <h1 className="m-0 text-[34px] leading-tight font-bold tracking-[-0.02em] m-text">Ajan Paneli</h1>
                 <p className="m-0 mt-1 text-[15px] m-text-3">Yapay zekâ ajanlarıyla yürüyen projeler · sürüm {AJAN_PANELI_SURUMU}</p>
             </header>
-            {connection ? <Connected connection={connection} /> : <ConnectionForm workCloudUrls={workCloudUrls} />}
+            {connection ? <AgentPanelAuth key={connection.url} connection={connection} /> : <ConnectionForm workCloudUrls={workCloudUrls} />}
         </div>
     );
 };

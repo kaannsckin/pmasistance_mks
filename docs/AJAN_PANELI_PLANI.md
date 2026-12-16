@@ -17,7 +17,7 @@ tutar. Görev bitince onay kutusu işaretlenir ve kilometre taşı tablosu günc
 
 | | Kilometre taşı | Modül sürümü | Hedef | Durum |
 |---|---|---|---|---|
-| M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Sürüyor (6/10) |
+| M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Sürüyor (7/10) |
 | M1 | GitHub gözlemi | 0.2.0 | İşler, PR'lar, CI ve review'lar panelde; izlenebilirlik ölçülüyor | Plan |
 | M2 | Telemetri | 0.3.0 | Koşular, token ve maliyet panelde | Plan |
 | M3 | Sinyaller ve özet | 0.4.0 | Erken uyarılar, günlük özet, saklama; **pilot sürümü** | Plan |
@@ -53,7 +53,7 @@ Sıra katıdır: bir kilometre taşı çıkış ölçütleri karşılanınca bir
 | Sözleşme | Gerçek biçimli, sentetik içerikli olay örnekleri (GitHub webhook, Claude Code ve Codex OTLP/JSON, hook) → altın çıktı | vitest |
 | Veritabanı | Migration'lar iki kez (yükseltme) uygulanır; RLS: `anon`, `aal1` oturum, üye olmayan `aal2`, sahip `aal2` | CI, Supabase veritabanı imajı |
 | Edge Function | İşleyici mantığı (imza, anahtar, kırpma, yönlendirme) saf fonksiyonda; giriş dosyası ince | vitest + CI'da Deno tip denetimi |
-| Arayüz duman | Menü görünürlüğü, giriş ve TOTP, boş durumlar, ana ekranlar; sahte Supabase uçlarıyla | Playwright (`scripts/ui-test` düzeni) |
+| Arayüz duman | Menü görünürlüğü, giriş ve TOTP, boş durumlar, ana ekranlar; sahte Supabase uçlarıyla | Playwright: `scripts/ui-test/ajan-paneli.mjs`, CI'da |
 | Canlı kabul | Sürüm AI projesine kurulduktan sonra kontrol listesi; projeye özel beklenen değerler panelde | Elle, depo dışında |
 
 ## Yayın adımları (her sürüm)
@@ -126,10 +126,17 @@ Hedef: girişle açılan, verisi kurallarla korunan, boş ama gezilebilir bir al
     adımı ikisini denetler (`scripts/check-agent-panel-build.mjs`). Tarayıcıda (derlenmiş uygulama, modern arayüz):
     bağlantı yokken menüde ve komut paletinde giriş yok, parça indirilmiyor; `#ajan-paneli` formu açıyor; form boş,
     gizli, http ve iş bulutu adresini reddediyor; bağlanınca giriş aynı sekmede beliriyor, kaldırınca kalkıyor.
-- [ ] **AP-0.7 · Giriş ve TOTP** · M · bağımlı: AP-0.6
-  - Nasıl: E-posta + parola; ilk girişte TOTP kaydı (QR + elle kod); sonraki girişlerde doğrulama; oturum `aal1` ise
-    yalnız doğrulama ekranı; çıkış. İlk girişte `bootstrap_workspace()`.
-  - Bitti: Playwright duman testi (sahte uçlar); `aal1` oturumla hiçbir veri isteği gönderilmiyor.
+- [x] **AP-0.7 · Giriş ve TOTP** · M · bağımlı: AP-0.6
+  - Nasıl: Mantık `utils/agentPanel/auth.ts` (`resolveStage`: oturum yok → giriş; `aal1` ve doğrulanmış TOTP yok →
+    kayıt; `aal1` ve TOTP var → yalnız doğrulama; `aal2` → `bootstrap_workspace()` ve hazır), ekran
+    `components/agentPanel/AgentPanelAuth.tsx`. Kayıtta yarım kalmış TOTP kayıtları silinir, QR (yalnız SVG veri
+    adresi) ve elle anahtar gösterilir. Hatalar Türkçe iletiye çevrilir, sunucu metni gösterilmez; şema kurulu
+    değilse bunu söyler. Çıkış yalnız bu cihazda (`scope: local`); sunucuya ulaşılamazsa yerel oturum yine silinir.
+    Bağlantı kaldırılınca ya da değişince eski istemcinin oturum yenilemesi durdurulur (`resetAgentPanelClient`).
+  - Bitti: `scripts/ui-test/ajan-paneli.mjs` (CI'da her commit'te): derlenmiş uygulama, sahte Auth ve PostgREST
+    uçları; 26 denetim (yanlış parola, TOTP kaydı, eksik ve yanlış kod, doğrulama, yenileme, çıkış, yeniden girişte
+    yalnız doğrulama, bağlantının kaldırılması) ve her veri isteğinin `aal2` oturumla gittiği. Çalışma alanı isteği
+    `aal` denetiminden önceye alınınca hem birim testleri hem duman testi kırıldı.
 - [ ] **AP-0.8 · Ekran kabuğu ve sürüm bilgisi** · S · bağımlı: AP-0.7
   - Nasıl: Alt gezinme (Genel bakış, Pano, Koşular, Ajanlar, Sinyaller, Kararlar, İzlenebilirlik, Kaynaklar ve
     ayarlar) ve boş durum metinleri; `AJAN_PANELI_SURUMU`, şema aralığı ve uyumsuzluk uyarısı.

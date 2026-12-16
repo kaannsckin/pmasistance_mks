@@ -80,7 +80,9 @@ utils/agentPanel/                 web tarafı: bağlantı ve istemci (AP-0.5)
 ## Güvenlik
 
 - **Giriş.** Supabase Auth, e-posta + parola. Yeni kayıt kapalıdır; kullanıcı Supabase panosundan oluşturulur. İlk
-  girişte TOTP kaydı zorunludur; veri yalnız iki aşamalı doğrulanmış oturumla (`aal2`) okunur.
+  girişte TOTP kaydı zorunludur; veri yalnız iki aşamalı doğrulanmış oturumla (`aal2`) okunur. İstemci de `aal2`
+  olmadan veri isteği göndermez (`utils/agentPanel/auth.ts`); oturum bu cihazda, iş bulutunun oturumundan ayrı
+  anahtarla saklanır, çıkış yalnız bu cihazı kapatır.
 - **Veritabanı kuralları.** Her tabloda `aal2` isteyen kısıtlayıcı (restrictive) bir politika ve izin veren
   politikalar vardır: okuma çalışma alanı üyeliği, yazma sahiplik ister; izleyici (`viewer`) yalnız okur. `anon`
   rolüne hiçbir tabloda ve fonksiyonda yetki yoktur. Politika yardımcıları API'ye açık olmayan `private`
