@@ -1,17 +1,20 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { AJAN_PANELI_SEMA_SURUMU, semaUyumu, type SemaUyumu } from '../../agent-panel/supabase/functions/_shared/core/surum.ts';
 import { clearAgentPanelSession } from './connection';
 
 /**
  * Ajan Paneli girişi (docs/AJAN_PANELI.md › Güvenlik): e-posta + parola, ardından TOTP. İlk girişte TOTP kaydı
  * zorunludur. Veri isteği (çalışma alanı kurulumu dahil) yalnız iki aşamalı doğrulanmış oturumla (aal2) gönderilir;
- * aal1 oturum yalnız doğrulama ekranını görür. Yalnız ayrı yüklenen Ajan Paneli alanından içe alınır.
+ * aal1 oturum yalnız doğrulama ekranını görür. aal2'de ilk istek şema uyumudur (meta); uyumsuzsa başka veri
+ * istenmez. Yalnız ayrı yüklenen Ajan Paneli alanından içe alınır.
  */
 
 export type AgentPanelStage =
     | { kind: 'signedOut' }
     | { kind: 'enroll' }
     | { kind: 'verify'; factorId: string }
-    | { kind: 'ready'; workspaceId: string; email: string };
+    | { kind: 'incompatible'; message: string }
+    | { kind: 'ready'; workspaceId: string; email: string; schema: number };
 
 export interface TotpEnrollment {
     factorId: string;
@@ -21,10 +24,12 @@ export interface TotpEnrollment {
     secret: string;
 }
 
-export type AgentPanelAuthClient = Pick<SupabaseClient, 'auth' | 'rpc'>;
+export type AgentPanelAuthClient = Pick<SupabaseClient, 'auth' | 'rpc' | 'from'>;
 
 /** Doğrulama uygulamasında görünen ad */
 export const TOTP_ISSUER = 'PlanAsistan Ajan Paneli';
+
+const SCHEMA_MISSING = 'Bu Supabase projesinde Ajan Paneli şeması kurulu değil. Kurulum belgesindeki migration adımını uygulayın.';
 
 const MESSAGES: Record<string, string> = {
     invalid_credentials: 'E-posta ya da parola yanlış.',
@@ -35,9 +40,21 @@ const MESSAGES: Record<string, string> = {
     mfa_totp_verify_not_enabled: 'Supabase projesinde TOTP kapalı: Authentication › Multi-Factor ayarından açın.',
     email_not_confirmed: 'E-posta adresi doğrulanmamış. Kullanıcıyı Supabase panosunda doğrulayın.',
     user_banned: 'Bu kullanıcının girişi engellenmiş.',
-    // PostgREST: şema kurulmamış
-    PGRST202: 'Bu Supabase projesinde Ajan Paneli şeması kurulu değil. Kurulum belgesindeki migration adımını uygulayın.',
-    '42883': 'Bu Supabase projesinde Ajan Paneli şeması kurulu değil. Kurulum belgesindeki migration adımını uygulayın.',
+    // PostgREST ve PostgreSQL: tablo ya da fonksiyon yok
+    PGRST202: SCHEMA_MISSING,
+    PGRST205: SCHEMA_MISSING,
+    '42883': SCHEMA_MISSING,
+    '42P01': SCHEMA_MISSING,
+};
+
+/** Şema uyumsuzluğunda ne yapılacağını söyler. */
+export const schemaMessage = (uyum: SemaUyumu): string => {
+    switch (uyum.durum) {
+        case 'uyumlu': return '';
+        case 'sunucu-eski': return `Ajan Paneli sunucusu bu uygulamadan eski (şema ${uyum.sunucu}, en az ${uyum.gereken} gerekli). Kurulum belgesindeki migration adımını uygulayın.`;
+        case 'uygulama-eski': return `Bu PlanAsistan sürümü Ajan Paneli sunucusuyla çalışamıyor (sunucu en az ${uyum.gereken}. şema sürümlü uygulama istiyor, bu uygulama ${AJAN_PANELI_SEMA_SURUMU}). PlanAsistan'ı güncelleyin.`;
+        case 'bilinmiyor': return 'Ajan Paneli sunucusunun şema sürümü okunamadı. Şemanın kurulu olduğunu denetleyin.';
+    }
 };
 
 /** Supabase Auth ve PostgREST hatalarını Türkçe iletiye çevirir; ham sunucu metnini göstermez. */
@@ -54,16 +71,24 @@ export const normalizeTotpCode = (raw: string): string | null => {
     return /^\d{6}$/.test(code) ? code : null;
 };
 
-/** Oturumun hangi adımda olduğunu çözer. Çalışma alanı yalnız aal2'de istenir (ilk girişte kurulur). */
+/**
+ * Oturumun hangi adımda olduğunu çözer. aal2'de önce şema uyumu okunur; uyumluysa çalışma alanı istenir (ilk
+ * girişte kurulur).
+ */
 export const resolveStage = async (client: AgentPanelAuthClient): Promise<AgentPanelStage> => {
     const { data: { session } } = await client.auth.getSession();
     if (!session) return { kind: 'signedOut' };
     const { data: aal, error } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
     if (error) throw error;
     if (aal.currentLevel === 'aal2') {
+        // select('*'): eski sunucuda henüz olmayan sütun istenince sorgu kırılmasın
+        const { data: meta, error: metaError } = await client.from('meta').select('*').maybeSingle();
+        if (metaError) throw metaError;
+        const uyum = semaUyumu(meta);
+        if (uyum.durum !== 'uyumlu') return { kind: 'incompatible', message: schemaMessage(uyum) };
         const { data, error: rpcError } = await client.rpc('bootstrap_workspace');
         if (rpcError) throw rpcError;
-        return { kind: 'ready', workspaceId: String(data), email: session.user.email ?? '' };
+        return { kind: 'ready', workspaceId: String(data), email: session.user.email ?? '', schema: uyum.sunucu };
     }
     const factor = session.user.factors?.find(f => f.factor_type === 'totp' && f.status === 'verified');
     return factor ? { kind: 'verify', factorId: factor.id } : { kind: 'enroll' };

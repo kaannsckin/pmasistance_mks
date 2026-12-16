@@ -9,8 +9,8 @@ type Factor = { id: string; factor_type: string; status: 'verified' | 'unverifie
 const totp = (id: string, status: Factor['status'] = 'verified'): Factor => ({ id, factor_type: 'totp', status });
 
 /** Sahte istemci: yalnız auth.ts'nin kullandığı uçlar; her çağrı kaydedilir. */
-const sahte = (o: { oturum?: boolean; aal?: 'aal1' | 'aal2'; faktorler?: Factor[]; hata?: Record<string, unknown> } = {}) => {
-    const sonuc = (ad: string, data: unknown) => async () => ({ data: o.hata?.[ad] ? null : data, error: o.hata?.[ad] ?? null });
+const sahte = (o: { oturum?: boolean; aal?: 'aal1' | 'aal2'; faktorler?: Factor[]; meta?: unknown; hata?: Record<string, unknown> } = {}) => {
+    const sonuc = (ad: string, data: unknown) => async (..._girdi: unknown[]) => ({ data: o.hata?.[ad] ? null : data, error: o.hata?.[ad] ?? null });
     const session = o.oturum === false ? null : { user: { email: 'kisi@example.org', factors: o.faktorler ?? [] } };
     const auth = {
         getSession: vi.fn(sonuc('getSession', { session })),
@@ -25,7 +25,9 @@ const sahte = (o: { oturum?: boolean; aal?: 'aal1' | 'aal2'; faktorler?: Factor[
         },
     };
     const rpc = vi.fn(sonuc('rpc', 'ws-1'));
-    return { client: { auth, rpc } as unknown as AgentPanelAuthClient, auth, rpc };
+    const metaOku = vi.fn(sonuc('meta', o.meta === undefined ? { schema_version: 2, min_client_schema: 1 } : o.meta));
+    const from = vi.fn((tablo: string) => ({ select: (sutunlar: string) => ({ maybeSingle: () => metaOku(tablo, sutunlar) }) }));
+    return { client: { auth, rpc, from } as unknown as AgentPanelAuthClient, auth, rpc, from, metaOku };
 };
 
 afterEach(() => { vi.unstubAllGlobals(); });
@@ -36,31 +38,52 @@ describe('resolveStage', () => {
         expect(await resolveStage(s.client)).toEqual({ kind: 'signedOut' });
         expect(s.auth.mfa.getAuthenticatorAssuranceLevel).not.toHaveBeenCalled();
         expect(s.rpc).not.toHaveBeenCalled();
+        expect(s.from).not.toHaveBeenCalled();
     });
 
     it('aal1 ve doğrulanmış TOTP yoksa kayıt; veri isteği yok', async () => {
         const s = sahte({ faktorler: [totp('yarim', 'unverified'), { id: 'tel', factor_type: 'phone', status: 'verified' }] });
         expect(await resolveStage(s.client)).toEqual({ kind: 'enroll' });
         expect(s.rpc).not.toHaveBeenCalled();
+        expect(s.from).not.toHaveBeenCalled();
     });
 
     it('aal1 ve doğrulanmış TOTP varsa yalnız doğrulama; veri isteği yok', async () => {
         const s = sahte({ faktorler: [totp('yarim', 'unverified'), totp('f1')] });
         expect(await resolveStage(s.client)).toEqual({ kind: 'verify', factorId: 'f1' });
         expect(s.rpc).not.toHaveBeenCalled();
+        expect(s.from).not.toHaveBeenCalled();
     });
 
-    it('aal2 ise çalışma alanı kurulur ya da bulunur', async () => {
+    it('aal2 ise önce şema uyumu okunur, ardından çalışma alanı kurulur ya da bulunur', async () => {
         const s = sahte({ aal: 'aal2', faktorler: [totp('f1')] });
-        expect(await resolveStage(s.client)).toEqual({ kind: 'ready', workspaceId: 'ws-1', email: 'kisi@example.org' });
+        expect(await resolveStage(s.client)).toEqual({ kind: 'ready', workspaceId: 'ws-1', email: 'kisi@example.org', schema: 2 });
+        expect(s.metaOku).toHaveBeenCalledWith('meta', '*');
         expect(s.rpc).toHaveBeenCalledTimes(1);
         expect(s.rpc).toHaveBeenCalledWith('bootstrap_workspace');
+        expect(s.metaOku.mock.invocationCallOrder[0]).toBeLessThan(s.rpc.mock.invocationCallOrder[0]);
     });
 
-    it('şema kurulu değilse anlaşılır hata', async () => {
-        const s = sahte({ aal: 'aal2', hata: { rpc: { code: 'PGRST202', message: 'Could not find the function' } } });
-        const hata = await resolveStage(s.client).catch(e => e);
-        expect(authErrorMessage(hata)).toMatch(/şeması kurulu değil/);
+    it('şema uyumsuzsa başka veri istenmez', async () => {
+        for (const [meta, ileti] of [
+            [{ schema_version: 9, min_client_schema: 9 }, /PlanAsistan'ı güncelleyin/],
+            [null, /şema sürümü okunamadı/],
+            [{ schema_version: 'iki' }, /şema sürümü okunamadı/],
+        ] as const) {
+            const s = sahte({ aal: 'aal2', meta });
+            const sonuc = await resolveStage(s.client);
+            expect(sonuc.kind, JSON.stringify(meta)).toBe('incompatible');
+            expect('message' in sonuc && sonuc.message).toMatch(ileti);
+            expect(s.rpc).not.toHaveBeenCalled();
+        }
+    });
+
+    it('şema kurulu değilse anlaşılır hata, çalışma alanı istenmez', async () => {
+        const s = sahte({ aal: 'aal2', hata: { meta: { code: 'PGRST205', message: 'Could not find the table' } } });
+        expect(authErrorMessage(await resolveStage(s.client).catch(e => e))).toMatch(/şeması kurulu değil/);
+        expect(s.rpc).not.toHaveBeenCalled();
+        const fonksiyonYok = sahte({ aal: 'aal2', hata: { rpc: { code: 'PGRST202', message: 'Could not find the function' } } });
+        expect(authErrorMessage(await resolveStage(fonksiyonYok.client).catch(e => e))).toMatch(/şeması kurulu değil/);
     });
 });
 

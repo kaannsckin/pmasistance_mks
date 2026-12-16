@@ -1,26 +1,31 @@
 /**
- * Ajan Paneli arayüz duman testi (docs/AJAN_PANELI_PLANI.md › Test düzeni; AP-0.7):
+ * Ajan Paneli arayüz duman testi (docs/AJAN_PANELI_PLANI.md › Test düzeni; AP-0.7, AP-0.8):
  *
  *   node scripts/ui-test/ajan-paneli.mjs [--foto <dizin>]
  *
  * Derlenmiş uygulamayı (dist/) modern arayüzde açar; Supabase Auth ve PostgREST uçları sahtedir (ağa çıkılmaz).
- * Giriş, TOTP kaydı ve doğrulaması, çıkış, yeniden giriş ve bağlantının kaldırılması denenir. Ana ölçüt: hiçbir
- * veri isteği (/rest/v1) iki aşamalı doğrulanmamış (aal2 olmayan) oturumla gönderilmez. Tarayıcı: PW_CHROMIUM.
+ * Giriş, TOTP kaydı ve doğrulaması, ekran kabuğunda klavyeyle gezinme, sürüm bilgisi, şema uyumsuzluğu, çıkış,
+ * yeniden giriş ve bağlantının kaldırılması denenir. Ana ölçütler: hiçbir veri isteği (/rest/v1) iki aşamalı
+ * doğrulanmamış (aal2 olmayan) oturumla gönderilmez; şema uyumsuzken meta okumasından öte veri istenmez.
+ * Tarayıcı: PW_CHROMIUM.
  */
+import { readFileSync } from 'node:fs';
 import * as ui from './ortak.mjs';
 
 const PANEL = 'https://ornekpanel.supabase.co';
 const KISI = { id: '00000000-0000-4000-8000-000000000001', email: 'kisi@example.org', parola: 'Ornek-Parola-1' };
 const KOD = '123456';
 const CALISMA_ALANI = '00000000-0000-4000-8000-0000000000aa';
+const SURUM = readFileSync(new URL('../../agent-panel/supabase/functions/_shared/core/surum.ts', import.meta.url), 'utf8');
+const surumDegeri = ad => SURUM.match(new RegExp(`export const ${ad} = '?([^';]+)'?;`))[1];
 const fotoDizini = process.argv.includes('--foto') ? process.argv[process.argv.indexOf('--foto') + 1] : null;
 
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 const simdi = () => Math.floor(Date.now() / 1000);
 
-/** Sahte Supabase: Auth (parola, TOTP) ve PostgREST (bootstrap_workspace). Her isteği aal düzeyiyle kaydeder. */
+/** Sahte Supabase: Auth (parola, TOTP) ve PostgREST (meta, bootstrap_workspace). Her isteği aal düzeyiyle kaydeder. */
 const sahteSupabase = () => {
-    const d = { faktorler: [], istekler: [], issuer: null, sayac: 0 };
+    const d = { faktorler: [], istekler: [], issuer: null, sayac: 0, meta: { schema_version: Number(surumDegeri('AJAN_PANELI_SEMA_SURUMU')), min_client_schema: 1 } };
     const kullanici = () => ({
         id: KISI.id, aud: 'authenticated', role: 'authenticated', email: KISI.email, app_metadata: {}, user_metadata: {},
         created_at: '2026-12-01T00:00:00Z', factors: d.faktorler.map(f => ({ ...f })),
@@ -67,6 +72,11 @@ const sahteSupabase = () => {
             d.faktorler.forEach(f => { if (f.id === faktor[1]) f.status = 'verified'; });
             return yanit(200, oturum('aal2'));
         }
+        // RLS: meta satırını yalnız aal2 oturum görür; tek satır istenirse nesne, yoksa dizi döner
+        if (yol === '/rest/v1/meta' && yontem === 'GET') {
+            const satirlar = aalOf(istek) === 'aal2' ? [d.meta] : [];
+            return /vnd\.pgrst\.object/.test(istek.headers().accept || '') ? (satirlar.length ? yanit(200, satirlar[0]) : yanit(406, { code: 'PGRST116' })) : yanit(200, satirlar);
+        }
         if (yol === '/rest/v1/rpc/bootstrap_workspace') return aalOf(istek) === 'aal2' ? yanit(200, CALISMA_ALANI) : yanit(401, { code: '42501' });
         return yanit(404, { message: 'sahte uçta yok' });
     };
@@ -90,6 +100,11 @@ await ctx.route(`${PANEL}/**`, sahte.isle);
 
 const foto = async ad => { if (fotoDizini) await page.screenshot({ path: `${fotoDizini}/${ad}.png` }); };
 const baslik = ad => page.getByRole('heading', { name: ad, exact: true });
+const sekme = ad => page.getByRole('tab', { name: ad, exact: true });
+const seciliSekme = () => page.locator('[role="tab"][aria-selected="true"]').innerText();
+const odaktakiSekme = () => page.evaluate(() => document.activeElement?.getAttribute('role') === 'tab' ? document.activeElement.textContent : null);
+const kabukHazir = () => bekle(sekme('Genel bakış'));
+const ayarlaraGit = async () => { await sekme('Kaynaklar ve ayarlar').click(); return bekle(baslik('Sürüm')); };
 const bekle = (locator, ms = 10000) => locator.waitFor({ timeout: ms }).then(() => true, () => false);
 const menu = () => page.locator('#modern-sidebar').getByRole('button', { name: 'Ajan Paneli' });
 const uyari = async () => (await page.getByRole('alert').allInnerTexts()).join(' | ');
@@ -101,6 +116,7 @@ const girisYap = async parola => {
     await page.getByRole('button', { name: 'Giriş yap' }).click();
 };
 const veriIstegi = () => sahte.say('/rest/v1');
+const kurulum = () => sahte.say('/rest/v1/rpc/bootstrap_workspace', 'POST');
 
 try {
     // Uygulama ilk açılışta örnek çalışma alanını yazar; modern arayüze geçilir ve bu cihaz bağlanır
@@ -140,14 +156,53 @@ try {
     kontrol('aal1 oturumla veri isteği yok', veriIstegi() === 0, String(veriIstegi()));
 
     await kodGir('123 456');
-    kontrol('doğrulanınca giriş tamam', await bekle(baslik('Giriş yapıldı')));
-    kontrol('çalışma alanı aal2 ile bir kez kuruldu', sahte.say('/rest/v1/rpc/bootstrap_workspace', 'POST') === 1);
-    await foto('2-giris-tamam');
+    kontrol('doğrulanınca ekran kabuğu açıldı', await kabukHazir() && await bekle(baslik('Henüz proje yok')));
+    const ilkVeri = sahte.d.istekler.filter(i => i.yol.startsWith('/rest/v1')).map(i => i.yol.split('?')[0]);
+    kontrol('önce şema okundu, sonra çalışma alanı kuruldu', ilkVeri[0] === '/rest/v1/meta' && ilkVeri[1] === '/rest/v1/rpc/bootstrap_workspace', ilkVeri.join());
+    kontrol('çalışma alanı aal2 ile bir kez kuruldu', kurulum() === 1);
+    const sekmeler = await page.getByRole('tab').allInnerTexts();
+    const beklenen = ['Genel bakış', 'Pano', 'Koşular', 'Ajanlar', 'Sinyaller', 'Kararlar', 'İzlenebilirlik', 'Kaynaklar ve ayarlar'];
+    kontrol('bölüm sekmeleri sırasıyla', JSON.stringify(sekmeler) === JSON.stringify(beklenen), sekmeler.join(', '));
+    kontrol('ayar dışı bölümde bağlantı düğmeleri yok', await page.getByRole('button', { name: 'Bağlantıyı kaldır' }).count() === 0);
+    await foto('2-genel-bakis');
+
+    // Klavye: ← → Home End sekmeler arasında gezer ve seçer; Tab sırasında yalnız seçili sekme durak
+    await sekme('Genel bakış').focus();
+    await page.keyboard.press('ArrowRight');
+    kontrol('sağ ok sonraki sekmeyi seçti', await seciliSekme() === 'Pano' && await odaktakiSekme() === 'Pano' && await bekle(baslik('Pano boş')));
+    await page.keyboard.press('End');
+    kontrol('End son sekmeyi seçti', await seciliSekme() === 'Kaynaklar ve ayarlar' && await bekle(baslik('Sürüm')));
+    await page.keyboard.press('ArrowRight');
+    kontrol('sondan sağ ok başa döndü', await seciliSekme() === 'Genel bakış');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Home');
+    kontrol('Home ilk sekmeyi seçti', await seciliSekme() === 'Genel bakış' && await odaktakiSekme() === 'Genel bakış');
+    const duraklar = await page.locator('[role="tab"][tabindex="0"]').allInnerTexts();
+    kontrol('Tab sırasında tek sekme durağı', duraklar.length === 1 && duraklar[0] === 'Genel bakış', duraklar.join());
+    await page.keyboard.press('Tab');
+    kontrol('sekmeden sonra bölüm içeriği odakta', await page.evaluate(() => document.activeElement?.getAttribute('role')) === 'tabpanel');
+
+    kontrol('ayarlarda sürüm ve şema', await ayarlaraGit()
+        && await bekle(page.getByText(surumDegeri('AJAN_PANELI_SURUMU'), { exact: true }))
+        && await bekle(page.getByText(`sunucu ${sahte.d.meta.schema_version} · bu uygulama ${surumDegeri('AJAN_PANELI_SEMA_SURUMU')} (en az ${surumDegeri('AJAN_PANELI_SEMA_MIN')} ister)`)));
+    kontrol('ayarlarda oturum e-postası', await bekle(page.getByText(KISI.email)));
+    await foto('3-ayarlar');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await sekme('Genel bakış').click();
+    const tasma = await page.locator('[role="tablist"][aria-label="Ajan Paneli bölümleri"]').evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return { sag: Math.round(r.right), genislik: window.innerWidth, ic: el.scrollWidth - el.clientWidth };
+    });
+    kontrol('dar ekranda sekmeler taşmıyor', tasma.sag <= tasma.genislik && tasma.ic <= 0, JSON.stringify(tasma));
+    if (fotoDizini) { await page.waitForTimeout(600); await foto('4-dar-ekran'); } // kenar çubuğu kapanış geçişi biter
+    await page.setViewportSize({ width: 1280, height: 860 });
 
     await page.reload();
     await menu().click();
-    kontrol('yenileyince oturum sürüyor', await bekle(baslik('Giriş yapıldı')));
+    kontrol('yenileyince oturum sürüyor', await kabukHazir());
 
+    await ayarlaraGit();
     await page.getByRole('button', { name: 'Çıkış' }).click();
     kontrol('çıkışta giriş ekranı', await bekle(baslik('Giriş')));
     kontrol('çıkış yalnız bu cihaz', sahte.d.istekler.some(i => i.yol === '/auth/v1/logout?scope=local'));
@@ -161,10 +216,25 @@ try {
     await menu().click();
     kontrol('aal1 oturum yenileyince yine doğrulamada', await bekle(baslik('Doğrulama kodu')));
     kontrol('aal1 oturumla veri isteği yok (yeniden giriş)', veriIstegi() === veriOncesi);
-    await foto('3-dogrulama');
+    await foto('5-dogrulama');
     await kodGir(KOD);
-    kontrol('yeniden girişte doğrulanınca tamam', await bekle(baslik('Giriş yapıldı')));
+    kontrol('yeniden girişte doğrulanınca kabuk', await kabukHazir());
 
+    // Sunucu daha yeni bir istemci şeması istiyor: uyarı çıkar, meta okumasından öte veri istenmez
+    const kurulumOncesi = kurulum();
+    const uygunMeta = sahte.d.meta;
+    sahte.d.meta = { schema_version: uygunMeta.schema_version + 1, min_client_schema: uygunMeta.schema_version + 1 };
+    await page.reload();
+    await menu().click();
+    kontrol('şema uyumsuzken uyarı', await bekle(baslik('Sürümler uyuşmuyor')) && /PlanAsistan'ı güncelleyin/.test(await uyari()), await uyari());
+    kontrol('şema uyumsuzken çalışma alanı istenmedi', kurulum() === kurulumOncesi, String(kurulum()));
+    kontrol('şema uyumsuzken bölümler yok', await page.getByRole('tab').count() === 0);
+    await foto('6-uyumsuz');
+    sahte.d.meta = uygunMeta;
+    await page.getByRole('button', { name: 'Yeniden dene' }).click();
+    kontrol('uyum gelince yeniden denemeyle kabuk', await kabukHazir() && kurulum() === kurulumOncesi + 1);
+
+    await ayarlaraGit();
     await page.getByRole('button', { name: 'Bağlantıyı kaldır' }).click();
     await page.getByRole('button', { name: 'Kaldır', exact: true }).click();
     kontrol('bağlantı kaldırılınca bağlantı formu', await bekle(page.getByText('Bu cihazı bağla')));

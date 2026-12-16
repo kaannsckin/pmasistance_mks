@@ -50,7 +50,9 @@ insert into auth.users (id, email) values
     (:'a1', 'sahip@example.org'), (:'a2', 'izleyici@example.org'), (:'a3', 'baska@example.org');
 
 -- ── Yapı: her tablo korumalı, anon hiçbir şeye erişemez ─────────────────────
-select pg_temp.check((select schema_version from public.meta) = 1, 'şema sürümü 1');
+select pg_temp.check((select schema_version from public.meta) = :sema, 'şema sürümü migration sayısına eşit');
+select pg_temp.check((select min_client_schema from public.meta) = 1, 'eklemeli migration eski istemcileri dışlamaz');
+select pg_temp.fails('update public.meta set min_client_schema = schema_version + 1', '23514', 'istemci alt sınırı şemayı aşamaz');
 select pg_temp.check(not exists (
     select 1 from pg_tables t where t.schemaname = 'public' and not t.rowsecurity
 ), 'public şemasındaki her tabloda RLS açık');
@@ -80,7 +82,7 @@ select public.bootstrap_workspace('A alanı') as ws_a \gset
 select pg_temp.check(public.bootstrap_workspace('başka ad') = :'ws_a', 'ikinci ilk giriş aynı alanı döner');
 select pg_temp.check((select role from public.members where user_id = :'a1') = 'owner', 'ilk giren sahip olur');
 select pg_temp.check((select count(*) from public.workspaces) = 1, 'sahip yalnız kendi alanını görür');
-select pg_temp.check((select schema_version from public.meta) = 1, 'aal2 oturum şema sürümünü okur');
+select pg_temp.check((select (schema_version, min_client_schema) from public.meta) = (:sema, 1), 'aal2 oturum şema uyumunu okur');
 insert into public.projects (workspace_id, slug, name, profile) values (:'ws_a', 'ornek-uygulama', 'Örnek uygulama', '{"repos": []}')
     returning id as proje_a \gset
 insert into public.sources (workspace_id, project_id, kind, name) values (:'ws_a', :'proje_a', 'github', 'GitHub');
@@ -96,6 +98,7 @@ select pg_temp.denied(format('insert into public.members (workspace_id, user_id,
     'üye doğrudan eklenemez');
 select pg_temp.denied(format('update public.members set role = %L where user_id = %L', 'viewer', :'a1'), 'üyelik doğrudan değişmez');
 select pg_temp.denied('update public.meta set schema_version = 99', 'şema sürümü istemciden yazılmaz');
+select pg_temp.denied('update public.meta set min_client_schema = 1', 'istemci alt sınırı istemciden yazılmaz');
 select pg_temp.denied('select private.set_schema_version(99)', 'şema sürümü fonksiyonu istemciye kapalı');
 
 -- Profil sürümü istemciden yazılmaz; profil değişince artar

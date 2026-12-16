@@ -8,7 +8,7 @@ import AgentPanelAuth from './AgentPanelAuth';
 
 /**
  * Ajan Paneli ekranı: ayrı yüklenen parça (AgentPanelEntry.tsx). Bağlantı yoksa bu cihaz için bağlantı formu,
- * varsa giriş ve iki aşamalı doğrulama (AgentPanelAuth.tsx); ekran kabuğu AP-0.8 (docs/AJAN_PANELI_PLANI.md).
+ * varsa giriş ve iki aşamalı doğrulama (AgentPanelAuth.tsx); hazır adımda ekran kabuğu (AgentPanelShell.tsx).
  */
 export interface AgentPanelScreenProps {
     /** Bu cihazda bilinen iş bulutu adresleri: Ajan Paneli bunlardan ayrı bir Supabase projesi ister. */

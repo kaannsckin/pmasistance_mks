@@ -17,7 +17,7 @@ tutar. Görev bitince onay kutusu işaretlenir ve kilometre taşı tablosu günc
 
 | | Kilometre taşı | Modül sürümü | Hedef | Durum |
 |---|---|---|---|---|
-| M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Sürüyor (7/10) |
+| M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Sürüyor (8/10) |
 | M1 | GitHub gözlemi | 0.2.0 | İşler, PR'lar, CI ve review'lar panelde; izlenebilirlik ölçülüyor | Plan |
 | M2 | Telemetri | 0.3.0 | Koşular, token ve maliyet panelde | Plan |
 | M3 | Sinyaller ve özet | 0.4.0 | Erken uyarılar, günlük özet, saklama; **pilot sürümü** | Plan |
@@ -38,9 +38,13 @@ Sıra katıdır: bir kilometre taşı çıkış ölçütleri karşılanınca bir
 - **Uygulama sürümü.** PlanAsistan'ın kendi kuralı sürer: `package.json` + `CHANGELOG.md` (`## vX.Y.Z`) + etiket →
   masaüstü sürümü. Kilometre taşı yayımlandığında uygulama ara sürümü artar ve CHANGELOG'da
   "**Ajan Paneli 0.x**" başlıklı bir bölüm yazılır.
-- **Şema sürümü.** `meta.schema_version` tam sayıdır; her migration bir artırır. Uygulama desteklediği aralığı
-  (`AJAN_PANELI_SEMA_MIN`–`MAX`) bilir; aralık dışında veri istemez, "uygulamayı güncelleyin" ya da "sunucu güncel
-  değil" der. Bu, eski masaüstü sürümleriyle yeni sunucunun birlikte çalışmasını güvenceye alır.
+- **Şema sürümü.** `meta.schema_version` tam sayıdır; her migration bir artırır. Uyum iki alt sınırla denetlenir:
+  uygulama çalışabildiği en eski şemayı (`AJAN_PANELI_SEMA_MIN`) bilir, sunucu da çalışabildiği en eski uygulama
+  şemasını `meta.min_client_schema` ile bildirir. Sunucu şeması uygulamanın alt sınırından eskiyse "migration'ı
+  uygulayın", uygulamanın şeması sunucunun istediğinden eskiyse "PlanAsistan'ı güncelleyin" denir ve iki durumda da
+  meta okumasından öte veri istenmez. Eklemeli migration `min_client_schema`yı değiştirmez; yalnız eski uygulamayı
+  bozacak bir değişiklik onu yükseltir. Uygulamada sabit bir üst sınır yoktur: olsaydı her eklemeli migration eski
+  masaüstü sürümlerini kilitlerdi ve Yayın adımları › 6 (geri dönüş) çalışmazdı.
 - **Migration kuralı.** 0.x boyunca migration'lar yalnız ekler (tablo, sütun, indeks, politika). Bir şeyi kaldırmak ya
   da yeniden adlandırmak iki adımdır: önce yeni yapı eklenir ve kod ikisini de okur, bir sonraki ara sürümde eski yapı
   kaldırılır.
@@ -137,10 +141,18 @@ Hedef: girişle açılan, verisi kurallarla korunan, boş ama gezilebilir bir al
     uçları; 26 denetim (yanlış parola, TOTP kaydı, eksik ve yanlış kod, doğrulama, yenileme, çıkış, yeniden girişte
     yalnız doğrulama, bağlantının kaldırılması) ve her veri isteğinin `aal2` oturumla gittiği. Çalışma alanı isteği
     `aal` denetiminden önceye alınınca hem birim testleri hem duman testi kırıldı.
-- [ ] **AP-0.8 · Ekran kabuğu ve sürüm bilgisi** · S · bağımlı: AP-0.7
-  - Nasıl: Alt gezinme (Genel bakış, Pano, Koşular, Ajanlar, Sinyaller, Kararlar, İzlenebilirlik, Kaynaklar ve
-    ayarlar) ve boş durum metinleri; `AJAN_PANELI_SURUMU`, şema aralığı ve uyumsuzluk uyarısı.
-  - Bitti: Klavyeyle gezilebiliyor; şema aralık dışındayken veri istenmiyor (testli).
+- [x] **AP-0.8 · Ekran kabuğu ve sürüm bilgisi** · S · bağımlı: AP-0.7
+  - Nasıl: `components/agentPanel/AgentPanelShell.tsx`: sekme listesi (Genel bakış, Pano, Koşular, Ajanlar,
+    Sinyaller, Kararlar, İzlenebilirlik, Kaynaklar ve ayarlar; ← → Home End, Tab'da tek durak) ve boş durum metinleri.
+    Sürüm, şema ve oturum bilgisi ile çıkış ve bağlantıyı kaldırma "Kaynaklar ve ayarlar"dadır. Şema uyumu
+    planlanan MIN–MAX aralığı yerine iki alt sınırla yapıldı (yukarıda › Sürümleme): migration 2
+    `meta.min_client_schema` sütununu ekler, `semaUyumu` (çekirdek `surum.ts`) karar verir. `aal2` oturumda önce
+    `meta` okunur; uyumsuzsa "Sürümler uyuşmuyor" kartı çıkar, `bootstrap_workspace` çağrılmaz.
+  - Bitti: Birim testleri (`surum.test.ts`, `auth.test.ts`: uyumsuz, okunamayan ve eksik şemada çalışma alanı
+    istenmiyor) ve veritabanı testi (`min_client_schema` şemayı aşamaz, üye değiştiremez). Duman testi 42 denetim:
+    sekme sırası, klavyeyle gezinme, sürüm ve şema satırı, 390 px'te taşma yok, şema uyumsuzken uyarı ve çalışma alanı
+    isteği yok, uyum gelince "Yeniden dene" ile kabuk. Migration'daki denetim kısıtı kaldırılınca veritabanı testi
+    kırıldı.
 - [ ] **AP-0.9 · Açık veri koruması** · S · bağımlı: —
   - Nasıl: `check-public-data.mjs`e `PLANASISTAN_PRIVATE_TERMS_SHA256` (virgüllü SHA-256 listesi): metin sözcüklere
     ayrılır, küçük harfe çevrilir, özetleri karşılaştırılır. CI'da GitHub gizli değişkeninden verilir; değişken yoksa

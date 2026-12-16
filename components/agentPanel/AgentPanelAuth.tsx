@@ -7,8 +7,9 @@ import { getAgentPanelClient, resetAgentPanelClient } from '../../utils/agentPan
 import { saveAgentPanelConnection } from '../../utils/agentPanel/connection';
 import type { CloudConnection } from '../../utils/cloudConnection';
 import { Card, Field } from '../modern/ui';
+import AgentPanelShell from './AgentPanelShell';
 
-/** Giriş, TOTP kaydı ve doğrulaması (AP-0.7). Veri ekranları AP-0.8'de bu bileşenin "hazır" adımına gelir. */
+/** Giriş, TOTP kaydı ve doğrulaması (AP-0.7); şema uyumu ve hazır adımda ekran kabuğu (AP-0.8). */
 
 type Submit<A extends unknown[]> = (...args: A) => Promise<string | null>;
 
@@ -112,13 +113,30 @@ const EnrollStep: React.FC<{ client: AgentPanelAuthClient; onVerify: Submit<[str
     );
 };
 
+/** Bağlı proje, çıkış ve bağlantıyı kaldırma; hazır adımda "Kaynaklar ve ayarlar" bölümünde, öteki adımlarda ekranın altında. */
+const ConnectionActions: React.FC<{ host: string; signedIn: boolean; onLogout: () => void; onDisconnect: () => void }> = ({ host, signedIn, onLogout, onDisconnect }) => {
+    const [confirming, setConfirming] = useState(false);
+    return (
+        <div className="flex flex-wrap items-center gap-2 text-[14px] m-text-3">
+            <span>Bağlı proje: {host}</span>
+            {signedIn && <button type="button" className="m-btn m-btn-plain" onClick={onLogout}>Çıkış</button>}
+            {confirming ? (
+                <>
+                    <span className="m-text-2">Bağlantı ve bu cihazdaki oturum silinsin mi?</span>
+                    <button type="button" className="m-btn m-btn-danger" onClick={onDisconnect}>Kaldır</button>
+                    <button type="button" className="m-btn m-btn-plain" onClick={() => setConfirming(false)}>Vazgeç</button>
+                </>
+            ) : <button type="button" className="m-btn m-btn-plain" onClick={() => setConfirming(true)}>Bağlantıyı kaldır</button>}
+        </div>
+    );
+};
+
 type State = { status: 'loading' } | { status: 'failed'; message: string } | { status: 'stage'; stage: AgentPanelStage };
 
 const AgentPanelAuth: React.FC<{ connection: CloudConnection }> = ({ connection }) => {
     const client = getAgentPanelClient(() => connection)!;
     const [state, setState] = useState<State>({ status: 'loading' });
     const [attempt, setAttempt] = useState(0);
-    const [confirming, setConfirming] = useState(false);
     useEffect(() => {
         let alive = true;
         setState({ status: 'loading' });
@@ -152,6 +170,8 @@ const AgentPanelAuth: React.FC<{ connection: CloudConnection }> = ({ connection 
     };
 
     const stage = state.status === 'stage' ? state.stage : null;
+    const actions = (signedIn: boolean) =>
+        <ConnectionActions host={new URL(connection.url).host} signedIn={signedIn} onLogout={logout} onDisconnect={disconnect} />;
     return (
         <>
             {state.status === 'loading' && <p role="status" className="m-0 text-[15px] m-text-3">Oturum denetleniyor…</p>}
@@ -168,22 +188,17 @@ const AgentPanelAuth: React.FC<{ connection: CloudConnection }> = ({ connection 
                     <CodeForm onSubmit={code => step(() => verifyTotp(client, stage.factorId, code))} />
                 </Card>
             )}
-            {stage?.kind === 'ready' && (
-                <Card title="Giriş yapıldı" subtitle={stage.email}>
-                    <p className="m-0 text-[15px] m-text-2">İki aşamalı doğrulama tamam, çalışma alanı hazır. Ekranlar sonraki sürümde gelecek.</p>
+            {stage?.kind === 'incompatible' && (
+                <Card title="Sürümler uyuşmuyor" subtitle="Uyumsuzluk giderilene kadar Ajan Paneli verisi istenmez.">
+                    <div role="alert" className="flex flex-wrap items-center gap-3">
+                        <span className="flex-1 min-w-[16rem] text-[15px] m-text">{stage.message}</span>
+                        <button type="button" className="m-btn m-btn-gray" onClick={() => setAttempt(n => n + 1)}>Yeniden dene</button>
+                    </div>
                 </Card>
             )}
-            <div className="flex flex-wrap items-center gap-2 text-[14px] m-text-3">
-                <span>Bağlı proje: {new URL(connection.url).host}</span>
-                {stage && stage.kind !== 'signedOut' && <button type="button" className="m-btn m-btn-plain" onClick={logout}>Çıkış</button>}
-                {confirming ? (
-                    <>
-                        <span className="m-text-2">Bağlantı ve bu cihazdaki oturum silinsin mi?</span>
-                        <button type="button" className="m-btn m-btn-danger" onClick={disconnect}>Kaldır</button>
-                        <button type="button" className="m-btn m-btn-plain" onClick={() => setConfirming(false)}>Vazgeç</button>
-                    </>
-                ) : <button type="button" className="m-btn m-btn-plain" onClick={() => setConfirming(true)}>Bağlantıyı kaldır</button>}
-            </div>
+            {stage?.kind === 'ready'
+                ? <AgentPanelShell email={stage.email} schema={stage.schema} actions={actions(true)} />
+                : actions(!!stage && stage.kind !== 'signedOut')}
         </>
     );
 };

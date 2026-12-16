@@ -74,15 +74,17 @@ utils/agentPanel/                 web tarafı: bağlantı ve istemci (AP-0.5)
   Ajan Paneli alanından (`agentPanel/` klasörleri) içe alınır. İkisi de dağıtım ortamını ve iş bulutunun ayarını
   okumaz (`connection.test.ts` denetler). Ana paketten Ajan Paneli'ne tek kapı
   `components/agentPanel/AgentPanelEntry.tsx`tir; ekran ve ondan içe alınan her şey ayrı parçada kalır
-  (`scripts/check-agent-panel-build.mjs` derlemede denetler). Arayüz yalnız modern arayüz içindir.
+  (`scripts/check-agent-panel-build.mjs` derlemede denetler). Giriş adımları `AgentPanelAuth.tsx`, bölüm sekmeleri
+  `AgentPanelShell.tsx`tedir. Arayüz yalnız modern arayüz içindir.
 - **Testler** vitest ile, test ettikleri dosyanın yanında (`*.test.ts`).
 
 ## Güvenlik
 
 - **Giriş.** Supabase Auth, e-posta + parola. Yeni kayıt kapalıdır; kullanıcı Supabase panosundan oluşturulur. İlk
   girişte TOTP kaydı zorunludur; veri yalnız iki aşamalı doğrulanmış oturumla (`aal2`) okunur. İstemci de `aal2`
-  olmadan veri isteği göndermez (`utils/agentPanel/auth.ts`); oturum bu cihazda, iş bulutunun oturumundan ayrı
-  anahtarla saklanır, çıkış yalnız bu cihazı kapatır.
+  olmadan veri isteği göndermez (`utils/agentPanel/auth.ts`) ve önce `meta` satırıyla şema uyumunu denetler; uyumsuzsa
+  başka veri istemez. Oturum bu cihazda, iş bulutunun oturumundan ayrı anahtarla saklanır, çıkış yalnız bu cihazı
+  kapatır.
 - **Veritabanı kuralları.** Her tabloda `aal2` isteyen kısıtlayıcı (restrictive) bir politika ve izin veren
   politikalar vardır: okuma çalışma alanı üyeliği, yazma sahiplik ister; izleyici (`viewer`) yalnız okur. `anon`
   rolüne hiçbir tabloda ve fonksiyonda yetki yoktur. Politika yardımcıları API'ye açık olmayan `private`
@@ -107,7 +109,7 @@ kullanıcıya açılabilir.
 
 | Katman | Tablo | Ana alanlar |
 |---|---|---|
-| Meta | `meta` | `schema_version` |
+| Meta | `meta` | `schema_version`, `min_client_schema` (sunucunun çalışabildiği en eski uygulama şeması) |
 | Ayar | `workspaces`, `members` | ad; üye, rol (`owner`, `viewer`) |
 | | `projects` | `slug`, ad, `profile` (jsonb), `profile_version`, `notes` (projeye özel kabul değerleri burada durur) |
 | | `sources` | tür (`github`, `otlp`, `hook`), ayar, `key_hash`, `revoked_at`, son olay, son hata |
