@@ -1,0 +1,29 @@
+{
+  "isler": [],
+  "isOlaylari": [],
+  "ciktilar": [
+    {
+      "kind": "pull_request",
+      "externalId": "ornek-kurum/ornek-uygulama#13",
+      "ad": "Fix #7 örnek düzeltme",
+      "url": "https://github.com/ornek-kurum/ornek-uygulama/pull/13",
+      "sha": "1111111111111111111111111111111111111111",
+      "status": "merged",
+      "yapan": {
+        "login": "ornek-ajan[bot]",
+        "tur": "agent",
+        "runtime": "codex"
+      },
+      "zaman": "2026-12-03T12:00:00Z",
+      "aramaMetinleri": {
+        "branch": "codex/duzeltme",
+        "pr_title": "Fix #7 örnek düzeltme"
+      },
+      "baglar": [],
+      "ortakYazarlar": []
+    }
+  ],
+  "reviewlar": [],
+  "kararlar": [],
+  "okunacakDosyalar": []
+}

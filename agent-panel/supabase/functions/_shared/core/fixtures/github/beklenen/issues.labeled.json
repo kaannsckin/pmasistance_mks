@@ -1,0 +1,35 @@
+{
+  "isler": [
+    {
+      "key": "#7",
+      "title": "GRV-7: örnek iş",
+      "state": "in_progress",
+      "sourceState": "open",
+      "labels": [
+        "durum:yapiliyor",
+        "hata"
+      ],
+      "milestone": "Sürüm 1",
+      "url": "https://github.com/ornek-kurum/ornek-uygulama/issues/7",
+      "zaman": "2026-12-02T09:00:00Z"
+    }
+  ],
+  "isOlaylari": [
+    {
+      "key": "#7",
+      "kind": "label_added",
+      "from": null,
+      "to": "durum:yapiliyor",
+      "yapan": {
+        "login": "ornek-gelistirici",
+        "tur": "human",
+        "runtime": null
+      },
+      "zaman": "2026-12-02T09:00:00Z"
+    }
+  ],
+  "ciktilar": [],
+  "reviewlar": [],
+  "kararlar": [],
+  "okunacakDosyalar": []
+}

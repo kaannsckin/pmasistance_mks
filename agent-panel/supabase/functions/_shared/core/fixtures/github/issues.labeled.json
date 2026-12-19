@@ -1,0 +1,55 @@
+{
+  "action": "labeled",
+  "issue": {
+    "number": 7,
+    "title": "GRV-7: örnek iş",
+    "state": "open",
+    "state_reason": null,
+    "labels": [
+      {
+        "name": "durum:yapiliyor",
+        "color": "ededed"
+      },
+      {
+        "name": "hata",
+        "color": "ededed"
+      }
+    ],
+    "user": {
+      "login": "ornek-gelistirici",
+      "type": "User",
+      "email": "gelistirici@example.org"
+    },
+    "assignees": [],
+    "milestone": {
+      "number": 1,
+      "title": "Sürüm 1"
+    },
+    "html_url": "https://github.com/ornek-kurum/ornek-uygulama/issues/7",
+    "created_at": "2026-12-01T09:00:00Z",
+    "updated_at": "2026-12-02T09:00:00Z",
+    "closed_at": null,
+    "body": "Gövde saklanmaz."
+  },
+  "label": {
+    "name": "durum:yapiliyor"
+  },
+  "repository": {
+    "id": 77,
+    "full_name": "ornek-kurum/ornek-uygulama",
+    "default_branch": "main",
+    "owner": {
+      "login": "ornek-kurum",
+      "email": "kurum@example.org"
+    }
+  },
+  "sender": {
+    "login": "ornek-gelistirici",
+    "id": 501,
+    "type": "User",
+    "avatar_url": "https://avatars.example.org/u/501"
+  },
+  "installation": {
+    "id": 3001
+  }
+}

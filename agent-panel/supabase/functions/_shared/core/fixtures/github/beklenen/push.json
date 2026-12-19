@@ -1,0 +1,71 @@
+{
+  "isler": [],
+  "isOlaylari": [],
+  "ciktilar": [
+    {
+      "kind": "branch",
+      "externalId": "ornek-kurum/ornek-uygulama:claude/grv-7",
+      "ad": "claude/grv-7",
+      "url": null,
+      "sha": "0123456789abcdef0123456789abcdef01234567",
+      "status": "updated",
+      "yapan": {
+        "login": "ornek-gelistirici",
+        "tur": "agent",
+        "runtime": "claude_code"
+      },
+      "zaman": "2026-12-01T10:00:00Z",
+      "aramaMetinleri": {
+        "branch": "claude/grv-7"
+      },
+      "baglar": [],
+      "ortakYazarlar": []
+    },
+    {
+      "kind": "commit",
+      "externalId": "0123456789abcdef0123456789abcdef01234567",
+      "ad": "GRV-7: örnek değişiklik",
+      "url": "https://github.com/ornek-kurum/ornek-uygulama/commit/0123456789abcdef0123456789abcdef01234567",
+      "sha": "0123456789abcdef0123456789abcdef01234567",
+      "status": null,
+      "yapan": {
+        "login": "ornek-gelistirici",
+        "tur": "agent",
+        "runtime": "claude_code"
+      },
+      "zaman": "2026-12-01T10:00:00Z",
+      "aramaMetinleri": {
+        "commit": "GRV-7: örnek değişiklik\n\nCo-Authored-By: Ornek Ajan <ajan@example.org>\nClaude-Session: https://claude.ai/code/session_ornek123",
+        "branch": "claude/grv-7"
+      },
+      "baglar": [
+        "ornek-kurum/ornek-uygulama:claude/grv-7"
+      ],
+      "ortakYazarlar": [
+        "Ornek Ajan"
+      ]
+    },
+    {
+      "kind": "session_link",
+      "externalId": "https://claude.ai/code/session_ornek123",
+      "ad": null,
+      "url": null,
+      "sha": null,
+      "status": null,
+      "yapan": {
+        "login": "ornek-gelistirici",
+        "tur": "agent",
+        "runtime": "claude_code"
+      },
+      "zaman": "2026-12-01T10:00:00Z",
+      "aramaMetinleri": {},
+      "baglar": [
+        "0123456789abcdef0123456789abcdef01234567"
+      ],
+      "ortakYazarlar": []
+    }
+  ],
+  "reviewlar": [],
+  "kararlar": [],
+  "okunacakDosyalar": []
+}

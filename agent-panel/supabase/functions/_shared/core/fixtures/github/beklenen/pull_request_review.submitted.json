@@ -1,0 +1,21 @@
+{
+  "isler": [],
+  "isOlaylari": [],
+  "ciktilar": [],
+  "reviewlar": [
+    {
+      "pullRequest": "ornek-kurum/ornek-uygulama#13",
+      "externalId": "901",
+      "reviewer": {
+        "login": "ornek-ajan[bot]",
+        "tur": "agent",
+        "runtime": "copilot"
+      },
+      "independent": false,
+      "decision": "approved",
+      "submittedAt": "2026-12-03T11:30:00Z"
+    }
+  ],
+  "kararlar": [],
+  "okunacakDosyalar": []
+}

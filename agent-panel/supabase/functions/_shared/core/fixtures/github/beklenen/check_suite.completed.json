@@ -1,0 +1,24 @@
+{
+  "isler": [],
+  "isOlaylari": [],
+  "ciktilar": [
+    {
+      "kind": "check",
+      "externalId": "check_suite:1301",
+      "ad": "github-actions",
+      "url": null,
+      "sha": "1111111111111111111111111111111111111111",
+      "status": "success",
+      "yapan": null,
+      "zaman": "2026-12-03T10:06:00Z",
+      "aramaMetinleri": {},
+      "baglar": [
+        "ornek-kurum/ornek-uygulama#12"
+      ],
+      "ortakYazarlar": []
+    }
+  ],
+  "reviewlar": [],
+  "kararlar": [],
+  "okunacakDosyalar": []
+}

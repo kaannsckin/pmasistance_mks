@@ -1,0 +1,24 @@
+{
+  "isler": [],
+  "isOlaylari": [],
+  "ciktilar": [
+    {
+      "kind": "check",
+      "externalId": "check_run:1201",
+      "ad": "test",
+      "url": "https://github.com/ornek-kurum/ornek-uygulama/runs/1201",
+      "sha": "1111111111111111111111111111111111111111",
+      "status": "failure",
+      "yapan": null,
+      "zaman": "2026-12-03T10:05:00Z",
+      "aramaMetinleri": {},
+      "baglar": [
+        "ornek-kurum/ornek-uygulama#12"
+      ],
+      "ortakYazarlar": []
+    }
+  ],
+  "reviewlar": [],
+  "kararlar": [],
+  "okunacakDosyalar": []
+}

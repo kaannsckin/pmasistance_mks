@@ -18,7 +18,7 @@ tutar. Görev bitince onay kutusu işaretlenir ve kilometre taşı tablosu günc
 | | Kilometre taşı | Modül sürümü | Hedef | Durum |
 |---|---|---|---|---|
 | M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Sürüyor (10/10; masaüstü girişi bekliyor) |
-| M1 | GitHub gözlemi | 0.2.0 | İşler, PR'lar, CI ve review'lar panelde; izlenebilirlik ölçülüyor | Sürüyor (2/11) |
+| M1 | GitHub gözlemi | 0.2.0 | İşler, PR'lar, CI ve review'lar panelde; izlenebilirlik ölçülüyor | Sürüyor (3/11) |
 | M2 | Telemetri | 0.3.0 | Koşular, token ve maliyet panelde | Plan |
 | M3 | Sinyaller ve özet | 0.4.0 | Erken uyarılar, günlük özet, saklama; **pilot sürümü** | Plan |
 | P | Pilot (gözlem) | 0.4.x | 4 hafta yalnız gözlem; başlangıç değerleri | Plan |
@@ -243,10 +243,16 @@ Hedef: İzlenen projelerin işleri, PR'ları, CI'ı ve review'ları panelde; izl
     kaldırılınca testler kırıldı (başlıktaki boyut denetimi kaldırılınca gövde boyutu denetimi aynı 413'ü verir).
   - Kalan: Uzak projeye şema 3 ve fonksiyonun dağıtımı; gizli değerler girildikten sonra gerçek bir teslimin inbox'a
     tek kayıt olarak düşmesi ve yanlış imzalı isteğin 401 alması.
-- [ ] **AP-1.5 · `github` bağdaştırıcısı** · L · bağımlı: AP-1.1, AP-1.2
+- [x] **AP-1.5 · `github` bağdaştırıcısı** · L · bağımlı: AP-1.1, AP-1.2
   - Nasıl: issue, etiket, PR, review, push, check ve workflow olayları → ortak kayıtlar. Commit trailer ayrıştırma
     (`Co-Authored-By`, oturum trailer'ları), PR gövdesinden oturum bağlantısı, yazar türü (insan, ajan, bot).
   - Bitti: Her olay türü için sentetik fikstür + altın çıktı.
+  - Durum: `core/githubBagdastirici.ts` saf işlev: kırpılmış yük + profil → iş, iş olayı, çıktı (dal, commit, PR,
+    check, oturum bağı), review ve karar gözlemleri; varsayılan dala push'ta değişen pano ve katalog dosyaları
+    okunacaklar listesine girer (AP-1.6, AP-1.7). Ajan kuralında yazılı her eşleyici tutmalı, ilk tutan kazanır;
+    review aynı hesap ya da aynı çalışma ortamındaysa bağımsız sayılmaz; commit trailer'ı yalnız son paragraftan
+    okunur, e-posta saklanmaz. Fikstürler `fixtures/github/`, altın çıktılar `fixtures/github/beklenen/` (yeniden
+    yazmak için `ALTIN_YAZ=1`). Gözlemlerin veritabanına yazılması bağlamayla (AP-1.8) gelir.
 - [ ] **AP-1.6 · `markdown` bağdaştırıcısı** · M · bağımlı: AP-1.1
   - Nasıl: Profildeki dosya değişen push'ta Contents API ile okunur. Biçimler: tablo ve onay kutulu liste. Sütun ve
     durum eşlemesi; satır kimliği; dosyadan kalkan satır işi silmez, arşivler.

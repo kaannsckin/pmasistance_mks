@@ -1,0 +1,28 @@
+{
+  "isler": [],
+  "isOlaylari": [],
+  "ciktilar": [
+    {
+      "kind": "branch",
+      "externalId": "ornek-kurum/ornek-uygulama:claude/grv-8",
+      "ad": "claude/grv-8",
+      "url": null,
+      "sha": null,
+      "status": "created",
+      "yapan": {
+        "login": "ornek-gelistirici",
+        "tur": "agent",
+        "runtime": "claude_code"
+      },
+      "zaman": null,
+      "aramaMetinleri": {
+        "branch": "claude/grv-8"
+      },
+      "baglar": [],
+      "ortakYazarlar": []
+    }
+  ],
+  "reviewlar": [],
+  "kararlar": [],
+  "okunacakDosyalar": []
+}

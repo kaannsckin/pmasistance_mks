@@ -1,0 +1,23 @@
+{
+  "ref": "claude/grv-8",
+  "ref_type": "branch",
+  "master_branch": "main",
+  "repository": {
+    "id": 77,
+    "full_name": "ornek-kurum/ornek-uygulama",
+    "default_branch": "main",
+    "owner": {
+      "login": "ornek-kurum",
+      "email": "kurum@example.org"
+    }
+  },
+  "sender": {
+    "login": "ornek-gelistirici",
+    "id": 501,
+    "type": "User",
+    "avatar_url": "https://avatars.example.org/u/501"
+  },
+  "installation": {
+    "id": 3001
+  }
+}

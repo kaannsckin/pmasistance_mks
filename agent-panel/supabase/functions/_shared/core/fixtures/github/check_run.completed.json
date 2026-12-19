@@ -1,0 +1,49 @@
+{
+  "action": "completed",
+  "check_run": {
+    "id": 1201,
+    "name": "test",
+    "status": "completed",
+    "conclusion": "failure",
+    "head_sha": "1111111111111111111111111111111111111111",
+    "started_at": "2026-12-03T10:01:00Z",
+    "completed_at": "2026-12-03T10:05:00Z",
+    "html_url": "https://github.com/ornek-kurum/ornek-uygulama/runs/1201",
+    "app": {
+      "slug": "github-actions",
+      "owner": {
+        "email": "x@example.org"
+      }
+    },
+    "check_suite": {
+      "id": 1301
+    },
+    "pull_requests": [
+      {
+        "number": 12,
+        "url": "https://api.github.com/x"
+      }
+    ],
+    "output": {
+      "text": "saklanmaz"
+    }
+  },
+  "repository": {
+    "id": 77,
+    "full_name": "ornek-kurum/ornek-uygulama",
+    "default_branch": "main",
+    "owner": {
+      "login": "ornek-kurum",
+      "email": "kurum@example.org"
+    }
+  },
+  "sender": {
+    "login": "ornek-gelistirici",
+    "id": 501,
+    "type": "User",
+    "avatar_url": "https://avatars.example.org/u/501"
+  },
+  "installation": {
+    "id": 3001
+  }
+}

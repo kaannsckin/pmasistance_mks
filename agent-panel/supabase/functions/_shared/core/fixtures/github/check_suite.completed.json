@@ -1,0 +1,38 @@
+{
+  "action": "completed",
+  "check_suite": {
+    "id": 1301,
+    "status": "completed",
+    "conclusion": "success",
+    "head_branch": "claude/grv-7",
+    "head_sha": "1111111111111111111111111111111111111111",
+    "app": {
+      "slug": "github-actions"
+    },
+    "pull_requests": [
+      {
+        "number": 12
+      }
+    ],
+    "created_at": "2026-12-03T10:00:00Z",
+    "updated_at": "2026-12-03T10:06:00Z"
+  },
+  "repository": {
+    "id": 77,
+    "full_name": "ornek-kurum/ornek-uygulama",
+    "default_branch": "main",
+    "owner": {
+      "login": "ornek-kurum",
+      "email": "kurum@example.org"
+    }
+  },
+  "sender": {
+    "login": "ornek-gelistirici",
+    "id": 501,
+    "type": "User",
+    "avatar_url": "https://avatars.example.org/u/501"
+  },
+  "installation": {
+    "id": 3001
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "isler": [],
+  "isOlaylari": [],
+  "ciktilar": [
+    {
+      "kind": "check",
+      "externalId": "workflow_run:1401:2",
+      "ad": "CI",
+      "url": "https://github.com/ornek-kurum/ornek-uygulama/actions/runs/1401",
+      "sha": "1111111111111111111111111111111111111111",
+      "status": "success",
+      "yapan": {
+        "login": "ornek-gelistirici",
+        "tur": "agent",
+        "runtime": "claude_code"
+      },
+      "zaman": "2026-12-03T10:07:00Z",
+      "aramaMetinleri": {},
+      "baglar": [
+        "ornek-kurum/ornek-uygulama#12"
+      ],
+      "ortakYazarlar": []
+    }
+  ],
+  "reviewlar": [],
+  "kararlar": [],
+  "okunacakDosyalar": []
+}
