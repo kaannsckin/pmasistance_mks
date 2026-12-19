@@ -66,7 +66,7 @@ utils/agentPanel/                 web tarafı: bağlantı ve istemci (AP-0.5)
 - **İnce giriş.** Fonksiyon klasöründe yalnız `index.ts` (gerekirse `deno.json`) bulunur; giriş yalnız `../_shared/`,
   `jsr:` ve `npm:` içe alır. Mantık ve testi `_shared/core`tadır.
 - **Tür denetimi.** Deno'ya özgü dosyalar (`functions/*/index.ts`, `_shared/deno/`) kök `tsconfig.json`'dan
-  dışlanır; CI'daki `edge-fonksiyonlari` işi girişleri ve bütün çekirdeği `deno check` ile denetler. Deno katı
+  dışlanır; CI'daki `edge-fonksiyonlari` işi girişleri ve bütün çekirdeği `deno check --node-modules-dir=none` ile denetler (kökteki `package.json` yüzünden; `npm:` paketleri Deno önbelleğinden çözülür). Deno katı
   (`strict`) denetler, kök `tsconfig` denetlemez: çekirdek ikisinden de geçmelidir. `_shared` doğrudan dosya içermez
   (dışlama kalıbı onu da kapsardı).
 - **Web tarafı.** `utils/agentPanel/connection.ts` ana pakettedir ve Supabase istemcisini içe almaz: bağlantıyı
