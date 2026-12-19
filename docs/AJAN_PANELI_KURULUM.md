@@ -148,15 +148,17 @@ ekranına ve Supabase'in Edge Function gizli değerlerine. Bunları depoya, sohb
 
 2. Bağlantıyı açın ve sayfayı denetleyin:
    - **Webhook:** Active işaretli, adres `https://<proje-ref>.supabase.co/functions/v1/ingest-github`.
-   - **Webhook secret:** parola yöneticisinde en az 32 karakterlik rastgele bir değer üretip buraya yapıştırın. Bu alan
-     bağlantıyla doldurulamaz.
+   - **Webhook secret:** parola yöneticisinde en az 32 karakterlik rastgele bir değer üretip GitHub sayfasındaki bu
+     alana yapıştırın. Bu alan bağlantıyla doldurulamaz.
+   - **SSL verification:** Enable (varsayılan) kalır.
    - **Repository permissions:** yalnız şunlar, hepsi Read-only: Actions, Checks, Commit statuses, Contents, Issues,
      Metadata, Pull requests. Organization ve Account izinleri boş kalır.
    - **Subscribe to events:** yalnız şunlar: Check run, Check suite, Create, Delete, Issue comment, Issues, Label,
      Pull request, Pull request review, Push, Workflow run.
    - **Where can this GitHub App be installed?** Only on this account.
 3. **Create GitHub App**'e basın. Açılan sayfadaki **App ID** gizli değildir; bir sonraki adımda kullanılır.
-4. Aynı sayfada **Private keys › Generate a private key**: bir `.pem` dosyası iner.
+4. Uygulama ayarlarında sol menüden **Credentials › Key pairs › New key**: bir `.pem` dosyası iner. (Eski
+   arayüzde aynı düğme General sayfasının altında, Private keys › Generate a private key'dir.)
 5. Supabase panosunda Edge Functions › **Secrets** sayfasında üç gizli değer ekleyin:
 
    | Ad | Değer |
@@ -166,6 +168,7 @@ ekranına ve Supabase'in Edge Function gizli değerlerine. Bunları depoya, sohb
    | `GITHUB_WEBHOOK_SECRET` | 2. adımdaki webhook gizli değeri |
 
    Ardından `.pem` dosyasını silin. Anahtar kaybolursa GitHub'da yenisi üretilir, eskisi silinir.
+   Değerleri panoda Edge Functions › Secrets › Add new secret ile girin; adlar birebir yazılır.
 6. Uygulama sayfasında **Install App** › hesabınız › **Only select repositories** › izlenecek depolar.
 7. Doğrulama: uygulama ayarlarında **Advanced › Recent Deliveries** altında kurulum teslimi (`installation`)
    görünür. `ingest-github` dağıtılana dek teslimler 404 alır; bu beklenir. Dağıtımdan sonra GitHub'daki
