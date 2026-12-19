@@ -14,3 +14,7 @@ major_version = 17
 [functions.health]
 # Herkese açık: yalnız modül sürümünü döner, veri okumaz.
 verify_jwt = false
+
+[functions.ingest-github]
+# GitHub webhook'u JWT taşımaz; kimlik doğrulaması X-Hub-Signature-256 imzasıdır (GITHUB_WEBHOOK_SECRET).
+verify_jwt = false

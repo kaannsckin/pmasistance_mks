@@ -92,6 +92,8 @@ curl -s https://<proje-ref>.supabase.co/functions/v1/health
 - `--use-api` paketlemeyi Supabase sunucusunda yapar (Docker gerekmez). Ortak çekirdek (`functions/_shared/core`)
   fonksiyonla birlikte paketlenir.
 - Her fonksiyonun JWT kararı `agent-panel/supabase/config.toml`'dadır. `health` herkese açıktır ve veri okumaz.
+  `ingest-github` JWT istemez; GitHub'ın imzasını `GITHUB_WEBHOOK_SECRET` ile doğrular (8. bölüm). Bu gizli değer
+  tanımlı değilken her isteğe 500 döner.
 - Beklenen yanıt `{"durum":"ok","modul":"ajan-paneli","surum":"…"}`. `surum`,
   `agent-panel/supabase/functions/_shared/core/surum.ts`'deki `AJAN_PANELI_SURUMU` ile aynı olmalıdır; uygulamada
   Kaynaklar ve ayarlar › Sürüm satırında da görünür.

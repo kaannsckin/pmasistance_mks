@@ -230,6 +230,19 @@ Hedef: İzlenen projelerin işleri, PR'ları, CI'ı ve review'ları panelde; izl
   - Nasıl: İmza doğrulama (sabit zamanlı), `X-GitHub-Delivery` ile tekilleştirme, izinli alan listesiyle kırpma,
     inbox'a yazma, normalleştirme. CPU sınırına (2 sn) yaklaşan yükler inbox'ta bırakılır, zamanlanmış iş işler.
   - Bitti: Yanlış imza 401, tekrar teslim tek kayıt, kırpılmış yükte izin dışı alan yok (testli).
+  - Durum: Mantık `_shared/core/githubAlis.ts`'te (veritabanı `AlisDeposu` ile dışarıdan), supabase-js uygulaması
+    `_shared/deno/alisDeposu.ts`, giriş `functions/ingest-github` (`verify_jwt = false`; kimlik doğrulaması imza).
+    İmza WebCrypto `verify` ile (sabit zamanlı), imzasız istek hakkında başka bilgi verilmez. Teslim kimliği kaynak
+    başına tekil (`inbox` tekil anahtarı; upsert tekrarı yok sayar). Olay başına izinli alan şeması (`GITHUB_KIRPMA`):
+    e-posta, avatar, node kimliği, izinler saklanmaz; gövde ve commit mesajı 20 000, öteki metinler 200/2000
+    karakter, diziler 100 öğe. Depo, kaynağın projesindeki profil `repos`'uyla eşlenir; izlenmeyen depo, abone
+    olunmayan olay ve depo bilgisi olmayan olay (ör. `installation`) yazılmaz (202). Normalleştirme isteğin içinde
+    yapılmaz: olay inbox'ta işlenmemiş kalır, bağdaştırıcı (AP-1.5) ve zamanlanmış iş işler; böylece büyük yük CPU
+    sınırına yaklaşmaz. Sentetik fikstürler `_shared/core/fixtures/github/`. `githubAlis.test.ts` 14 test; imza,
+    kalıtılan alan, fazla alan, metin ve dizi sınırı, ping, gizli değer ve teslim kimliği denetimleri tek tek
+    kaldırılınca testler kırıldı (başlıktaki boyut denetimi kaldırılınca gövde boyutu denetimi aynı 413'ü verir).
+  - Kalan: Uzak projeye şema 3 ve fonksiyonun dağıtımı; gizli değerler girildikten sonra gerçek bir teslimin inbox'a
+    tek kayıt olarak düşmesi ve yanlış imzalı isteğin 401 alması.
 - [ ] **AP-1.5 · `github` bağdaştırıcısı** · L · bağımlı: AP-1.1, AP-1.2
   - Nasıl: issue, etiket, PR, review, push, check ve workflow olayları → ortak kayıtlar. Commit trailer ayrıştırma
     (`Co-Authored-By`, oturum trailer'ları), PR gövdesinden oturum bağlantısı, yazar türü (insan, ajan, bot).

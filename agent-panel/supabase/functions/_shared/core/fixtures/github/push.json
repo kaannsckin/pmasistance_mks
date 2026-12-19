@@ -1,0 +1,40 @@
+{
+  "ref": "refs/heads/claude/grv-7",
+  "before": "89abcdef0123456789abcdef0123456789abcdef",
+  "after": "0123456789abcdef0123456789abcdef01234567",
+  "created": false,
+  "deleted": false,
+  "forced": false,
+  "base_ref": null,
+  "compare": "https://github.com/ornek-kurum/ornek-uygulama/compare/89abcdef0123...0123456789ab",
+  "commits": [
+    {
+      "id": "0123456789abcdef0123456789abcdef01234567",
+      "tree_id": "fedcba9876543210fedcba9876543210fedcba98",
+      "distinct": true,
+      "message": "GRV-7: örnek değişiklik\n\nCo-Authored-By: Ornek Ajan <ajan@example.org>\nClaude-Session: https://claude.ai/code/session_ornek123",
+      "timestamp": "2026-12-01T10:00:00Z",
+      "url": "https://github.com/ornek-kurum/ornek-uygulama/commit/0123456789abcdef0123456789abcdef01234567",
+      "author": { "name": "Örnek Geliştirici", "email": "gelistirici@example.org", "username": "ornek-gelistirici" },
+      "committer": { "name": "Örnek Geliştirici", "email": "gelistirici@example.org", "username": "ornek-gelistirici" },
+      "added": [],
+      "removed": [],
+      "modified": ["docs/PANO.md"]
+    }
+  ],
+  "head_commit": {
+    "id": "0123456789abcdef0123456789abcdef01234567",
+    "message": "GRV-7: örnek değişiklik\n\nCo-Authored-By: Ornek Ajan <ajan@example.org>\nClaude-Session: https://claude.ai/code/session_ornek123",
+    "timestamp": "2026-12-01T10:00:00Z",
+    "url": "https://github.com/ornek-kurum/ornek-uygulama/commit/0123456789abcdef0123456789abcdef01234567",
+    "author": { "name": "Örnek Geliştirici", "email": "gelistirici@example.org", "username": "ornek-gelistirici" },
+    "committer": { "name": "Örnek Geliştirici", "email": "gelistirici@example.org", "username": "ornek-gelistirici" },
+    "added": [],
+    "removed": [],
+    "modified": ["docs/PANO.md"]
+  },
+  "repository": { "id": 77, "full_name": "ornek-kurum/ornek-uygulama", "default_branch": "main", "owner": { "name": "ornek-kurum", "email": "kurum@example.org" } },
+  "pusher": { "name": "ornek-gelistirici", "email": "gelistirici@example.org" },
+  "sender": { "login": "ornek-gelistirici", "id": 501, "type": "User", "avatar_url": "https://avatars.example.org/u/501" },
+  "installation": { "id": 3001 }
+}
