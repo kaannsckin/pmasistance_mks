@@ -5,6 +5,30 @@ buradan alır (`.github/workflows/exe.yml`).
 
 ## Yayımlanmamış
 
+**Ekip ve kapasite**
+- "Takvim" ve "Ekip ve tahsis" menüleri tek çatıda birleşti: Ekip ve kapasite › Takvim, Tahsis, Gerçekleşen, Araçlar. Herkes yetkisi kadar kişi ve proje görür; yıl seçimi sekmeler arasında ortaktır.
+- Ortak süzgeç: proje çalışanları / bölüm çalışanları, proje dalı (benim projelerim, bölüm projeleri, diğer projeler), proje, bölüm, iş paketi ve kişi araması. Bölüm görünümünde "Bölümün diğer çalışanları" ayrı başlık altında listelenir.
+- Takvimde "Epic" yerine "İş paketi" yazar; iş paketi takımdır, epic değildir.
+- Kişinin yetkin olmayan projelerdeki yükü toplam olarak sayılır, kırılımda "Diğer N proje · Kırılım yetkine kapalı" diye görünür.
+- İzin artık tarihleriyle saklanır: kişi profilinde "İzin günleri" listelenir, tek tek kaldırılabilir; aynı gün iki kez eklenince iki kez sayılmaz.
+- Takvimde kişi hücresine tıklanınca o ayın haftalık işi açılır: hafta başına Jira worklog saatleri kayıt bazında, kapasite ve izin günleri. İzin kullanılan ayda hücrede küçük işaret çıkar.
+- Kişi bazlı Jira sorgusu: "Bütün projeleri getir" kişinin uygulamada olmayan Jira projelerindeki işini de getirir. Yetkin olmayan projelerin saati kişinin toplamına sayılır, proje ve kayıt bilgisi gösterilmez. Sonuç yalnız oturumda tutulur, çalışma alanına yazılmaz.
+- Gerçekleşen › Kişi yükü: süzgeçteki kişilerin aylık Jira yükü (AA) ve dallara dağılımı (benim, bölüm, diğer, dış projeler, kırılımı kapalı).
+- Yıl kopyası: tahsis planını onaylayan yılı dondurur (kişi × ay plan, gerçekleşen, izin ve Jira saatleri); bir sonraki yılın planlama tabanıdır. Kopya kayıt bilgisi taşımaz.
+- Gerçekleşen › Özet (yeni ilk sayfa): proje × ay tablosunda gerçekleşen ile plan yan yana; %15'ten fazla sapan aylar işaretlenir, süren ay toplamlara girmez. Kaynak seçilir: Jira worklog ya da tahsis gerçekleşeni. Üstte plan, gerçekleşen, worklog kayıt oranı ve dış projelere giden AA; kayıt oranı düşükse uyarı çıkar.
+- Kapanan işler sayılır ve ağırlıklandırılır: tahmini efor yoksa harcanan süre, o da yoksa iş türü ağırlığı, en son düz sayım kullanılır; ağırlığın ne kadarının ölçümden geldiği güvenilirlik olarak yazar. "Kişinin zamanı nereye gitti" kişi başına benim projelerim, bölüm, dış, izin ve boş payını gösterir.
+- Gerçekleşen › Sıkışma puanı: PY her iş paketi (takım) için ayda bir 1–5 puan girer; hücreye tıklayınca puan artar, klavyeyle 1–5 yazılır. "Seçili satırın boş aylarını 3 yap" ve "önceki aydan kopyala" düğmeleri var. İş paketine bağlanmamış tahsisler projenin "Genel" satırını kullanır; puanı yalnız projenin PY'si değiştirir, görebilen okur.
+- Birleşik yoğunluk (kişi × ay): sıkışma puanı, worklog doluluğu ve kapanan iş ağırlıklı birleşir; hücre seçilince "neden 4,2?" dökümü açılır. Verisi olmayan sinyalin payı diğerlerine dağılır; kayıt az girildiyse worklog payı sıkışma puanına kayar.
+- Özet'te plan sapması × sıkışma dörtlü tablosu: gerçek ihtiyaç az planlanmış, plan eksik ama ekip yetişmiş, kayıt eksik ya da dış iş yükü, fazla planlanmış.
+- Planlama ayarları (Gerçekleşen sekmesinde düğme): birleşik yoğunluk ağırlıkları (varsayılan %50 / %35 / %15), kapanan iş sinyali ve kaynakları, iş türü ağırlıkları, 2027 için sıkışma payı (4 → +%10, 5 → +%20) ve plan sapması eşiği. PY, bölüm sorumlusu ve plan onaylayan değiştirir.
+- Yeni "Yıl planı" sekmesi, gelecek yılı taban yılın oranlarından planlar. Üç adımı var:
+  - **Proje talebi:** PY yıllık hedefi yazar; aylara taban oranı, eşit ya da elle dağıtılır. Hızlı ayarlar: %±10, ay aralığına değer, Excel'den 12 ay yapıştırma, sıkışma payı.
+  - **Kişi kapasitesi:** kullanılabilir − izin − başka projeler − dış yük. Yeni yıl izni girilmemişse taban yıl ortalaması alınır. Başka projenin yeni yıl planı yoksa taban yıl planı sürer. Dış yük, taban yılın proje dışı worklog'undan gelir; PY ve bölüm sorumlusu elle değiştirebilir.
+  - **Dağılım önerisi:** sıkışık kişilerin tavanı %90; kapasiteyi aşan fazla, boşluğu olana kaydırılır. İstenirse bölümden kişi önerilir, karşılanamayan talep açık olarak gösterilir.
+- Öneri "Boş ayları doldur" ya da "Tahsise yaz (üzerine)" ile tahsise yazılır ve geri alınabilir. Onaya gönderilmiş ya da kilitli projeye yazılmaz.
+- Yıl planı › Senaryo: kaydedilmiş talebe ve tahsise dokunmadan dört tür deneme yapılır: proje talebi seçili aylarda yüzde değişir, kişi bir aydan itibaren ayrılır, kişinin kapasitesi değişir, yeni kişi alınır (istenirse önce bir projeye). Sonuç mevcut planla karşılaştırılır: talep, kalan kapasite, açık, bölümden önerilen, %95 üstü dolu kişi-ay ve kişi başına yük farkı. Senaryonun dağılımı tahsise yazılabilir; yeni kişilerin payı kişi kaydı olmadığı için açık kalır. Senaryolar kişiye özeldir ve tarayıcıda saklanır.
+- Yıl planı › Onay ve kilit: PY tahsise yazılmış yıl planını onaya gönderir; talepten sapma eşiği aşılırsa gönderirken uyarılır. Plan onaylayan onaylayıp kilitler, gerekçeyle geri gönderir ya da kilidi açar. Onay bekleyen ve kilitli projenin talebi değiştirilemez; bu proje öneriye girmez, tahsisteki planı kişilerin başka proje yükü sayılır.
+
 **Veri kaybına karşı koruma** (UI/UX çarpışma testi K1–K2 bulguları)
 - Tarayıcı deposu okunamazsa uygulama artık üzerine yazmaz; kurtarma ekranı açılır, ham veri indirilir ve "Yedekten yükle" ile geri yüklenir. Bulut üyeliği yedekten ve ham veriden alınmaz.
 - Aynı çalışma alanı iki sekmede açıkken yalnız etkin sekme yazar; "Burada kullan" önce kaydedilmemiş işi sorar.

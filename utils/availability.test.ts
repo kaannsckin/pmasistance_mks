@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
-    addLeaveRange, leaveFromRange,
+    addLeaveRange, applyLeaveRange, leaveDaysInRange, leaveFromRange, mergeRanges, personLeaveRanges,
+    removeLeaveRange, undatedLeaveDays, weekdaysBetween,
     annualEffectiveCapacity, annualLeaveAA, effectiveCapacity,
     monthlyEffectiveCapacity, monthLeaveAA, upsertLeave,
 } from './availability';
@@ -98,8 +99,48 @@ describe('takvimden izin aralığı', () => {
 
     it('mevcut izne eklenir, ay başına en fazla 1 AA', () => {
         const leaves: Leave[] = [{ id: 'l', personId: 'p', year: 2026, month: 8, aa: 0.9 }];
-        expect(addLeaveRange(leaves, 'p', '2026-08-03', '2026-08-07')).toEqual([{ year: 2026, month: 8, added: 0.24, aa: 1 }]);
+        expect(addLeaveRange(leaves, 'p', '2026-08-03', '2026-08-07')).toEqual([{ year: 2026, month: 8, added: 0.24, aa: 1, ranges: [{ start: '2026-08-03', end: '2026-08-07' }] }]);
         expect(addLeaveRange(leaves, 'q', '2026-08-03', '2026-08-07')[0].aa).toBe(0.24);
     });
 });
 
+
+describe('tarihli izin günleri', () => {
+    it('aralık aylara kırpılarak tarihleriyle yazılır', () => {
+        const out = applyLeaveRange([], 'p', '2026-07-27', '2026-08-07', 'Yıllık İzin');
+        expect(out.map(l => [l.month, l.aa, l.ranges, l.reason])).toEqual([
+            [7, 0.22, [{ start: '2026-07-27', end: '2026-07-31' }], 'Yıllık İzin'],
+            [8, 0.24, [{ start: '2026-08-01', end: '2026-08-07' }], 'Yıllık İzin'],
+        ]);
+    });
+
+    it('aynı günler ikinci kez seçilince yeniden sayılmaz, bitişik aralıklar birleşir', () => {
+        let leaves = applyLeaveRange([], 'p', '2026-03-16', '2026-03-17');
+        leaves = applyLeaveRange(leaves, 'p', '2026-03-16', '2026-03-18');
+        expect(leaves).toHaveLength(1);
+        expect(leaves[0].ranges).toEqual([{ start: '2026-03-16', end: '2026-03-18' }]);
+        expect(leaves[0].aa).toBe(round(3 / 22));
+        expect(mergeRanges([{ start: '2026-03-19', end: '2026-03-20' }, { start: '2026-03-16', end: '2026-03-18' }])).toEqual([{ start: '2026-03-16', end: '2026-03-20' }]);
+    });
+
+    it('elle AA değişince tarihli günler korunur; aralık silinince AA düşer', () => {
+        let leaves = applyLeaveRange([], 'p', '2026-03-16', '2026-03-17');
+        leaves = upsertLeave(leaves, 'p', 2026, 3, 0.25);
+        expect(leaves[0].ranges).toEqual([{ start: '2026-03-16', end: '2026-03-17' }]);
+        expect(undatedLeaveDays(leaves[0])).toBe(Math.round(0.25 * 22) - 2);
+        leaves = removeLeaveRange(leaves, 'p', 2026, 3, { start: '2026-03-16', end: '2026-03-17' });
+        expect(leaves[0].ranges).toBeUndefined();
+        expect(leaves[0].aa).toBe(round(0.25 - 2 / 22));
+        expect(removeLeaveRange(applyLeaveRange([], 'p', '2026-03-16', '2026-03-17'), 'p', 2026, 3, { start: '2026-03-16', end: '2026-03-17' })).toEqual([]);
+    });
+
+    it('bir hafta içindeki tarihli izin günleri sayılır', () => {
+        const leaves = applyLeaveRange([], 'p', '2026-03-13', '2026-03-17'); // Cum – Sal
+        expect(weekdaysBetween('2026-03-13', '2026-03-17')).toBe(3);
+        expect(leaveDaysInRange(leaves, 'p', '2026-03-16', '2026-03-20')).toBe(2);
+        expect(leaveDaysInRange(leaves, 'q', '2026-03-16', '2026-03-20')).toBe(0);
+        expect(personLeaveRanges(leaves, 'p', 2026)).toEqual([{ month: 3, range: { start: '2026-03-13', end: '2026-03-17' }, days: 3 }]);
+    });
+});
+
+const round = (v: number) => Math.round(v * 100) / 100;

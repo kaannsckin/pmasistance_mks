@@ -537,7 +537,7 @@ const ModernExecutive: React.FC<ModernExecutiveProps> = ({ workspace, currentRol
             </div>}
 
             {(show('departments') || (show('changes') && onOpenAudit)) && <div className="grid gap-5 items-start" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(420px, 100%), 1fr))' }}>
-                {show('departments') && <Card title="Birim doluluğu" labelledBy="ex-dept" action={<LinkButton onClick={() => onNavigate(View.Allocations)}>Ekip ve tahsis</LinkButton>}>
+                {show('departments') && <Card title="Birim doluluğu" labelledBy="ex-dept" action={<LinkButton onClick={() => onNavigate(View.Allocations)}>Ekip ve kapasite</LinkButton>}>
                     {depts.length === 0 ? (
                         <p className="m-0 text-[15px] m-text-3">Birim kapasitesi tanımlı değil.</p>
                     ) : depts.map(d => {

@@ -26,6 +26,8 @@ describe('pilot Jira\'sı', () => {
         expect(parseJql('project = "ATL" AND worklogDate >= "2026-10-01" AND worklogDate <= "2026-10-07" ORDER BY key')).toEqual({ project: 'ATL', worklogFrom: '2026-10-01', worklogTo: '2026-10-07' });
         expect(parseJql('project = "ATL" AND assignee = currentUser()')).toBeNull();
         expect(parseJql('statusCategory = Done')).toBeNull();
+        expect(parseJql('worklogAuthor in ("ali.kaya", "Ece@K.gov.tr") AND worklogDate >= "2026-03-01" AND worklogDate <= "2026-03-31" ORDER BY key'))
+            .toEqual({ worklogAuthors: ['ali.kaya', 'ece@k.gov.tr'], worklogFrom: '2026-03-01', worklogTo: '2026-03-31' });
     });
 
     it('uygulamanın Jira istemcisinden geçen kayıt üretilenle aynıdır (tam tur)', async () => {

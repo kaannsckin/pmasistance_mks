@@ -99,6 +99,26 @@ export interface JiraIssueWorklog extends JiraWorklogDetail {
 export const fetchJiraTimesheet = (request: { projectKey: string; from: string; to: string; timeZone: string }, authMode: AiAuthMode): Promise<JiraIssueWorklog[]> =>
     post<{ entries: JiraIssueWorklog[] }>('jira-worklogs', { ...request, detail: true }, authMode, true).then(r => r.entries || []);
 
+/** Kişi bazlı sorguda Jira'dan gelen satır: `requested` istekteki kişi tanımıdır (e-posta ya da kullanıcı adı) */
+export interface JiraAuthorWorklog extends JiraIssueWorklog {
+    requested: string;
+}
+
+/** Yetki dışı projelerdeki worklog'un kişi × gün toplamı (proje ve kayıt bilgisi yok) */
+export interface JiraHiddenWorklog {
+    author: string;
+    date: string;
+    hours: number;
+}
+
+/** Sunucunun kişi bazlı sorguda kabul ettiği en çok kişi (bkz. MAX_WORKLOG_AUTHORS) */
+export const MAX_WORKLOG_AUTHORS = 20;
+
+/** Kişilerin bütün projelerdeki worklog'ları: yetkili projeler ayrıntılı, diğerleri gün toplamı */
+export const fetchJiraAuthorWorklogs = (request: { authors: string[]; from: string; to: string; timeZone: string }, authMode: AiAuthMode): Promise<{ entries: JiraAuthorWorklog[]; hidden: JiraHiddenWorklog[] }> =>
+    post<{ entries: JiraAuthorWorklog[]; hidden: JiraHiddenWorklog[] }>('jira-worklogs', { ...request, authors: request.authors.slice(0, MAX_WORKLOG_AUTHORS) }, authMode, true)
+        .then(r => ({ entries: r.entries || [], hidden: r.hidden || [] }));
+
 /** Sunucunun tek istekte kabul ettiği en çok kayıt sayısı */
 export const MAX_WORKLOG_KEYS = 50;
 

@@ -14,6 +14,8 @@ interface PersonDetailModalProps {
   personId: string;
   canEditLeave?: boolean;
   onSetLeave?: (personId: string, year: number, month: number, aa: number, reason?: string) => void;
+  /** Takvimden seçilen izni günleriyle yazar */
+  onAddLeaveRange?: (personId: string, start: string, end: string) => void;
   onClose: () => void;
 }
 
@@ -27,7 +29,7 @@ const YEAR_RANGE = (() => {
   return [y - 1, y, y + 1, y + 2];
 })();
 
-const PersonDetailModal: React.FC<PersonDetailModalProps> = ({ workspace, personId, canEditLeave = false, onSetLeave, onClose }) => {
+const PersonDetailModal: React.FC<PersonDetailModalProps> = ({ workspace, personId, canEditLeave = false, onSetLeave, onAddLeaveRange, onClose }) => {
   const [year, setYear] = useState(new Date().getFullYear());
   const [showLeave, setShowLeave] = useState(false);
   const [leaveRange, setLeaveRange] = useState<DayRange | null>(null);
@@ -180,7 +182,8 @@ const PersonDetailModal: React.FC<PersonDetailModalProps> = ({ workspace, person
                     <DateRangeField value={leaveRange} onChange={r => { setLeaveRange(r); setLeaveNote(''); }} placeholder="İzin başlangıç – bitiş" ariaLabel="İzin aralığı" clearable />
                   </div>
                   <button type="button" className="m-btn m-btn-primary" disabled={!rangePlan.length} onClick={() => {
-                    rangePlan.forEach(r => onSetLeave(person.id, r.year, r.month, r.aa));
+                    if (onAddLeaveRange && leaveRange) onAddLeaveRange(person.id, leaveRange.start, leaveRange.end);
+                    else rangePlan.forEach(r => onSetLeave(person.id, r.year, r.month, r.aa));
                     setLeaveNote(`${formatRange(leaveRange)} izni eklendi.`);
                     setLeaveRange(null);
                   }}>Ekle</button>

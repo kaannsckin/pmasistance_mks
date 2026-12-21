@@ -12,8 +12,7 @@ interface DockLink {
 const PORTFOLIO: DockLink = { view: View.Portfolio, label: 'Portföy', icon: 'grid' };
 const WORKSPACE_LINKS: DockLink[] = [
     PORTFOLIO,
-    { view: View.Allocations, label: 'Tahsis', icon: 'users' },
-    { view: View.Calendar, label: 'Takvim', icon: 'calendar' },
+    { view: View.Calendar, label: 'Ekip', icon: 'users' },
 ];
 const PROJECT_LINKS: DockLink[] = [
     PORTFOLIO,
@@ -34,7 +33,7 @@ const MobileDock: React.FC<MobileDockProps> = ({ view, sections, menuOpen, onNav
     return (
         <nav className="m-mobile-dock lg:hidden" aria-label="Alt gezinme">
             {links.map(link => (
-                <button key={link.view} type="button" aria-current={view === link.view ? 'page' : undefined} onClick={() => onNavigate(link.view)}>
+                <button key={link.view} type="button" aria-current={view === link.view || (link.view === View.Calendar && view === View.Allocations) ? 'page' : undefined} onClick={() => onNavigate(link.view)}>
                     <Icon name={link.icon} size={21} />
                     <span>{link.label}</span>
                 </button>

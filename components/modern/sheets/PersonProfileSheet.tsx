@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { TaskStatus, WorkspaceData } from '../../../types';
 import { MONTH_INDEXES, MONTHS_TR } from '../../../utils/allocations';
-import { addLeaveRange } from '../../../utils/availability';
+import { addLeaveRange, LeaveDayRange, personLeaveRanges } from '../../../utils/availability';
 import { DayRange, formatRange } from '../../../utils/calendarRange';
 import { buildPersonProfile } from '../../../utils/personProfile';
 import { RISK_STATUS_LABELS } from '../../../utils/risks';
@@ -89,9 +89,12 @@ const PersonProfileSheet: React.FC<{
     personId: string;
     canEditLeave: boolean;
     onSetLeave: (personId: string, year: number, month: number, aa: number) => void;
+    /** Takvimden seçilen izni günleriyle yazar */
+    onAddLeaveRange: (personId: string, start: string, end: string) => void;
+    onRemoveLeaveRange: (personId: string, year: number, month: number, range: LeaveDayRange) => void;
     onOpenProject?: (projectId: string) => void;
     onClose: () => void;
-}> = ({ workspace, personId, canEditLeave, onSetLeave, onOpenProject, onClose }) => {
+}> = ({ workspace, personId, canEditLeave, onSetLeave, onAddLeaveRange, onRemoveLeaveRange, onOpenProject, onClose }) => {
     const [year, setYear] = useState(new Date().getFullYear());
     const [view, setView] = useState<'chart' | 'table'>('chart');
     const [editLeave, setEditLeave] = useState(false);
@@ -99,6 +102,7 @@ const PersonProfileSheet: React.FC<{
     const [leaveNote, setLeaveNote] = useState('');
     const rangePlan = useMemo(() => (leaveRange ? addLeaveRange(workspace.leaves || [], personId, leaveRange.start, leaveRange.end) : []), [leaveRange, workspace.leaves, personId]);
     const profile = useMemo(() => buildPersonProfile(workspace, personId, year), [workspace, personId, year]);
+    const datedLeaves = useMemo(() => personLeaveRanges(workspace.leaves || [], personId, year), [workspace.leaves, personId, year]);
     if (!profile) return null;
     const { person, capacity, monthlyCapacity, monthlyLeave, annualLeave, monthlyPlan, monthlyActual, overMonths, byProject, tasks, risks } = profile;
     const title = workspace.titles.find(t => t.code === person.titleCode);
@@ -208,7 +212,8 @@ const PersonProfileSheet: React.FC<{
                                 <DateRangeField value={leaveRange} onChange={r => { setLeaveRange(r); setLeaveNote(''); }} placeholder="İzin başlangıç – bitiş" ariaLabel="İzin aralığı" clearable />
                             </div>
                             <button type="button" className="m-btn m-btn-primary" disabled={!rangePlan.length} onClick={() => {
-                                rangePlan.forEach(r => onSetLeave(person.id, r.year, r.month, r.aa));
+                                if (!leaveRange) return;
+                                onAddLeaveRange(person.id, leaveRange.start, leaveRange.end);
                                 setLeaveNote(`${formatRange(leaveRange)} izni eklendi.`);
                                 setLeaveRange(null);
                             }}><Icon name="plus" size={17} strokeWidth={2.2} />Ekle</button>
@@ -219,7 +224,25 @@ const PersonProfileSheet: React.FC<{
                         {leaveNote && <p role="status" className="m-0 text-[13px] m-ink-ok">{leaveNote}</p>}
                     </div>
                 )}
-                {editLeave && <p className="m-0 text-[13px] m-text-3">İzin AA: 1 = tam ay, 0,5 = yarım ay. Takvimden eklenen izin hafta içi günlere göre AA'ya çevrilip mevcut izne eklenir. Efektif kapasite ve aşırı yük hemen güncellenir.</p>}
+                {datedLeaves.length > 0 && (
+                    <div className="flex flex-col gap-1.5">
+                        <span className="text-[13px] font-semibold m-text-2">İzin günleri</span>
+                        <ul aria-label="Tarihli izin günleri" className="list-none m-0 p-0 flex flex-wrap gap-1.5">
+                            {datedLeaves.map(({ month, range, days }) => {
+                                const label = `${formatRange(range)} · ${days} gün`;
+                                return (
+                                    <li key={`${range.start}-${range.end}`} className="inline-flex items-center gap-1 min-h-[32px] pl-3 pr-1 rounded-full m-tone-hold text-[13px] font-semibold m-tabular">
+                                        {label}
+                                        {editLeave && canEditLeave ? (
+                                            <button type="button" className="m-icon-btn !w-7 !h-7" aria-label={`${label} iznini kaldır`} onClick={() => onRemoveLeaveRange(person.id, year, month, range)}><Icon name="x" size={14} strokeWidth={2.2} /></button>
+                                        ) : <span className="w-2" aria-hidden="true"></span>}
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </div>
+                )}
+                {editLeave && <p className="m-0 text-[13px] m-text-3">İzin AA: 1 = tam ay, 0,5 = yarım ay. Takvimden eklenen izin günleriyle saklanır, hafta içi günlere göre AA'ya çevrilip mevcut izne eklenir; aynı gün iki kez sayılmaz. Efektif kapasite ve aşırı yük hemen güncellenir.</p>}
             </section>
 
             <section aria-label="Proje dağılımı" className="m-surface rounded-2xl p-4 flex flex-col gap-2.5">

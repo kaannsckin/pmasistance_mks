@@ -49,7 +49,8 @@ const projectByCode = code => workspace.projects.find(p => (p.code || '').starts
 const R = {
     yonetim: /^Yönetim(\s|$)/i,
     portfoy: /^Portföy(\s|$)/i,
-    tahsis: /^(Tahsis|Ekip ve tahsis)(\s|$)/i,
+    tahsis: /^(Tahsis|Ekip ve tahsis|Ekip ve kapasite)(\s|$)/i,
+    tahsisSekmesi: /^Tahsis$/i,
     riskler: /^(Riskler|Risk raporu)(\s|\d|$)/i,
     haftalik: /^Haftalık rapor/i,
     araclar: /^Araçlar/i,
@@ -101,7 +102,7 @@ const journeys = () => {
         {
             persona: 'mert', role: 'pyb_destek', personId: 'p23',
             adimlar: [
-                { ad: 'Tahsis › Karşılaştır', tikla: [[R.tahsis], [R.karsilastir]], metin: [] },
+                { ad: 'Tahsis › Karşılaştır', tikla: [[R.tahsis], [R.tahsisSekmesi], [R.karsilastir]], metin: [] },
                 { ad: 'Haftalık Rapor', tikla: [[R.haftalik]], metin: [{ ad: 'hafta başlığı', re: /\d+\. hafta/ }] },
             ],
         },
