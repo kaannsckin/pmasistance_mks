@@ -200,10 +200,22 @@ aynı çıktıyı verir; bu yüzden altın çıktılarla test edilir ve inbox'ta
 | Bağdaştırıcı | Kaynak | Ürettiği |
 |---|---|---|
 | `github` | issue, etiket, PR, review, push (trailer'lar dahil), check, workflow | iş, olay, çıktı, review, karar |
-| `markdown` | Profilde tanımlı pano dosyası (değiştiği push'ta okunur) | iş, durum |
+| `markdown` | Profilde tanımlı pano dosyası (değiştiği push'ta okunur) | iş, durum, uyarı |
 | `json-catalog` | Profilde tanımlı JSON katalog | iş |
 | `otel-claude-code`, `otel-codex`, `otel-genai` | OTLP/HTTP JSON log ve metrikleri | koşu, tüketim, telemetri olayı |
 | `hook-claude-code`, `notify-codex` | Hook ve bildirim yükleri (isteğe bağlı) | koşu durumu |
+
+**Pano dosyaları.** `markdown`, profildeki sütunları taşıyan her tabloyu okur; öteki tablolar, kod blokları ve
+yorumlar sayılmaz. Hücre metni biçimlendirmeden arındırılır; durum önce harfi harfine, sonra büyük-küçük harf ayrımı
+olmadan eşlenir, eşlemede olmayan durum boş kalır ve uyarı olur. `^^` hücresi üst hücreyle birleşiktir. HTML tablo
+okunmaz. Onay kutulu listede her kutu, iç içe olanlar dahil, ayrı iştir.
+
+Satır kimliği kimlik sütunudur (`#12` issue ile aynı iştir). Kimlik sütunu yoksa ve listelerde başlıktaki ilk iş
+kimliğidir; o kimlik dosyada birden fazla satırda geçiyorsa ya da hiç yoksa başlığın özetidir (`satir:…`), bu yüzden
+başlığı değişen kimliksiz satır yeni iş sayılır.
+
+Dosyadan kalkan satırın işi silinmez, arşivlenir. Dosya yoksa, beklenen tablo ya da liste bulunamadıysa ya da 2.000 iş
+sınırı aşıldıysa hiçbir iş arşivlenmez: sütun adı değişen pano bütün işleri arşive göndermez.
 
 **Kayıtları bağlama.** İş kimliği dal adından, PR başlığından ya da commit mesajından; oturum commit trailer'ından,
 PR gövdesindeki bağlantıdan ya da telemetrideki oturum kimliğinden bulunur. Her bağın güveni saklanır: `kesin`

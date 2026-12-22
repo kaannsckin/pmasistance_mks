@@ -1,0 +1,26 @@
+{
+  "isler": [
+    {
+      "key": "GRV-1",
+      "title": "Şifre değişimi",
+      "state": "ready",
+      "sourceState": "Yapılacak",
+      "url": null,
+      "satir": 3
+    },
+    {
+      "key": "GRV-2",
+      "title": "Özet",
+      "state": "in_progress",
+      "sourceState": "Sürüyor",
+      "url": null,
+      "satir": 4
+    }
+  ],
+  "gorulenler": [
+    "GRV-1",
+    "GRV-2"
+  ],
+  "tamOkundu": true,
+  "uyarilar": []
+}

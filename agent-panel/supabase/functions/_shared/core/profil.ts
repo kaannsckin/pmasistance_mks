@@ -107,6 +107,10 @@ const EN_COK_DEPO = 20;
 /** Profildeki bir deseni bağdaştırıcıların kullandığı biçimde derler (Unicode kipi). */
 export const profilDeseni = (kaynak: string): RegExp => new RegExp(kaynak, 'u');
 
+/** Pano ya da katalog dosyası bu depoda mı; tek depolu profilde dosyanın deposu yazılmaz. */
+export const dosyaBuDepoda = (profil: ProjectProfile, dosya: { repo?: string }, depo: string): boolean =>
+    dosya.repo === undefined ? profil.repos.length === 1 : dosya.repo.toLowerCase() === depo.toLowerCase();
+
 type Yol = readonly (string | number)[];
 type Nesne = Record<string, unknown>;
 

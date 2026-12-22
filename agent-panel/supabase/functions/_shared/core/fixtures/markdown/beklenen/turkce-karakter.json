@@ -1,0 +1,35 @@
+{
+  "isler": [
+    {
+      "key": "GÖREV-1",
+      "title": "Çığ, şöför, ığdır, ÜĞİŞÇÖ",
+      "state": "ready",
+      "sourceState": "YAPILACAK",
+      "url": null,
+      "satir": 3
+    },
+    {
+      "key": "GÖREV-2",
+      "title": "İçe aktarım İYİLEŞTİRME",
+      "state": "done",
+      "sourceState": "BİTTİ",
+      "url": null,
+      "satir": 4
+    },
+    {
+      "key": "GÖREV_3",
+      "title": "alt_çizgili_ad ve eğik yazı",
+      "state": "in_progress",
+      "sourceState": "sürüyor",
+      "url": null,
+      "satir": 5
+    }
+  ],
+  "gorulenler": [
+    "GÖREV-1",
+    "GÖREV-2",
+    "GÖREV_3"
+  ],
+  "tamOkundu": true,
+  "uyarilar": []
+}

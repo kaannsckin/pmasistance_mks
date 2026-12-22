@@ -1,0 +1,76 @@
+{
+  "isler": [
+    {
+      "key": "GRV-1",
+      "title": "GRV-1: tamamlanan iş",
+      "state": "done",
+      "sourceState": "checked",
+      "url": null,
+      "satir": 3
+    },
+    {
+      "key": "#12",
+      "title": "Rapor (#12)",
+      "state": "ready",
+      "sourceState": "unchecked",
+      "url": null,
+      "satir": 4
+    },
+    {
+      "key": "satir:99640d5d6ab4ba50",
+      "title": "Taslak (#15)",
+      "state": "ready",
+      "sourceState": "unchecked",
+      "url": null,
+      "satir": 5
+    },
+    {
+      "key": "satir:c90d7eec7ff482c1",
+      "title": "Yazım denetimi (#15)",
+      "state": "done",
+      "sourceState": "checked",
+      "url": null,
+      "satir": 6
+    },
+    {
+      "key": "satir:54c72567eb386e7a",
+      "title": "Test yaz",
+      "state": "ready",
+      "sourceState": "unchecked",
+      "url": null,
+      "satir": 7
+    },
+    {
+      "key": "satir:10b1767826efd64e",
+      "title": "Belge güncelle",
+      "state": "ready",
+      "sourceState": "unchecked",
+      "url": "https://ornek.example.org/belge",
+      "satir": 8
+    },
+    {
+      "key": "satir:54c72567eb386e7a-2",
+      "title": "Test yaz",
+      "state": "ready",
+      "sourceState": "unchecked",
+      "url": null,
+      "satir": 11
+    }
+  ],
+  "gorulenler": [
+    "GRV-1",
+    "#12",
+    "satir:99640d5d6ab4ba50",
+    "satir:c90d7eec7ff482c1",
+    "satir:54c72567eb386e7a",
+    "satir:10b1767826efd64e",
+    "satir:54c72567eb386e7a-2"
+  ],
+  "tamOkundu": true,
+  "uyarilar": [
+    {
+      "satir": 9,
+      "ileti": "Onay kutusunun metni boş; satır atlandı."
+    }
+  ]
+}

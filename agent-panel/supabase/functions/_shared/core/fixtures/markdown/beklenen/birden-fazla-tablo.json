@@ -1,0 +1,49 @@
+{
+  "isler": [
+    {
+      "key": "GRV-1",
+      "title": "Giriş ekranı",
+      "state": "done",
+      "sourceState": "Bitti",
+      "url": null,
+      "satir": 11
+    },
+    {
+      "key": "#12",
+      "title": "Rapor dışa aktar",
+      "state": "in_progress",
+      "sourceState": "Sürüyor",
+      "url": "https://github.com/ornek-kurum/ornek-uygulama/issues/12",
+      "satir": 12
+    },
+    {
+      "key": "GRV-3",
+      "title": "Bildirim",
+      "state": "ready",
+      "sourceState": "Yapılacak",
+      "url": null,
+      "satir": 18
+    },
+    {
+      "key": "GRV-4",
+      "title": "Arama",
+      "state": null,
+      "sourceState": "Askıda",
+      "url": null,
+      "satir": 19
+    }
+  ],
+  "gorulenler": [
+    "GRV-1",
+    "#12",
+    "GRV-3",
+    "GRV-4"
+  ],
+  "tamOkundu": true,
+  "uyarilar": [
+    {
+      "satir": 19,
+      "ileti": "Durum eşlemede yok: \"Askıda\"."
+    }
+  ]
+}

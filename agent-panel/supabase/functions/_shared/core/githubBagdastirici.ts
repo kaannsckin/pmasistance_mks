@@ -8,7 +8,7 @@
  * Bağdaştırıcı yalnız kaynağın söylediğini ve bağlama için gereken metinleri çıkarır.
  */
 import type { AgentRule, ProjectProfile, Runtime, WorkItemKeyPlace } from './profil.ts';
-import { profilDeseni } from './profil.ts';
+import { dosyaBuDepoda, profilDeseni } from './profil.ts';
 import type { WorkItemState } from './states.ts';
 
 export type YapanTuru = 'human' | 'agent' | 'bot';
@@ -349,10 +349,8 @@ const push = (yuk: Nesne, depo: string, profil: ProjectProfile, sonuc: GithubGoz
     // Pano ve kataloglar yalnız varsayılan dalda okunur.
     const varsayilan = metin(nesne(yuk.repository).default_branch);
     if (!son || yuk.deleted === true || !varsayilan || dal !== varsayilan) return;
-    const tekDepo = (profil.repos?.length ?? 0) <= 1;
     for (const dosya of [...(profil.boards ?? []), ...(profil.catalogs ?? [])]) {
-        const dosyaDeposu = dosya.repo ?? (tekDepo ? depo : null);
-        if (dosyaDeposu?.toLowerCase() === depo.toLowerCase() && degisen.has(dosya.path)) {
+        if (dosyaBuDepoda(profil, dosya, depo) && degisen.has(dosya.path)) {
             sonuc.okunacakDosyalar.push({ repo: depo, path: dosya.path, sha: son });
         }
     }

@@ -1,0 +1,53 @@
+{
+  "isler": [
+    {
+      "key": "GRV-1",
+      "title": "Durum sütunu olmayan tablo",
+      "state": null,
+      "sourceState": null,
+      "url": null,
+      "satir": 3
+    },
+    {
+      "key": "GRV-2",
+      "title": "Son hücresi yazılmamış",
+      "state": null,
+      "sourceState": null,
+      "url": null,
+      "satir": 7
+    },
+    {
+      "key": "GRV-4",
+      "title": "Fazla hücreli",
+      "state": "done",
+      "sourceState": "Bitti",
+      "url": null,
+      "satir": 10
+    }
+  ],
+  "gorulenler": [
+    "GRV-1",
+    "GRV-2",
+    "GRV-4",
+    "GRV-3"
+  ],
+  "tamOkundu": true,
+  "uyarilar": [
+    {
+      "satir": 1,
+      "ileti": "Tabloda \"Durum\" sütunu yok; durum okunmadı."
+    },
+    {
+      "satir": 8,
+      "ileti": "Başlık hücresi boş; satır atlandı."
+    },
+    {
+      "satir": 9,
+      "ileti": "Kimlik hücresi boş; satır atlandı."
+    },
+    {
+      "satir": 11,
+      "ileti": "\"GRV-1\" kimliği 3. satırda da var; ilk satır geçerli."
+    }
+  ]
+}

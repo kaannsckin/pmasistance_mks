@@ -1,0 +1,46 @@
+{
+  "isler": [
+    {
+      "key": "GRV-1",
+      "title": "İlk iş",
+      "state": "in_progress",
+      "sourceState": "Sürüyor",
+      "url": null,
+      "satir": 4
+    },
+    {
+      "key": "GRV-2",
+      "title": "İkinci iş",
+      "state": "in_progress",
+      "sourceState": "Sürüyor",
+      "url": null,
+      "satir": 5
+    },
+    {
+      "key": "GRV-3",
+      "title": "Üçüncü iş",
+      "state": "in_progress",
+      "sourceState": "Sürüyor",
+      "url": null,
+      "satir": 6
+    },
+    {
+      "key": "GRV-4",
+      "title": "Birinci ve ikinci satır",
+      "state": "done",
+      "sourceState": "Bitti",
+      "url": null,
+      "satir": 8
+    }
+  ],
+  "gorulenler": [
+    "GRV-1",
+    "GRV-2",
+    "GRV-3",
+    "GRV-4",
+    "Sürüm 1",
+    "Sürüm 2"
+  ],
+  "tamOkundu": true,
+  "uyarilar": []
+}

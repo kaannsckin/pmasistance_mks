@@ -18,7 +18,7 @@ tutar. Görev bitince onay kutusu işaretlenir ve kilometre taşı tablosu günc
 | | Kilometre taşı | Modül sürümü | Hedef | Durum |
 |---|---|---|---|---|
 | M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Sürüyor (10/10; masaüstü girişi bekliyor) |
-| M1 | GitHub gözlemi | 0.2.0 | İşler, PR'lar, CI ve review'lar panelde; izlenebilirlik ölçülüyor | Sürüyor (3/11) |
+| M1 | GitHub gözlemi | 0.2.0 | İşler, PR'lar, CI ve review'lar panelde; izlenebilirlik ölçülüyor | Sürüyor (4/11) |
 | M2 | Telemetri | 0.3.0 | Koşular, token ve maliyet panelde | Plan |
 | M3 | Sinyaller ve özet | 0.4.0 | Erken uyarılar, günlük özet, saklama; **pilot sürümü** | Plan |
 | P | Pilot (gözlem) | 0.4.x | 4 hafta yalnız gözlem; başlangıç değerleri | Plan |
@@ -253,10 +253,15 @@ Hedef: İzlenen projelerin işleri, PR'ları, CI'ı ve review'ları panelde; izl
     review aynı hesap ya da aynı çalışma ortamındaysa bağımsız sayılmaz; commit trailer'ı yalnız son paragraftan
     okunur, e-posta saklanmaz. Fikstürler `fixtures/github/`, altın çıktılar `fixtures/github/beklenen/` (yeniden
     yazmak için `ALTIN_YAZ=1`). Gözlemlerin veritabanına yazılması bağlamayla (AP-1.8) gelir.
-- [ ] **AP-1.6 · `markdown` bağdaştırıcısı** · M · bağımlı: AP-1.1
+- [x] **AP-1.6 · `markdown` bağdaştırıcısı** · M · bağımlı: AP-1.1
   - Nasıl: Profildeki dosya değişen push'ta Contents API ile okunur. Biçimler: tablo ve onay kutulu liste. Sütun ve
     durum eşlemesi; satır kimliği; dosyadan kalkan satır işi silmez, arşivler.
   - Bitti: Birden fazla tablo, eksik sütun, birleşik hücre ve Türkçe karakter fikstürleri.
+  - Durum: `core/markdownBagdastirici.ts` (dosya metni + profil → işler, uyarılar, arşivlenecekler) ve
+    `core/githubIcerik.ts` (Contents API; token ve `fetch` dışarıdan verilir). Kurallar tasarım belgesinde (Pano
+    dosyaları). Fikstürler `fixtures/markdown/`, altın çıktılar `fixtures/markdown/beklenen/`.
+  - Sonraya kalan: Okuma henüz çalışan akışa bağlı değil; kurulum tokeni AP-1.9'da, işlerin yazılması AP-1.8'de.
+    Arşivleme için işin hangi dosyadan okunduğu bilinmeli; `work_items` bunu taşımıyor, AP-1.8'de eklenir.
 - [ ] **AP-1.7 · `json-catalog` bağdaştırıcısı** · S · bağımlı: AP-1.1
   - Nasıl: Profildeki yol ve basit alan yolları (nokta ve `[*]` alt kümesi).
   - Bitti: İç içe ve eksik alan fikstürleri.
