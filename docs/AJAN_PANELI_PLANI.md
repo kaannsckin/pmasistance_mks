@@ -18,7 +18,7 @@ tutar. Görev bitince onay kutusu işaretlenir ve kilometre taşı tablosu günc
 | | Kilometre taşı | Modül sürümü | Hedef | Durum |
 |---|---|---|---|---|
 | M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Sürüyor (10/10; masaüstü girişi bekliyor) |
-| M1 | GitHub gözlemi | 0.2.0 | İşler, PR'lar, CI ve review'lar panelde; izlenebilirlik ölçülüyor | Sürüyor (4/11) |
+| M1 | GitHub gözlemi | 0.2.0 | İşler, PR'lar, CI ve review'lar panelde; izlenebilirlik ölçülüyor | Sürüyor (5/11) |
 | M2 | Telemetri | 0.3.0 | Koşular, token ve maliyet panelde | Plan |
 | M3 | Sinyaller ve özet | 0.4.0 | Erken uyarılar, günlük özet, saklama; **pilot sürümü** | Plan |
 | P | Pilot (gözlem) | 0.4.x | 4 hafta yalnız gözlem; başlangıç değerleri | Plan |
@@ -262,9 +262,12 @@ Hedef: İzlenen projelerin işleri, PR'ları, CI'ı ve review'ları panelde; izl
     dosyaları). Fikstürler `fixtures/markdown/`, altın çıktılar `fixtures/markdown/beklenen/`.
   - Sonraya kalan: Okuma henüz çalışan akışa bağlı değil; kurulum tokeni AP-1.9'da, işlerin yazılması AP-1.8'de.
     Arşivleme için işin hangi dosyadan okunduğu bilinmeli; `work_items` bunu taşımıyor, AP-1.8'de eklenir.
-- [ ] **AP-1.7 · `json-catalog` bağdaştırıcısı** · S · bağımlı: AP-1.1
+- [x] **AP-1.7 · `json-catalog` bağdaştırıcısı** · S · bağımlı: AP-1.1
   - Nasıl: Profildeki yol ve basit alan yolları (nokta ve `[*]` alt kümesi).
   - Bitti: İç içe ve eksik alan fikstürleri.
+  - Durum: `core/jsonKatalogBagdastirici.ts`; panoyla ortak kurallar (durum eşleme, yinelenen kimlik, sınırlar,
+    arşivlenecekler) `core/dosyaGozlemi.ts`. Kurallar tasarım belgesinde (JSON kataloglar). Fikstürler
+    `fixtures/json-katalog/`, altın çıktılar `beklenen/` altında. Çalışan akışa AP-1.8 ve AP-1.9'da bağlanır.
 - [ ] **AP-1.8 · Kayıtları bağlama** · M · bağımlı: AP-1.5
   - Nasıl: İş kimliği desenleri (dal, PR başlığı, commit), oturum bağı, ajan eşleme kuralları; bağ güveni `kesin`,
     `desen`, `tahmin`.

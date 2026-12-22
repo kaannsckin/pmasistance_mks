@@ -1,0 +1,18 @@
+{
+  "paketler": [
+    {
+      "isler": [
+        { "kimlik": "GRV-1", "bilgi": { "ad": "Durumu yazılmamış" } },
+        { "kimlik": "GRV-2", "bilgi": { "durum": "bitti" } },
+        { "kimlik": "GRV-3" },
+        { "bilgi": { "ad": "Kimliksiz", "durum": "bitti" } },
+        { "kimlik": "GRV-4", "bilgi": { "ad": "Durumu boş", "durum": null } },
+        { "kimlik": "GRV-5", "bilgi": { "ad": "Eşlemede yok", "durum": "beklemede" } },
+        { "kimlik": { "no": 6 }, "bilgi": { "ad": "Kimliği nesne" } },
+        "düz metin",
+        null,
+        { "kimlik": "GRV-1", "bilgi": { "ad": "Yinelenen", "durum": "bitti" } }
+      ]
+    }
+  ]
+}

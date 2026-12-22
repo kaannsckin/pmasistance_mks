@@ -1,7 +1,8 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { EN_BUYUK_DOSYA, githubDosyasiOku, icerikAdresi } from './githubIcerik.ts';
-import { arsivlenecekler, markdownNormallestir } from './markdownBagdastirici.ts';
+import { arsivlenecekler } from './dosyaGozlemi.ts';
+import { markdownNormallestir } from './markdownBagdastirici.ts';
 import { profilDogrula, type Board, type ProjectProfile } from './profil.ts';
 
 const DIZIN = new URL('./fixtures/markdown/', import.meta.url);

@@ -1,0 +1,15 @@
+{
+  "surum": 2,
+  "paketler": [
+    {
+      "ad": "Giriş",
+      "isler": [
+        { "kimlik": "GRV-1", "bilgi": { "ad": "Oturum  açma", "durum": "bitti" } },
+        { "kimlik": "#12", "bilgi": { "ad": "Şifre sıfırlama", "durum": "SÜRÜYOR" } }
+      ]
+    },
+    { "ad": "Henüz işi olmayan paket" },
+    { "ad": "Boş paket", "isler": [] },
+    { "ad": "Raporlar", "isler": [{ "kimlik": 34, "bilgi": { "ad": "Haftalık rapor", "durum": "sırada" } }] }
+  ]
+}

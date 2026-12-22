@@ -201,7 +201,7 @@ aynı çıktıyı verir; bu yüzden altın çıktılarla test edilir ve inbox'ta
 |---|---|---|
 | `github` | issue, etiket, PR, review, push (trailer'lar dahil), check, workflow | iş, olay, çıktı, review, karar |
 | `markdown` | Profilde tanımlı pano dosyası (değiştiği push'ta okunur) | iş, durum, uyarı |
-| `json-catalog` | Profilde tanımlı JSON katalog | iş |
+| `json-catalog` | Profilde tanımlı JSON katalog (değiştiği push'ta okunur) | iş, durum, uyarı |
 | `otel-claude-code`, `otel-codex`, `otel-genai` | OTLP/HTTP JSON log ve metrikleri | koşu, tüketim, telemetri olayı |
 | `hook-claude-code`, `notify-codex` | Hook ve bildirim yükleri (isteğe bağlı) | koşu durumu |
 
@@ -216,6 +216,12 @@ başlığı değişen kimliksiz satır yeni iş sayılır.
 
 Dosyadan kalkan satırın işi silinmez, arşivlenir. Dosya yoksa, beklenen tablo ya da liste bulunamadıysa ya da 2.000 iş
 sınırı aşıldıysa hiçbir iş arşivlenmez: sütun adı değişen pano bütün işleri arşive göndermez.
+
+**JSON kataloglar.** `json-catalog`, `items` yolundaki dizilerin öğelerini okur; sondaki `[*]` isteğe bağlıdır. Alan
+değeri metin, sayı ya da doğru/yanlış olabilir; durum eşlemesi panolarla aynıdır. Kimliği ya da başlığı olmayan öğe
+uyarıyla atlanır. Bir üst öğede dizi hiç yazılmamışsa o öğe boş sayılır. Arşivleme kuralı da aynıdır: dosya geçerli
+JSON değilse, öğe dizisi bulunamadıysa, dizi yerine başka değer varsa ya da hiçbir öğede kimlik yoksa hiçbir iş
+arşivlenmez.
 
 **Kayıtları bağlama.** İş kimliği dal adından, PR başlığından ya da commit mesajından; oturum commit trailer'ından,
 PR gövdesindeki bağlantıdan ya da telemetrideki oturum kimliğinden bulunur. Her bağın güveni saklanır: `kesin`

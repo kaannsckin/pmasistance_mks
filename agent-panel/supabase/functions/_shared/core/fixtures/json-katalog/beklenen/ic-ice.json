@@ -1,0 +1,35 @@
+{
+  "isler": [
+    {
+      "key": "GRV-1",
+      "title": "Oturum açma",
+      "state": "done",
+      "sourceState": "bitti",
+      "url": null,
+      "yer": "paketler[0].isler[0]"
+    },
+    {
+      "key": "#12",
+      "title": "Şifre sıfırlama",
+      "state": "in_progress",
+      "sourceState": "SÜRÜYOR",
+      "url": null,
+      "yer": "paketler[0].isler[1]"
+    },
+    {
+      "key": "34",
+      "title": "Haftalık rapor",
+      "state": "ready",
+      "sourceState": "sırada",
+      "url": null,
+      "yer": "paketler[3].isler[0]"
+    }
+  ],
+  "gorulenler": [
+    "GRV-1",
+    "#12",
+    "34"
+  ],
+  "tamOkundu": true,
+  "uyarilar": []
+}

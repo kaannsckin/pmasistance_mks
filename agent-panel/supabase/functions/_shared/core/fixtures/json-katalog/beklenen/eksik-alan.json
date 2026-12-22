@@ -1,0 +1,70 @@
+{
+  "isler": [
+    {
+      "key": "GRV-1",
+      "title": "Durumu yazılmamış",
+      "state": null,
+      "sourceState": null,
+      "url": null,
+      "yer": "paketler[0].isler[0]"
+    },
+    {
+      "key": "GRV-4",
+      "title": "Durumu boş",
+      "state": null,
+      "sourceState": null,
+      "url": null,
+      "yer": "paketler[0].isler[4]"
+    },
+    {
+      "key": "GRV-5",
+      "title": "Eşlemede yok",
+      "state": null,
+      "sourceState": "beklemede",
+      "url": null,
+      "yer": "paketler[0].isler[5]"
+    }
+  ],
+  "gorulenler": [
+    "GRV-1",
+    "GRV-4",
+    "GRV-5",
+    "GRV-2",
+    "GRV-3"
+  ],
+  "tamOkundu": true,
+  "uyarilar": [
+    {
+      "yer": "paketler[0].isler[1]",
+      "ileti": "\"bilgi.ad\" alanı yok ya da boş; öğe atlandı."
+    },
+    {
+      "yer": "paketler[0].isler[2]",
+      "ileti": "\"bilgi.ad\" alanı yok ya da boş; öğe atlandı."
+    },
+    {
+      "yer": "paketler[0].isler[3]",
+      "ileti": "\"kimlik\" alanı yok ya da boş; öğe atlandı."
+    },
+    {
+      "yer": "paketler[0].isler[5]",
+      "ileti": "Durum eşlemede yok: \"beklemede\"."
+    },
+    {
+      "yer": "paketler[0].isler[6]",
+      "ileti": "\"kimlik\" alanı yok ya da boş; öğe atlandı."
+    },
+    {
+      "yer": "paketler[0].isler[7]",
+      "ileti": "\"kimlik\" alanı yok ya da boş; öğe atlandı."
+    },
+    {
+      "yer": "paketler[0].isler[8]",
+      "ileti": "\"kimlik\" alanı yok ya da boş; öğe atlandı."
+    },
+    {
+      "yer": "paketler[0].isler[9]",
+      "ileti": "\"GRV-1\" kimliği paketler[0].isler[0] öğesinde de var; ilki geçerli."
+    }
+  ]
+}

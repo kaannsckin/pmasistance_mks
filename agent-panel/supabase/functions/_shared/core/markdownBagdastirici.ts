@@ -5,19 +5,14 @@
  * Satır sessizce kaybolmaz: okunamayan satır uyarı olur. Dosyadan kalkan satırın işi silinmez, arşivlenir; dosya
  * beklenen biçimde okunamadıysa (ör. sütun adı değişti) hiçbir iş arşivlenmez.
  */
+import {
+    anahtarYaz, durumBul, EN_UZUN_ANAHTAR, EN_UZUN_BASLIK, EN_UZUN_DURUM, gozlemTopla, kisalt,
+    type DosyaGozlemleri, type DosyaIsi,
+} from './dosyaGozlemi.ts';
 import { issueAnahtari } from './githubBagdastirici.ts';
-import { dosyaBuDepoda, profilDeseni, type Board, type ProjectProfile, type StateMap, type TableBoard } from './profil.ts';
-import type { WorkItemState } from './states.ts';
+import { dosyaBuDepoda, profilDeseni, type Board, type ProjectProfile, type TableBoard } from './profil.ts';
 
-export interface PanoIsi {
-    key: string;
-    title: string;
-    /** Ortak durum; pano durum göstermiyorsa ya da hücre eşlemede yoksa boş: önceki durum korunur. */
-    state: WorkItemState | null;
-    /** Durum hücresinin metni; onay kutulu listede `checked` ya da `unchecked`. */
-    sourceState: string | null;
-    /** Kimlik ya da başlık hücresindeki ilk bağlantı. */
-    url: string | null;
+export interface PanoIsi extends DosyaIsi {
     /** Dosyadaki satır numarası (1'den başlar). */
     satir: number;
 }
@@ -28,23 +23,9 @@ export interface PanoUyarisi {
     ileti: string;
 }
 
-export interface PanoGozlemleri {
-    isler: PanoIsi[];
-    /** Dosyada görülen bütün kimlikler; başlığı boş diye atlanan satırınki de buradadır, o iş arşivlenmez. */
-    gorulenler: string[];
-    /** Dosya eksiksiz okundu mu; değilse hiçbir iş arşivlenmez. */
-    tamOkundu: boolean;
-    uyarilar: PanoUyarisi[];
-}
+export type PanoGozlemleri = DosyaGozlemleri<PanoIsi, PanoUyarisi>;
 
-const EN_COK_IS = 2000;
-// work_items sütun sınırları
-const EN_UZUN_ANAHTAR = 100;
-const EN_UZUN_BASLIK = 500;
-const EN_UZUN_DURUM = 100;
 const EN_UZUN_ADRES = 2000;
-
-const kisalt = (metin: string, en: number): string => (metin.length <= en ? metin : [...metin].slice(0, en).join(''));
 
 // ── Metin ───────────────────────────────────────────────────────────────────
 
@@ -72,16 +53,6 @@ const ilkAdres = (...metinler: string[]): string | null => {
         if (adres && adres.length <= EN_UZUN_ADRES) return adres;
     }
     return null;
-};
-
-/** Karşılaştırma biçimi: "BİTTİ", "Bitti" ve "bitti" aynıdır; I/ı/İ/i ayrımı dile göre değiştiğinden sayılmaz. */
-const sade = (metin: string): string => duzMetin(metin).replace(/[İIı]/g, 'i').toLowerCase();
-
-/** Önce harfi harfine, sonra büyük-küçük harf ve biçimlendirme ayrımı olmadan. */
-const durumBul = (hucre: string, eslemeler: StateMap): WorkItemState | null => {
-    const adlar = Object.keys(eslemeler);
-    const ad = adlar.find(a => a.trim().normalize('NFC') === hucre) ?? adlar.find(a => sade(a) === sade(hucre));
-    return ad === undefined ? null : eslemeler[ad];
 };
 
 /** Kod blokları ve blok yorumlar boşaltılır (`null`); satır numaraları korunur. */
@@ -225,7 +196,7 @@ const tabloOku = (satirlar: readonly (string | null)[], pano: TableBoard, profil
                 sonuc.uyarilar.push({ satir: i + 1, ileti: `Kimlik ${EN_UZUN_ANAHTAR} karakterden uzun; satır atlandı.` });
                 continue;
             }
-            const state = durum ? durumBul(durum, pano.stateMap ?? {}) : null;
+            const state = durum ? durumBul(durum, pano.stateMap ?? {}, duzMetin) : null;
             if (durum && state === null) sonuc.uyarilar.push({ satir: i + 1, ileti: `Durum eşlemede yok: "${kisalt(durum, EN_UZUN_DURUM)}".` });
             sonuc.satirlar.push({
                 key: kimlikNo < 0 ? null : anahtarYaz(key, profil, depo), title: kisalt(title, EN_UZUN_BASLIK), state,
@@ -234,12 +205,6 @@ const tabloOku = (satirlar: readonly (string | null)[], pano: TableBoard, profil
         }
     }
     return sonuc;
-};
-
-/** Kimlik sütunundaki `#12` issue'dur ve `github` bağdaştırıcısıyla aynı kimliği alır. */
-const anahtarYaz = (key: string, profil: ProjectProfile, depo: string): string => {
-    const numara = /^#(\d+)$/.exec(key)?.[1];
-    return numara ? issueAnahtari(profil, depo, numara) : key;
 };
 
 const listeOku = (satirlar: readonly (string | null)[]): Okunan => {
@@ -269,7 +234,8 @@ export const markdownNormallestir = (
     metin: string, dosya: { repo: string; path: string }, profil: ProjectProfile,
 ): PanoGozlemleri => {
     const panolar = (profil.boards ?? []).filter((p: Board) => p.path === dosya.path && dosyaBuDepoda(profil, p, dosya.repo));
-    const sonuc: PanoGozlemleri = { isler: [], gorulenler: [], tamOkundu: panolar.length > 0, uyarilar: [] };
+    const uyarilar: PanoUyarisi[] = [];
+    let tamOkundu = panolar.length > 0;
     const satirlar = satirlaraAyir(metin);
     const ham: HamSatir[] = [];
     const atlananlar: string[] = [];
@@ -277,10 +243,10 @@ export const markdownNormallestir = (
         const okunan = pano.format === 'table' ? tabloOku(satirlar, pano, profil, dosya.repo) : listeOku(satirlar);
         ham.push(...okunan.satirlar);
         atlananlar.push(...okunan.atlananAnahtarlar);
-        sonuc.uyarilar.push(...okunan.uyarilar);
+        uyarilar.push(...okunan.uyarilar);
         if (!okunan.bulundu) {
-            sonuc.tamOkundu = false;
-            sonuc.uyarilar.push({
+            tamOkundu = false;
+            uyarilar.push({
                 satir: null, ileti: pano.format === 'table'
                     ? `Şu sütunları taşıyan tablo bulunamadı: ${[pano.columns.key, pano.columns.title].filter(Boolean).join(', ')}.`
                     : 'Onay kutulu liste bulunamadı.',
@@ -288,30 +254,8 @@ export const markdownNormallestir = (
         }
     }
 
-    const ilkSatir = new Map<string, number>();
-    for (const is of anahtarlariTamamla(ham, dosya.path, profil, dosya.repo)) {
-        const onceki = ilkSatir.get(is.key);
-        if (onceki !== undefined) {
-            sonuc.uyarilar.push({ satir: is.satir, ileti: `"${is.key}" kimliği ${onceki}. satırda da var; ilk satır geçerli.` });
-        } else if (sonuc.isler.length >= EN_COK_IS) {
-            sonuc.tamOkundu = false;
-            sonuc.uyarilar.push({ satir: is.satir, ileti: `Dosyada ${EN_COK_IS} işten fazlası var; kalanı okunmadı.` });
-            break;
-        } else {
-            ilkSatir.set(is.key, is.satir);
-            sonuc.isler.push(is);
-        }
-    }
-    sonuc.gorulenler = [...new Set([...ilkSatir.keys(), ...atlananlar])];
-    return sonuc;
-};
-
-/**
- * Dosyadan kalktığı için arşivlenecek kimlikler. `oncekiler` yalnız daha önce aynı dosyadan okunmuş işlerdir:
- * issue'dan gelen bir iş panoda geçmiyor diye arşivlenmez.
- */
-export const arsivlenecekler = (oncekiler: readonly string[], gozlem: PanoGozlemleri): string[] => {
-    if (!gozlem.tamOkundu) return [];
-    const gorulen = new Set(gozlem.gorulenler);
-    return oncekiler.filter(key => !gorulen.has(key));
+    return gozlemTopla({
+        isler: anahtarlariTamamla(ham, dosya.path, profil, dosya.repo), atlananAnahtarlar: atlananlar, tamOkundu, uyarilar,
+        uyari: (is, ileti) => ({ satir: is?.satir ?? null, ileti }), yer: is => `${is.satir}. satırda da`,
+    });
 };
