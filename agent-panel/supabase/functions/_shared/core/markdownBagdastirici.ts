@@ -5,11 +5,11 @@
  * Satır sessizce kaybolmaz: okunamayan satır uyarı olur. Dosyadan kalkan satırın işi silinmez, arşivlenir; dosya
  * beklenen biçimde okunamadıysa (ör. sütun adı değişti) hiçbir iş arşivlenmez.
  */
+import { yakalananAnahtar } from './baglama.ts';
 import {
     anahtarYaz, durumBul, EN_UZUN_ANAHTAR, EN_UZUN_BASLIK, EN_UZUN_DURUM, gozlemTopla, kisalt,
     type DosyaGozlemleri, type DosyaIsi,
 } from './dosyaGozlemi.ts';
-import { issueAnahtari } from './githubBagdastirici.ts';
 import { dosyaBuDepoda, profilDeseni, type Board, type ProjectProfile, type TableBoard } from './profil.ts';
 
 export interface PanoIsi extends DosyaIsi {
@@ -97,7 +97,7 @@ const basliktanAnahtar = (baslik: string, profil: ProjectProfile, depo: string):
         const eslesme = profilDeseni(kaynak).exec(baslik);
         if (eslesme?.[1] && (!ilk || eslesme.index < ilk.index)) ilk = eslesme;
     }
-    return !ilk ? null : /^\d+$/.test(ilk[1]) ? issueAnahtari(profil, depo, ilk[1]) : ilk[1];
+    return ilk && yakalananAnahtar(ilk[1], profil, depo);
 };
 
 interface HamSatir extends Omit<PanoIsi, 'key'> {

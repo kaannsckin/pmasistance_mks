@@ -1,4 +1,4 @@
--- Ajan Paneli satır kuralı ve yetki testleri (AP-0.4, AP-1.2). Çalıştırma: agent-panel/supabase/tests/calistir.sh
+-- Ajan Paneli satır kuralı ve yetki testleri (AP-0.4, AP-1.2, AP-1.8). Çalıştırma: agent-panel/supabase/tests/calistir.sh
 -- Her denetim yanlışsa hata verir; betik hatasız biterse kurallar geçerli.
 -- Kişiler: a1 = A alanının sahibi, a2 = A alanında izleyici, a3 = A'nın üyesi değil (kendi alanı B).
 \set ON_ERROR_STOP 1
@@ -74,10 +74,14 @@ select pg_temp.check(not exists (
 ), 'anon hiçbir Ajan Paneli fonksiyonunu çalıştıramıyor');
 select pg_temp.check(not has_function_privilege('authenticated', 'private.set_schema_version(integer)', 'EXECUTE'),
     'şema sürümünü yalnız migration yazar');
+select pg_temp.check((select array_agg(p.proname::text order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname in ('public', 'private') and has_function_privilege('authenticated', p.oid, 'EXECUTE'))
+    = array['aal2', 'bootstrap_workspace', 'is_member', 'is_owner'], 'istemcinin çalıştırabildiği fonksiyonlar bilinen');
+select pg_temp.check(has_function_privilege('service_role', 'public.apply_observations(bigint, jsonb)', 'EXECUTE'), 'gözlemleri sunucu yazar');
 -- Bu dosyadaki rol döngüleri public'teki bütün tabloları dolaşır; liste değişirse aşağıdaki bölümler de gözden geçirilir.
 select pg_temp.check((select array_agg(tablename::text order by tablename) from pg_tables where schemaname = 'public') = array[
     'agents', 'artifacts', 'attempts', 'decisions', 'inbox', 'members', 'meta', 'projects', 'reviews', 'runs', 'sources',
-    'work_item_events', 'work_items', 'workspaces'], 'public tablo listesi bilinen');
+    'work_item_events', 'work_item_sources', 'work_items', 'workspaces'], 'public tablo listesi bilinen');
 select pg_temp.check(not exists (
     select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
     -- case: planlayıcı koşulları yeniden sıralayabilir; dizi olmayan ilişkide fonksiyon hata verir
@@ -132,6 +136,7 @@ insert into public.work_items (workspace_id, project_id, key, title, state) valu
     returning id as is_1 \gset
 insert into public.work_item_events (workspace_id, work_item_id, kind, from_value, to_value, transition, actor_type, occurred_at, inbox_id)
     values (:'ws_a', :'is_1', 'state', 'in_progress', 'in_review', 'flow', 'agent', now(), :'inbox_1');
+insert into public.work_item_sources (workspace_id, work_item_id, origin, state, observed_at) values (:'ws_a', :'is_1', 'github', 'in_review', now());
 insert into public.runs (workspace_id, project_id, work_item_id, runtime, session_ref, state)
     values (:'ws_a', :'proje_a', :'is_1', 'claude_code', 'oturum-1', 'working') returning id as kosu_1 \gset
 insert into public.attempts (workspace_id, work_item_id, run_id, seq, kind) values (:'ws_a', :'is_1', :'kosu_1', 1, 'implement');
@@ -152,7 +157,7 @@ select pg_temp.oturum(:'a1', 'aal2');
 do $$
 declare t text; n bigint;
 begin
-    foreach t in array array['inbox', 'work_items', 'work_item_events', 'runs', 'attempts', 'artifacts', 'reviews', 'decisions'] loop
+    foreach t in array array['inbox', 'work_items', 'work_item_sources', 'work_item_events', 'runs', 'attempts', 'artifacts', 'reviews', 'decisions'] loop
         execute format('select count(*) from public.%I', t) into n;
         perform pg_temp.check(n = 1, 'sahip okur: ' || t);
         -- Panel gözlemcidir: sahip de bu tabloları yazamaz (yetki hiç verilmez; satır kuralı ikinci savunmadır)
@@ -167,7 +172,7 @@ select pg_temp.oturum(:'a2', 'aal2');
 do $$
 declare t text; n bigint;
 begin
-    foreach t in array array['work_items', 'work_item_events', 'runs', 'attempts', 'artifacts', 'reviews', 'decisions'] loop
+    foreach t in array array['work_items', 'work_item_sources', 'work_item_events', 'runs', 'attempts', 'artifacts', 'reviews', 'decisions'] loop
         execute format('select count(*) from public.%I', t) into n;
         perform pg_temp.check(n = 1, 'izleyici okur: ' || t);
     end loop;
@@ -177,7 +182,7 @@ select pg_temp.oturum(:'a3', 'aal2');
 do $$
 declare t text; n bigint;
 begin
-    foreach t in array array['inbox', 'work_items', 'work_item_events', 'runs', 'attempts', 'artifacts', 'reviews', 'decisions'] loop
+    foreach t in array array['inbox', 'work_items', 'work_item_sources', 'work_item_events', 'runs', 'attempts', 'artifacts', 'reviews', 'decisions'] loop
         execute format('select count(*) from public.%I', t) into n;
         perform pg_temp.check(n = 0, 'üye olmayan görmez: ' || t);
     end loop;
@@ -315,7 +320,7 @@ reset role;
 do $$
 declare t text; n bigint;
 begin
-    foreach t in array array['inbox', 'work_items', 'work_item_events', 'runs', 'attempts', 'artifacts', 'reviews', 'decisions'] loop
+    foreach t in array array['inbox', 'work_items', 'work_item_sources', 'work_item_events', 'runs', 'attempts', 'artifacts', 'reviews', 'decisions'] loop
         execute format('select count(*) from public.%I', t) into n;
         perform pg_temp.check(n = 0, 'proje silinince silinir: ' || t);
     end loop;

@@ -23,7 +23,7 @@ export const supabaseAlisDeposu = (istemci: SupabaseClient): AlisDeposu => ({
             .select('id');
         if (yazilan.error) throw new Error(`inbox: ${yazilan.error.message}`);
         const kaynaklar = [...new Set(kayitlar.map(kayit => kayit.source_id))];
-        const durum = await istemci.from('sources').update({ last_event_at: new Date().toISOString(), last_error: null })
+        const durum = await istemci.from('sources').update({ last_event_at: new Date().toISOString() })
             .in('id', kaynaklar);
         if (durum.error) throw new Error(`sources: ${durum.error.message}`);
         return yazilan.data.length;

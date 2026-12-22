@@ -18,6 +18,7 @@
       "aramaMetinleri": {
         "branch": "claude/grv-7"
       },
+      "dal": "ornek-kurum/ornek-uygulama:claude/grv-7",
       "baglar": [],
       "ortakYazarlar": []
     },
@@ -38,9 +39,8 @@
         "commit": "GRV-7: örnek değişiklik\n\nCo-Authored-By: Ornek Ajan <ajan@example.org>\nClaude-Session: https://claude.ai/code/session_ornek123",
         "branch": "claude/grv-7"
       },
-      "baglar": [
-        "ornek-kurum/ornek-uygulama:claude/grv-7"
-      ],
+      "dal": "ornek-kurum/ornek-uygulama:claude/grv-7",
+      "baglar": [],
       "ortakYazarlar": [
         "Ornek Ajan"
       ]
@@ -59,6 +59,7 @@
       },
       "zaman": "2026-12-01T10:00:00Z",
       "aramaMetinleri": {},
+      "dal": null,
       "baglar": [
         "0123456789abcdef0123456789abcdef01234567"
       ],

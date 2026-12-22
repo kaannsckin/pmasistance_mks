@@ -20,6 +20,7 @@
         "pr_title": "GRV-7: örnek değişiklik",
         "pr_body": "Açıklama.\n\nOturum: https://claude.ai/code/session_ornek123"
       },
+      "dal": "ornek-kurum/ornek-uygulama:claude/grv-7",
       "baglar": [],
       "ortakYazarlar": []
     },
@@ -37,6 +38,7 @@
       },
       "zaman": "2026-12-01T10:00:00Z",
       "aramaMetinleri": {},
+      "dal": null,
       "baglar": [
         "ornek-kurum/ornek-uygulama#12"
       ],

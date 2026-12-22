@@ -125,10 +125,11 @@ dış kimliğiyle (`sahip/ad#12`) bağlanır.
 | | `agents` | ad, çalışma ortamı, model, rol, eşleme kuralları, bütçe |
 | Alış | `inbox` | kaynak, tür, `dedupe_key` (kaynakta tekil), kırpılmış yük, işlenme zamanı, deneme sayısı, hata |
 | Ortak | `work_items` | `key`, başlık, `state`, `source_state`, öncelik, kilometre taşı, sahip ajan, etiketler, üst iş, adres |
-| | `work_item_events` | durum değişimi, etiket, atama; önceki ve yeni değer, yapan, yapan türü |
+| | `work_item_sources` | işin her kaynağı (GitHub issue'su, dosya): son söylediği başlık ve durum, son görülme, kalkma zamanı |
+| | `work_item_events` | durum değişimi, etiket, atama, arşiv; önceki ve yeni değer, yapan, yapan türü |
 | | `runs` | ajan, çalışma ortamı, `session_ref`, tetikleyici, `state`, bayraklar, iş, başlangıç, bitiş, son sinyal, model |
 | | `attempts` | iş, koşu, sıra, tür (`implement`, `ci_fix`, `review_fix`, `retry`), sonuç |
-| | `artifacts` | tür (dal, commit, PR, kontrol, oturum bağlantısı, belge), dış kimlik, adres, sha, durum, bağ güveni |
+| | `artifacts` | tür (dal, commit, PR, kontrol, oturum bağlantısı, belge), dış kimlik, başlık, adres, sha, durum, yazar, dal, aday iş kimlikleri, ilişkili kayıtlar, bağ güveni |
 | | `reviews` | PR, inceleyen, inceleyen türü, yazardan bağımsız mı, karar, zaman |
 | | `decisions` | `key`, başlık, durum, isteyen, istenme zamanı, son tarih, karar veren, karar zamanı |
 | Tüketim | `usage` | koşu × model: girdi, çıktı, önbellek okuma ve yazma tokeni, tutar, aktif süre |
@@ -223,10 +224,31 @@ uyarıyla atlanır. Bir üst öğede dizi hiç yazılmamışsa o öğe boş say�
 JSON değilse, öğe dizisi bulunamadıysa, dizi yerine başka değer varsa ya da hiçbir öğede kimlik yoksa hiçbir iş
 arşivlenmez.
 
+**Yazma.** Bir inbox kaydının bütün gözlemleri veritabanındaki `apply_observations` fonksiyonuyla tek işlemde yazılır;
+fonksiyonu yalnız sunucu çalıştırır. Olaylar sırasız ve tekrar gelebilir: eski gözlem yeniyi ezmez, işlenmiş kayıt
+yeniden yazılmaz. Bir kaydın hatası ötekileri durdurmaz; kayıt beş kez denenir, hata inbox'ta kalır.
+
+**Aynı iş, birden fazla kaynak.** Bir iş hem issue hem pano satırı olabilir; her kaynağın son söylediği
+`work_item_sources`'ta ayrı durur. İşin durumu ve başlığı **son değişen** kaynağınkidir: değişmeyen pano, kapanan
+issue'yu geri açmaz. Sonradan katılan kaynak durumu ezmez. Etiket ve kilometre taşı yalnız GitHub'dan gelir. İş, hiçbir
+kaynağı kalmayınca arşivlenir; pano satırı silinen issue arşivlenmez.
+
 **Kayıtları bağlama.** İş kimliği dal adından, PR başlığından ya da commit mesajından; oturum commit trailer'ından,
-PR gövdesindeki bağlantıdan ya da telemetrideki oturum kimliğinden bulunur. Her bağın güveni saklanır: `kesin`
-(kimlik birebir), `desen` (profildeki desenle), `tahmin` (zaman ve dal yakınlığıyla). Tahmin bağları ekranda
-işaretlenir.
+PR gövdesindeki bağlantıdan ya da telemetrideki oturum kimliğinden bulunur. Her bağın güveni saklanır, tahmin bağları
+ekranda işaretlenir:
+
+| Güven | Bağ |
+|---|---|
+| `kesin` | Kimlik birebir: oturum → koşu, issue'ya yazılmış oturum bağlantısı → iş |
+| `desen` | Dal, commit ve PR'ın metnindeki kimlik, profildeki desenle |
+| `tahmin` | Kendi kimliği olmayan dal ve commit, aynı dalın PR'ının işine; kimliği olmayan PR, aynı dalın commit'lerinin işine. PR kapandıktan sonraki commit sayılmaz; tahminden yeni tahmin üretilmez |
+
+- Kontrol ve oturum bağlantısı, ait olduğu PR'ın ya da commit'in işine aynı güvenle bağlanır.
+- İki desen aynı metin parçasını yakalarsa profilde önce yazılan geçerlidir. Yalnız rakam yakalayan desen issue
+  numarasıdır. Dal adında harf büyüklüğü sayılmaz (`claude/grv-7`).
+- İşi henüz panelde olmayan kimlik çıktıda aday olarak durur; iş gelince bağ kendiliğinden kurulur.
+- Oturum bağlantısı bir koşu açar (`awaiting_followup`; canlı olup olmadığını telemetri söyler). Koşu, oturum tek bir
+  işe bağlıysa o işe; çalışma ortamında tek etkin ajan varsa o ajana bağlanır. Birden fazlaysa boş kalır.
 
 ## Çalışma ortamı kataloğu
 

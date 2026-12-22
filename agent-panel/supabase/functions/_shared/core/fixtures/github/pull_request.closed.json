@@ -17,7 +17,8 @@
     "labels": [],
     "head": {
       "ref": "codex/duzeltme",
-      "sha": "1111111111111111111111111111111111111111"
+      "sha": "1111111111111111111111111111111111111111",
+      "repo": { "id": 77, "full_name": "ornek-kurum/ornek-uygulama" }
     },
     "base": {
       "ref": "main",

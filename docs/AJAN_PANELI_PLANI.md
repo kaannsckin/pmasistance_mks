@@ -18,7 +18,7 @@ tutar. Görev bitince onay kutusu işaretlenir ve kilometre taşı tablosu günc
 | | Kilometre taşı | Modül sürümü | Hedef | Durum |
 |---|---|---|---|---|
 | M0 | Temel | 0.1.0 | Güvenli boş kabuk: giriş, şema, bağlantı ayarı | Sürüyor (10/10; masaüstü girişi bekliyor) |
-| M1 | GitHub gözlemi | 0.2.0 | İşler, PR'lar, CI ve review'lar panelde; izlenebilirlik ölçülüyor | Sürüyor (5/11) |
+| M1 | GitHub gözlemi | 0.2.0 | İşler, PR'lar, CI ve review'lar panelde; izlenebilirlik ölçülüyor | Sürüyor (6/11) |
 | M2 | Telemetri | 0.3.0 | Koşular, token ve maliyet panelde | Plan |
 | M3 | Sinyaller ve özet | 0.4.0 | Erken uyarılar, günlük özet, saklama; **pilot sürümü** | Plan |
 | P | Pilot (gözlem) | 0.4.x | 4 hafta yalnız gözlem; başlangıç değerleri | Plan |
@@ -241,7 +241,7 @@ Hedef: İzlenen projelerin işleri, PR'ları, CI'ı ve review'ları panelde; izl
     sınırına yaklaşmaz. Sentetik fikstürler `_shared/core/fixtures/github/`. `githubAlis.test.ts` 14 test; imza,
     kalıtılan alan, fazla alan, metin ve dizi sınırı, ping, gizli değer ve teslim kimliği denetimleri tek tek
     kaldırılınca testler kırıldı (başlıktaki boyut denetimi kaldırılınca gövde boyutu denetimi aynı 413'ü verir).
-  - Kalan: Uzak projeye şema 3 ve fonksiyonun dağıtımı; gizli değerler girildikten sonra gerçek bir teslimin inbox'a
+  - Kalan: Uzak projeye şema 3 ve 4'ün uygulanması ve fonksiyonun dağıtımı; gizli değerler girildikten sonra gerçek bir teslimin inbox'a
     tek kayıt olarak düşmesi ve yanlış imzalı isteğin 401 alması.
 - [x] **AP-1.5 · `github` bağdaştırıcısı** · L · bağımlı: AP-1.1, AP-1.2
   - Nasıl: issue, etiket, PR, review, push, check ve workflow olayları → ortak kayıtlar. Commit trailer ayrıştırma
@@ -268,10 +268,17 @@ Hedef: İzlenen projelerin işleri, PR'ları, CI'ı ve review'ları panelde; izl
   - Durum: `core/jsonKatalogBagdastirici.ts`; panoyla ortak kurallar (durum eşleme, yinelenen kimlik, sınırlar,
     arşivlenecekler) `core/dosyaGozlemi.ts`. Kurallar tasarım belgesinde (JSON kataloglar). Fikstürler
     `fixtures/json-katalog/`, altın çıktılar `beklenen/` altında. Çalışan akışa AP-1.8 ve AP-1.9'da bağlanır.
-- [ ] **AP-1.8 · Kayıtları bağlama** · M · bağımlı: AP-1.5
+- [x] **AP-1.8 · Kayıtları bağlama** · M · bağımlı: AP-1.5
   - Nasıl: İş kimliği desenleri (dal, PR başlığı, commit), oturum bağı, ajan eşleme kuralları; bağ güveni `kesin`,
     `desen`, `tahmin`.
   - Bitti: Çakışan desen, eşleşmeyen PR ve birden fazla işe bağlanan PR testleri.
+  - Durum: Desenler `core/baglama.ts`, yazım biçimi `core/yazim.ts`, işleyici `core/inboxIsle.ts` (Supabase uygulaması
+    `_shared/deno/islemeDeposu.ts`). Yazma ve bağlama şema 4'te (`20261222120000_baglama.sql`), `apply_observations`
+    içinde tek işlemde; işin kaynağı `work_item_sources`'ta. Kurallar tasarım belgesinde (Yazma, Kayıtları bağlama).
+    Veritabanı testleri `tests/baglama_test.sql`; `yazim.test.ts` yazım alanlarının fonksiyonun sütunlarıyla aynı
+    olduğunu denetler.
+  - Sonraya kalan: İşleyiciyi çalıştıran zamanlama ve dosya okuma tokeni AP-1.9'da. Uzak projeye şema 3 ve 4 birlikte
+    uygulanır (AP-1.4 › Kalan).
 - [ ] **AP-1.9 · Geçmiş içe aktarma, gece eşitlemesi, yeniden işleme** · M · bağımlı: AP-1.4, AP-1.8
   - Nasıl: `github-sync` fonksiyonu (kurulum tokeniyle; son N gün ya da son N PR; `per_page=100&page=N` ile
     sayfalama). Gece pg_cron ile çalışıp kaçan webhook'ları tamamlar. Profil değişince inbox'tan yeniden işleme.

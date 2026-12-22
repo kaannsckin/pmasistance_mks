@@ -99,13 +99,17 @@ export const GITHUB_KIRPMA: Readonly<Record<GithubOlayi, Sema>> = {
     delete: { ...ortak, ref: A, ref_type: K },
 };
 
+/** PostgreSQL jsonb'sinin kabul etmediği karakterler: NUL ve yarım kalmış emoji çifti. */
+export const BOZUK_KARAKTER = /\0|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
+
 const duzNesne = (deger: unknown): deger is Record<string, unknown> =>
     typeof deger === 'object' && deger !== null && !Array.isArray(deger);
 
 /** Değeri şemaya göre kırpar; şemaya uymayan değer `undefined` olur ve üst nesneye yazılmaz. */
 export const kirp = (deger: unknown, sema: Sema): unknown => {
     if (typeof sema === 'number') {
-        if (typeof deger === 'string') return deger.length > sema ? deger.slice(0, sema) : deger;
+        // Kesme bir emojiyi ortadan bölebilir; bozuk tek karakter bütün olayı düşürürdü.
+        if (typeof deger === 'string') return deger.slice(0, sema).replace(BOZUK_KARAKTER, '');
         if (typeof deger === 'number' || typeof deger === 'boolean' || deger === null) return deger;
         return undefined;
     }

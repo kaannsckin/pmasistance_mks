@@ -74,7 +74,7 @@ jobs:
       - name: Tür denetimi
         # Girişler ve bütün çekirdek: Deno katı denetler, kök tsconfig katı değildir; çekirdek ikisinden de geçer.
         # Kökteki package.json Deno'yu node_modules aramaya yöneltir; npm: paketleri Deno'nun önbelleğinden çözülür.
-        run: deno check --node-modules-dir=none agent-panel/supabase/functions/*/index.ts $(find agent-panel/supabase/functions/_shared/core -name '*.ts' ! -name '*.test.ts')
+        run: deno check --node-modules-dir=none agent-panel/supabase/functions/*/index.ts agent-panel/supabase/functions/_shared/deno/*.ts $(find agent-panel/supabase/functions/_shared/core -name '*.ts' ! -name '*.test.ts')
 
   veritabani:
     # supabase/schema.sql gerçek PostgreSQL'de iki kez (yükseltme) çalışır; rol ve kapsam kuralları denetlenir

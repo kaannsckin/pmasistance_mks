@@ -22,4 +22,5 @@ done
 # Beklenen şema sürümü migration sayısıdır (agent-panel/yapi.test.ts aynı kuralı kaynakta denetler)
 sema="$(ls "$kok"/migrations/*.sql | wc -l | tr -d ' ')"
 psql "$db" -v ON_ERROR_STOP=1 -v sema="$sema" -f "$kok/tests/rls_test.sql"
+psql "$db" -v ON_ERROR_STOP=1 -f "$kok/tests/baglama_test.sql"
 echo "Ajan Paneli veritabanı testleri geçti."

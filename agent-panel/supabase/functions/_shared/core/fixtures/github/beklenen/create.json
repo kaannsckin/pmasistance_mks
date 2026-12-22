@@ -18,6 +18,7 @@
       "aramaMetinleri": {
         "branch": "claude/grv-8"
       },
+      "dal": "ornek-kurum/ornek-uygulama:claude/grv-8",
       "baglar": [],
       "ortakYazarlar": []
     }

@@ -16,6 +16,7 @@
       },
       "zaman": "2026-12-03T11:00:00Z",
       "aramaMetinleri": {},
+      "dal": null,
       "baglar": [
         "ornek-kurum/ornek-uygulama#12"
       ],

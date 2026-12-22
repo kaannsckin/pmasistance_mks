@@ -19,6 +19,7 @@
         "branch": "codex/duzeltme",
         "pr_title": "Fix #7 örnek düzeltme"
       },
+      "dal": "ornek-kurum/ornek-uygulama:codex/duzeltme",
       "baglar": [],
       "ortakYazarlar": []
     }

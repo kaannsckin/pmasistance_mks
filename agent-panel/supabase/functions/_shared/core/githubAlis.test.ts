@@ -85,6 +85,13 @@ describe('kirp', () => {
         expect(kirp(Object.create({ a: 'kalıtılan' }), { a: 10 })).toEqual({});
     });
 
+    it('PostgreSQL\'in kabul etmediği karakterler atılır; kesme emojiyi bölmez', () => {
+        expect(kirp('a\0b', 10)).toBe('ab');
+        expect(kirp('ab😀', 3)).toBe('ab');
+        expect(kirp('ab😀', 4)).toBe('ab😀');
+        expect(kirp('\ude00a', 10)).toBe('a');
+    });
+
     it('her olayın şeması ortak alanları içerir; abone olunan her olayın şeması var', () => {
         expect(Object.keys(GITHUB_KIRPMA).sort()).toEqual([...GITHUB_OLAYLARI].sort());
         for (const olay of GITHUB_OLAYLARI) {

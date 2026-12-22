@@ -56,7 +56,9 @@ export interface CiktiGozlemi {
     zaman: string | null;
     /** İş kimliğinin aranacağı metinler (profil `workItemKey.in`); bağlama AP-1.8'de. */
     aramaMetinleri: Partial<Record<WorkItemKeyPlace, string>>;
-    /** Kontrolün ya da oturum bağlantısının ait olduğu PR'lar ve commit'ler (dış kimlik). */
+    /** Dalın dış kimliği (`sahip/ad:dal`): dalın kendisi, commit'in dalı, PR'ın kaynak dalı (fork'ta fork'un deposu). */
+    dal: string | null;
+    /** Kontrolün ya da oturum bağlantısının ait olduğu PR'lar ve commit'ler (dış kimlik) ya da issue'nun iş kimliği. */
     baglar: string[];
     /** Commit'te `Co-Authored-By` adları (e-posta saklanmaz). */
     ortakYazarlar: string[];
@@ -81,6 +83,7 @@ export interface KararGozlemi {
     decidedBy: string | null;
     decidedAt: string | null;
     url: string | null;
+    zaman: string | null;
 }
 
 export interface GithubGozlemleri {
@@ -107,7 +110,7 @@ const adlar = (deger: unknown, alan: string): string[] =>
 const bos = (): GithubGozlemleri => ({ isler: [], isOlaylari: [], ciktilar: [], reviewlar: [], kararlar: [], okunacakDosyalar: [] });
 
 const cikti = (kind: CiktiTuru, externalId: string, ek: Partial<CiktiGozlemi> = {}): CiktiGozlemi => ({
-    kind, externalId, ad: null, url: null, sha: null, status: null, yapan: null, zaman: null, aramaMetinleri: {},
+    kind, externalId, ad: null, url: null, sha: null, status: null, yapan: null, zaman: null, aramaMetinleri: {}, dal: null,
     baglar: [], ortakYazarlar: [], ...ek,
 });
 
@@ -236,7 +239,7 @@ const issues = (yuk: Nesne, eylem: string | null, depo: string, profil: ProjectP
             key, title: metin(issue.title) ?? '', state: !kapali ? 'pending' : iptal ? 'canceled' : 'decided',
             requestedBy: metin(nesne(issue.user).login), requestedAt: metin(issue.created_at),
             decidedBy: kapali && !iptal ? kim?.login ?? null : null, decidedAt: kapali && !iptal ? metin(issue.closed_at) : null,
-            url: metin(issue.html_url),
+            url: metin(issue.html_url), zaman,
         });
         return;
     }
@@ -255,6 +258,8 @@ const prCiktilari = (pr: Nesne, depo: string, profil: ProjectProfile, sonuc: Git
     if (!numara) return null;
     const kimlik = prKimligi(depo, numara);
     const dal = metin(nesne(pr.head).ref);
+    // Fork silinmişse depo boştur: dal, bu depodaki aynı adlı dal sayılmaz.
+    const dalDeposu = metin(nesne(nesne(pr.head).repo).full_name);
     const govde = metin(pr.body);
     const durum = pr.merged === true || metin(pr.merged_at) ? 'merged' : pr.state === 'closed' ? 'closed' : pr.draft === true ? 'draft' : 'open';
     const kim = yapan(pr.user, profil, { branch: dal });
@@ -264,7 +269,7 @@ const prCiktilari = (pr: Nesne, depo: string, profil: ProjectProfile, sonuc: Git
     if (govde) aramaMetinleri.pr_body = govde;
     sonuc.ciktilar.push(cikti('pull_request', kimlik, {
         ad: metin(pr.title), url: metin(pr.html_url), sha: metin(nesne(pr.head).sha), status: durum, yapan: kim,
-        zaman: metin(pr.updated_at), aramaMetinleri,
+        zaman: metin(pr.updated_at), aramaMetinleri, dal: dal && dalDeposu ? dalKimligi(dalDeposu, dal) : null,
     }));
     for (const baglanti of desenleBul([govde], profil.sessionLinks?.prBodyPatterns)) {
         sonuc.ciktilar.push(cikti('session_link', baglanti, { yapan: kim, zaman: metin(pr.updated_at), baglar: [kimlik] }));
@@ -323,7 +328,7 @@ const push = (yuk: Nesne, depo: string, profil: ProjectProfile, sonuc: GithubGoz
     const iten = yapan(yuk.sender, profil, { branch: dal });
     sonuc.ciktilar.push(cikti('branch', dalKimligi(depo, dal), {
         ad: dal, sha: yuk.deleted === true ? null : son, status: yuk.deleted === true ? 'deleted' : yuk.created === true ? 'created' : 'updated',
-        yapan: iten, zaman, aramaMetinleri: { branch: dal },
+        yapan: iten, zaman, aramaMetinleri: { branch: dal }, dal: dalKimligi(depo, dal),
     }));
 
     const oturumTrailerlari = new Set((profil.sessionLinks?.trailers ?? []).map(ad => ad.toLowerCase()));
@@ -337,7 +342,7 @@ const push = (yuk: Nesne, depo: string, profil: ProjectProfile, sonuc: GithubGoz
         const kim = yapan({ login: metin(yazar.username) ?? metin(yazar.name) }, profil, { branch: dal, trailers: trailerlar.map(t => t.ad) });
         sonuc.ciktilar.push(cikti('commit', sha, {
             ad: mesaj.split('\n')[0] || null, url: metin(c.url), sha, yapan: kim, zaman: metin(c.timestamp),
-            aramaMetinleri: { commit: mesaj, branch: dal }, baglar: [dalKimligi(depo, dal)],
+            aramaMetinleri: { commit: mesaj, branch: dal }, dal: dalKimligi(depo, dal),
             ortakYazarlar: trailerlar.filter(t => t.ad.toLowerCase() === 'co-authored-by').map(t => epostasiz(t.deger)),
         }));
         for (const t of trailerlar.filter(t => oturumTrailerlari.has(t.ad.toLowerCase()))) {
@@ -378,7 +383,7 @@ const dalOlayi = (olay: 'create' | 'delete', yuk: Nesne, depo: string, profil: P
     if (yuk.ref_type !== 'branch' || !dal) return;
     sonuc.ciktilar.push(cikti('branch', dalKimligi(depo, dal), {
         ad: dal, status: olay === 'create' ? 'created' : 'deleted', yapan: yapan(yuk.sender, profil, { branch: dal }),
-        aramaMetinleri: { branch: dal },
+        aramaMetinleri: { branch: dal }, dal: dalKimligi(depo, dal),
     }));
 };
 
