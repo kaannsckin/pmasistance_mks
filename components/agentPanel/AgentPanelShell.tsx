@@ -1,7 +1,9 @@
 import React, { useRef, useState } from 'react';
 import { AJAN_PANELI_SEMA_MIN, AJAN_PANELI_SEMA_SURUMU, AJAN_PANELI_SURUMU } from '@/agent-panel/supabase/functions/_shared/core/surum.ts';
+import type { SettingsClient } from '../../utils/agentPanel/settings';
 import { Card } from '../modern/ui';
 import { useTablistKeys } from '../modern/useMenuKeys';
+import AgentPanelSettings from './AgentPanelSettings';
 
 /**
  * Ajan Paneli ekran kabuğu (docs/AJAN_PANELI.md › Ekranlar): bölüm sekmeleri ve boş durumlar. Ayarlar yalnız
@@ -28,11 +30,17 @@ const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, ch
     </div>
 );
 
-const Settings: React.FC<{ email: string; schema: number; actions: React.ReactNode }> = ({ email, schema, actions }) => (
+interface Props {
+    client: SettingsClient;
+    workspaceId: string;
+    email: string;
+    schema: number;
+    actions: React.ReactNode;
+}
+
+const Settings: React.FC<Props> = ({ client, workspaceId, email, schema, actions }) => (
     <div className="flex flex-col gap-4">
-        <Card title="Projeler, kaynaklar ve ajanlar" subtitle="Proje profilleri, kaynak bağlantıları, alma anahtarları, ajan tanımları ve saklama süreleri burada yönetilecek.">
-            <p className="m-0 text-[15px] m-text-2">Henüz tanımlı bir şey yok.</p>
-        </Card>
+        <AgentPanelSettings client={client} workspaceId={workspaceId} />
         <Card title="Sürüm">
             <dl className="m-0 flex flex-col gap-1.5">
                 <Row label="Ajan Paneli">{AJAN_PANELI_SURUMU}</Row>
@@ -43,7 +51,7 @@ const Settings: React.FC<{ email: string; schema: number; actions: React.ReactNo
     </div>
 );
 
-const AgentPanelShell: React.FC<{ email: string; schema: number; actions: React.ReactNode }> = ({ email, schema, actions }) => {
+const AgentPanelShell: React.FC<Props> = props => {
     const [section, setSection] = useState<SectionKey>('genel');
     const tablistRef = useRef<HTMLDivElement>(null);
     useTablistKeys(tablistRef);
@@ -64,7 +72,7 @@ const AgentPanelShell: React.FC<{ email: string; schema: number; actions: React.
                         <h2 className="m-0 text-[19px] font-semibold m-text">{current.empty.title}</h2>
                         <p className="m-0 max-w-[60ch] text-[15px] m-text-2">{current.empty.text}</p>
                     </section>
-                ) : <Settings email={email} schema={schema} actions={actions} />}
+                ) : <Settings {...props} />}
             </div>
         </div>
     );

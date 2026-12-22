@@ -14,7 +14,7 @@ export const AJAN_PANELI_SEMA_SURUMU = 5;
  * Bu kodun çalışabildiği en eski sunucu şeması. Kod, sonradan eklenen bir yapıyı (tablo, sütun, fonksiyon)
  * kullanmaya başlayınca o yapıyı ekleyen migration'ın sıra numarasına çıkar.
  */
-export const AJAN_PANELI_SEMA_MIN = 1;
+export const AJAN_PANELI_SEMA_MIN = 5;
 
 export type SemaUyumu =
     | { durum: 'uyumlu'; sunucu: number }

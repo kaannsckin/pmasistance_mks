@@ -197,7 +197,7 @@ const AgentPanelAuth: React.FC<{ connection: CloudConnection }> = ({ connection 
                 </Card>
             )}
             {stage?.kind === 'ready'
-                ? <AgentPanelShell email={stage.email} schema={stage.schema} actions={actions(true)} />
+                ? <AgentPanelShell client={client} workspaceId={stage.workspaceId} email={stage.email} schema={stage.schema} actions={actions(true)} />
                 : actions(!!stage && stage.kind !== 'signedOut')}
         </>
     );

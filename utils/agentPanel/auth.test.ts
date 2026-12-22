@@ -4,6 +4,7 @@ import {
     type AgentPanelAuthClient,
 } from './auth';
 import { AGENT_PANEL_AUTH_STORAGE_KEY } from './connection';
+import { AJAN_PANELI_SEMA_MIN, AJAN_PANELI_SEMA_SURUMU } from '../../agent-panel/supabase/functions/_shared/core/surum.ts';
 
 type Factor = { id: string; factor_type: string; status: 'verified' | 'unverified' };
 const totp = (id: string, status: Factor['status'] = 'verified'): Factor => ({ id, factor_type: 'totp', status });
@@ -25,7 +26,7 @@ const sahte = (o: { oturum?: boolean; aal?: 'aal1' | 'aal2'; faktorler?: Factor[
         },
     };
     const rpc = vi.fn(sonuc('rpc', 'ws-1'));
-    const metaOku = vi.fn(sonuc('meta', o.meta === undefined ? { schema_version: 2, min_client_schema: 1 } : o.meta));
+    const metaOku = vi.fn(sonuc('meta', o.meta === undefined ? { schema_version: AJAN_PANELI_SEMA_SURUMU, min_client_schema: 1 } : o.meta));
     const from = vi.fn((tablo: string) => ({ select: (sutunlar: string) => ({ maybeSingle: () => metaOku(tablo, sutunlar) }) }));
     return { client: { auth, rpc, from } as unknown as AgentPanelAuthClient, auth, rpc, from, metaOku };
 };
@@ -57,7 +58,7 @@ describe('resolveStage', () => {
 
     it('aal2 ise önce şema uyumu okunur, ardından çalışma alanı kurulur ya da bulunur', async () => {
         const s = sahte({ aal: 'aal2', faktorler: [totp('f1')] });
-        expect(await resolveStage(s.client)).toEqual({ kind: 'ready', workspaceId: 'ws-1', email: 'kisi@example.org', schema: 2 });
+        expect(await resolveStage(s.client)).toEqual({ kind: 'ready', workspaceId: 'ws-1', email: 'kisi@example.org', schema: AJAN_PANELI_SEMA_SURUMU });
         expect(s.metaOku).toHaveBeenCalledWith('meta', '*');
         expect(s.rpc).toHaveBeenCalledTimes(1);
         expect(s.rpc).toHaveBeenCalledWith('bootstrap_workspace');
@@ -67,6 +68,7 @@ describe('resolveStage', () => {
     it('şema uyumsuzsa başka veri istenmez', async () => {
         for (const [meta, ileti] of [
             [{ schema_version: 9, min_client_schema: 9 }, /PlanAsistan'ı güncelleyin/],
+            [{ schema_version: AJAN_PANELI_SEMA_MIN - 1, min_client_schema: 1 }, /sunucusu bu uygulamadan eski/],
             [null, /şema sürümü okunamadı/],
             [{ schema_version: 'iki' }, /şema sürümü okunamadı/],
         ] as const) {

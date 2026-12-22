@@ -292,6 +292,12 @@ Hedef: İzlenen projelerin işleri, PR'ları, CI'ı ve review'ları panelde; izl
   - Nasıl: Proje ekleme, profil düzenleyici (doğrulayıcıyla, hatalar satırında), GitHub kaynağını bağlama, ajan
     tanımları, kaynak sağlığı (son olay, son hata), `notes` alanı.
   - Bitti: Geçersiz profil kaydedilmiyor; sağlık bilgisi canlı veriyle doğru.
+  - Durum: Kod bitti. Ekran `components/agentPanel/AgentPanelSettings.tsx` (proje ve ajan pencereleri `ProjectSheet.tsx`,
+    `AgentSheet.tsx`), veri `utils/agentPanel/settings.ts`, profil metni ve satırlı hatalar `utils/agentPanel/profileText.ts`.
+    Arada başka yerde değişen kaydın üzerine yazılmaz; görüntüleyici düzenleyemez. Kaynak buradan bağlanır, kapatılır,
+    hemen eşitlenir ve geçmiş süresi değişir. Ekran şema 5'i kullandığı için `AJAN_PANELI_SEMA_MIN` 5 oldu. Proje ve ajan
+    silme yok (ajanın etkinliği kapatılır). Duman testi 63 denetim.
+  - Kalan: Sağlık bilgisinin canlı veriyle denenmesi (AP-1.4 ve AP-1.9 › Kalan ile birlikte).
 - [ ] **AP-1.11 · Genel bakış, Pano, İş ayrıntısı, İzlenebilirlik** · L · bağımlı: AP-1.8
   - Nasıl: Tasarımdaki ekranlar. İş kimliği düğmesi için `TaskKeyButton` kardeşi bir bileşen; GitHub bağlantısı
     ayrıntıda. İzlenebilirlik: zincirin her halkası için kapsam ve boşluk listesi.

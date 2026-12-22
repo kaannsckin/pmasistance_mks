@@ -4,7 +4,8 @@
  *   node scripts/ui-test/ajan-paneli.mjs [--foto <dizin>]
  *
  * Derlenmiş uygulamayı (dist/) modern arayüzde açar; Supabase Auth ve PostgREST uçları sahtedir (ağa çıkılmaz).
- * Giriş, TOTP kaydı ve doğrulaması, ekran kabuğunda klavyeyle gezinme, sürüm bilgisi, şema uyumsuzluğu, çıkış,
+ * Giriş, TOTP kaydı ve doğrulaması, ekran kabuğunda klavyeyle gezinme, proje, GitHub kaynağı ve ajan tanımlama,
+ * geçersiz profilin kaydedilmemesi, kaynak sağlığı, sürüm bilgisi, şema uyumsuzluğu, çıkış,
  * yeniden giriş ve bağlantının kaldırılması denenir. Ana ölçütler: hiçbir veri isteği (/rest/v1) iki aşamalı
  * doğrulanmamış (aal2 olmayan) oturumla gönderilmez; şema uyumsuzken meta okumasından öte veri istenmez.
  * Tarayıcı: PW_CHROMIUM.
@@ -23,9 +24,10 @@ const fotoDizini = process.argv.includes('--foto') ? process.argv[process.argv.i
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 const simdi = () => Math.floor(Date.now() / 1000);
 
-/** Sahte Supabase: Auth (parola, TOTP) ve PostgREST (meta, bootstrap_workspace). Her isteği aal düzeyiyle kaydeder. */
+/** Sahte Supabase: Auth (parola, TOTP) ve PostgREST (meta, bootstrap_workspace, ayar tabloları). Her isteği aal düzeyiyle kaydeder. */
 const sahteSupabase = () => {
-    const d = { faktorler: [], istekler: [], issuer: null, sayac: 0, meta: { schema_version: Number(surumDegeri('AJAN_PANELI_SEMA_SURUMU')), min_client_schema: 1 } };
+    const d = { faktorler: [], istekler: [], issuer: null, sayac: 0, inbox: { bekleyen: 0, basarisiz: 0 },
+        tablolar: { members: [{ workspace_id: CALISMA_ALANI, user_id: KISI.id, role: 'owner' }], projects: [], sources: [], agents: [] }, meta: { schema_version: Number(surumDegeri('AJAN_PANELI_SEMA_SURUMU')), min_client_schema: 1 } };
     const kullanici = () => ({
         id: KISI.id, aud: 'authenticated', role: 'authenticated', email: KISI.email, app_metadata: {}, user_metadata: {},
         created_at: '2026-12-01T00:00:00Z', factors: d.faktorler.map(f => ({ ...f })),
@@ -40,9 +42,28 @@ const sahteSupabase = () => {
     };
     const cors = istek => ({
         'access-control-allow-origin': '*',
-        'access-control-allow-methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+        'access-control-allow-methods': 'GET, HEAD, POST, PATCH, DELETE, OPTIONS',
+        'access-control-expose-headers': 'content-range',
         'access-control-allow-headers': istek.headers()['access-control-request-headers'] || '*',
     });
+    // Ayar tabloları: eq süzgeci, ekleme (sütun varsayılanlarıyla), güncelleme (updated_at ve profil tetikleyicisi)
+    const VARSAYILAN = {
+        projects: { profile: {}, notes: '' }, agents: { active: true },
+        sources: { config: {}, enabled: true, last_event_at: null, last_error: null, last_synced_at: null, sync_finished_at: null, sync_state: null, sync_seq: 0, sync_error: null },
+    };
+    const zaman = () => new Date(Date.now() + ++d.sayac).toISOString();
+    const tabloIsle = (tablo, yontem, adres, govde, yanit) => {
+        const suzgec = [...adres.searchParams].filter(([, v]) => v.startsWith('eq.'));
+        const uyan = d.tablolar[tablo].filter(s => suzgec.every(([k, v]) => String(s[k]) === v.slice(3)));
+        if (yontem === 'GET') return yanit(200, uyan);
+        if (yontem === 'POST') {
+            if (tablo === 'projects' && d.tablolar.projects.some(p => p.slug === govde.slug)) return yanit(409, { code: '23505', message: 'duplicate key' });
+            d.tablolar[tablo].push({ id: `${tablo}-${++d.sayac}`, created_at: zaman(), updated_at: zaman(), ...VARSAYILAN[tablo], ...govde });
+            return yanit(201);
+        }
+        uyan.forEach(s => Object.assign(s, govde, { updated_at: zaman() }));
+        return yanit(200, uyan.map(s => ({ id: s.id })));
+    };
     const isle = async route => {
         const istek = route.request();
         const adres = new URL(istek.url());
@@ -78,6 +99,12 @@ const sahteSupabase = () => {
             return /vnd\.pgrst\.object/.test(istek.headers().accept || '') ? (satirlar.length ? yanit(200, satirlar[0]) : yanit(406, { code: 'PGRST116' })) : yanit(200, satirlar);
         }
         if (yol === '/rest/v1/rpc/bootstrap_workspace') return aalOf(istek) === 'aal2' ? yanit(200, CALISMA_ALANI) : yanit(401, { code: '42501' });
+        const tablo = yol.match(/^\/rest\/v1\/(\w+)$/)?.[1];
+        if (tablo === 'inbox' && yontem === 'HEAD') {
+            const n = aalOf(istek) !== 'aal2' ? 0 : /gte\./.test(adres.search) ? d.inbox.basarisiz : d.inbox.bekleyen;
+            return route.fulfill({ status: 200, headers: { ...cors(istek), 'content-range': `*/${n}` } });
+        }
+        if (d.tablolar[tablo] && aalOf(istek) === 'aal2') return tabloIsle(tablo, yontem, adres, govde, yanit);
         return yanit(404, { message: 'sahte uçta yok' });
     };
     const say = (yol, yontem) => d.istekler.filter(i => i.yol.startsWith(yol) && (!yontem || i.yontem === yontem)).length;
@@ -188,14 +215,111 @@ try {
     kontrol('ayarlarda oturum e-postası', await bekle(page.getByText(KISI.email)));
     await foto('3-ayarlar');
 
+    // Proje: geçersiz profil kaydedilmez, hata satırındadır; düzeltilince kaydedilir
+    const t = sahte.d.tablolar;
+    const yazma = tablo => sahte.d.istekler.filter(i => i.yontem !== 'GET' && i.yol.startsWith(`/rest/v1/${tablo}`)).length;
+    const pencere = page.getByRole('dialog');
+    const profil = pencere.getByLabel('Profil (JSON)');
+    const kaydet = () => pencere.getByRole('button', { name: 'Kaydet' }).click();
+    kontrol('proje yokken boş durum', await bekle(page.getByText('Henüz proje yok.')) && await bekle(page.getByText('Henüz ajan yok.')));
+    await page.getByRole('button', { name: 'Proje ekle' }).click();
+    await kaydet();
+    kontrol('adsız proje kaydedilmedi', await bekle(pencere.getByText('Proje adını girin.')) && yazma('projects') === 0);
+    await pencere.getByLabel('Proje adı').fill('Örnek Uygulama');
+    await kaydet();
+    kontrol('boş şablon kaydedilmedi', await bekle(pencere.getByText('Profilde bir hata var.')) && yazma('projects') === 0);
+    await profil.fill('{\n  "repos": ["ornek-kurum/ornek-uygulama"],\n  "doneRule": "bitti"\n}');
+    kontrol('hata satırında', await bekle(pencere.getByRole('button', { name: /^Satır 3 · doneRule: Şunlardan biri olmalı/ }))
+        && /m-tone-bad/.test(await pencere.locator('[data-satir="3"]').getAttribute('class')));
+    await foto('4-profil-hatasi');
+    await kaydet();
+    const secim = await profil.evaluate(el => el === document.activeElement && el.value.slice(el.selectionStart, el.selectionEnd));
+    kontrol('geçersiz profil kaydedilmedi, hatalı satır seçildi', yazma('projects') === 0 && secim === '  "doneRule": "bitti"', String(secim));
+    await page.keyboard.press('Escape');
+    kontrol('kaydedilmemiş değişiklikte Esc uyarır', await bekle(pencere.getByText('Kaydedilmemiş değişiklikler var.')));
+    await pencere.getByRole('button', { name: 'Düzenlemeye dön' }).click();
+    await profil.fill('{\n  "repos": ["ornek-kurum/ornek-uygulama"],\n  "doneRule": "merged"\n}');
+    kontrol('düzelince geçerli', await bekle(pencere.getByText('Profil geçerli.')));
+    await kaydet();
+    kontrol('proje kaydedildi', await bekle(baslik('Örnek Uygulama')) && t.projects[0]?.slug === 'ornek-uygulama' && t.projects[0].profile.doneRule === 'merged' && t.projects[0].workspace_id === CALISMA_ALANI);
+
+    await page.getByRole('button', { name: 'Proje ekle' }).click();
+    await pencere.getByLabel('Proje adı').fill('Örnek uygulama');
+    await profil.fill('{"repos": ["ornek-kurum/baska"]}');
+    await kaydet();
+    kontrol('aynı adlı proje geri çevrildi', await bekle(pencere.getByText('Bu ad zaten kullanılıyor.')) && t.projects.length === 1);
+    await page.keyboard.press('Escape');
+    await pencere.getByRole('button', { name: 'Değişiklikleri at' }).click();
+
+    // GitHub kaynağı ve sağlığı
+    await page.getByRole('button', { name: "Örnek Uygulama: GitHub'ı bağla" }).click();
+    const kaynakKutusu = page.getByRole('group', { name: 'Örnek Uygulama: GitHub kaynağı' });
+    kontrol('kaynak bağlandı, eşitleme bekliyor', await bekle(kaynakKutusu.getByText('Eşitleme bekleniyor')) && t.sources[0]?.kind === 'github' && t.sources[0].project_id === t.projects[0].id);
+    const saatOnce = n => new Date(Date.now() - n * 3_600_000).toISOString();
+    const kaynagiGoster = async ek => { Object.assign(t.sources[0], ek); await page.reload(); await menu().click(); await kabukHazir(); await ayarlaraGit(); };
+    await kaynagiGoster({ sync_finished_at: saatOnce(2), last_synced_at: saatOnce(2), last_event_at: saatOnce(1) });
+    kontrol('sağlıklı kaynak ve zamanları', await bekle(kaynakKutusu.getByText('Sağlıklı')) && await bekle(kaynakKutusu.getByText('1 sa önce')) && await bekle(kaynakKutusu.getByText('2 sa önce')));
+    sahte.d.inbox = { bekleyen: 0, basarisiz: 2 };
+    await kaynagiGoster({ sync_error: 'ornek-kurum/ornek-uygulama: GitHub uygulaması bu depoya kurulu değil.' });
+    kontrol('sorunlu kaynak nedenini söyler', await bekle(kaynakKutusu.getByText('Sorun var')) && await bekle(kaynakKutusu.getByText(/bu depoya kurulu değil/)) && await bekle(kaynakKutusu.getByText('2 olay beş denemede işlenemedi.')));
+    await kaynakKutusu.getByRole('button', { name: 'Şimdi eşitle' }).click();
+    kontrol('şimdi eşitle istendi', await bekle(kaynakKutusu.locator('button:disabled', { hasText: 'Şimdi eşitle' })) && t.sources[0].sync_finished_at === null && t.sources[0].last_synced_at !== null);
+    await kaynakKutusu.getByRole('button', { name: 'Geçmiş süresini değiştir' }).click();
+    await kaynakKutusu.getByLabel('Geçmiş (gün)').fill('0');
+    kontrol('geçersiz süre kaydedilemez', await kaynakKutusu.getByRole('button', { name: 'Kaydet' }).isDisabled());
+    await kaynakKutusu.getByLabel('Geçmiş (gün)').fill('30');
+    await kaynakKutusu.getByRole('button', { name: 'Kaydet' }).click();
+    kontrol('geçmiş süresi değişti, baştan okunacak', await bekle(kaynakKutusu.getByText('30 gün')) && t.sources[0].config.historyDays === 30 && t.sources[0].last_synced_at === null && t.sources[0].sync_seq === 1);
+    await kaynakKutusu.getByRole('switch').click();
+    kontrol('kaynak kapatıldı', await bekle(kaynakKutusu.getByText('Kapalı', { exact: true })) && t.sources[0].enabled === false);
+
+    // Ajan
+    await page.getByRole('button', { name: 'Ajan ekle' }).click();
+    await kaydet();
+    kontrol('adsız ajan kaydedilmedi', await bekle(pencere.getByText('Ajanın adını girin.')) && yazma('agents') === 0);
+    await pencere.getByLabel('Ad', { exact: true }).fill('Uygulayıcı');
+    await pencere.getByLabel('Çalışma ortamı').selectOption('codex');
+    await pencere.getByLabel('Proje').selectOption({ label: 'Örnek Uygulama' });
+    await kaydet();
+    kontrol('ajan kaydedildi', await bekle(page.getByText('Codex · Örnek Uygulama')) && t.agents[0]?.project_id === t.projects[0].id && t.agents[0].model === null);
+
+    // Başka yerde değişen kaydın üzerine yazılmaz
+    await page.getByRole('button', { name: 'Örnek Uygulama: düzenle' }).click();
+    t.projects[0].updated_at = saatOnce(0);
+    await pencere.getByLabel('Notlar').fill('başlangıç');
+    await kaydet();
+    kontrol('arada değişen projenin üzerine yazılmadı', await bekle(pencere.getByText(/başka bir yerde değişti/)) && t.projects[0].notes === '');
+    await page.keyboard.press('Escape');
+    await pencere.getByRole('button', { name: 'Değişiklikleri at' }).click();
+    await foto('5-ayarlar-dolu');
+
     await page.setViewportSize({ width: 390, height: 844 });
+    const govdeTasmasi = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    kontrol('dar ekranda ayarlar taşmıyor', govdeTasmasi <= 0, String(govdeTasmasi));
+    await page.getByRole('button', { name: 'Örnek Uygulama: düzenle' }).click();
+    if (fotoDizini) { await page.waitForTimeout(600); await foto('6-profil-dar'); }
+    await page.keyboard.press('Escape');
+
+    await page.setViewportSize({ width: 1280, height: 860 });
+
+    // Görüntüleyici: düzenleme düğmesi yok
+    t.members[0].role = 'viewer';
+    await page.reload();
+    await menu().click();
+    await kabukHazir();
+    await ayarlaraGit();
+    kontrol('görüntüleyicide düzenleme yok', await bekle(page.getByText('Bu çalışma alanını yalnız görüntüleyebilirsiniz.'))
+        && await page.getByRole('button', { name: /ekle$|düzenle$|bağla$|eşitle$/ }).count() === 0 && await page.getByRole('switch').count() === 0);
+    t.members[0].role = 'owner';
+    await page.setViewportSize({ width: 390, height: 844 });
+
     await sekme('Genel bakış').click();
     const tasma = await page.locator('[role="tablist"][aria-label="Ajan Paneli bölümleri"]').evaluate(el => {
         const r = el.getBoundingClientRect();
         return { sag: Math.round(r.right), genislik: window.innerWidth, ic: el.scrollWidth - el.clientWidth };
     });
     kontrol('dar ekranda sekmeler taşmıyor', tasma.sag <= tasma.genislik && tasma.ic <= 0, JSON.stringify(tasma));
-    if (fotoDizini) { await page.waitForTimeout(600); await foto('4-dar-ekran'); } // kenar çubuğu kapanış geçişi biter
+    if (fotoDizini) { await page.waitForTimeout(600); await foto('7-dar-ekran'); } // kenar çubuğu kapanış geçişi biter
     await page.setViewportSize({ width: 1280, height: 860 });
 
     await page.reload();
@@ -216,7 +340,7 @@ try {
     await menu().click();
     kontrol('aal1 oturum yenileyince yine doğrulamada', await bekle(baslik('Doğrulama kodu')));
     kontrol('aal1 oturumla veri isteği yok (yeniden giriş)', veriIstegi() === veriOncesi);
-    await foto('5-dogrulama');
+    await foto('8-dogrulama');
     await kodGir(KOD);
     kontrol('yeniden girişte doğrulanınca kabuk', await kabukHazir());
 
@@ -229,7 +353,7 @@ try {
     kontrol('şema uyumsuzken uyarı', await bekle(baslik('Sürümler uyuşmuyor')) && /PlanAsistan'ı güncelleyin/.test(await uyari()), await uyari());
     kontrol('şema uyumsuzken çalışma alanı istenmedi', kurulum() === kurulumOncesi, String(kurulum()));
     kontrol('şema uyumsuzken bölümler yok', await page.getByRole('tab').count() === 0);
-    await foto('6-uyumsuz');
+    await foto('9-uyumsuz');
     sahte.d.meta = uygunMeta;
     await page.getByRole('button', { name: 'Yeniden dene' }).click();
     kontrol('uyum gelince yeniden denemeyle kabuk', await kabukHazir() && kurulum() === kurulumOncesi + 1);

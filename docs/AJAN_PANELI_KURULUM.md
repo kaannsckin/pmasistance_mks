@@ -184,6 +184,9 @@ ekranına ve Supabase'in Edge Function gizli değerlerine. Bunları depoya, sohb
 7. Doğrulama: uygulama ayarlarında **Advanced › Recent Deliveries** altında kurulum teslimi (`installation`)
    görünür. `ingest-github` dağıtılana dek teslimler 404 alır; bu beklenir. Dağıtımdan sonra GitHub'daki
    **Redeliver** düğmesiyle yeniden gönderilebilirler.
+8. PlanAsistan'da Ajan Paneli › **Kaynaklar ve ayarlar**: **Proje ekle** ile projenin adını ve profilini girin (en az
+   `repos`), ardından **GitHub'ı bağla**'ya basın. Son 90 gün birkaç dakika içinde okunur; kaynağın durumu aynı yerde
+   görünür. Uygulamanın kurulu olduğu depolar ile profildeki `repos` aynı olmalıdır.
 
 İzinler ve olaylar `agent-panel/supabase/functions/_shared/core/githubUygulamasi.ts` dosyasında tanımlıdır.
 Bu listenin onunla aynı olduğunu `githubUygulamasi.test.ts` denetler. İzin ya da olay değişirse uygulama
