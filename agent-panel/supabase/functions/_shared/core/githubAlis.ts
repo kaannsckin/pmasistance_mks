@@ -99,6 +99,20 @@ export const GITHUB_KIRPMA: Readonly<Record<GithubOlayi, Sema>> = {
     delete: { ...ortak, ref: A, ref_type: K },
 };
 
+/**
+ * Eşitlemenin inbox'a yazdığı kayıtlar (`<olay>.sync`, esitleme.ts): webhook'larla aynı izinli alanlar. `commits` (bir
+ * dalın commit'leri) ve `files` (varsayılan dalın son commit'i; pano ve kataloglar oradan okunur) webhook'ta yoktur.
+ */
+export const GITHUB_ESITLEME_KIRPMA = {
+    issues: GITHUB_KIRPMA.issues,
+    pull_request: GITHUB_KIRPMA.pull_request,
+    pull_request_review: GITHUB_KIRPMA.pull_request_review,
+    check_run: GITHUB_KIRPMA.check_run,
+    commits: { ...ortak, branch: { repo: K, ref: A }, commits: [commit] },
+    files: { ...ortak, after: K },
+} as const satisfies Record<string, Sema>;
+export type EsitlemeOlayi = keyof typeof GITHUB_ESITLEME_KIRPMA;
+
 /** PostgreSQL jsonb'sinin kabul etmediği karakterler: NUL ve yarım kalmış emoji çifti. */
 export const BOZUK_KARAKTER = /\0|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
 

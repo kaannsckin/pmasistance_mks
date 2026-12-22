@@ -23,4 +23,5 @@ done
 sema="$(ls "$kok"/migrations/*.sql | wc -l | tr -d ' ')"
 psql "$db" -v ON_ERROR_STOP=1 -v sema="$sema" -f "$kok/tests/rls_test.sql"
 psql "$db" -v ON_ERROR_STOP=1 -f "$kok/tests/baglama_test.sql"
+psql "$db" -v ON_ERROR_STOP=1 -f "$kok/tests/esitleme_test.sql"
 echo "Ajan Paneli veritabanı testleri geçti."

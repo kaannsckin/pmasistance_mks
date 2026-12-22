@@ -15,6 +15,10 @@ major_version = 17
 # Herkese açık: yalnız modül sürümünü döner, veri okumaz.
 verify_jwt = false
 
+[functions.github-sync]
+# pg_cron çağırır; kimlik doğrulaması veritabanının ürettiği X-Worker-Token anahtarıdır (begin_work).
+verify_jwt = false
+
 [functions.ingest-github]
 # GitHub webhook'u JWT taşımaz; kimlik doğrulaması X-Hub-Signature-256 imzasıdır (GITHUB_WEBHOOK_SECRET).
 verify_jwt = false

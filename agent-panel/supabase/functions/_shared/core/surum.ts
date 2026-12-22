@@ -8,7 +8,7 @@ export const AJAN_PANELI_SURUMU = '0.1.0-dev';
  * Bu kodun yazıldığı veritabanı şema sürümü: migration sayısıyla aynıdır, her migration
  * `private.set_schema_version(<sıra no>)` ile biter (agent-panel/yapi.test.ts denetler).
  */
-export const AJAN_PANELI_SEMA_SURUMU = 4;
+export const AJAN_PANELI_SEMA_SURUMU = 5;
 
 /**
  * Bu kodun çalışabildiği en eski sunucu şeması. Kod, sonradan eklenen bir yapıyı (tablo, sütun, fonksiyon)

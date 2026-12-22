@@ -121,7 +121,7 @@ dış kimliğiyle (`sahip/ad#12`) bağlanır.
 | Meta | `meta` | `schema_version`, `min_client_schema` (sunucunun çalışabildiği en eski uygulama şeması) |
 | Ayar | `workspaces`, `members` | ad; üye, rol (`owner`, `viewer`) |
 | | `projects` | `slug`, ad, `profile` (jsonb), `profile_version`, `notes` (projeye özel kabul değerleri burada durur) |
-| | `sources` | tür (`github`, `otlp`, `hook`), ayar, `key_hash`, `revoked_at`, son olay, son hata |
+| | `sources` | tür (`github`, `otlp`, `hook`), ayar, `key_hash`, `revoked_at`, son olay, son hata, son eşitleme ve kaldığı yer |
 | | `agents` | ad, çalışma ortamı, model, rol, eşleme kuralları, bütçe |
 | Alış | `inbox` | kaynak, tür, `dedupe_key` (kaynakta tekil), kırpılmış yük, işlenme zamanı, deneme sayısı, hata |
 | Ortak | `work_items` | `key`, başlık, `state`, `source_state`, öncelik, kilometre taşı, sahip ajan, etiketler, üst iş, adres |
@@ -226,7 +226,26 @@ arşivlenmez.
 
 **Yazma.** Bir inbox kaydının bütün gözlemleri veritabanındaki `apply_observations` fonksiyonuyla tek işlemde yazılır;
 fonksiyonu yalnız sunucu çalıştırır. Olaylar sırasız ve tekrar gelebilir: eski gözlem yeniyi ezmez, işlenmiş kayıt
-yeniden yazılmaz. Bir kaydın hatası ötekileri durdurmaz; kayıt beş kez denenir, hata inbox'ta kalır.
+yeniden yazılmaz. Bir kaydın hatası ötekileri durdurmaz; kayıt artan aralıkla (1, 4, 16, 64 dakika) beş kez denenir,
+hata inbox'ta kalır.
+
+**Eşitleme.** Webhook'tan gelen olayları işleyen ve kaçanları tamamlayan tek fonksiyon `github-sync`'tir. pg_cron dakikada
+bir bakar; bekleyen kayıt ya da eşitleme varsa fonksiyonu pg_net ile uyandırır. Aynı anda tek işleyici çalışır; süresi
+yetmezse kalanı sonraki çağrı sürdürür.
+
+- Yeni kaynakta son 90 gün (kaynağın `historyDays` ayarı), sonra her gece (00.15 UTC) son eşitlemeden bir gün öncesinden
+  bu yana değişenler okunur: issue'lar, PR'lar (commit, review ve kontrolleriyle), varsayılan dalın commit'leri, pano ve
+  kataloglar. PR'a bağlı olmayan dallar, yorumlar ve etiket olayları yalnız webhook'tan gelir.
+- Okunan kayıt webhook biçiminde (`<olay>.sync`) inbox'a yazılır ve aynı yoldan işlenir. Değişmemiş kayıt ikinci kez
+  yazılmaz.
+- GitHub istek sınırı dolarsa açılacağı ana dek beklenir. Erişilemeyen depo ötekileri durdurmaz, sorun kaynağın
+  `sync_error` alanına yazılır ve sonraki gece aynı aralık yeniden okunur.
+- GitHub'a uygulamanın kurulum tokeniyle gidilir: bir saatlik, yalnız o depoya ve salt okur; hiçbir yere yazılmaz.
+- Fonksiyonun çağrı anahtarını veritabanı üretir; kimse girmez, kopyalamaz ve okuyamaz.
+
+**Profil değişince.** Projenin inbox'taki olayları yeni profille yeniden işlenir ve geçmiş baştan eşitlenir. Aday iş
+kimlikleri ve bağlar yenilenir, aynı iş olayı ikinci kez yazılmaz, profilden çıkan dosyanın işleri arşiv kuralına girer.
+Geçmişteki durum değişimleri ve önceden bulunan oturum bağlantıları silinmez.
 
 **Aynı iş, birden fazla kaynak.** Bir iş hem issue hem pano satırı olabilir; her kaynağın son söylediği
 `work_item_sources`'ta ayrı durur. İşin durumu ve başlığı **son değişen** kaynağınkidir: değişmeyen pano, kapanan

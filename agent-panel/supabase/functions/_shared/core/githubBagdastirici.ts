@@ -319,6 +319,36 @@ const issueComment = (yuk: Nesne, eylem: string | null, depo: string, profil: Pr
     }
 };
 
+/** Bir dalın commit'leri ve trailer'larındaki oturumlar. `dalDeposu` boşsa (silinmiş fork) commit'ler dala bağlanmaz. */
+const commitler = (liste: unknown, dalDeposu: string | null, dal: string, profil: ProjectProfile, sonuc: GithubGozlemleri): void => {
+    const oturumTrailerlari = new Set((profil.sessionLinks?.trailers ?? []).map(ad => ad.toLowerCase()));
+    for (const c of dizi(liste).map(nesne)) {
+        const sha = metin(c.id);
+        if (!sha) continue;
+        const mesaj = metin(c.message) ?? '';
+        const trailerlar = trailerlariAyristir(mesaj);
+        const yazar = nesne(c.author);
+        const kim = yapan({ login: metin(yazar.username) ?? metin(yazar.name) }, profil, { branch: dal, trailers: trailerlar.map(t => t.ad) });
+        sonuc.ciktilar.push(cikti('commit', sha, {
+            ad: mesaj.split('\n')[0] || null, url: metin(c.url), sha, yapan: kim, zaman: metin(c.timestamp),
+            aramaMetinleri: { commit: mesaj, branch: dal }, dal: dalDeposu ? dalKimligi(dalDeposu, dal) : null,
+            ortakYazarlar: trailerlar.filter(t => t.ad.toLowerCase() === 'co-authored-by').map(t => epostasiz(t.deger)),
+        }));
+        for (const t of trailerlar.filter(t => oturumTrailerlari.has(t.ad.toLowerCase()))) {
+            sonuc.ciktilar.push(cikti('session_link', t.deger, { yapan: kim, zaman: metin(c.timestamp), baglar: [sha] }));
+        }
+    }
+};
+
+/** Dosya tanımlarından bu depoda olanlar; `degisen` verilirse yalnız değişenler. */
+const dosyalariEkle = (depo: string, sha: string, profil: ProjectProfile, sonuc: GithubGozlemleri, degisen?: ReadonlySet<string>): void => {
+    for (const dosya of [...(profil.boards ?? []), ...(profil.catalogs ?? [])]) {
+        if (dosyaBuDepoda(profil, dosya, depo) && (!degisen || degisen.has(dosya.path))) {
+            sonuc.okunacakDosyalar.push({ repo: depo, path: dosya.path, sha });
+        }
+    }
+};
+
 const push = (yuk: Nesne, depo: string, profil: ProjectProfile, sonuc: GithubGozlemleri): void => {
     const ref = metin(yuk.ref) ?? '';
     if (!ref.startsWith('refs/heads/')) return;
@@ -331,34 +361,27 @@ const push = (yuk: Nesne, depo: string, profil: ProjectProfile, sonuc: GithubGoz
         yapan: iten, zaman, aramaMetinleri: { branch: dal }, dal: dalKimligi(depo, dal),
     }));
 
-    const oturumTrailerlari = new Set((profil.sessionLinks?.trailers ?? []).map(ad => ad.toLowerCase()));
+    commitler(yuk.commits, depo, dal, profil, sonuc);
     const degisen = new Set<string>();
     for (const c of dizi(yuk.commits).map(nesne)) {
-        const sha = metin(c.id);
-        if (!sha) continue;
-        const mesaj = metin(c.message) ?? '';
-        const trailerlar = trailerlariAyristir(mesaj);
-        const yazar = nesne(c.author);
-        const kim = yapan({ login: metin(yazar.username) ?? metin(yazar.name) }, profil, { branch: dal, trailers: trailerlar.map(t => t.ad) });
-        sonuc.ciktilar.push(cikti('commit', sha, {
-            ad: mesaj.split('\n')[0] || null, url: metin(c.url), sha, yapan: kim, zaman: metin(c.timestamp),
-            aramaMetinleri: { commit: mesaj, branch: dal }, dal: dalKimligi(depo, dal),
-            ortakYazarlar: trailerlar.filter(t => t.ad.toLowerCase() === 'co-authored-by').map(t => epostasiz(t.deger)),
-        }));
-        for (const t of trailerlar.filter(t => oturumTrailerlari.has(t.ad.toLowerCase()))) {
-            sonuc.ciktilar.push(cikti('session_link', t.deger, { yapan: kim, zaman: metin(c.timestamp), baglar: [sha] }));
-        }
         for (const alan of ['added', 'modified', 'removed'] as const) for (const yol of dizi(c[alan])) if (typeof yol === 'string') degisen.add(yol);
     }
 
     // Pano ve kataloglar yalnız varsayılan dalda okunur.
     const varsayilan = metin(nesne(yuk.repository).default_branch);
     if (!son || yuk.deleted === true || !varsayilan || dal !== varsayilan) return;
-    for (const dosya of [...(profil.boards ?? []), ...(profil.catalogs ?? [])]) {
-        if (dosyaBuDepoda(profil, dosya, depo) && degisen.has(dosya.path)) {
-            sonuc.okunacakDosyalar.push({ repo: depo, path: dosya.path, sha: son });
-        }
-    }
+    dosyalariEkle(depo, son, profil, sonuc, degisen);
+};
+
+// Eşitleme kayıtları (esitleme.ts): webhook'ta karşılığı olmayan iki tür.
+const commitEsitleme = (yuk: Nesne, profil: ProjectProfile, sonuc: GithubGozlemleri): void => {
+    const dal = nesne(yuk.branch);
+    commitler(yuk.commits, metin(dal.repo), metin(dal.ref) ?? '', profil, sonuc);
+};
+
+const dosyaEsitleme = (yuk: Nesne, depo: string, profil: ProjectProfile, sonuc: GithubGozlemleri): void => {
+    const sha = metin(yuk.after);
+    if (sha) dosyalariEkle(depo, sha, profil, sonuc);
 };
 
 const prBaglari = (deger: unknown, depo: string): string[] =>
@@ -405,6 +428,8 @@ export const githubNormallestir = (tur: string, yuk: unknown, profil: ProjectPro
         case 'push': push(y, depo, profil, sonuc); break;
         case 'check_run': case 'check_suite': case 'workflow_run': kontrol(olay, y, depo, profil, sonuc); break;
         case 'create': case 'delete': dalOlayi(olay, y, depo, profil, sonuc); break;
+        case 'commits': commitEsitleme(y, profil, sonuc); break;
+        case 'files': dosyaEsitleme(y, depo, profil, sonuc); break;
         default: break;
     }
     return sonuc;

@@ -78,6 +78,8 @@ select pg_temp.check((select array_agg(p.proname::text order by p.proname) from 
     where n.nspname in ('public', 'private') and has_function_privilege('authenticated', p.oid, 'EXECUTE'))
     = array['aal2', 'bootstrap_workspace', 'is_member', 'is_owner'], 'istemcinin çalıştırabildiği fonksiyonlar bilinen');
 select pg_temp.check(has_function_privilege('service_role', 'public.apply_observations(bigint, jsonb)', 'EXECUTE'), 'gözlemleri sunucu yazar');
+select pg_temp.check(not has_table_privilege('authenticated', 'private.worker', 'SELECT,UPDATE') and not has_table_privilege('service_role', 'private.worker', 'SELECT,UPDATE'),
+    'işleyicinin çağrı anahtarını kimse okuyamaz');
 -- Bu dosyadaki rol döngüleri public'teki bütün tabloları dolaşır; liste değişirse aşağıdaki bölümler de gözden geçirilir.
 select pg_temp.check((select array_agg(tablename::text order by tablename) from pg_tables where schemaname = 'public') = array[
     'agents', 'artifacts', 'attempts', 'decisions', 'inbox', 'members', 'meta', 'projects', 'reviews', 'runs', 'sources',

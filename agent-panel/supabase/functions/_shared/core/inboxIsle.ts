@@ -1,7 +1,7 @@
 /**
  * Inbox'taki işlenmemiş kayıtları işler: bağdaştırıcı → değişen pano ve katalogların okunması → tek işlemde yazma.
  * Veritabanı ve GitHub `IslemeDeposu` ile dışarıdan verilir. Bir kaydın hatası ötekileri durdurmaz; kayıt
- * `EN_COK_DENEME` kez denenir. Zamanlama ve kurulum tokeni AP-1.9'dadır.
+ * `EN_COK_DENEME` kez, aralığı büyüyerek denenir. Çağıran: isci.ts.
  */
 import { githubNormallestir } from './githubBagdastirici.ts';
 import type { IcerikSonucu } from './githubIcerik.ts';
@@ -11,6 +11,8 @@ import { profilDogrula, type ProjectProfile } from './profil.ts';
 import { yazimHazirla, type OkunanDosya, type Yazim } from './yazim.ts';
 
 export const EN_COK_DENEME = 5;
+/** Başarısız denemeden sonraki bekleme (ms): 1, 4, 16 ve 64 dakika. */
+export const denemeArasi = (oncekiDeneme: number): number => 60_000 * 4 ** oncekiDeneme;
 
 export interface BekleyenKayit {
     id: number;
@@ -21,6 +23,7 @@ export interface BekleyenKayit {
     received_at: string;
     attempts: number;
     profil: unknown;
+    profil_surumu: number;
 }
 
 export interface IslemeDeposu {
@@ -28,7 +31,8 @@ export interface IslemeDeposu {
     bekleyenler(enCok: number): Promise<BekleyenKayit[]>;
     dosyaOku(dosya: { repo: string; path: string; sha: string }): Promise<IcerikSonucu>;
     /** `apply_observations`; `kaynakHatasi` tanımlıysa kaynağın son hatasını yazar (boşsa siler). */
-    uygula(id: number, yazim: Yazim, kaynakHatasi: string | null | undefined): Promise<void>;
+    uygula(kayit: BekleyenKayit, yazim: Yazim, kaynakHatasi: string | null | undefined): Promise<void>;
+    /** Denemeyi sayar; kayıt `denemeArasi` kadar sonra yeniden denenir. */
     basarisiz(kayit: BekleyenKayit, ileti: string): Promise<void>;
 }
 
@@ -73,14 +77,15 @@ const kaydiIsle = async (kayit: BekleyenKayit, depo: IslemeDeposu): Promise<void
     const repo = (kayit.payload as { repository?: { full_name?: unknown } } | null)?.repository?.full_name;
     const okunan = await okunanlar(gozlemler.okunacakDosyalar, profil.profil, kayit,
         gozlemler.ciktilar.find(c => c.kind === 'branch')?.yapan ?? null, depo);
-    await depo.uygula(kayit.id, yazimHazirla(gozlemler, okunan.dosyalar, profil.profil, typeof repo === 'string' ? repo : ''),
+    await depo.uygula(kayit, yazimHazirla(gozlemler, okunan.dosyalar, profil.profil, typeof repo === 'string' ? repo : ''),
         gozlemler.okunacakDosyalar.length ? okunan.sorunlar.join('\n').slice(0, 2000) || null : undefined);
 };
 
-/** Bekleyen kayıtları sırayla işler. */
-export const inboxIsle = async (depo: IslemeDeposu, enCok = 50): Promise<{ islenen: number; basarisiz: number }> => {
+/** Bekleyen kayıtları sırayla, `surdur` izin verdikçe işler. */
+export const inboxIsle = async (depo: IslemeDeposu, enCok = 50, surdur: () => boolean = () => true): Promise<{ islenen: number; basarisiz: number }> => {
     const sonuc = { islenen: 0, basarisiz: 0 };
     for (const kayit of await depo.bekleyenler(enCok)) {
+        if (!surdur()) break;
         try {
             await kaydiIsle(kayit, depo);
             sonuc.islenen++;

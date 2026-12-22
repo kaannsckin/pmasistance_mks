@@ -241,7 +241,7 @@ Hedef: İzlenen projelerin işleri, PR'ları, CI'ı ve review'ları panelde; izl
     sınırına yaklaşmaz. Sentetik fikstürler `_shared/core/fixtures/github/`. `githubAlis.test.ts` 14 test; imza,
     kalıtılan alan, fazla alan, metin ve dizi sınırı, ping, gizli değer ve teslim kimliği denetimleri tek tek
     kaldırılınca testler kırıldı (başlıktaki boyut denetimi kaldırılınca gövde boyutu denetimi aynı 413'ü verir).
-  - Kalan: Uzak projeye şema 3 ve 4'ün uygulanması ve fonksiyonun dağıtımı; gizli değerler girildikten sonra gerçek bir teslimin inbox'a
+  - Kalan: Uzak projeye şema 3, 4 ve 5'in uygulanması ve fonksiyonun dağıtımı; gizli değerler girildikten sonra gerçek bir teslimin inbox'a
     tek kayıt olarak düşmesi ve yanlış imzalı isteğin 401 alması.
 - [x] **AP-1.5 · `github` bağdaştırıcısı** · L · bağımlı: AP-1.1, AP-1.2
   - Nasıl: issue, etiket, PR, review, push, check ve workflow olayları → ortak kayıtlar. Commit trailer ayrıştırma
@@ -277,12 +277,17 @@ Hedef: İzlenen projelerin işleri, PR'ları, CI'ı ve review'ları panelde; izl
     içinde tek işlemde; işin kaynağı `work_item_sources`'ta. Kurallar tasarım belgesinde (Yazma, Kayıtları bağlama).
     Veritabanı testleri `tests/baglama_test.sql`; `yazim.test.ts` yazım alanlarının fonksiyonun sütunlarıyla aynı
     olduğunu denetler.
-  - Sonraya kalan: İşleyiciyi çalıştıran zamanlama ve dosya okuma tokeni AP-1.9'da. Uzak projeye şema 3 ve 4 birlikte
-    uygulanır (AP-1.4 › Kalan).
+  - Sonraya kalan: Uzak projeye şema 3, 4 ve 5 birlikte uygulanır (AP-1.4 › Kalan).
 - [ ] **AP-1.9 · Geçmiş içe aktarma, gece eşitlemesi, yeniden işleme** · M · bağımlı: AP-1.4, AP-1.8
   - Nasıl: `github-sync` fonksiyonu (kurulum tokeniyle; son N gün ya da son N PR; `per_page=100&page=N` ile
     sayfalama). Gece pg_cron ile çalışıp kaçan webhook'ları tamamlar. Profil değişince inbox'tan yeniden işleme.
   - Bitti: Webhook fonksiyonu kapalıyken açılan bir PR gece eşitlemesiyle panele geliyor (canlı kabulde denenir).
+  - Durum: Kod bitti. Kurulum tokeni ve istekler `core/githubApi.ts`, eşitleme `core/esitleme.ts`, işleyici `core/isci.ts`,
+    giriş `functions/github-sync`; şema 5 (`20261222150000_esitleme.sql`): eşitleme durumu, profil değişince yeniden
+    işleme, işi üstlenme ve pg_cron zamanlaması. Kurallar tasarım belgesinde (Eşitleme, Profil değişince). Uzak projeye
+    hiç uygulanmamış şema 4 yerinde düzeltildi (profil sürümü denetimi, yinelenen olay). Eşitleme, bu deponun gerçek
+    API yanıtlarıyla yerel veritabanında uçtan uca denendi: 45 gün, 54 PR, 177 istek; ikinci eşitleme yeni kayıt yazmadı.
+  - Kalan: Dağıtım, `private.worker` adresinin yazılması ve yukarıdaki canlı deneme (AP-1.3'teki gizli değerlerden sonra).
 - [ ] **AP-1.10 · Kaynaklar ve ayarlar ekranı** · M · bağımlı: AP-1.1, AP-0.8
   - Nasıl: Proje ekleme, profil düzenleyici (doğrulayıcıyla, hatalar satırında), GitHub kaynağını bağlama, ajan
     tanımları, kaynak sağlığı (son olay, son hata), `notes` alanı.
@@ -341,7 +346,7 @@ kalıyor.
 Hedef: Erken uyarılar, günlük özet, saklama ve yedek; pilota hazır.
 
 - [ ] **AP-3.1 · Şema 0004: sinyaller ve günlük özet** · S · bağımlı: AP-2.1
-  - Nasıl: `signals`, `daily_rollups`; pg_cron ve pg_net etkin.
+  - Nasıl: `signals`, `daily_rollups` (pg_cron ve pg_net AP-1.9'da açıldı).
   - Bitti: Migration iki kez çalışıyor; RLS testleri geçiyor.
 - [ ] **AP-3.2 · Sinyal kuralları** · L · bağımlı: AP-3.1
   - Nasıl: Tasarımdaki 12 kural çekirdekte saf fonksiyon; her biri kanıt döner; eşikler varsayılan + profilden.

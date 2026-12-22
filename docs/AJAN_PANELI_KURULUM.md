@@ -93,7 +93,16 @@ curl -s https://<proje-ref>.supabase.co/functions/v1/health
   fonksiyonla birlikte paketlenir.
 - Her fonksiyonun JWT kararı `agent-panel/supabase/config.toml`'dadır. `health` herkese açıktır ve veri okumaz.
   `ingest-github` JWT istemez; GitHub'ın imzasını `GITHUB_WEBHOOK_SECRET` ile doğrular (8. bölüm). Bu gizli değer
-  tanımlı değilken her isteğe 500 döner.
+  tanımlı değilken her isteğe 500 döner. `github-sync`'i yalnız veritabanının zamanlayıcısı çağırır; anahtarını veritabanı
+  üretir.
+- İlk dağıtımdan sonra bir kez, SQL Editor'da zamanlayıcıya fonksiyonun adresini verin. Adres yazılana dek olaylar
+  inbox'ta bekler:
+
+  ```sql
+  update private.worker set url = 'https://<proje-ref>.supabase.co/functions/v1/github-sync' where id;
+  ```
+
+  Çağrı anahtarını yenilemek için: `update private.worker set token = default where id;`
 - Beklenen yanıt `{"durum":"ok","modul":"ajan-paneli","surum":"…"}`. `surum`,
   `agent-panel/supabase/functions/_shared/core/surum.ts`'deki `AJAN_PANELI_SURUMU` ile aynı olmalıdır; uygulamada
   Kaynaklar ve ayarlar › Sürüm satırında da görünür.
@@ -210,6 +219,15 @@ bir değişiklikte sunucu `meta.min_client_schema` ile uygulamanın güncellenme
 | Bu PlanAsistan sürümü Ajan Paneli sunucusuyla çalışamıyor … | PlanAsistan'ı güncelleyin: masaüstünde yeni sürüm, webde Vercel dağıtımı. |
 | Sunucuya ulaşılamadı. … | Proje adresini denetleyin; proje duraklatıldıysa panodan yeniden başlatın. |
 | Çok fazla deneme yapıldı. … | Bir dakika bekleyin; kod denemeleri IP başına sınırlıdır. |
+
+**GitHub verisi gelmiyor:** SQL Editor'da kaynağın son durumuna ve bekleyen kayıtlara bakın. Kaynağı hemen yeniden
+eşitlemek için `sync_finished_at` boşaltılır.
+
+```sql
+select last_event_at, last_error, last_synced_at, sync_finished_at, sync_error from public.sources where kind = 'github';
+select kind, attempts, error, next_attempt_at from public.inbox where processed_at is null order by id limit 20;
+update public.sources set sync_finished_at = null where kind = 'github';
+```
 
 **Doğrulama uygulaması kayboldu:** SQL Editor'da kullanıcının TOTP kaydını ve açık oturumlarını silin. Oturumlar en
 geç bir saat içinde (erişim belirtecinin süresi) kapanır; sonraki girişte uygulama yeni TOTP kaydı ister.

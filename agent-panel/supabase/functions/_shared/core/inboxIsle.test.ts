@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { IcerikSonucu } from './githubIcerik.ts';
-import { inboxIsle, type BekleyenKayit, type IslemeDeposu } from './inboxIsle.ts';
+import { denemeArasi, inboxIsle, type BekleyenKayit, type IslemeDeposu } from './inboxIsle.ts';
 import type { Yazim } from './yazim.ts';
 
 const oku = (ad: string): any => JSON.parse(readFileSync(new URL(`./fixtures/${ad}`, import.meta.url), 'utf8'));
@@ -11,7 +11,7 @@ const PANO = '| Kimlik | İş | Durum |\n|---|---|---|\n| GRV-1 | İş | Bitti |
 const PUSH = { ...oku('github/push.json'), ref: 'refs/heads/main' };
 
 const kayit = (id: number, ek: Partial<BekleyenKayit> = {}): BekleyenKayit =>
-    ({ id, kaynak: 'github', kind: 'push', payload: PUSH, received_at: '2026-12-05T10:00:00Z', attempts: 0, profil: PROFIL, ...ek });
+    ({ id, kaynak: 'github', kind: 'push', payload: PUSH, received_at: '2026-12-05T10:00:00Z', attempts: 0, profil: PROFIL, profil_surumu: 1, ...ek });
 
 const sahteDepo = (kayitlar: BekleyenKayit[], icerik: IcerikSonucu = { durum: 'okundu', metin: PANO }, uygula?: (id: number) => void) => {
     const yazilan: { id: number; yazim: Yazim; kaynakHatasi: string | null | undefined }[] = [];
@@ -20,7 +20,7 @@ const sahteDepo = (kayitlar: BekleyenKayit[], icerik: IcerikSonucu = { durum: 'o
     const depo: IslemeDeposu = {
         bekleyenler: async enCok => kayitlar.slice(0, enCok),
         dosyaOku: async dosya => { okunan.push(`${dosya.path}@${dosya.sha}`); return icerik; },
-        uygula: async (id, yazim, kaynakHatasi) => { uygula?.(id); yazilan.push({ id, yazim, kaynakHatasi }); },
+        uygula: async ({ id }, yazim, kaynakHatasi) => { uygula?.(id); yazilan.push({ id, yazim, kaynakHatasi }); },
         basarisiz: async (k, ileti) => { hatalar.push({ id: k.id, ileti }); },
     };
     return { depo, yazilan, hatalar, okunan };
@@ -82,5 +82,13 @@ describe('inbox işleme', () => {
             'Kayıt işlenemedi; ayrıntı fonksiyon günlüğünde.', expect.stringMatching(/^Proje profili geçersiz: repos/), expect.stringContaining('otlp'),
         ]);
         expect(gunluk).toHaveBeenCalledWith('inbox 1: iç ayrıntı');
+    });
+
+    it('süre dolunca kalan kayıtlara dokunmaz; deneme aralığı büyür', async () => {
+        const s = sahteDepo([kayit(1), kayit(2), kayit(3)]);
+        let n = 0;
+        expect(await inboxIsle(s.depo, 50, () => n++ < 2)).toEqual({ islenen: 2, basarisiz: 0 });
+        expect(s.yazilan.map(y => y.id)).toEqual([1, 2]);
+        expect([0, 1, 2, 3].map(denemeArasi)).toEqual([1, 4, 16, 64].map(dakika => dakika * 60_000));
     });
 });

@@ -43,10 +43,12 @@ alter table public.artifacts
     add column if not exists occurred_at timestamptz,
     add column if not exists branch text check (char_length(branch) <= 400),
     add column if not exists candidate_keys text[] not null default '{}',
-    add column if not exists related text[] not null default '{}';
+    add column if not exists related text[] not null default '{}',
+    add column if not exists profile_version integer;
 comment on column public.artifacts.occurred_at is 'Kaynağın son gözlenen zamanı; daha eski gözlem bilgileri ezmez.';
 comment on column public.artifacts.branch is 'Dalın dış kimliği (sahip/ad:dal).';
 comment on column public.artifacts.candidate_keys is 'Metinlerde bulunan iş kimlikleri; işi henüz olmayanlar da durur, iş gelince bağlanır.';
+comment on column public.artifacts.profile_version is 'Aday kimlikleri bulan profil sürümü; profil değişince adaylar birleşmez, yenilenir.';
 comment on column public.artifacts.related is 'Kontrolün ya da oturum bağlantısının ait olduğu PR, commit ya da iş.';
 create index if not exists artifacts_external_idx on public.artifacts (project_id, external_id);
 create index if not exists artifacts_branch_idx on public.artifacts (project_id, branch) where branch is not null;
@@ -79,10 +81,10 @@ begin
     end if;
 
     insert into public.artifacts (workspace_id, project_id, work_item_id, run_id, kind, external_id, url, sha, status, link_confidence,
-            title, author, author_type, author_runtime, co_authors, occurred_at, branch, candidate_keys, related, created_at)
+            title, author, author_type, author_runtime, co_authors, occurred_at, branch, candidate_keys, related, profile_version, created_at)
         select ornek.workspace_id, ornek.project_id, h.item, p_run, ornek.kind, ornek.external_id, ornek.url, ornek.sha, ornek.status, h.level,
             ornek.title, ornek.author, ornek.author_type, ornek.author_runtime, ornek.co_authors, ornek.occurred_at, ornek.branch,
-            ornek.candidate_keys, ornek.related, ornek.created_at
+            ornek.candidate_keys, ornek.related, ornek.profile_version, ornek.created_at
         from unnest(p_items, p_levels) as h(item, level)
     on conflict (project_id, kind, external_id, work_item_id) do update
         set run_id = excluded.run_id, link_confidence = excluded.link_confidence
@@ -194,13 +196,15 @@ end $$;
 
 -- ── Yazma ───────────────────────────────────────────────────────────────────
 
--- p_data: _shared/core/yazim.ts › Yazim. Aynı kayıt ikinci kez gelirse hiçbir şey yazmaz.
+-- p_data: _shared/core/yazim.ts › Yazim. Aynı kayıt ikinci kez gelirse hiçbir şey yazmaz. `profile_version` gözlemleri
+-- çıkaran profilin sürümüdür: profil bu arada değiştiyse yazılmaz, kayıt yeni profille işlenmek üzere bekler.
 create or replace function public.apply_observations(p_inbox_id bigint, p_data jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
     ws uuid;
     proje uuid;
     kaynak uuid;
+    surum integer;
     geldi timestamptz;
     islendi timestamptz;
     g record;
@@ -219,6 +223,8 @@ begin
         from public.inbox i join public.sources s on s.id = i.source_id where i.id = p_inbox_id for update of i;
     if not found then raise exception 'inbox kaydı yok: %', p_inbox_id using errcode = 'P0002'; end if;
     if islendi is not null then return; end if;
+    select p.profile_version into surum from public.projects p where p.id = proje;
+    if (p_data ->> 'profile_version')::integer <> surum then return; end if;
     -- Aynı alanın kayıtları sırayla yazılır: iki olay aynı işi ya da oturumu aynı anda açamaz
     perform pg_advisory_xact_lock(hashtextextended('ajan-paneli:' || ws, 0));
 
@@ -296,7 +302,10 @@ begin
     insert into public.work_item_events (workspace_id, work_item_id, kind, from_value, to_value, actor, actor_type, occurred_at, inbox_id)
         select ws, i.id, x.kind, x.from_value, x.to_value, x.actor, x.actor_type, coalesce(x.occurred_at, geldi), p_inbox_id
         from jsonb_to_recordset(p_data -> 'events') as x(key text, kind text, from_value text, to_value text, actor text, actor_type text, occurred_at timestamptz)
-        join public.work_items i on i.project_id = proje and i.key = x.key;
+        join public.work_items i on i.project_id = proje and i.key = x.key
+        -- Yeniden işlenen kayıt aynı olayı ikinci kez yazmaz
+        where not exists (select 1 from public.work_item_events o where o.inbox_id = p_inbox_id and o.work_item_id = i.id
+            and o.kind = x.kind and (o.from_value, o.to_value) is not distinct from (x.from_value, x.to_value));
 
     -- Çıktılar
     for g in select * from jsonb_to_recordset(p_data -> 'artifacts') as x(kind text, external_id text, title text, url text, sha text, status text,
@@ -313,9 +322,9 @@ begin
         select * into e from public.artifacts a where a.project_id = proje and a.kind = g.kind and a.external_id = g.external_id limit 1;
         if not found then
             insert into public.artifacts (workspace_id, project_id, kind, external_id, url, sha, status, title, author, author_type, author_runtime,
-                    co_authors, occurred_at, branch, candidate_keys, related)
+                    co_authors, occurred_at, branch, candidate_keys, related, profile_version)
                 values (ws, proje, g.kind, g.external_id, g.url, g.sha, g.status, g.title, g.author, g.author_type, g.author_runtime,
-                    g.co_authors, g.occurred_at, g.branch, g.candidate_keys, g.related);
+                    g.co_authors, g.occurred_at, g.branch, g.candidate_keys, g.related, surum);
         else
             degisti := e.occurred_at is null or g.occurred_at >= e.occurred_at;
             update public.artifacts a set
@@ -329,9 +338,11 @@ begin
                     -- Commit önce kendi dalında, sonra ana dalda görülür: ilk dal ve oradan bulunan kimlik korunur
                     branch = coalesce(a.branch, g.branch),
                     candidate_keys = case
+                        when a.profile_version is distinct from surum then g.candidate_keys
                         when g.kind = 'commit' then array(select distinct unnest(a.candidate_keys || g.candidate_keys))
                         when degisti then g.candidate_keys else a.candidate_keys end,
-                    related = array(select distinct unnest(a.related || g.related))
+                    related = array(select distinct unnest(a.related || g.related)),
+                    profile_version = surum
                 where a.project_id = proje and a.kind = g.kind and a.external_id = g.external_id;
         end if;
 
